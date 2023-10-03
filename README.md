@@ -13,3 +13,12 @@ Components to be developed:
 - worker service (celery) to retrieve data from forecast api's
 - database for user accounts and surf data (MySQL or PostgreSQL)
 - message broker between services (Redis)
+
+# Setup
+# Testing, Linting, Committing
+## First time setup
+
+* pip install -r .\requirements_development.txt
+* pre-commit install
+
+## General commands
