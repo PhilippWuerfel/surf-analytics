@@ -1,51 +1,114 @@
 from django.db import models
 
+STAR_RATING_CHOICES = [
+    (1, "1 Star"),
+    (2, "2 Stars"),
+    (3, "3 Stars"),
+    (4, "4 Stars"),
+    (5, "5 Stars"),
+]
+
 
 class SurfSpot(models.Model):
     "Model to describe surf spots."
+    COUNTRY_CODE_CHOICES = [
+        # ISO 3166-1 alpha-2 code
+        # TODO add more locations!
+        ("ES", "Spain"),
+        ("FR", "France"),
+        ("PT", "Portugal"),
+    ]
     name = models.CharField(max_length=50, unique=True)
     latitude = models.FloatField()
     longitude = models.FloatField()
+    country_code = models.CharField(
+        choices=COUNTRY_CODE_CHOICES, max_length=2, null=True, blank=True
+    )
+
+    def __str__(self) -> str:
+        return str(self.name)
 
 
 class SurfSession(models.Model):
     "Model to describe surf sesions."
     surfspot = models.ForeignKey(SurfSpot, on_delete=models.CASCADE)
     datetime = models.DateTimeField(auto_now=False)
-    favorite = models.BooleanField(default=False)
-    title = models.CharField(max_length=100)
-    distance = models.DecimalField(max_digits=5, decimal_places=2)
-    calories = models.IntegerField()
-    session_time = models.DurationField()
-    avg_hr = models.IntegerField()
-    max_hr = models.IntegerField()
-    aerobic_te = models.DecimalField(max_digits=4, decimal_places=1)
-    avg_speed = models.DecimalField(max_digits=4, decimal_places=1)
-    max_speed = models.DecimalField(max_digits=4, decimal_places=1)
-    training_stress_score = models.DecimalField(max_digits=5, decimal_places=2)
-    total_waves = models.IntegerField()
-    longest_wave = models.DecimalField(max_digits=4, decimal_places=1)
-    max_speed_surf_time = models.DurationField()
-    surf_distance = models.DecimalField(max_digits=4, decimal_places=2)
-    avg_surf_speed = models.DecimalField(max_digits=4, decimal_places=2)
-    moving_time = models.DurationField()
-    elapsed_time = models.DurationField()
+    # personal rating fields
+    overall_rating = models.IntegerField(
+        choices=STAR_RATING_CHOICES, null=True, blank=True
+    )
+    crowd_rating = models.IntegerField(
+        choices=STAR_RATING_CHOICES, null=True, blank=True
+    )  # how many people were in the water?
+    vibe_rating = models.IntegerField(
+        choices=STAR_RATING_CHOICES, null=True, blank=True
+    )  # how was the vibe in the water?
+    surf_condition_rating = models.IntegerField(
+        choices=STAR_RATING_CHOICES, null=True, blank=True
+    )  # did good were the surf conditions?
+    surf_flow_rating = models.IntegerField(
+        choices=STAR_RATING_CHOICES, null=True, blank=True
+    )  # how was your surf flow || how connected were you?
+    # garmin export related fields
+    favorite = models.BooleanField(default=False, null=True, blank=True)
+    title = models.CharField(max_length=100, null=True, blank=True)
+    distance = models.DecimalField(
+        max_digits=5, decimal_places=2, null=True, blank=True
+    )
+    calories = models.IntegerField(null=True, blank=True)
+    session_time = models.DurationField(null=True, blank=True)
+    avg_hr = models.IntegerField(null=True, blank=True)
+    max_hr = models.IntegerField(null=True, blank=True)
+    aerobic_te = models.DecimalField(
+        max_digits=4, decimal_places=1, null=True, blank=True
+    )
+    avg_speed = models.DecimalField(
+        max_digits=4, decimal_places=1, null=True, blank=True
+    )
+    max_speed = models.DecimalField(
+        max_digits=4, decimal_places=1, null=True, blank=True
+    )
+    training_stress_score = models.DecimalField(
+        max_digits=5, decimal_places=2, null=True, blank=True
+    )
+    total_waves = models.IntegerField(null=True, blank=True)
+    longest_wave = models.DecimalField(
+        max_digits=4, decimal_places=1, null=True, blank=True
+    )
+    max_speed_surf_time = models.DurationField(null=True, blank=True)
+    surf_distance = models.DecimalField(
+        max_digits=4, decimal_places=2, null=True, blank=True
+    )
+    avg_surf_speed = models.DecimalField(
+        max_digits=4, decimal_places=2, null=True, blank=True
+    )
+    moving_time = models.DurationField(null=True, blank=True)
+    elapsed_time = models.DurationField(null=True, blank=True)
 
 
 class SurfRide(models.Model):
     """Model to describe details to each wave surfed in a surf session."""
 
     surfsession = models.ForeignKey(SurfSession, on_delete=models.CASCADE)
-    wave_number = models.IntegerField()
-    time = models.DurationField()
-    distance = models.DecimalField(max_digits=5, decimal_places=2)
-    max_speed = models.DecimalField(max_digits=4, decimal_places=1)
-    avg_speed = models.DecimalField(max_digits=4, decimal_places=1)
+    wave_number = models.IntegerField(null=True, blank=True)
+    time = models.DurationField(null=True, blank=True)
+    distance = models.DecimalField(
+        max_digits=5, decimal_places=2, null=True, blank=True
+    )
+    max_speed = models.DecimalField(
+        max_digits=4, decimal_places=1, null=True, blank=True
+    )
+    avg_speed = models.DecimalField(
+        max_digits=4, decimal_places=1, null=True, blank=True
+    )
 
 
 class Source(models.Model):
     "Model used in WeatherData to distinguish between data sources from public providers."
     name = models.CharField(max_length=20)  # e.g., 'dwd', 'noaa', 'sg', 'meteo'
+
+    def __str__(self) -> str:
+        return str(self.name)
 
 
 class WeatherData(models.Model):
