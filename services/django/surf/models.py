@@ -19,8 +19,8 @@ class SurfSpot(models.Model):
         ("PT", "Portugal"),
     ]
     name = models.CharField(max_length=50, unique=True)
-    latitude = models.FloatField()
-    longitude = models.FloatField()
+    latitude = models.DecimalField(max_digits=6, decimal_places=3)
+    longitude = models.DecimalField(max_digits=6, decimal_places=3)
     country_code = models.CharField(
         choices=COUNTRY_CODE_CHOICES, max_length=2, null=True, blank=True
     )
@@ -49,6 +49,7 @@ class SurfSession(models.Model):
     surf_flow_rating = models.IntegerField(
         choices=STAR_RATING_CHOICES, null=True, blank=True
     )  # how was your surf flow || how connected were you?
+    comment = models.CharField(max_length=500, null=True, blank=True)
     # garmin export related fields
     favorite = models.BooleanField(default=False, null=True, blank=True)
     title = models.CharField(max_length=100, null=True, blank=True)

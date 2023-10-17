@@ -1,0 +1,17 @@
+<!-- upload_csv.html -->
+<form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <table>
+      <tr>
+        <th>CSV Column</th>
+        <th>SurfSession Model Field</th>
+      </tr>
+      <tr>
+        <td>Surf Spot</td>
+        <td>{{ form.surfspot }}</td>
+      </tr>
+      <!-- Map other CSV columns to SurfSession model fields as needed -->
+    </table>
+    <input type="submit" value="Submit">
+  </form>

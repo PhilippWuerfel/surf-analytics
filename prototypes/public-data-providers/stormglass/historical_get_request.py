@@ -4,13 +4,27 @@ import os
 import arrow
 import requests
 
-START = arrow.get("2023-09-25")
+START = arrow.get("2023-09-28")
+START_DATETIME = START.to("UTC").datetime.strftime("%Y-%d-%m")
+
+# SALINAS
+# LATITUDE = 43.589
+# LONGITUDE = -5.948
+
+# VALDOVINHO LAGO
+LATITUDE = 43.615
+LONGITUDE = -8.166
+
 DATA_PATH = "data/stormglass/"
-EXPORT_FILENAME = "stormglass_historical_{}.json".format(
-    START.to("UTC").datetime.strftime("%Y-%d-%m")
+
+EXPORT_FILENAME = (
+    f"stormglass_historical_{START_DATETIME}_{LATITUDE:.0f}{LONGITUDE:.0f}.json"
 )
-LATITUDE = 43.589
-LONGITUDE = -5.948
+
+# EXPORT_FILENAME = "stormglass_historical_{}_{}.json".format(
+#     START.to("UTC").datetime.strftime("%Y-%d-%m"),
+#     str(LATITUDE)+"-"+str(LONGITUDE)
+# )
 
 response = requests.get(
     "https://api.stormglass.io/v2/weather/point",
@@ -76,7 +90,7 @@ response = requests.get(
             ]
         ),
         "start": START.to("UTC").timestamp(),  # Convert to UTC timestamp
-        "end": START.shift(days=7).to("UTC").timestamp(),
+        "end": START.shift(days=14).to("UTC").timestamp(),
     },
     headers={"Authorization": os.getenv("STORMGLASS_API_KEY")},
     timeout=10,

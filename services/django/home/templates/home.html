@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container">
+    <!-- Main Content -->
+    <div class="card-is-centered">
+        <div class="columns">
+            <div class="column">
+                <div class="card-content">
+                    <a href="{% url 'add_surf_spot' %}" class="button is-primary is-medium is-light is-responsive">Add New Surfspot</a>
+                </div>
+            </div>
+            <div class="column">
+                <div class="card-content">
+                    <a href="#" class="button is-primary is-medium is-light is-responsive">Add Session</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
