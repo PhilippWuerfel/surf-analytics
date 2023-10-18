@@ -9,13 +9,13 @@ from . import views
 urlpatterns = [
     path("post/surfspot", views.add_surf_spot, name="add_surf_spot"),
     path(
-        "post/surfsession",
-        views.upload_surf_session_and_ride,
-        name="upload_surf_session_and_ride",
+        "upload/surfsessions",
+        views.upload_surf_sessions_csv,
+        name="upload_surf_sessions_csv",
     ),
     path(
-        "upload/surfsession",
-        views.upload_surfsession_csv,
-        name="upload_surfsession_csv",
+        "post/surfsessions",
+        views.add_surf_sessions,
+        name="add_surf_sessions",
     ),
 ]

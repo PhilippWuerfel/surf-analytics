@@ -1,1 +1,4 @@
 django
+pydantic
+# djantic
+# django-ninja
