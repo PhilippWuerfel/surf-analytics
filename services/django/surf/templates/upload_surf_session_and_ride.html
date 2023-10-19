@@ -1,7 +1,0 @@
-<!-- upload_session_and_ride.html -->
-<form method="post" enctype="multipart/form-data">
-    {% csrf_token %}
-    {{ session_form.as_p }}
-    {{ ride_form.as_p }}
-    <input type="submit" value="Submit">
-  </form>

@@ -18,4 +18,14 @@ urlpatterns = [
         views.add_surf_sessions,
         name="add_surf_sessions",
     ),
+    path(
+        "get/surfsessions/analytics",
+        views.analyze_surf_sessions,
+        name="analyze_surf_sessions",
+    ),
+    path(
+        "get/surfsessions/forecast",
+        views.forecast_surf_sessions,
+        name="forecast_surf_sessions",
+    ),
 ]

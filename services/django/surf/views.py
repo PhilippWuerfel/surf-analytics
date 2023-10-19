@@ -128,6 +128,31 @@ def upload_surf_sessions_csv(request):
     )
 
 
+def attach_weather_to_surf_sessions():
+    pass
+
+
+@login_required
+def analyze_surf_sessions(request):
+    """Let the user select surf session for analytics."""
+    # TODO consider renaming: select surf session and than another view to display analysis for specific surf session
+    template_name = "analyze_surf_sessions.html"
+
+    surf_sessions = SurfSession.objects.filter(user=request.user)
+    # TODO attach weather data to surf sessions (+ trigger forecast retrieval if not available)
+
+    context = {"surf_sessions": surf_sessions}
+
+    return render(request, template_name, context)
+
+
+@login_required
+def forecast_surf_sessions(request):
+    template_name = "forecast_surf_sessions.html"
+    # TODO
+    return render(request, template_name)
+
+
 # def retrieve_weather_data(request):
 #     # Make an API call to stormglass.io and retrieve weather data
 #     api_url = 'https://api.stormglass.io/v2/weather'
