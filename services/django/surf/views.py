@@ -1,19 +1,23 @@
-# views.py
+"""
+surf.views.py
+"""
 import csv
 
-from django.core import serializers
+from django.contrib.auth.decorators import login_required
 
 # from pydantic import TypeAdapter
 from django.forms import formset_factory
 from django.shortcuts import redirect, render
+from pydantic import TypeAdapter
 
 # from surf.schemas import SurfSessionSchema
-from .forms import CsvForm, SurfRideForm, SurfSessionForm, SurfSpotForm
+from .forms import CsvForm, SurfSessionForm, SurfSpotForm
 from .models import SurfSession
 
 # from .models import WeatherData
 
 
+@login_required
 def add_surf_spot(request):
     template_name = "add_surf_spot.html"
 
@@ -27,19 +31,24 @@ def add_surf_spot(request):
     return render(request, template_name, {"form": form})
 
 
+@login_required
 def add_surf_sessions(request):
     template_name = "manage_surf_sessions.html"
+    formset_class = formset_factory(SurfSessionForm, extra=0)
 
     if request.method == "POST":
         # preload formset with SurfSession model data from request formset_data
-        SurfSessionFormset = formset_factory(SurfSessionForm, extra=0)
-        formset = SurfSessionFormset(request.POST)
+        formset = formset_class(request.POST)
+
         if formset.is_valid():
             # Iterate through the forms in the formset
             for form in formset:
                 if form.is_valid():
+                    # TODO make sure to not upload duplicates with same datetime for this user
                     # Save the valid form data to the database
-                    form.save()
+                    surf_session = form.save(commit=False)
+                    surf_session.user = request.user
+                    surf_session.save()
         else:
             return render(request, template_name, {"formset": formset})
 
@@ -47,13 +56,15 @@ def add_surf_sessions(request):
 
     formset_data = request.session.get("formset_data", [])
     # preload formset with SurfSession model data from CsvForm
-    SurfSessionFormset = formset_factory(SurfSessionForm, extra=0)
-    formset = SurfSessionFormset(initial=formset_data)
+    formset = formset_class(initial=formset_data)
+
     return render(request, template_name, {"formset": formset})
 
 
+@login_required
 def upload_surf_sessions_csv(request):
-    # TODO attach user and handle permissions
+    template_name = "upload_surf_sessions_csv.html"
+
     if request.method == "POST":
         form = CsvForm(request.POST)
 
@@ -62,7 +73,7 @@ def upload_surf_sessions_csv(request):
         if not uploaded_file.name.endswith(".csv"):
             return render(
                 request,
-                "upload_surf_sessions_csv.html",
+                template_name,
                 {"form": form, "error_message": "Please upload a valid CSV file."},
             )
         # Process the CSV file and create SurfSession objects
@@ -73,10 +84,11 @@ def upload_surf_sessions_csv(request):
                 # Map CSV columns to SurfSession model fields
 
                 surf_session = SurfSession(
-                    # surfspot=row["Surf Spot"],
+                    # user=CustomUser.objects.get(pk=request.user.pk)
+                    # user=request.user,
                     datetime=row["Date"],
-                    # favorite=TypeAdapter(bool).validate_python(row["Favorite"]),
-                    favorite=row["Favorite"],
+                    favorite=TypeAdapter(bool).validate_python(row["Favorite"]),
+                    # favorite=row["Favorite"],
                     title=row["Title"],
                     distance=float(row["Distance"].replace(",", ".")),
                     calories=row["Calories"],
@@ -111,33 +123,8 @@ def upload_surf_sessions_csv(request):
 
     return render(
         request,
-        "upload_surf_sessions_csv.html",
+        template_name,
         {"form": form},
-    )
-
-
-# --------------
-
-
-def upload_surf_session_and_ride(request):
-    if request.method == "POST":
-        session_form = SurfSessionForm(request.POST)
-        ride_form = SurfRideForm(request.POST)
-
-        if session_form.is_valid() and ride_form.is_valid():
-            session = session_form.save()
-            ride = ride_form.save(commit=False)
-            ride.surfsession = session
-            ride.save()
-            return redirect("home")
-    else:
-        session_form = SurfSessionForm()
-        ride_form = SurfRideForm()
-
-    return render(
-        request,
-        "upload_surf_session_and_ride.html",
-        {"session_form": session_form, "ride_form": ride_form},
     )
 
 

@@ -4,6 +4,11 @@
 <div class="container">
     <!-- Main Content -->
     <div class="card-is-centered">
+        {% if not user.is_authenticated %}
+		<div class="text-center pb-4">
+			<a href="{% url 'signup' %}" class="secondary fw-bold">Sign up now.</a>
+		</div>
+		{% else %}
         <div class="columns">
             <div class="column">
                 <div class="card-content">
@@ -26,6 +31,7 @@
                 </div>
             </div> -->
         </div>
+		{% endif %}
     </div>
 </div>
 {% endblock %}

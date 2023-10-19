@@ -33,7 +33,7 @@ class SurfSpot(models.Model):
 class SurfSession(models.Model):
     "Model to describe surf sesions."
     surfspot = models.ForeignKey(SurfSpot, on_delete=models.CASCADE)
-    # user = models.ForeignKey(CustomUser, on_delete=models.CASCADE)
+    user = models.ForeignKey(CustomUser, on_delete=models.CASCADE)
     datetime = models.DateTimeField(auto_now=False)
     crowd_rating = models.IntegerField(
         choices=STAR_RATING_CHOICES, null=True, blank=True

@@ -1,4 +1,5 @@
 from django import forms
+from django.forms import formset_factory, modelformset_factory
 
 from .models import SurfRide, SurfSession, SurfSpot
 
@@ -20,10 +21,34 @@ class SurfSpotForm(forms.ModelForm):
 class SurfSessionForm(forms.ModelForm):
     class Meta:
         model = SurfSession
-        fields = "__all__"
+        fields = (
+            "surfspot",
+            # "user",
+            "datetime",
+            "crowd_rating",
+            "surf_condition_rating",
+            "comment",
+            "favorite",
+            "title",
+            "distance",
+            "calories",
+            "session_time",
+            "avg_hr",
+            "max_hr",
+            "aerobic_te",
+            "avg_speed",
+            "max_speed",
+            "total_waves",
+            "longest_wave",
+            "surf_time",
+            "surf_distance",
+            "avg_surf_speed",
+            "moving_time",
+            "elapsed_time",
+        )
         widgets = {
             "surfspot": forms.Select(attrs={"title": "Surfspot"}),
-            # "user": forms.Select(attrs={"title": "User"}),
+            # "user": forms.HiddenInput(),
             "datetime": forms.DateTimeInput(attrs={"title": ""}),
             "crowd_rating": forms.Select(attrs={"title": "Crowd Rating"}),
             "surf_condition_rating": forms.Select(
