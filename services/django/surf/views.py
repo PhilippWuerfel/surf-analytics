@@ -2,7 +2,10 @@
 surf.views.py
 """
 import csv
+import os
 
+import arrow
+import requests
 from django.contrib.auth.decorators import login_required
 
 # from pydantic import TypeAdapter
@@ -12,7 +15,7 @@ from pydantic import TypeAdapter
 
 # from surf.schemas import SurfSessionSchema
 from .forms import CsvForm, SurfSessionForm, SurfSpotForm
-from .models import SurfSession
+from .models import Source, SurfSession, SurfSpot, WeatherData
 
 # from .models import WeatherData
 
@@ -128,8 +131,190 @@ def upload_surf_sessions_csv(request):
     )
 
 
-def attach_weather_to_surf_sessions():
-    pass
+def attach_weather_to_surf_sessions(surf_sessions):
+    # TODO validate limit
+    WEATHER_API_CALL_DAYS_LIMIT = 14
+
+    surf_sessions_weather_attached = []
+    surf_spots = {}
+
+    # collect surf_spots and datetime ranged for weather data api calls
+    for surf_session in surf_sessions:
+        if surf_session.surfspot.name not in surf_spots:
+            # surf_spot not yet key of surf_spots -> create
+            surf_spot_dict_ = surf_session.surfspot.__dict__
+            surf_spot_dict_["datetimes"] = [surf_session.datetime]
+            surf_spots[surf_session.surfspot.name] = surf_spot_dict_
+        else:
+            # surf_spot already key of surf_spots -> append
+            surf_spots[surf_session.surfspot.name]["datetimes"].append(
+                surf_session.datetime
+            )
+
+    # prepare api call by selecting valid datetime ranges
+    weather_api_calls = []
+    for _, surf_spot_dict_ in surf_spots.items():
+        weather_api_calls.append(
+            {
+                "surfspot": surf_spot_dict_["name"],
+                "surfspot_id": surf_spot_dict_["id"],
+                "lat": surf_spot_dict_["latitude"],
+                "lng": surf_spot_dict_["longitude"],
+                "start": min(surf_spot_dict_["datetimes"]),
+                "end": max(surf_spot_dict_["datetimes"]),
+            }
+        )
+
+    # validate if historical datetime ranges where already requested to weather api service
+    # TODO
+
+    # execute api call for all missing datetime ranges
+    weather_api_call_responses_processed = []
+    for weather_api_call in weather_api_calls:
+        delta = weather_api_call["end"] - weather_api_call["start"]
+        if delta.days > WEATHER_API_CALL_DAYS_LIMIT:
+            # TODO split into several api_calls
+            raise (
+                ValueError(
+                    f"Above limit of {WEATHER_API_CALL_DAYS_LIMIT} days between start and end date for surfspot weather data."
+                )
+            )
+
+        dt_start = arrow.get(weather_api_call["start"])
+        dt_end = arrow.get(weather_api_call["end"])
+        response = requests.get(
+            "https://api.stormglass.io/v2/weather/point",
+            params={
+                "lat": weather_api_call["lat"],
+                "lng": weather_api_call["lng"],
+                # https://docs.stormglass.io/#/weather?id=point-request
+                "params": ",".join(
+                    [
+                        "waterTemperature",
+                        "wavePeriod",
+                        "waveDirection",
+                        "waveHeight",
+                        "windWaveDirection",
+                        "windWaveHeight",
+                        "windWavePeriod",
+                        "swellPeriod",
+                        "secondarySwellPeriod",
+                        "swellDirection",
+                        "secondarySwellDirection",
+                        "swellHeight",
+                        "secondarySwellHeight",
+                        "windSpeed",
+                        "windSpeed20m",
+                        "windSpeed30m",
+                        "windSpeed40m",
+                        "windSpeed50m",
+                        "windSpeed80m",
+                        "windSpeed100m",
+                        "windSpeed1000hpa",
+                        "windSpeed800hpa",
+                        "windSpeed500hpa",
+                        "windSpeed200hpa",
+                        "windDirection",
+                        "windDirection20m",
+                        "windDirection30m",
+                        "windDirection40m",
+                        "windDirection50m",
+                        "windDirection80m",
+                        "windDirection100m",
+                        "windDirection1000hpa",
+                        "windDirection800hpa",
+                        "windDirection500hpa",
+                        "windDirection200hpa",
+                        "airTemperature",
+                        "airTemperature80m",
+                        "airTemperature100m",
+                        "airTemperature1000hpa",
+                        "airTemperature800hpa",
+                        "airTemperature500hpa",
+                        "airTemperature200hpa",
+                        "precipitation",
+                        "gust",
+                        "cloudCover",
+                        "humidity",
+                        "pressure",
+                        "visibility",
+                        "currentSpeed",
+                        "currentDirection",
+                        "iceCover",
+                        "snowDepth",
+                        "seaLevel",
+                    ]
+                ),
+                "start": dt_start.to("UTC").timestamp(),  # Convert to UTC timestamp
+                "end": dt_end.to("UTC").timestamp(),
+                # "end": weather_api_call["start"].shift(days=WEATHER_API_CALL_DAYS_LIMIT).to("UTC").timestamp(),
+            },
+            headers={"Authorization": os.getenv("STORMGLASS_API_KEY")},
+            timeout=10,
+        )
+        res_dict = response.json()
+        # process response
+        # separate content based on source
+        weather_data_response = {}
+        if res_dict["errors"]:
+            raise (Exception(str(res_dict["errors"])))
+
+        for hour in res_dict["hours"]:
+            if "time" not in hour:
+                continue
+            time = hour["time"]
+            weather_data_response[time] = {}
+            for api_key, var_name in WeatherData.API_CALL_MAP.items():
+                if isinstance(hour[api_key], dict):
+                    res_var_value_dict = hour[api_key]
+                    for source, var_value in res_var_value_dict.items():
+                        # create key tree if source not yet in weather_data_response
+                        if source in weather_data_response[time]:
+                            weather_data_response[time][source][var_name] = var_value
+                        else:
+                            weather_data_response[time][source] = {var_name: var_value}
+
+        # save WeatherData to db and attach to SurfSession
+        weather_data_model_dicts = []
+        for time, res in weather_data_response.items():
+            if isinstance(res, dict):
+                for source, weather_data_dict in res.items():
+                    # add required fields for WeatherData db model
+                    weather_data_dict["datetime"] = time
+                    weather_data_dict["source"] = source
+                    weather_data_dict["surfspot"] = weather_api_call["surfspot_id"]
+
+                    weather_data_model_dicts.append(weather_data_dict)
+
+        for weather_data_model_dict in weather_data_model_dicts:
+            source_db_model_ = Source(name=source).__dict__
+            source_db_model_.pop("_state")
+
+            weather_data_model_dict["source"], _ = Source.objects.get_or_create(
+                source_db_model_
+            )
+            weather_data_model_dict["surfspot"] = SurfSpot.objects.get(
+                pk=weather_data_model_dict["surfspot"]
+            )
+
+            # weather_data_exists = WeatherData.objects.filter(
+            #     surfspot__id=weather_data_model_dict["surfspot"].id,
+            #     source__id=weather_data_model_dict["source"].id,
+            #     datetime=weather_data_model_dict["datetime"],
+            # ).exists()
+
+            db_model_obj = WeatherData(**weather_data_model_dict)
+            db_model_obj.save()
+
+            # if not weather_data_exists:
+            #     db_model_obj = WeatherData(**weather_data_model_dict)
+            #     db_model_obj.save()
+            weather_api_call_responses_processed.append(weather_data_model_dict)
+
+    # prepare surf_sessions_weather_attached to contain surf_spot fields including weather data for hourly datetime range
+    # TODO
+
+    return surf_sessions_weather_attached
 
 
 @login_required
@@ -139,9 +324,10 @@ def analyze_surf_sessions(request):
     template_name = "analyze_surf_sessions.html"
 
     surf_sessions = SurfSession.objects.filter(user=request.user)
+    surf_sessions_weather_attached = attach_weather_to_surf_sessions(surf_sessions)
     # TODO attach weather data to surf sessions (+ trigger forecast retrieval if not available)
 
-    context = {"surf_sessions": surf_sessions}
+    context = {"surf_sessions": surf_sessions_weather_attached}
 
     return render(request, template_name, context)
 
