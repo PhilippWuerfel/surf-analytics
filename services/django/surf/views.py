@@ -154,20 +154,35 @@ def attach_weather_to_surf_sessions(surf_sessions):
     # prepare api call by selecting valid datetime ranges
     weather_api_calls = []
     for _, surf_spot_dict_ in surf_spots.items():
-        weather_api_calls.append(
-            {
-                "surfspot": surf_spot_dict_["name"],
-                "surfspot_id": surf_spot_dict_["id"],
-                "lat": surf_spot_dict_["latitude"],
-                "lng": surf_spot_dict_["longitude"],
-                "start": min(surf_spot_dict_["datetimes"]),
-                "end": max(surf_spot_dict_["datetimes"]),
-            }
-        )
+        # validate if historical datetime ranges where already requested to weather api service
+        missing_datetimes_ = []
+        for weather_datetime in surf_spot_dict_["datetimes"]:
+            db_weather_data = WeatherData.objects.filter(
+                surfspot__id=surf_spot_dict_["id"],
+                datetime__year=weather_datetime.year,
+                datetime__month=weather_datetime.month,
+                datetime__day=weather_datetime.day,
+            )
+            if not db_weather_data:
+                # weather data api call required
+                missing_datetimes_.append(weather_datetime)
 
-    # validate if historical datetime ranges where already requested to weather api service
-    # TODO
+        if missing_datetimes_:
+            # TODO consider performance improvements and not just basic min/max missing_datetimes_ range
+            weather_api_calls.append(
+                {
+                    "surfspot": surf_spot_dict_["name"],
+                    "surfspot_id": surf_spot_dict_["id"],
+                    "lat": surf_spot_dict_["latitude"],
+                    "lng": surf_spot_dict_["longitude"],
+                    "start": min(missing_datetimes_),
+                    "end": max(missing_datetimes_),
+                    # "start": min(surf_spot_dict_["datetimes"]),
+                    # "end": max(surf_spot_dict_["datetimes"]),
+                }
+            )
 
+    # TODO refactor move this code to separate function
     # execute api call for all missing datetime ranges
     weather_api_call_responses_processed = []
     for weather_api_call in weather_api_calls:
@@ -256,7 +271,7 @@ def attach_weather_to_surf_sessions(surf_sessions):
         # process response
         # separate content based on source
         weather_data_response = {}
-        if res_dict["errors"]:
+        if "errors" in res_dict and res_dict["errors"]:
             raise (Exception(str(res_dict["errors"])))
 
         for hour in res_dict["hours"]:
@@ -312,7 +327,7 @@ def attach_weather_to_surf_sessions(surf_sessions):
             weather_api_call_responses_processed.append(weather_data_model_dict)
 
     # prepare surf_sessions_weather_attached to contain surf_spot fields including weather data for hourly datetime range
-    # TODO
+    # TODO TODO TODO TODO TODO
 
     return surf_sessions_weather_attached
 
