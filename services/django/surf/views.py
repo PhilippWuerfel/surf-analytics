@@ -91,7 +91,6 @@ def upload_surf_sessions_csv(request):
                     # user=request.user,
                     datetime=row["Date"],
                     favorite=TypeAdapter(bool).validate_python(row["Favorite"]),
-                    # favorite=row["Favorite"],
                     title=row["Title"],
                     distance=float(row["Distance"].replace(",", ".")),
                     calories=row["Calories"],
@@ -339,8 +338,9 @@ def analyze_surf_sessions(request):
     template_name = "analyze_surf_sessions.html"
 
     surf_sessions = SurfSession.objects.filter(user=request.user)
-    surf_sessions_weather_attached = attach_weather_to_surf_sessions(surf_sessions)
+    # TODO fix too many surf sessions for user (consider select or adjust user flow)
     # TODO attach weather data to surf sessions (+ trigger forecast retrieval if not available)
+    surf_sessions_weather_attached = attach_weather_to_surf_sessions(surf_sessions)
 
     context = {"surf_sessions": surf_sessions_weather_attached}
 
