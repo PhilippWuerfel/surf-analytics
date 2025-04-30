@@ -31,6 +31,13 @@ Components to be developed:
 * pre-commit install
 
 ## General commands
+* <code>
+docker exec -it surfhub sh
+</code>
+
+* <code>
+docker-compose up -d --build
+</code>
 
 # TODO's
 - User Login/Logout Flow
