@@ -40,6 +40,8 @@ docker-compose up -d --build
 </code>
 
 # TODO's
+- User model setup Setup https://testdriven.io/blog/django-custom-user-model/
+- Mock views and user flow
 - User Login/Logout Flow
 - Finalize CSV Upload
 - Design and implement weather data retrieval flow
