@@ -161,3 +161,7 @@ cython_debug/
 
 # vscode settings folder
 .vscode/
+
+# data mostly used in local services but required for setup
+data/*
+!data/.gitkeep

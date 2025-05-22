@@ -13,6 +13,12 @@ Components to be developed:
 - worker service (celery) to retrieve data from forecast api's
 - database for user accounts and surf data (MySQL or PostgreSQL)
 - message broker between services (Redis)
+- logging and monitoring stack
+- machine learning lifecycle stack
+    * Data Processing: for now basic scripts & packages
+    * Data Storage for processed data relevant for training (tracked surf, forcast data)
+    * MLFlow for tracking, reproducibility, management and deployment of models (depl. at least experimental stage)
+    * Future: FastAPI to host model
 
 ## Planned features
 
@@ -30,16 +36,25 @@ Components to be developed:
 * pip install -r .\requirements_development.txt
 * pre-commit install
 
-## General commands
+## Docker Compose
+- Prod enviroment including test pipeline:<code>docker compose up -d --build --env-file .envs/.compose</code>
+  * -d to run in detached mode
+  * --build to make sure it repeats building file after code changes
+  * --env-file .envs/.compose to use env file loaded into compose
+- Execute pytest on container<code>docker compose exec surfhub pytest .</code>
+- Connect to container <code>docker compose exec -it surfhub sh</code>
+- Run single services:
+  * <code>docker-compose up -d surfhub\<choice: dev, test, prod, <version_number>></code>
+- Shutdown:
+  * <code>docker compose down</code>
+
+## Docker
 * <code>
 docker exec -it surfhub sh
 </code>
 
-* <code>
-docker-compose up -d --build
-</code>
-
 # TODO's
+- develop surfhub service based on django service implementations
 - User model setup Setup https://testdriven.io/blog/django-custom-user-model/
 - Mock views and user flow
 - User Login/Logout Flow
