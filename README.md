@@ -60,3 +60,16 @@ docker exec -it surfhub sh
 - User Login/Logout Flow
 - Finalize CSV Upload
 - Design and implement weather data retrieval flow
+- Monitoring:
+  * Latency (Rrsponse time)
+  * Traffic (request volume)
+  * Errors (failure/error rate)
+  * Ressource Utilization Levels (CPU, RAM, connection nearing limits)
+
+## Observability
+- Logging Package for json format logs: https://pypi.org/project/python-json-logger/
+- Prometheus for monitoring
+  - https://github.com/korfuri/django-prometheus
+- Loki to collect logs (accessed by Grafana)
+- Grafana for visualization
+  - https://grafana.com/grafana/dashboards/?search=django
