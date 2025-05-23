@@ -70,6 +70,7 @@ docker exec -it surfhub sh
 - Logging Package for json format logs: https://pypi.org/project/python-json-logger/
 - Prometheus for monitoring
   - https://github.com/korfuri/django-prometheus
+  - TODO setup retention period
 - Loki to collect logs (accessed by Grafana)
 - Grafana for visualization
   - https://grafana.com/grafana/dashboards/?search=django
@@ -77,3 +78,4 @@ docker exec -it surfhub sh
   - https://grafana.com/docs/alloy/latest/set-up/install/docker/
   - https://grafana.com/docs/alloy/latest/get-started/configuration-syntax/
   - https://grafana.com/docs/alloy/latest/tutorials/send-logs-to-loki/
+  - TODO setup retention period
