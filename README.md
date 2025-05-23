@@ -73,3 +73,7 @@ docker exec -it surfhub sh
 - Loki to collect logs (accessed by Grafana)
 - Grafana for visualization
   - https://grafana.com/grafana/dashboards/?search=django
+- log shipping with grafana alloy
+  - https://grafana.com/docs/alloy/latest/set-up/install/docker/
+  - https://grafana.com/docs/alloy/latest/get-started/configuration-syntax/
+  - https://grafana.com/docs/alloy/latest/tutorials/send-logs-to-loki/
