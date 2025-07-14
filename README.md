@@ -18,7 +18,7 @@ Components to be developed:
     * Data Processing: for now basic scripts & packages
     * Data Storage for processed data relevant for training (tracked surf, forcast data)
     * MLFlow for tracking, reproducibility, management and deployment of models (depl. at least experimental stage)
-    * Future: FastAPI to host model
+    * Future: hosting of model (e.g. FastAPI or other)
 
 ## Planned features
 
