@@ -18,9 +18,9 @@
         <!-- Spot Information -->
         <div class="bg-white rounded-lg shadow-sm border p-6"
              x-data="{ persona: localStorage.getItem('persona') || 'basic' }">
-            
+
             <h2 class="text-xl font-semibold mb-4">Spot Information</h2>
-            
+
             <!-- Basic Mode -->
             <div x-show="persona === 'basic'" class="space-y-4">
                 {% if spot.description %}
@@ -29,14 +29,14 @@
                         <p class="text-gray-600">{{ spot.description }}</p>
                     </div>
                 {% endif %}
-                
+
                 {% if spot.break_type %}
                     <div>
                         <h3 class="font-medium text-gray-900">Break Type</h3>
                         <p class="text-gray-600 capitalize">{{ spot.get_break_type_display }}</p>
                     </div>
                 {% endif %}
-                
+
                 {% if spot.best_tide %}
                     <div>
                         <h3 class="font-medium text-gray-900">Best Tide</h3>
@@ -44,28 +44,28 @@
                     </div>
                 {% endif %}
             </div>
-            
+
             <!-- Advanced Mode -->
             <div x-show="persona === 'advanced'" class="space-y-4">
                 <div>
                     <h3 class="font-medium text-gray-900">Coordinates</h3>
                     <p class="text-gray-600 font-mono">{{ spot.latitude }}, {{ spot.longitude }}</p>
                 </div>
-                
+
                 {% if spot.description %}
                     <div>
                         <h3 class="font-medium text-gray-900">Description</h3>
                         <p class="text-gray-600">{{ spot.description }}</p>
                     </div>
                 {% endif %}
-                
+
                 {% if spot.break_type %}
                     <div>
                         <h3 class="font-medium text-gray-900">Break Type</h3>
                         <p class="text-gray-600 capitalize">{{ spot.get_break_type_display }}</p>
                     </div>
                 {% endif %}
-                
+
                 <div>
                     <h3 class="font-medium text-gray-900">Optimal Conditions</h3>
                     <div class="text-gray-600 space-y-1">
@@ -74,7 +74,7 @@
                         {% elif spot.best_sea_level_min and spot.best_sea_level_max %}
                             <p>Sea Level: {{ spot.best_sea_level_min }}m - {{ spot.best_sea_level_max }}m</p>
                         {% endif %}
-                        
+
                         {% if spot.best_swell_direction %}
                             <p>Swell: {{ spot.best_swell_direction }}° {{ spot.best_swell_size }}</p>
                         {% endif %}
@@ -82,12 +82,12 @@
                 </div>
             </div>
         </div>
-        
+
         <!-- Weather Data -->
         <div class="bg-white rounded-lg shadow-sm border p-6">
             <h2 class="text-xl font-semibold mb-4">Current Conditions</h2>
-            
-            <div id="weather-data" 
+
+            <div id="weather-data"
                  hx-get="{% url 'surf:spot_weather_api' spot.id %}"
                  hx-trigger="load"
                  hx-swap="innerHTML">
@@ -97,7 +97,7 @@
             </div>
         </div>
     </div>
-    
+
     <!-- Recent Sessions -->
     {% if recent_sessions %}
         <div class="mt-8 bg-white rounded-lg shadow-sm border p-6">
@@ -133,12 +133,12 @@ document.addEventListener('htmx:afterRequest', function(event) {
     if (event.target.id === 'weather-data') {
         const data = JSON.parse(event.detail.xhr.responseText);
         const persona = localStorage.getItem('persona') || 'basic';
-        
+
         let html = '<div class="space-y-4">';
-        
+
         if (data.weather_data && data.weather_data.length > 0) {
             const latest = data.weather_data[0];
-            
+
             if (persona === 'basic') {
                 html += `
                     <div class="grid grid-cols-2 gap-4">
@@ -189,7 +189,7 @@ document.addEventListener('htmx:afterRequest', function(event) {
         } else {
             html += '<div class="text-center py-8 text-gray-500">No weather data available</div>';
         }
-        
+
         html += '</div>';
         event.target.innerHTML = html;
     }

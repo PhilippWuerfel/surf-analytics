@@ -15,7 +15,7 @@
         {% for spot in spots %}
             <div class="bg-white rounded-lg shadow-sm border hover:shadow-md transition-shadow"
                  x-data="{ persona: localStorage.getItem('persona') || 'basic' }">
-                
+
                 <!-- Basic Mode Card -->
                 <div x-show="persona === 'basic'" class="p-6">
                     <div class="flex items-center justify-between mb-4">
@@ -26,7 +26,7 @@
                         </h3>
                         <span class="text-sm text-gray-500">{{ spot.country_code }}</span>
                     </div>
-                    
+
                     <div class="space-y-2 text-sm text-gray-600">
                         {% if spot.break_type %}
                             <div class="flex items-center">
@@ -34,7 +34,7 @@
                                 <span class="capitalize">{{ spot.get_break_type_display }}</span>
                             </div>
                         {% endif %}
-                        
+
                         {% if spot.best_tide %}
                             <div class="flex items-center">
                                 <span class="w-16 text-gray-500">Best:</span>
@@ -43,7 +43,7 @@
                         {% endif %}
                     </div>
                 </div>
-                
+
                 <!-- Advanced Mode Card -->
                 <div x-show="persona === 'advanced'" class="p-6">
                     <div class="flex items-center justify-between mb-4">
@@ -54,20 +54,20 @@
                         </h3>
                         <span class="text-sm text-gray-500">{{ spot.country_code }}</span>
                     </div>
-                    
+
                     <div class="space-y-2 text-sm text-gray-600">
                         <div class="flex items-center">
                             <span class="w-20 text-gray-500">Position:</span>
                             <span class="font-mono text-xs">{{ spot.latitude }}, {{ spot.longitude }}</span>
                         </div>
-                        
+
                         {% if spot.break_type %}
                             <div class="flex items-center">
                                 <span class="w-20 text-gray-500">Break:</span>
                                 <span class="capitalize">{{ spot.get_break_type_display }}</span>
                             </div>
                         {% endif %}
-                        
+
                         {% if spot.best_sea_level_any %}
                             <div class="flex items-center">
                                 <span class="w-20 text-gray-500">Sea Level:</span>
@@ -79,7 +79,7 @@
                                 <span>{{ spot.best_sea_level_min }}m - {{ spot.best_sea_level_max }}m</span>
                             </div>
                         {% endif %}
-                        
+
                         {% if spot.best_swell_direction %}
                             <div class="flex items-center">
                                 <span class="w-20 text-gray-500">Swell:</span>

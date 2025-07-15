@@ -1,11 +1,12 @@
-from django.shortcuts import render, get_object_or_404, redirect
-from django.contrib.auth.decorators import login_required
-from django.contrib.auth import get_user_model
 from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
-from .models import SurfSpot, SurfSession, SurfRide
+
 from .forms import CSVUploadForm
+from .models import SurfSession, SurfSpot
 from .utils import process_garmin_csv_upload
 
 User = get_user_model()

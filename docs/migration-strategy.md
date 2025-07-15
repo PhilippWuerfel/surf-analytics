@@ -149,10 +149,10 @@ class SurfSpot(models.Model):
     country = models.CharField(max_length=100)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    
+
     class Meta:
         unique_together = ['latitude', 'longitude']
-    
+
     def __str__(self):
         return f"{self.name} ({self.country})"
 
@@ -161,16 +161,16 @@ class SurfSession(models.Model):
     surf_spot = models.ForeignKey(SurfSpot, on_delete=models.CASCADE)
     start_time = models.DateTimeField()
     end_time = models.DateTimeField()
-    
+
     # Garmin-specific fields
     total_distance = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     max_speed = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
     avg_speed = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
     calories = models.IntegerField(null=True, blank=True)
-    
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    
+
     def __str__(self):
         return f"{self.user.email} - {self.surf_spot.name} ({self.start_time.date()})"
 
@@ -181,7 +181,7 @@ class SurfRide(models.Model):
     distance = models.DecimalField(max_digits=10, decimal_places=2)
     max_speed = models.DecimalField(max_digits=5, decimal_places=2)
     avg_speed = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
-    
+
     def __str__(self):
         return f"Ride {self.id} - {self.surf_session}"
 ```
@@ -196,7 +196,7 @@ class Source(models.Model):
     name = models.CharField(max_length=100)
     url = models.URLField()
     created_at = models.DateTimeField(auto_now_add=True)
-    
+
     def __str__(self):
         return self.name
 
@@ -204,30 +204,30 @@ class WeatherData(models.Model):
     surf_spot = models.ForeignKey(SurfSpot, on_delete=models.CASCADE)
     source = models.ForeignKey(Source, on_delete=models.CASCADE)
     timestamp = models.DateTimeField()
-    
+
     # Wave data
     wave_height = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
     wave_period = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
     wave_direction = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
-    
+
     # Wind data
     wind_speed = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
     wind_direction = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
     wind_gusts = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
-    
+
     # Weather conditions
     air_temperature = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
     water_temperature = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
     visibility = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
-    
+
     # Tide data
     tide_height = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
-    
+
     created_at = models.DateTimeField(auto_now_add=True)
-    
+
     class Meta:
         unique_together = ['surf_spot', 'source', 'timestamp']
-    
+
     def __str__(self):
         return f"{self.surf_spot.name} - {self.timestamp} ({self.source.name})"
 ```
@@ -243,7 +243,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    
+
     # Local apps
     'users',
     'surf',
@@ -275,11 +275,11 @@ class WeatherService:
     def __init__(self):
         self.api_key = settings.STORMGLASS_API_KEY
         self.base_url = "https://api.stormglass.io/v2"
-    
+
     def fetch_forecast(self, surf_spot, days=7):
         """Fetch weather forecast for surf spot - Simple synchronous version"""
         end_time = datetime.now() + timedelta(days=days)
-        
+
         params = {
             'lat': surf_spot.latitude,
             'lng': surf_spot.longitude,
@@ -287,11 +287,11 @@ class WeatherService:
             'start': datetime.now().isoformat(),
             'end': end_time.isoformat(),
         }
-        
+
         headers = {
             'Authorization': self.api_key
         }
-        
+
         try:
             response = requests.get(
                 f"{self.base_url}/weather/point",
@@ -304,18 +304,18 @@ class WeatherService:
         except requests.exceptions.RequestException as e:
             print(f"Weather API error: {e}")
             return None
-    
+
     def _process_weather_data(self, data, surf_spot):
         """Process and save weather data"""
         source, created = Source.objects.get_or_create(
             name="StormGlass",
             defaults={'url': 'https://stormglass.io'}
         )
-        
+
         weather_records = []
         for hour_data in data.get('hours', []):
             timestamp = datetime.fromisoformat(hour_data['time'].replace('Z', '+00:00'))
-            
+
             # Create or update weather record
             weather_data, created = WeatherData.objects.get_or_create(
                 surf_spot=surf_spot,
@@ -330,7 +330,7 @@ class WeatherService:
                 }
             )
             weather_records.append(weather_data)
-        
+
         return weather_records
 ```
 
@@ -348,12 +348,12 @@ from .models import WeatherData
 def forecast_view(request, spot_id):
     """Simple forecast view - fetches data directly"""
     surf_spot = get_object_or_404(SurfSpot, id=spot_id)
-    
+
     # Try to get existing recent data first
     existing_data = WeatherData.objects.filter(
         surf_spot=surf_spot
     ).order_by('-timestamp')[:168]  # Last 7 days of hourly data
-    
+
     # If no recent data, fetch from API
     if not existing_data.exists():
         weather_service = WeatherService()
@@ -361,7 +361,7 @@ def forecast_view(request, spot_id):
         existing_data = WeatherData.objects.filter(
             surf_spot=surf_spot
         ).order_by('-timestamp')[:168]
-    
+
     context = {
         'surf_spot': surf_spot,
         'weather_data': existing_data
@@ -389,32 +389,32 @@ class GarminCSVProcessor:
             # Read CSV file
             csv_content = csv_file.read().decode('utf-8')
             df = pd.read_csv(io.StringIO(csv_content))
-            
+
             # Process each session
             sessions_created = []
             for _, row in df.iterrows():
                 session = self._process_session_row(row, user)
                 if session:
                     sessions_created.append(session)
-            
+
             return sessions_created
         except Exception as e:
             print(f"CSV processing error: {e}")
             return []
-    
+
     def _process_session_row(self, row, user):
         """Process individual session row"""
         try:
             # Extract session data
             start_time = datetime.strptime(row['Start Time'], '%Y-%m-%d %H:%M:%S')
             end_time = datetime.strptime(row['End Time'], '%Y-%m-%d %H:%M:%S')
-            
+
             # Find or create surf spot based on GPS coordinates
             surf_spot = self._find_or_create_surf_spot(
                 row.get('Start Latitude'),
                 row.get('Start Longitude')
             )
-            
+
             # Create session
             session = SurfSession.objects.create(
                 user=user,
@@ -426,12 +426,12 @@ class GarminCSVProcessor:
                 avg_speed=row.get('Average Speed'),
                 calories=row.get('Calories')
             )
-            
+
             return session
         except Exception as e:
             print(f"Session processing error: {e}")
             return None
-    
+
     def _find_or_create_surf_spot(self, lat, lng):
         """Find or create surf spot based on coordinates"""
         if not lat or not lng:
@@ -445,7 +445,7 @@ class GarminCSVProcessor:
                 }
             )
             return spot
-        
+
         # Try to find existing spot within small radius
         # For simplicity, create new spot for now
         spot, created = SurfSpot.objects.get_or_create(
@@ -570,10 +570,10 @@ def update_weather_data():
     """Background task to update weather data for all spots"""
     weather_service = WeatherService()
     spots = SurfSpot.objects.all()
-    
+
     for spot in spots:
         weather_service.fetch_forecast(spot)
-    
+
     return f"Updated weather data for {spots.count()} spots"
 
 @shared_task

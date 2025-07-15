@@ -67,8 +67,8 @@ uv run pylint .
 This is a surf analytics platform built with Django and containerized microservices architecture. The system tracks surfing sessions, analyzes conditions, and provides recommendations using ML models.
 
 ### Core Services
-- **Django Backend** (`services/django/`): Deprecated web application with user management, surf session tracking, and data upload which will be integrated into services/surfhub
 - **Surfhub Service** (`services/surfhub/`): Main django web application with user management, surf session tracking, and data upload and all other potential future features
+- **Django Backend** (`archive/django/`): Deprecated web application (moved to archive) - reference implementation for migration
 - **Observability Stack**: Prometheus (metrics), Loki (logs), Grafana (visualization), Alloy (log shipping)
 
 ### Key Components

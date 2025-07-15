@@ -1,9 +1,8 @@
 """
 users - user system URL Configuration
 """
-from django.urls import include, path
 
-from . import views
+from django.urls import include, path
 
 urlpatterns = [
     # Add implementations of django contrib for authentication (accounts, login, logout, password management)

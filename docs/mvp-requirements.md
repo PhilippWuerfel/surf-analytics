@@ -13,7 +13,7 @@ Detailed requirements specification for the Minimum Viable Product (MVP) of the 
 ### ✅ COMPLETED FEATURES
 
 **Phase 1: Foundation & Migration** ✅
-- Django apps created: `surf/` and `weather/` 
+- Django apps created: `surf/` and `weather/`
 - SQLite database with django_prometheus monitoring
 - All models migrated and enhanced for MVP personas
 - Database migrations created and applied
@@ -53,7 +53,7 @@ Detailed requirements specification for the Minimum Viable Product (MVP) of the 
 ## Core User Personas
 
 ### Primary Persona: Basic Surfer
-**Profile**: 
+**Profile**:
 - Surfs as hobby with focus on fun less on theory and better technique
 - No smartwatch or advanced tracking devices
 - Basic understanding of surf conditions
@@ -66,7 +66,7 @@ Detailed requirements specification for the Minimum Viable Product (MVP) of the 
 - Clean, uncluttered interface
 
 **Technical Level**: Basic smartphone skills
-**Pain Points**: 
+**Pain Points**:
 - Too much technical weather data is overwhelming
 - Complex apps with too many features
 - Hard to know if conditions are "good" or "bad"
@@ -279,7 +279,7 @@ class SurfSession(models.Model):
     duration = models.DurationField()
     rating = models.IntegerField(choices=[(i, i) for i in range(1, 6)])
     notes = models.TextField(blank=True)
-    
+
     # Advanced fields (optional, for advanced users)
     wave_count = models.IntegerField(null=True, blank=True)
     max_speed = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
@@ -302,7 +302,7 @@ class SurfSession(models.Model):
 
 #### Functional Requirements
 - **Session history** with different detail levels
-- **Historical weather correlation** 
+- **Historical weather correlation**
 - **Progress tracking** appropriate to user level
 
 #### User Experience by Persona
@@ -368,26 +368,26 @@ class CustomUser(AbstractUser):
     email = models.EmailField(unique=True)
     first_name = models.CharField(max_length=30)
     last_name = models.CharField(max_length=30)
-    
+
     EXPERIENCE_CHOICES = [
         ('basic', 'Basic Surfer'),
         ('advanced', 'Advanced Surfer'),
     ]
     experience_level = models.CharField(
-        max_length=20, 
-        choices=EXPERIENCE_CHOICES, 
+        max_length=20,
+        choices=EXPERIENCE_CHOICES,
         default='basic'
     )
-    
+
     # UI preferences
     preferred_units = models.CharField(
         max_length=10,
         choices=[('metric', 'Metric'), ('imperial', 'Imperial')],
         default='metric'
     )
-    
+
     created_at = models.DateTimeField(auto_now_add=True)
-    
+
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['first_name', 'last_name']
 ```
@@ -401,7 +401,7 @@ class SurfSpot(models.Model):
     longitude = models.DecimalField(max_digits=9, decimal_places=6)
     description = models.TextField(blank=True)
     country = models.CharField(max_length=100)
-    
+
     # Advanced fields (advanced users only)
     break_type = models.CharField(
         max_length=20,
@@ -415,23 +415,23 @@ class SurfSpot(models.Model):
     # Tide/Sea Level preferences
     # For basic users - simple tide categories
     best_tide = models.CharField(
-        max_length=20, 
+        max_length=20,
         choices=[
             ('low', 'Low Tide'),
-            ('mid', 'Mid Tide'), 
+            ('mid', 'Mid Tide'),
             ('high', 'High Tide'),
             ('all', 'All Tides')
         ],
         blank=True
     )
-    
+
     # For advanced users - precise sea level ranges (meters)
     best_sea_level_min = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
     best_sea_level_max = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
     best_sea_level_any = models.BooleanField(default=False)  # True = works at all sea levels
     best_swell_direction = models.CharField(max_length=10, blank=True)
     best_swell_size = models.CharField(max_length=20, blank=True)
-    
+
     created_by = models.ForeignKey(User, on_delete=models.CASCADE)
     created_at = models.DateTimeField(auto_now_add=True)
 ```

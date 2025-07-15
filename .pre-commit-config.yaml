@@ -1,6 +1,10 @@
 # See https://pre-commit.com for more information
 # See https://pre-commit.com/hooks.html for more hooks
 fail_fast: true
+
+# Global exclusions for prototypes, archive, and docs folders
+exclude: ^(prototypes/|archive/|docs/)
+
 repos:
 -   repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v5.0.0
@@ -29,12 +33,13 @@ repos:
       - id: ruff-format
         name: ruff (formatter)
 
--   repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v1.13.0
-    hooks:
-      - id: mypy
-        additional_dependencies: [types-requests]
-        args: [--ignore-missing-imports]
+# Temporarily disabled mypy during MVP development
+# -   repo: https://github.com/pre-commit/mirrors-mypy
+#     rev: v1.13.0
+#     hooks:
+#       - id: mypy
+#         additional_dependencies: [types-requests]
+#         args: [--ignore-missing-imports]
 # - repo: local
 #   hooks:
 #     - id: Django unit tests

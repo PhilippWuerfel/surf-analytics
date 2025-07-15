@@ -1,4 +1,5 @@
 from django.contrib import admin
+
 from surf.models import Source, SurfRide, SurfSession, SurfSpot, WeatherData
 
 # Register models

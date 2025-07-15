@@ -1,5 +1,6 @@
 from django.contrib import admin
-from .models import SurfSpot, SurfSession, SurfRide
+
+from .models import SurfRide, SurfSession, SurfSpot
 
 
 @admin.register(SurfSpot)

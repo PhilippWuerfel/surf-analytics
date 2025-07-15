@@ -15,7 +15,7 @@
         {% for session in sessions %}
             <div class="bg-white rounded-lg shadow-sm border p-6 hover:shadow-md transition-shadow"
                  x-data="{ persona: localStorage.getItem('persona') || 'basic' }">
-                
+
                 <div class="flex items-center justify-between mb-4">
                     <div>
                         <h3 class="text-lg font-semibold text-gray-900">
@@ -32,7 +32,7 @@
                         <div class="text-sm text-gray-500">{{ session.surfspot.name }}</div>
                     </div>
                 </div>
-                
+
                 <!-- Basic Mode -->
                 <div x-show="persona === 'basic'" class="grid grid-cols-3 gap-4 text-center">
                     {% if session.surf_condition_rating %}
@@ -41,14 +41,14 @@
                             <div class="text-sm text-gray-600">Conditions</div>
                         </div>
                     {% endif %}
-                    
+
                     {% if session.personal_rating %}
                         <div class="p-3 bg-green-50 rounded-lg">
                             <div class="text-lg font-semibold text-green-600">{{ session.personal_rating }}/5</div>
                             <div class="text-sm text-gray-600">Session</div>
                         </div>
                     {% endif %}
-                    
+
                     {% if session.crowd_rating %}
                         <div class="p-3 bg-yellow-50 rounded-lg">
                             <div class="text-lg font-semibold text-yellow-600">{{ session.crowd_rating }}/5</div>
@@ -56,7 +56,7 @@
                         </div>
                     {% endif %}
                 </div>
-                
+
                 <!-- Advanced Mode -->
                 <div x-show="persona === 'advanced'" class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                     <div class="space-y-2">
@@ -69,7 +69,7 @@
                             <span class="font-medium">{{ session.distance|default:"N/A" }}m</span>
                         </div>
                     </div>
-                    
+
                     <div class="space-y-2">
                         <div class="flex justify-between">
                             <span class="text-gray-600">Max Speed:</span>
@@ -80,7 +80,7 @@
                             <span class="font-medium">{{ session.avg_speed|default:"N/A" }} m/s</span>
                         </div>
                     </div>
-                    
+
                     <div class="space-y-2">
                         <div class="flex justify-between">
                             <span class="text-gray-600">Total Waves:</span>
@@ -91,7 +91,7 @@
                             <span class="font-medium">{{ session.longest_wave|default:"N/A" }}m</span>
                         </div>
                     </div>
-                    
+
                     <div class="space-y-2">
                         <div class="flex justify-between">
                             <span class="text-gray-600">Conditions:</span>
@@ -103,7 +103,7 @@
                         </div>
                     </div>
                 </div>
-                
+
                 {% if session.comment %}
                     <div class="mt-4 p-3 bg-gray-50 rounded-lg">
                         <p class="text-gray-700">{{ session.comment }}</p>

@@ -3,7 +3,7 @@ from django.db import models
 
 class Source(models.Model):
     """Model used in WeatherData to distinguish between data sources from public providers."""
-    
+
     name = models.CharField(max_length=20)  # e.g., 'dwd', 'noaa', 'sg', 'meteo'
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -12,7 +12,7 @@ class Source(models.Model):
 
 
 class WeatherData(models.Model):
-    """Model to describe weather data based on time in relation to SurfSpot and Source model. 
+    """Model to describe weather data based on time in relation to SurfSpot and Source model.
     Data is usually retrieved from public forecast APIs like StormGlass."""
 
     API_CALL_MAP = {
@@ -73,10 +73,12 @@ class WeatherData(models.Model):
     }
 
     # Foreign key relationships
-    surfspot = models.ForeignKey('surf.SurfSpot', on_delete=models.CASCADE, related_name='weather_data')
+    surfspot = models.ForeignKey(
+        "surf.SurfSpot", on_delete=models.CASCADE, related_name="weather_data"
+    )
     source = models.ForeignKey(Source, on_delete=models.CASCADE)
     datetime = models.DateTimeField()
-    
+
     # Weather attributes (all from StormGlass API)
     air_temperature = models.FloatField(null=True, blank=True)
     air_temperature_1000hpa = models.FloatField(null=True, blank=True)
@@ -131,13 +133,13 @@ class WeatherData(models.Model):
     wind_wave_direction = models.FloatField(null=True, blank=True)
     wind_wave_height = models.FloatField(null=True, blank=True)
     wind_wave_period = models.FloatField(null=True, blank=True)
-    
+
     # Metadata
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        unique_together = ['surfspot', 'source', 'datetime']
-        ordering = ['-datetime']
+        unique_together = ["surfspot", "source", "datetime"]
+        ordering = ["-datetime"]
 
     def __str__(self):
         return f"{self.surfspot.name} - {self.datetime} ({self.source.name})"

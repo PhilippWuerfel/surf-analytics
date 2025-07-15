@@ -53,7 +53,7 @@ class CSVUploadForm(forms.Form):
             if "," not in content and ";" not in content:
                 raise ValidationError("File doesn't appear to be a valid CSV.")
 
-        except UnicodeDecodeError:
-            raise ValidationError("File must be a valid UTF-8 text file.")
+        except UnicodeDecodeError as e:
+            raise ValidationError("File must be a valid UTF-8 text file.") from e
 
         return file

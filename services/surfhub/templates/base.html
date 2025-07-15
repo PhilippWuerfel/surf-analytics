@@ -20,11 +20,11 @@
                         </a>
                     </h1>
                 </div>
-                
+
                 <div class="flex items-center space-x-4">
                     {% if user.is_authenticated %}
                         <!-- Persona Toggle -->
-                        <div x-data="{ 
+                        <div x-data="{
                             persona: localStorage.getItem('persona') || 'basic',
                             togglePersona() {
                                 this.persona = this.persona === 'basic' ? 'advanced' : 'basic';
@@ -32,16 +32,16 @@
                                 location.reload();
                             }
                         }">
-                            <button @click="togglePersona()" 
+                            <button @click="togglePersona()"
                                     class="px-3 py-2 rounded-md text-sm font-medium transition-colors"
-                                    :class="persona === 'basic' ? 
-                                           'bg-blue-100 text-blue-700' : 
+                                    :class="persona === 'basic' ?
+                                           'bg-blue-100 text-blue-700' :
                                            'bg-purple-100 text-purple-700'">
                                 <span x-show="persona === 'basic'">🌊 Basic Mode</span>
                                 <span x-show="persona === 'advanced'">📊 Advanced Mode</span>
                             </button>
                         </div>
-                        
+
                         <a href="{% url 'surf:spot_list' %}" class="text-gray-700 hover:text-blue-600">Spots</a>
                         <a href="{% url 'surf:session_list' %}" class="text-gray-700 hover:text-blue-600">Sessions</a>
                         <a href="{% url 'surf:csv_upload' %}" class="text-gray-700 hover:text-blue-600">Upload CSV</a>
@@ -75,12 +75,12 @@
         document.addEventListener('DOMContentLoaded', function() {
             const persona = localStorage.getItem('persona') || 'basic';
             document.body.classList.add(`persona-${persona}`);
-            
+
             // Expose persona to templates
             window.currentPersona = persona;
         });
     </script>
-    
+
     {% if DEBUG %}
         {% load django_browser_reload %}
         {% django_browser_reload_script %}
