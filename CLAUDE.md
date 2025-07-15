@@ -6,15 +6,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### Development Setup
 ```bash
-# First time setup
-uv pip install -r requirements_development.txt
+# First time setup (root directory)
+uv sync --extra dev
 pre-commit install
 
-# Surfhub service setup
+# Surfhub service setup (each service has its own .venv)
 cd services/surfhub
-uv pip install -r requirements.txt
+uv sync --extra test
 uv run python manage.py migrate
 uv run python manage.py runserver
+
+# Manual virtual environment activation (if needed)
+cd services/surfhub && source .venv/bin/activate  # Service-specific venv
 ```
 
 ### Docker Operations
@@ -43,13 +46,20 @@ docker compose exec surfhub pytest .
 
 ### Code Quality
 ```bash
-# Format code
-uv run python -m black .
-uv run python -m isort .
+# Format code (from root directory)
+uv run --extra dev black .
+uv run --extra dev isort .
 
-# Linting
-uv run python -m flake8 .
-uv run python -m pylint .
+# Linting (from root directory)
+uv run --extra dev flake8 .
+uv run --extra dev pylint .
+
+# Or from services/surfhub directory
+cd services/surfhub
+uv run black .
+uv run isort .
+uv run flake8 .
+uv run pylint .
 ```
 
 ## Architecture Overview
@@ -85,6 +95,24 @@ This is a surf analytics platform built with Django and containerized microservi
 - Surf session tracking with GPS coordinates
 - Weather/forecast data integration
 - ML model predictions and recommendations
+
+## Multi-Service Architecture
+
+### Virtual Environment Strategy
+Each service maintains its own isolated `.venv` directory:
+- **Root `.venv`**: Contains development tools and shared dependencies
+- **Service-specific `.venv`**: Each service (e.g., `services/surfhub/.venv`) has isolated dependencies
+
+### Adding New Services
+When adding a new Python service:
+1. Create service directory under `services/`
+2. Add `pyproject.toml` with service-specific dependencies
+3. Run `uv sync` to create service-specific `.venv`
+4. Update VS Code settings to point to the service you're actively developing
+
+### VS Code Configuration
+- Default interpreter: `./services/surfhub/.venv/bin/python`
+- When working on different services, update `.vscode/settings.json` to point to the relevant service's `.venv`
 
 ## Development Notes
 

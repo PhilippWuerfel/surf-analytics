@@ -79,3 +79,7 @@ docker exec -it surfhub sh
   - https://grafana.com/docs/alloy/latest/get-started/configuration-syntax/
   - https://grafana.com/docs/alloy/latest/tutorials/send-logs-to-loki/
   - TODO setup retention period
+
+## Tools to checkout
+- https://github.com/cyberjunky/python-garminconnect
+- https://github.com/tcgoetz/GarminDB
