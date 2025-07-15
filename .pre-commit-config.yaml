@@ -40,32 +40,3 @@ repos:
 #       - id: mypy
 #         additional_dependencies: [types-requests]
 #         args: [--ignore-missing-imports]
-# - repo: local
-#   hooks:
-#     - id: Django unit tests
-#       name: Django unit tests Webscraping
-#       entry: python services/backend/manage.py test --pattern="django_tests_*.py" services/backend/webscraping/tests/
-#       language: system
-#       types: [file,python]
-#       pass_filenames: false
-#       always_run: true
-
-# - repo: local
-#   hooks:
-#     - id: Django unit tests
-#       name: Django unit tests Maintenance
-#       entry: python services/backend/manage.py test --pattern="django_tests_*.py" services/backend/maintenance/tests/
-#       language: system
-#       types: [file,python]
-#       pass_filenames: false
-#       always_run: true
-
-# - repo: local
-#   hooks:
-#     - id: pytest
-#       name: pytest
-#       entry: pytest services/backend/ --tb=short
-#       language: system
-#       types: [file,python]
-#       pass_filenames: false
-#       always_run: true
