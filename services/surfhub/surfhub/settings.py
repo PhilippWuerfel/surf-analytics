@@ -72,6 +72,8 @@ INSTALLED_APPS = [
     "django_prometheus",
     # django apps
     "users",
+    "surf",
+    "weather",
 ]
 
 MIDDLEWARE = [
