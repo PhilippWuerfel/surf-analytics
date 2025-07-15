@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+
+{% block title %}Surf Spots - {{ block.super }}{% endblock %}
+
+{% block content %}
+<div class="px-4 py-6">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-2xl font-bold text-gray-900">Surf Spots</h1>
+        <div class="text-sm text-gray-500">
+            {{ total_spots }} spot{{ total_spots|pluralize }}
+        </div>
+    </div>
+
+    <div class="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {% for spot in spots %}
+            <div class="bg-white rounded-lg shadow-sm border hover:shadow-md transition-shadow"
+                 x-data="{ persona: localStorage.getItem('persona') || 'basic' }">
+                
+                <!-- Basic Mode Card -->
+                <div x-show="persona === 'basic'" class="p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-semibold text-gray-900">
+                            <a href="{% url 'surf:spot_detail' spot.id %}" class="hover:text-blue-600">
+                                {{ spot.name }}
+                            </a>
+                        </h3>
+                        <span class="text-sm text-gray-500">{{ spot.country_code }}</span>
+                    </div>
+                    
+                    <div class="space-y-2 text-sm text-gray-600">
+                        {% if spot.break_type %}
+                            <div class="flex items-center">
+                                <span class="w-16 text-gray-500">Break:</span>
+                                <span class="capitalize">{{ spot.get_break_type_display }}</span>
+                            </div>
+                        {% endif %}
+                        
+                        {% if spot.best_tide %}
+                            <div class="flex items-center">
+                                <span class="w-16 text-gray-500">Best:</span>
+                                <span class="capitalize">{{ spot.get_best_tide_display }}</span>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <!-- Advanced Mode Card -->
+                <div x-show="persona === 'advanced'" class="p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-semibold text-gray-900">
+                            <a href="{% url 'surf:spot_detail' spot.id %}" class="hover:text-blue-600">
+                                {{ spot.name }}
+                            </a>
+                        </h3>
+                        <span class="text-sm text-gray-500">{{ spot.country_code }}</span>
+                    </div>
+                    
+                    <div class="space-y-2 text-sm text-gray-600">
+                        <div class="flex items-center">
+                            <span class="w-20 text-gray-500">Position:</span>
+                            <span class="font-mono text-xs">{{ spot.latitude }}, {{ spot.longitude }}</span>
+                        </div>
+                        
+                        {% if spot.break_type %}
+                            <div class="flex items-center">
+                                <span class="w-20 text-gray-500">Break:</span>
+                                <span class="capitalize">{{ spot.get_break_type_display }}</span>
+                            </div>
+                        {% endif %}
+                        
+                        {% if spot.best_sea_level_any %}
+                            <div class="flex items-center">
+                                <span class="w-20 text-gray-500">Sea Level:</span>
+                                <span>Any tide</span>
+                            </div>
+                        {% elif spot.best_sea_level_min and spot.best_sea_level_max %}
+                            <div class="flex items-center">
+                                <span class="w-20 text-gray-500">Sea Level:</span>
+                                <span>{{ spot.best_sea_level_min }}m - {{ spot.best_sea_level_max }}m</span>
+                            </div>
+                        {% endif %}
+                        
+                        {% if spot.best_swell_direction %}
+                            <div class="flex items-center">
+                                <span class="w-20 text-gray-500">Swell:</span>
+                                <span>{{ spot.best_swell_direction }}° {{ spot.best_swell_size }}</span>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        {% empty %}
+            <div class="col-span-full text-center py-12">
+                <div class="text-gray-500">
+                    <p class="text-xl mb-2">🏄‍♂️</p>
+                    <p>No surf spots yet.</p>
+                    <p class="text-sm mt-2">Add some spots through the admin interface.</p>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,22 @@
+<!-- Adaptive Card Component -->
+<div class="persona-card bg-white rounded-lg shadow-sm border hover:shadow-md transition-shadow"
+     x-data="{ persona: localStorage.getItem('persona') || 'basic' }">
+    
+    <!-- Basic Mode Card -->
+    <div x-show="persona === 'basic'" class="p-6">
+        {% block basic_content %}
+            <div class="text-center text-gray-500">
+                Basic content goes here
+            </div>
+        {% endblock %}
+    </div>
+    
+    <!-- Advanced Mode Card -->
+    <div x-show="persona === 'advanced'" class="p-6">
+        {% block advanced_content %}
+            <div class="text-center text-gray-500">
+                Advanced content goes here
+            </div>
+        {% endblock %}
+    </div>
+</div>

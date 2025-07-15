@@ -1,0 +1,89 @@
+{% load static tailwind_tags %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Surf Analytics{% endblock %}</title>
+    {% tailwind_css %}
+    <script src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <nav class="bg-white shadow-sm border-b">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <h1 class="text-xl font-semibold text-gray-900">
+                        <a href="{% url 'surf:spot_list' %}" class="hover:text-blue-600">
+                            🏄‍♂️ Surf Analytics
+                        </a>
+                    </h1>
+                </div>
+                
+                <div class="flex items-center space-x-4">
+                    {% if user.is_authenticated %}
+                        <!-- Persona Toggle -->
+                        <div x-data="{ 
+                            persona: localStorage.getItem('persona') || 'basic',
+                            togglePersona() {
+                                this.persona = this.persona === 'basic' ? 'advanced' : 'basic';
+                                localStorage.setItem('persona', this.persona);
+                                location.reload();
+                            }
+                        }">
+                            <button @click="togglePersona()" 
+                                    class="px-3 py-2 rounded-md text-sm font-medium transition-colors"
+                                    :class="persona === 'basic' ? 
+                                           'bg-blue-100 text-blue-700' : 
+                                           'bg-purple-100 text-purple-700'">
+                                <span x-show="persona === 'basic'">🌊 Basic Mode</span>
+                                <span x-show="persona === 'advanced'">📊 Advanced Mode</span>
+                            </button>
+                        </div>
+                        
+                        <a href="{% url 'surf:spot_list' %}" class="text-gray-700 hover:text-blue-600">Spots</a>
+                        <a href="{% url 'surf:session_list' %}" class="text-gray-700 hover:text-blue-600">Sessions</a>
+                        <a href="{% url 'surf:csv_upload' %}" class="text-gray-700 hover:text-blue-600">Upload CSV</a>
+                        <span class="text-gray-700">{{ user.email }}</span>
+                        <a href="{% url 'admin:logout' %}" class="text-gray-700 hover:text-red-600">Logout</a>
+                    {% else %}
+                        <a href="{% url 'admin:login' %}" class="text-gray-700 hover:text-blue-600">Login</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
+        {% if messages %}
+            <div class="mb-6">
+                {% for message in messages %}
+                    <div class="px-4 py-3 rounded-md mb-3 {% if message.tags == 'error' %}bg-red-100 text-red-700{% elif message.tags == 'success' %}bg-green-100 text-green-700{% else %}bg-blue-100 text-blue-700{% endif %}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Persona Detection Script -->
+    <script>
+        // Set persona class on body for CSS styling
+        document.addEventListener('DOMContentLoaded', function() {
+            const persona = localStorage.getItem('persona') || 'basic';
+            document.body.classList.add(`persona-${persona}`);
+            
+            // Expose persona to templates
+            window.currentPersona = persona;
+        });
+    </script>
+    
+    {% if DEBUG %}
+        {% load django_browser_reload %}
+        {% django_browser_reload_script %}
+    {% endif %}
+</body>
+</html>

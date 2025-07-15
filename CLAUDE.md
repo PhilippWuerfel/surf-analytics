@@ -7,8 +7,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ### Development Setup
 ```bash
 # First time setup
-pip install -r requirements_development.txt
+uv pip install -r requirements_development.txt
 pre-commit install
+
+# Surfhub service setup
+cd services/surfhub
+uv pip install -r requirements.txt
+uv run python manage.py migrate
+uv run python manage.py runserver
 ```
 
 ### Docker Operations
@@ -38,12 +44,12 @@ docker compose exec surfhub pytest .
 ### Code Quality
 ```bash
 # Format code
-black .
-isort .
+uv run python -m black .
+uv run python -m isort .
 
 # Linting
-flake8 .
-pylint .
+uv run python -m flake8 .
+uv run python -m pylint .
 ```
 
 ## Architecture Overview
@@ -69,7 +75,8 @@ This is a surf analytics platform built with Django and containerized microservi
 5. Observability stack monitors system health and performance
 
 ### Database
-- PostgreSQL as primary database
+- **SQLite for MVP**: Using SQLite with django_prometheus monitoring for MVP simplicity
+- **PostgreSQL**: Planned for production deployment
 - Handles user accounts, surf sessions, and forecast data
 - Configured with persistent volumes in Docker Compose
 
@@ -103,61 +110,88 @@ This is a surf analytics platform built with Django and containerized microservi
 - Surf alerts and monitoring
 - Machine learning lifecycle with MLFlow integration
 
-## Next Steps - Implementation Plan
+## Current Status - Implementation Progress
 
-Based on comprehensive planning documented in `docs/` folder, here are the prioritized next steps:
+### ✅ COMPLETED: Phase 1 & 2 (Foundation & Core MVP)
 
-### Phase 1: Foundation & Migration (2-3 weeks)
-**Reference**: `docs/migration-strategy.md`
+**Phase 1: Foundation & Migration** ✅
+- **SQLite Setup**: Using SQLite with django_prometheus for MVP simplicity
+- **Django Apps**: Created `surf/` and `weather/` apps
+- **Model Migration**: Successfully migrated all models from `services/django/`
+- **Database**: All migrations created and applied
+- **Testing**: Model functionality tested and working
 
-1. **Infrastructure Setup** (Week 1)
-   - Set up PostgreSQL (regular, not TimescaleDB for MVP)
-   - Create Django apps: `surf/`, `weather/` (users/ already exists)
-   - Migrate models from `services/django/` to `services/surfhub/`
-   - Configure `.envs/.surfhub` environment
+**Phase 2: Core MVP Features** ✅
+- **Tailwind CSS**: Installed and configured with theme app
+- **Adaptive UI**: Full persona system (Basic vs Advanced users)
+- **Templates**: Complete template system with persona detection
+- **Views & URLs**: All core views implemented and working
+- **Weather Display**: HTMX-powered weather data with persona-specific formatting
 
-2. **Model Migration** (Week 1-2)
-   - Move SurfSpot, SurfSession, SurfRide models to `surf/` app
-   - Move WeatherData, Source models to `weather/` app
-   - Create and run Django migrations
-   - Test model functionality
+**Phase 3: CSV Upload System** ✅
+- **Garmin CSV Parser**: Comprehensive parser supporting German locale
+- **Upload Form**: Drag-and-drop file upload with validation
+- **Session Creation**: Automatic session and surf spot creation from CSV
+- **Error Handling**: Robust error reporting and user feedback
+- **Testing**: Successfully imported 6 sessions from example CSV
 
-3. **Weather Integration** (Week 2)
-   - Simple StormGlass API integration (synchronous calls)
-   - Basic forecast views and data processing
-   - No background tasks initially (keep MVP simple)
+### 🔧 TECHNICAL IMPLEMENTATION DETAILS
 
-### Phase 2: Core MVP Features (3-4 weeks)
-**Reference**: `docs/mvp-requirements.md`
+**Database Schema**:
+- **SurfSpot**: Enhanced with nullable coordinates, persona-specific fields
+- **SurfSession**: Complete Garmin data integration with ratings
+- **SurfRide**: Individual wave tracking
+- **WeatherData**: Full StormGlass API compatibility
 
-4. **User Experience Adaptation** (Week 3)
-   - Implement adaptive UI for Basic vs Advanced surfers
-   - Set up Tailwind CSS framework
-   - Create persona-specific templates and forms
+**Frontend Stack**:
+- **Tailwind CSS**: Responsive design framework
+- **Alpine.js**: Interactive components
+- **HTMX**: Dynamic content loading
+- **Persona System**: LocalStorage-based user preference switching
 
-5. **Interactive Maps & Spot Management** (Week 4-5)
-   - Leaflet.js integration for interactive maps
-   - GPS-based surfspot registration
-   - Surfspot selection with persona-adaptive detail levels
+**CSV Processing**:
+- **German Locale**: Handles comma decimal separators
+- **Timezone Aware**: Proper datetime handling
+- **Spot Mapping**: Smart extraction from activity titles
+- **300m Radius**: Finds nearby spots to avoid duplicates
 
-6. **Weather Forecast Display** (Week 6-7)
-   - 7-day forecast with adaptive complexity
-   - Basic users: Traffic light system (🟢🟡🔴)
-   - Advanced users: Detailed StormGlass API data display
-   - Chart.js for data visualization
+### 🚀 NEXT STEPS - Remaining Implementation
 
-### Phase 3: Session Management (2-3 weeks)
-**Reference**: `docs/mvp-requirements.md`
+**Phase 4: Weather API Integration** (HIGH PRIORITY)
+- Implement StormGlass API service integration
+- Create background tasks for weather data fetching
+- Add weather forecast views and scheduling
 
-7. **Session Tracking** (Week 8-9)
-   - Manual session entry for all users
-   - CSV upload for advanced users (Garmin data)
-   - Persona-appropriate session forms and history
+**Phase 5: Advanced Features** (MEDIUM PRIORITY)
+- Interactive maps with Leaflet.js
+- Session analytics and progress tracking
+- Advanced user management features
 
-8. **Historical Data & Analytics** (Week 10)
-   - Session history with persona-adaptive complexity
-   - Basic progress tracking vs detailed analytics
-   - Weather correlation for session analysis
+**Phase 6: Testing & Quality** (HIGH PRIORITY)
+- Unit tests with pytest
+- Integration tests for user workflows
+- 90% code coverage target
+- Performance optimization
+
+### 📊 TESTING STATUS
+
+**Completed Tests**:
+- CSV parser functionality (German locale, timezone handling)
+- Model creation and relationships
+- Session import from real Garmin data
+- UI persona switching
+
+**Example Data Processed**:
+- 6 surf sessions from `/prototypes/garmin/Activities-favs-example.csv`
+- Surf spots: Biscarrosse, Seignosse, Saint-Jean-de-Luz, Valdoviño, Castrillón
+- All Garmin metrics: waves, distance, heart rate, speed, training effect
+
+### 🎯 IMMEDIATE NEXT PRIORITIES
+
+1. **Weather API Integration** - Complete StormGlass service
+2. **Background Tasks** - Add Celery/Redis for weather updates
+3. **Testing Suite** - Comprehensive test coverage
+4. **Interactive Maps** - Leaflet.js integration for spot management
 
 ### Phase 4: Testing & Quality (1 week)
 **Reference**: `docs/implementation-plan.md`

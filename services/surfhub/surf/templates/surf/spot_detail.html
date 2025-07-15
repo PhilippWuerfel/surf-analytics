@@ -1,0 +1,198 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ spot.name }} - {{ block.super }}{% endblock %}
+
+{% block content %}
+<div class="px-4 py-6">
+    <div class="flex justify-between items-start mb-6">
+        <div>
+            <h1 class="text-3xl font-bold text-gray-900">{{ spot.name }}</h1>
+            <p class="text-gray-600 mt-1">{{ spot.country_code }}</p>
+        </div>
+        <a href="{% url 'surf:spot_list' %}" class="text-blue-600 hover:text-blue-800">
+            ← Back to spots
+        </a>
+    </div>
+
+    <div class="grid lg:grid-cols-2 gap-8">
+        <!-- Spot Information -->
+        <div class="bg-white rounded-lg shadow-sm border p-6"
+             x-data="{ persona: localStorage.getItem('persona') || 'basic' }">
+            
+            <h2 class="text-xl font-semibold mb-4">Spot Information</h2>
+            
+            <!-- Basic Mode -->
+            <div x-show="persona === 'basic'" class="space-y-4">
+                {% if spot.description %}
+                    <div>
+                        <h3 class="font-medium text-gray-900">Description</h3>
+                        <p class="text-gray-600">{{ spot.description }}</p>
+                    </div>
+                {% endif %}
+                
+                {% if spot.break_type %}
+                    <div>
+                        <h3 class="font-medium text-gray-900">Break Type</h3>
+                        <p class="text-gray-600 capitalize">{{ spot.get_break_type_display }}</p>
+                    </div>
+                {% endif %}
+                
+                {% if spot.best_tide %}
+                    <div>
+                        <h3 class="font-medium text-gray-900">Best Tide</h3>
+                        <p class="text-gray-600">{{ spot.get_best_tide_display }}</p>
+                    </div>
+                {% endif %}
+            </div>
+            
+            <!-- Advanced Mode -->
+            <div x-show="persona === 'advanced'" class="space-y-4">
+                <div>
+                    <h3 class="font-medium text-gray-900">Coordinates</h3>
+                    <p class="text-gray-600 font-mono">{{ spot.latitude }}, {{ spot.longitude }}</p>
+                </div>
+                
+                {% if spot.description %}
+                    <div>
+                        <h3 class="font-medium text-gray-900">Description</h3>
+                        <p class="text-gray-600">{{ spot.description }}</p>
+                    </div>
+                {% endif %}
+                
+                {% if spot.break_type %}
+                    <div>
+                        <h3 class="font-medium text-gray-900">Break Type</h3>
+                        <p class="text-gray-600 capitalize">{{ spot.get_break_type_display }}</p>
+                    </div>
+                {% endif %}
+                
+                <div>
+                    <h3 class="font-medium text-gray-900">Optimal Conditions</h3>
+                    <div class="text-gray-600 space-y-1">
+                        {% if spot.best_sea_level_any %}
+                            <p>Sea Level: Any tide</p>
+                        {% elif spot.best_sea_level_min and spot.best_sea_level_max %}
+                            <p>Sea Level: {{ spot.best_sea_level_min }}m - {{ spot.best_sea_level_max }}m</p>
+                        {% endif %}
+                        
+                        {% if spot.best_swell_direction %}
+                            <p>Swell: {{ spot.best_swell_direction }}° {{ spot.best_swell_size }}</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Weather Data -->
+        <div class="bg-white rounded-lg shadow-sm border p-6">
+            <h2 class="text-xl font-semibold mb-4">Current Conditions</h2>
+            
+            <div id="weather-data" 
+                 hx-get="{% url 'surf:spot_weather_api' spot.id %}"
+                 hx-trigger="load"
+                 hx-swap="innerHTML">
+                <div class="text-center py-8 text-gray-500">
+                    Loading weather data...
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Recent Sessions -->
+    {% if recent_sessions %}
+        <div class="mt-8 bg-white rounded-lg shadow-sm border p-6">
+            <h2 class="text-xl font-semibold mb-4">Recent Sessions</h2>
+            <div class="space-y-3">
+                {% for session in recent_sessions %}
+                    <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                        <div>
+                            <p class="font-medium">{{ session.datetime|date:"M d, Y" }}</p>
+                            <p class="text-sm text-gray-600">{{ session.user.email }}</p>
+                        </div>
+                        <div class="text-right">
+                            {% if session.surf_condition_rating %}
+                                <div class="text-sm">
+                                    Conditions: {{ session.surf_condition_rating }}/5 ⭐
+                                </div>
+                            {% endif %}
+                            {% if session.personal_rating %}
+                                <div class="text-sm">
+                                    Session: {{ session.personal_rating }}/5 ⭐
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    {% endif %}
+</div>
+
+<script>
+document.addEventListener('htmx:afterRequest', function(event) {
+    if (event.target.id === 'weather-data') {
+        const data = JSON.parse(event.detail.xhr.responseText);
+        const persona = localStorage.getItem('persona') || 'basic';
+        
+        let html = '<div class="space-y-4">';
+        
+        if (data.weather_data && data.weather_data.length > 0) {
+            const latest = data.weather_data[0];
+            
+            if (persona === 'basic') {
+                html += `
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="text-center p-4 bg-blue-50 rounded-lg">
+                            <div class="text-2xl font-bold text-blue-600">${latest.wave_height || 'N/A'}</div>
+                            <div class="text-sm text-gray-600">Wave Height (m)</div>
+                        </div>
+                        <div class="text-center p-4 bg-green-50 rounded-lg">
+                            <div class="text-2xl font-bold text-green-600">${latest.wind_speed || 'N/A'}</div>
+                            <div class="text-sm text-gray-600">Wind Speed (m/s)</div>
+                        </div>
+                    </div>
+                `;
+            } else {
+                html += `
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="space-y-2">
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Wave Height:</span>
+                                <span class="font-medium">${latest.wave_height || 'N/A'} m</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Swell Height:</span>
+                                <span class="font-medium">${latest.swell_height || 'N/A'} m</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Swell Direction:</span>
+                                <span class="font-medium">${latest.swell_direction || 'N/A'}°</span>
+                            </div>
+                        </div>
+                        <div class="space-y-2">
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Wind Speed:</span>
+                                <span class="font-medium">${latest.wind_speed || 'N/A'} m/s</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Wind Direction:</span>
+                                <span class="font-medium">${latest.wind_direction || 'N/A'}°</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Sea Level:</span>
+                                <span class="font-medium">${latest.sea_level || 'N/A'} m</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+        } else {
+            html += '<div class="text-center py-8 text-gray-500">No weather data available</div>';
+        }
+        
+        html += '</div>';
+        event.target.innerHTML = html;
+    }
+});
+</script>
+{% endblock %}

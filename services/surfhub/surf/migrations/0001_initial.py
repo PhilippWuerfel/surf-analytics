@@ -15,81 +15,307 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.CreateModel(
-            name='SurfSession',
+            name="SurfSession",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('datetime', models.DateTimeField()),
-                ('crowd_rating', models.IntegerField(blank=True, choices=[(1, '1 Star'), (2, '2 Stars'), (3, '3 Stars'), (4, '4 Stars'), (5, '5 Stars')], help_text='How many people were in the water?', null=True)),
-                ('surf_condition_rating', models.IntegerField(blank=True, choices=[(1, '1 Star'), (2, '2 Stars'), (3, '3 Stars'), (4, '4 Stars'), (5, '5 Stars')], help_text='How good were the surf conditions?', null=True)),
-                ('personal_rating', models.IntegerField(blank=True, choices=[(1, '1 Star'), (2, '2 Stars'), (3, '3 Stars'), (4, '4 Stars'), (5, '5 Stars')], help_text='How was your personal session?', null=True)),
-                ('comment', models.CharField(blank=True, max_length=500, null=True)),
-                ('favorite', models.BooleanField(blank=True, default=False, null=True)),
-                ('title', models.CharField(blank=True, max_length=100, null=True)),
-                ('distance', models.FloatField(blank=True, help_text='Total distance in meters', null=True)),
-                ('calories', models.IntegerField(blank=True, null=True)),
-                ('session_time', models.DurationField(blank=True, null=True)),
-                ('avg_hr', models.IntegerField(blank=True, help_text='Average heart rate', null=True)),
-                ('max_hr', models.IntegerField(blank=True, help_text='Maximum heart rate', null=True)),
-                ('aerobic_te', models.FloatField(blank=True, help_text='Aerobic Training Effect', null=True)),
-                ('avg_speed', models.FloatField(blank=True, help_text='Average speed in m/s', null=True)),
-                ('max_speed', models.FloatField(blank=True, help_text='Maximum speed in m/s', null=True)),
-                ('total_waves', models.IntegerField(blank=True, null=True)),
-                ('longest_wave', models.FloatField(blank=True, help_text='Longest wave in meters', null=True)),
-                ('surf_time', models.DurationField(blank=True, help_text='Time actually surfing', null=True)),
-                ('surf_distance', models.FloatField(blank=True, help_text='Distance surfing waves', null=True)),
-                ('avg_surf_speed', models.FloatField(blank=True, help_text='Average surfing speed', null=True)),
-                ('moving_time', models.DurationField(blank=True, null=True)),
-                ('elapsed_time', models.DurationField(blank=True, null=True)),
-                ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('updated_at', models.DateTimeField(auto_now=True)),
-                ('user', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='surf_sessions', to=settings.AUTH_USER_MODEL)),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("datetime", models.DateTimeField()),
+                (
+                    "crowd_rating",
+                    models.IntegerField(
+                        blank=True,
+                        choices=[
+                            (1, "1 Star"),
+                            (2, "2 Stars"),
+                            (3, "3 Stars"),
+                            (4, "4 Stars"),
+                            (5, "5 Stars"),
+                        ],
+                        help_text="How many people were in the water?",
+                        null=True,
+                    ),
+                ),
+                (
+                    "surf_condition_rating",
+                    models.IntegerField(
+                        blank=True,
+                        choices=[
+                            (1, "1 Star"),
+                            (2, "2 Stars"),
+                            (3, "3 Stars"),
+                            (4, "4 Stars"),
+                            (5, "5 Stars"),
+                        ],
+                        help_text="How good were the surf conditions?",
+                        null=True,
+                    ),
+                ),
+                (
+                    "personal_rating",
+                    models.IntegerField(
+                        blank=True,
+                        choices=[
+                            (1, "1 Star"),
+                            (2, "2 Stars"),
+                            (3, "3 Stars"),
+                            (4, "4 Stars"),
+                            (5, "5 Stars"),
+                        ],
+                        help_text="How was your personal session?",
+                        null=True,
+                    ),
+                ),
+                ("comment", models.CharField(blank=True, max_length=500, null=True)),
+                ("favorite", models.BooleanField(blank=True, default=False, null=True)),
+                ("title", models.CharField(blank=True, max_length=100, null=True)),
+                (
+                    "distance",
+                    models.FloatField(
+                        blank=True, help_text="Total distance in meters", null=True
+                    ),
+                ),
+                ("calories", models.IntegerField(blank=True, null=True)),
+                ("session_time", models.DurationField(blank=True, null=True)),
+                (
+                    "avg_hr",
+                    models.IntegerField(
+                        blank=True, help_text="Average heart rate", null=True
+                    ),
+                ),
+                (
+                    "max_hr",
+                    models.IntegerField(
+                        blank=True, help_text="Maximum heart rate", null=True
+                    ),
+                ),
+                (
+                    "aerobic_te",
+                    models.FloatField(
+                        blank=True, help_text="Aerobic Training Effect", null=True
+                    ),
+                ),
+                (
+                    "avg_speed",
+                    models.FloatField(
+                        blank=True, help_text="Average speed in m/s", null=True
+                    ),
+                ),
+                (
+                    "max_speed",
+                    models.FloatField(
+                        blank=True, help_text="Maximum speed in m/s", null=True
+                    ),
+                ),
+                ("total_waves", models.IntegerField(blank=True, null=True)),
+                (
+                    "longest_wave",
+                    models.FloatField(
+                        blank=True, help_text="Longest wave in meters", null=True
+                    ),
+                ),
+                (
+                    "surf_time",
+                    models.DurationField(
+                        blank=True, help_text="Time actually surfing", null=True
+                    ),
+                ),
+                (
+                    "surf_distance",
+                    models.FloatField(
+                        blank=True, help_text="Distance surfing waves", null=True
+                    ),
+                ),
+                (
+                    "avg_surf_speed",
+                    models.FloatField(
+                        blank=True, help_text="Average surfing speed", null=True
+                    ),
+                ),
+                ("moving_time", models.DurationField(blank=True, null=True)),
+                ("elapsed_time", models.DurationField(blank=True, null=True)),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                (
+                    "user",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="surf_sessions",
+                        to=settings.AUTH_USER_MODEL,
+                    ),
+                ),
             ],
             options={
-                'ordering': ['-datetime'],
+                "ordering": ["-datetime"],
             },
         ),
         migrations.CreateModel(
-            name='SurfRide',
+            name="SurfRide",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('wave_number', models.IntegerField(blank=True, null=True)),
-                ('time', models.DurationField(blank=True, help_text='Duration of the ride', null=True)),
-                ('distance', models.DecimalField(blank=True, decimal_places=2, help_text='Distance of the ride in meters', max_digits=5, null=True)),
-                ('max_speed', models.DecimalField(blank=True, decimal_places=1, help_text='Maximum speed during ride in m/s', max_digits=4, null=True)),
-                ('avg_speed', models.DecimalField(blank=True, decimal_places=1, help_text='Average speed during ride in m/s', max_digits=4, null=True)),
-                ('surfsession', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='rides', to='surf.surfsession')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("wave_number", models.IntegerField(blank=True, null=True)),
+                (
+                    "time",
+                    models.DurationField(
+                        blank=True, help_text="Duration of the ride", null=True
+                    ),
+                ),
+                (
+                    "distance",
+                    models.DecimalField(
+                        blank=True,
+                        decimal_places=2,
+                        help_text="Distance of the ride in meters",
+                        max_digits=5,
+                        null=True,
+                    ),
+                ),
+                (
+                    "max_speed",
+                    models.DecimalField(
+                        blank=True,
+                        decimal_places=1,
+                        help_text="Maximum speed during ride in m/s",
+                        max_digits=4,
+                        null=True,
+                    ),
+                ),
+                (
+                    "avg_speed",
+                    models.DecimalField(
+                        blank=True,
+                        decimal_places=1,
+                        help_text="Average speed during ride in m/s",
+                        max_digits=4,
+                        null=True,
+                    ),
+                ),
+                (
+                    "surfsession",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="rides",
+                        to="surf.surfsession",
+                    ),
+                ),
             ],
             options={
-                'ordering': ['wave_number'],
+                "ordering": ["wave_number"],
             },
         ),
         migrations.CreateModel(
-            name='SurfSpot',
+            name="SurfSpot",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('name', models.CharField(max_length=200, unique=True)),
-                ('latitude', models.DecimalField(decimal_places=6, max_digits=9)),
-                ('longitude', models.DecimalField(decimal_places=6, max_digits=9)),
-                ('description', models.TextField(blank=True)),
-                ('country_code', models.CharField(blank=True, choices=[('ES', 'Spain'), ('FR', 'France'), ('PT', 'Portugal'), ('US', 'United States'), ('AU', 'Australia'), ('BR', 'Brazil'), ('CR', 'Costa Rica'), ('ID', 'Indonesia'), ('MX', 'Mexico'), ('PE', 'Peru')], max_length=2, null=True)),
-                ('break_type', models.CharField(blank=True, choices=[('beach', 'Beach Break'), ('point', 'Point Break'), ('reef', 'Reef Break')], max_length=20)),
-                ('best_tide', models.CharField(blank=True, choices=[('low', 'Low Tide'), ('mid', 'Mid Tide'), ('high', 'High Tide'), ('all', 'All Tides')], max_length=20)),
-                ('best_sea_level_min', models.DecimalField(blank=True, decimal_places=2, max_digits=5, null=True)),
-                ('best_sea_level_max', models.DecimalField(blank=True, decimal_places=2, max_digits=5, null=True)),
-                ('best_sea_level_any', models.BooleanField(default=False)),
-                ('best_swell_direction', models.CharField(blank=True, max_length=10)),
-                ('best_swell_size', models.CharField(blank=True, max_length=20)),
-                ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('updated_at', models.DateTimeField(auto_now=True)),
-                ('created_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.CASCADE, to=settings.AUTH_USER_MODEL)),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("name", models.CharField(max_length=200, unique=True)),
+                ("latitude", models.DecimalField(decimal_places=6, max_digits=9)),
+                ("longitude", models.DecimalField(decimal_places=6, max_digits=9)),
+                ("description", models.TextField(blank=True)),
+                (
+                    "country_code",
+                    models.CharField(
+                        blank=True,
+                        choices=[
+                            ("ES", "Spain"),
+                            ("FR", "France"),
+                            ("PT", "Portugal"),
+                            ("US", "United States"),
+                            ("AU", "Australia"),
+                            ("BR", "Brazil"),
+                            ("CR", "Costa Rica"),
+                            ("ID", "Indonesia"),
+                            ("MX", "Mexico"),
+                            ("PE", "Peru"),
+                        ],
+                        max_length=2,
+                        null=True,
+                    ),
+                ),
+                (
+                    "break_type",
+                    models.CharField(
+                        blank=True,
+                        choices=[
+                            ("beach", "Beach Break"),
+                            ("point", "Point Break"),
+                            ("reef", "Reef Break"),
+                        ],
+                        max_length=20,
+                    ),
+                ),
+                (
+                    "best_tide",
+                    models.CharField(
+                        blank=True,
+                        choices=[
+                            ("low", "Low Tide"),
+                            ("mid", "Mid Tide"),
+                            ("high", "High Tide"),
+                            ("all", "All Tides"),
+                        ],
+                        max_length=20,
+                    ),
+                ),
+                (
+                    "best_sea_level_min",
+                    models.DecimalField(
+                        blank=True, decimal_places=2, max_digits=5, null=True
+                    ),
+                ),
+                (
+                    "best_sea_level_max",
+                    models.DecimalField(
+                        blank=True, decimal_places=2, max_digits=5, null=True
+                    ),
+                ),
+                ("best_sea_level_any", models.BooleanField(default=False)),
+                ("best_swell_direction", models.CharField(blank=True, max_length=10)),
+                ("best_swell_size", models.CharField(blank=True, max_length=20)),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                (
+                    "created_by",
+                    models.ForeignKey(
+                        blank=True,
+                        null=True,
+                        on_delete=django.db.models.deletion.CASCADE,
+                        to=settings.AUTH_USER_MODEL,
+                    ),
+                ),
             ],
             options={
-                'unique_together': {('latitude', 'longitude')},
+                "unique_together": {("latitude", "longitude")},
             },
         ),
         migrations.AddField(
-            model_name='surfsession',
-            name='surfspot',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='sessions', to='surf.surfspot'),
+            model_name="surfsession",
+            name="surfspot",
+            field=models.ForeignKey(
+                on_delete=django.db.models.deletion.CASCADE,
+                related_name="sessions",
+                to="surf.surfspot",
+            ),
         ),
     ]
