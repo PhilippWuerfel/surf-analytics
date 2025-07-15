@@ -64,25 +64,34 @@ uv run pylint .
 
 ## Architecture Overview
 
-This is a surf analytics platform built with Django and containerized microservices architecture. The system tracks surfing sessions, analyzes conditions, and provides recommendations using ML models.
+This is a surf analytics platform built with Django and containerized microservices architecture. The system tracks surfing sessions, analyzes surf conditions, and provides recommendations using ML models.
 
 ### Core Services
 - **Surfhub Service** (`services/surfhub/`): Main django web application with user management, surf session tracking, and data upload and all other potential future features
 - **Django Backend** (`archive/django/`): Deprecated web application (moved to archive) - reference implementation for migration
 - **Observability Stack**: Prometheus (metrics), Loki (logs), Grafana (visualization), Alloy (log shipping)
 
+### User Flow Structure
+The application follows a 3-section navigation structure:
+
+1. **🏠 Home Dashboard**: Daily top 5 surf spots with condition recommendations
+2. **📍 My Spots**: Surf spot management, forecasting, and historical analysis
+3. **📊 My Sessions**: Session tracking, CSV import/export, and analytics
+
 ### Key Components
 - **Data Processing**: Garmin activity CSV parsing and surf session analysis
-- **Weather Integration**: Public forecast API connectors (Copernicus, Stormglass)
-- **ML Pipeline**: Surfspot prediction models and analysis tools
-- **MCP Servers**: Model Context Protocol server implementations for extensibility
+- **Surf Condition Integration**: StormGlass API for wind, swell, and tide data
+- **Recommendation Engine**: Algorithm-based spot recommendations with personalization
+- **Persona System**: Adaptive UI for Basic vs Advanced users
+- **Analytics Engine**: Session analysis and condition correlation
 
 ### Data Flow
-1. Users upload Garmin activity CSV files through Django web interface
-2. Weather/forecast data retrieved from public APIs
-3. Data processed and stored in PostgreSQL
-4. ML models analyze patterns for surf recommendations
-5. Observability stack monitors system health and performance
+1. Users check daily top 5 surf spots on Home dashboard
+2. Surf condition data retrieved from StormGlass API (wind, swell, tide)
+3. Users navigate to My Spots for detailed spot analysis and forecasting
+4. Session data imported via CSV upload or manual entry in My Sessions
+5. Analytics correlate session performance with surf conditions
+6. Recommendation engine personalizes spot suggestions based on user history
 
 ### Database
 - **SQLite for MVP**: Using SQLite with django_prometheus monitoring for MVP simplicity
@@ -91,10 +100,12 @@ This is a surf analytics platform built with Django and containerized microservi
 - Configured with persistent volumes in Docker Compose
 
 ### Key Models
-- User management with custom Django user model
-- Surf session tracking with GPS coordinates
-- Weather/forecast data integration
-- ML model predictions and recommendations
+- **CustomUser**: Email-based auth with persona selection (Basic/Advanced) and units preference
+- **SurfSpot**: Enhanced with coordinates, persona-specific fields, and condition preferences
+- **SurfSession**: Complete Garmin data integration with ratings and condition correlation
+- **SurfRide**: Individual wave tracking for detailed session analysis
+- **WeatherData**: StormGlass API compatibility for wind, swell, and tide data
+- **SpotRecommendation**: Algorithm-based daily recommendations with personalization
 
 ## Multi-Service Architecture
 
@@ -183,20 +194,35 @@ When adding a new Python service:
 - **Spot Mapping**: Smart extraction from activity titles
 - **300m Radius**: Finds nearby spots to avoid duplicates
 
-### 🚀 NEXT STEPS - Remaining Implementation
+### 🚀 NEXT STEPS - User Flow Implementation
 
-**Phase 4: Weather API Integration** (HIGH PRIORITY)
-- Implement StormGlass API service integration
-- Create background tasks for weather data fetching
-- Add weather forecast views and scheduling
+**Phase 1: Authentication & Navigation** (HIGH PRIORITY)
+- Email-based authentication with persona selection
+- Main navigation structure (Home/My Spots/My Sessions)
+- User settings with units preference (Metric/Imperial)
 
-**Phase 5: Advanced Features** (MEDIUM PRIORITY)
+**Phase 2: Home Dashboard** (HIGH PRIORITY)
+- Daily top 5 surf spots recommendation engine
+- Persona-adaptive condition display (Basic: simple, Advanced: precise angles)
+- Quick navigation to My Spots and My Sessions
+
+**Phase 3: My Spots Section** (HIGH PRIORITY)
+- Surf spot management and forecasting
 - Interactive maps with Leaflet.js
-- Session analytics and progress tracking
-- Advanced user management features
+- Historical condition analysis and spot performance correlation
+
+**Phase 4: My Sessions Section** (HIGH PRIORITY)
+- Session tracking with CSV import/export
+- Analytics and progress tracking
+- Condition correlation analysis
+
+**Phase 5: StormGlass Integration** (HIGH PRIORITY)
+- Mock StormGlass API service for wind, swell, tide data
+- Precise direction display (degrees + compass for advanced users)
+- Real-time condition updates
 
 **Phase 6: Testing & Quality** (HIGH PRIORITY)
-- Unit tests with pytest
+- Unit tests with pytest for all user flows
 - Integration tests for user workflows
 - 90% code coverage target
 - Performance optimization
@@ -216,10 +242,11 @@ When adding a new Python service:
 
 ### 🎯 IMMEDIATE NEXT PRIORITIES
 
-1. **Weather API Integration** - Complete StormGlass service
-2. **Background Tasks** - Add Celery/Redis for weather updates
-3. **Testing Suite** - Comprehensive test coverage
-4. **Interactive Maps** - Leaflet.js integration for spot management
+1. **User Flow Implementation** - Complete 3-section navigation structure
+2. **Home Dashboard** - Daily top 5 surf spots with recommendations
+3. **Authentication System** - Email-based auth with persona selection
+4. **StormGlass Mock Service** - Surf condition data with precise directions
+5. **Units System** - Metric default with Imperial option in settings
 
 ### Phase 4: Testing & Quality (1 week)
 **Reference**: `docs/implementation-plan.md`
@@ -246,11 +273,12 @@ When adding a new Python service:
 
 ### Tech Stack Summary
 **Reference**: `docs/tech-stack-analysis.md`
-- **Backend**: Django 5.2 + PostgreSQL
+- **Backend**: Django 5.2 + SQLite (MVP) → PostgreSQL (production)
 - **Frontend**: HTMX + Alpine.js + Tailwind CSS
 - **Maps**: Leaflet.js + OpenStreetMap
-- **Charts**: Chart.js
-- **Weather**: StormGlass API
+- **Charts**: Chart.js for session analytics
+- **Surf Conditions**: StormGlass API (wind, swell, tide)
+- **Units**: Metric system default, Imperial option
 - **Future**: Celery + Redis + TimescaleDB
 
 ### Team Capacity

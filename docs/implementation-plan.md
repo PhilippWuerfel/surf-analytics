@@ -43,46 +43,103 @@ Comprehensive implementation plan for building a surf analytics platform with MV
 - ✅ **Error Handling**: Robust error reporting and user feedback
 - ✅ **Testing**: Successfully imported 6 real Garmin surf sessions
 
-## 🚧 REMAINING IMPLEMENTATION
+## 🚧 REMAINING IMPLEMENTATION - USER FLOW FOCUSED
 
-### Phase 4: Weather API Integration (NEXT PRIORITY)
-**Focus**: Complete core forecast functionality
+### Phase 1: Authentication & Navigation (NEXT PRIORITY)
+**Focus**: Complete user authentication and 3-section navigation structure
 
-#### Week 5: StormGlass API Integration
-**Backend Tasks** (5 days)
-- [ ] Create StormGlass API service class (`weather/services.py`)
-- [ ] Implement weather data fetching and storage
-- [ ] Add background task system (Celery + Redis)
-- [ ] Create weather forecast views for both personas
-- [ ] Add weather data scheduling and updates
+#### Week 5: Authentication System
+**Backend Tasks** (3 days)
+- [ ] Enhance user registration with persona selection (Basic/Advanced)
+- [ ] Email-based authentication (remove username field)
+- [ ] User settings with units preference (Metric/Imperial)
+- [ ] User profile management views
+- [ ] Password reset functionality
 
-#### Week 6: Weather Display & UI
+**Frontend Tasks** (2 days)
+- [ ] Registration form with persona selection
+- [ ] Login/logout templates
+- [ ] User settings interface
+- [ ] Navigation structure: Home | My Spots | My Sessions | Settings
+
+### Phase 2: Home Dashboard - Daily Top 5 Spots (HIGH PRIORITY)
+**Focus**: Core recommendation system and daily surf check
+
+#### Week 6: Spot Recommendation Engine
+**Backend Tasks** (4 days)
+- [ ] Mock StormGlass API service with realistic data
+- [ ] Spot recommendation algorithm (conditions + user preferences)
+- [ ] Home dashboard view with top 5 spots
+- [ ] Persona-adaptive data formatting (Basic vs Advanced)
+- [ ] Direction display system (angles for advanced users)
+
 **Frontend Tasks** (3 days)
-- [ ] Weather forecast templates with persona adaptation
-- [ ] Chart.js integration for weather visualization
-- [ ] Traffic light system for basic users (🟢🟡🔴)
-- [ ] Detailed weather data display for advanced users
+- [ ] Home dashboard templates for both personas
+- [ ] Condition display components (traffic light system)
+- [ ] Quick navigation to My Spots and My Sessions
+- [ ] Responsive design for mobile surf checking
 
-### Phase 5: Testing & Quality (HIGH PRIORITY)
-**Focus**: Comprehensive test coverage and quality assurance
+### Phase 3: My Spots - Surf Spot Management (HIGH PRIORITY)
+**Focus**: Comprehensive spot analysis and management
 
-#### Week 7: Test Suite Development
+#### Week 7: Spot Management Interface
+**Backend Tasks** (4 days)
+- [ ] Enhanced spot list views with live conditions
+- [ ] Spot detail views with 7-day forecasts
+- [ ] Historical analysis: session performance vs conditions
+- [ ] Spot favorites and categorization system
+- [ ] Interactive map integration backend
+
+**Frontend Tasks** (3 days)
+- [ ] Leaflet.js integration for interactive maps
+- [ ] GPS-based spot registration interface
+- [ ] Spot list and detail templates (persona-adaptive)
+- [ ] Historical analysis charts and insights
+
+### Phase 4: My Sessions - Session Analytics (HIGH PRIORITY)
+**Focus**: Session tracking and performance analysis
+
+#### Week 8: Session Analytics System
+**Backend Tasks** (4 days)
+- [ ] Enhanced session tracking with condition correlation
+- [ ] Session analytics and progress tracking
+- [ ] CSV export functionality for external analysis
+- [ ] Session history with filtering and search
+- [ ] Performance insights and trend analysis
+
+**Frontend Tasks** (3 days)
+- [ ] Session list and detail templates (persona-adaptive)
+- [ ] Analytics dashboard with charts
+- [ ] Session entry forms with condition auto-population
+- [ ] Export functionality interface
+
+### Phase 5: StormGlass Integration & Polish (HIGH PRIORITY)
+**Focus**: Real surf condition data and final polish
+
+#### Week 9: Surf Condition Integration
+**Backend Tasks** (3 days)
+- [ ] Real StormGlass API integration
+- [ ] Precise direction handling (degrees + compass)
+- [ ] Units conversion system (Metric/Imperial)
+- [ ] Condition scoring algorithm
+- [ ] Error handling and fallback systems
+
+**Frontend Tasks** (2 days)
+- [ ] Real-time condition updates
+- [ ] Loading states and error handling
+- [ ] Mobile optimization and touch interactions
+- [ ] Final UX polish and testing
+
+### Phase 6: Testing & Quality (HIGH PRIORITY)
+**Focus**: Comprehensive test coverage for all user flows
+
+#### Week 10: Comprehensive Testing
 **Backend Tasks** (5 days)
-- [ ] Unit tests for all models and views
-- [ ] Integration tests for CSV upload workflow
-- [ ] API tests for weather integration
+- [ ] Unit tests for all new user flow components
+- [ ] Integration tests for complete user journeys
+- [ ] API tests for StormGlass integration
 - [ ] Test coverage analysis (target: 90%)
 - [ ] Performance testing and optimization
-
-### Phase 6: Advanced Features (FUTURE)
-**Focus**: Interactive maps and advanced analytics
-
-#### Week 8-9: Maps & Analytics
-**Frontend Tasks** (7 days)
-- [ ] Leaflet.js integration for interactive maps
-- [ ] GPS-based surfspot registration
-- [ ] Session analytics and progress tracking
-- [ ] Advanced user management features
 
 ## Implementation Phases
 
@@ -289,21 +346,22 @@ Comprehensive implementation plan for building a surf analytics platform with MV
 - **Security**: Zero critical vulnerabilities
 
 ### Product Metrics
-- **User Registration**: Functional authentication system
-- **Surfspot Management**: GPS-based registration working
-- **Weather Display**: 7-day forecast display functional
-- **Session Tracking**: Manual session entry working
-- **Historical Data**: Session and forecast history accessible
+- **User Registration**: Email-based authentication with persona selection
+- **Home Dashboard**: Daily top 5 spots recommendation system functional
+- **My Spots**: Comprehensive spot management with interactive maps
+- **My Sessions**: Session tracking with condition correlation analytics
+- **StormGlass Integration**: Real surf condition data with precise directions
+- **Units System**: Metric/Imperial conversion working across all interfaces
 
 ## Post-MVP Roadmap
 
-### Phase 4: Background Processing & Advanced Features (Post-MVP)
-- **Celery + Redis**: Background tasks for weather updates
-- **Session Rating System**: Crowd, condition, and personal quality ratings
-- **Recommendation System**: ML-based surfspot recommendations
-- **Alert System**: Email notifications for good conditions
-- **Mobile API**: REST API for mobile applications
-- **Advanced Analytics**: Complex data visualization and insights
+### Phase 7: Background Processing & Advanced Features (Post-MVP)
+- **Celery + Redis**: Background tasks for surf condition updates
+- **Smart Notifications**: Push alerts when favorite spots have good conditions
+- **ML Recommendations**: Machine learning for personalized spot suggestions
+- **Advanced Analytics**: Complex session performance analysis
+- **Social Features**: Share spots and sessions with friends
+- **Mobile API**: REST API for native mobile applications
 - **TimescaleDB**: Upgrade to time-series database for performance
 
 ### Phase 5: Smartwatch Integration (Future)

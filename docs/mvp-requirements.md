@@ -4,9 +4,62 @@
 Detailed requirements specification for the Minimum Viable Product (MVP) of the surf analytics platform, focusing on core functionality that serves both basic and advanced surfer personas.
 
 ## MVP Goals
-- **Primary Goal**: Enable surfers to track their sessions and view weather forecasts for their favorite spots
+- **Primary Goal**: Enable surfers to track their sessions and view surf condition forecasts for their favorite spots
 - **Secondary Goal**: Provide different levels of detail based on user expertise
 - **Success Metric**: Users can register, add surf spots, view forecasts, and track sessions according to their skill level
+
+## User Flow Structure
+
+The application follows a 3-section navigation structure designed for intuitive surf session management:
+
+### 🏠 Home Dashboard - "Today's Top 5 Spots"
+**Purpose**: Daily surf check and quick decision making
+**Key Features**:
+- Algorithm-based recommendations of top 5 surf spots for the day
+- Essential surf condition data (wind, swell height, swell direction)
+- Persona-adaptive display (Basic: simple indicators, Advanced: precise angles)
+- Quick navigation to detailed spot analysis or session tracking
+
+### 📍 My Spots - Surf Spot Management
+**Purpose**: Comprehensive surf spot analysis and management
+**Key Features**:
+- All user's surf spots with live condition data
+- Interactive maps with GPS detection for adding new spots
+- Detailed spot analysis with 7-day forecasts
+- Historical condition analysis and session performance correlation
+- Spot discovery and recommendations
+
+### 📊 My Sessions - Session Tracking & Analytics
+**Purpose**: Surf session documentation and performance analysis
+**Key Features**:
+- Session tracking with manual entry and CSV import (Garmin integration)
+- Session history with filterable views
+- Analytics and progress tracking
+- Condition correlation analysis (session quality vs surf conditions)
+- Data export capabilities
+
+### User Journey Flows
+#### Daily Surf Check Flow:
+```
+Home → Top 5 Spots → Spot Detail → Check Conditions → Start Session
+```
+
+#### Spot Discovery Flow:
+```
+My Spots → Browse All → Spot Detail → Historical Analysis → Add to Favorites
+```
+
+#### Session Analysis Flow:
+```
+My Sessions → View History → Session Detail → Condition Analysis → Insights
+```
+
+### Units & Direction System
+- **Default Units**: Metric system (m, km/h, °C)
+- **Alternative**: Imperial system (ft, mph, °F) - user configurable
+- **Direction Display**:
+  - **Basic Users**: Simple compass directions (N, NE, E, SE, S, SW, W, NW)
+  - **Advanced Users**: Precise angles + compass directions (270° (W), 225° (SW))
 
 ## 🎯 CURRENT STATUS (July 2025)
 
@@ -196,37 +249,48 @@ Detailed requirements specification for the Minimum Viable Product (MVP) of the 
 - [ ] Filtering works for both user types
 - [ ] Favorite spots system works for both levels
 
-### 4. Forecast Display (Multi-Level Detail) ✅
-**Priority**: High
+### 4. Home Dashboard - Daily Top 5 Spots (NEW PRIORITY)
+**Priority**: Critical
 **Complexity**: Medium-High (4-5 days)
 
 #### Functional Requirements
-- **7-day weather forecast** with adaptive detail levels
-- **Hourly breakdown** for detailed planning
-- **Visual indicators** appropriate to user level
+- **Spot Recommendation Algorithm**: Daily ranking based on surf conditions + user preferences
+- **Condition Display**: Essential surf data with persona-adaptive detail levels
+- **Quick Navigation**: Direct access to spot details and session tracking
 
 #### User Experience by Persona
-**Basic Surfer**:
-- Simple 7-day overview with condition ratings
-- Basic metrics: Wave height (feet), Wind (mph), Condition rating
-- Traffic light system for each day
-- Simple charts with clear legends
-- "Best times to surf" recommendations
+**Basic Surfer - Home Dashboard**:
+```
+🏆 TODAY'S TOP SURF SPOTS
+┌─────────────────────────────────────────────────────┐
+│ 1. 🟢 Biscarrosse      Wind: 20km/h SW  Swell: 1.2m W │
+│ 2. 🟡 Seignosse        Wind: 24km/h NW  Swell: 0.9m NW│
+│ 3. 🟢 Saint-Jean-de-Luz Wind: 16km/h S   Swell: 1.5m W │
+│ 4. 🔴 Valdoviño        Wind: 40km/h N   Swell: 0.6m N │
+│ 5. 🟡 Castrillón       Wind: 29km/h NE  Swell: 0.9m NE│
+└─────────────────────────────────────────────────────┘
+[View All My Spots] [Check My Sessions]
+```
 
-**Advanced Surfer**:
-- Comprehensive weather data display
-- Detailed metrics (based on StormGlass API):
-  - Primary swell: `swell_height`, `swell_period`, `swell_direction`
-  - Secondary swell: `secondary_swell_height`, `secondary_swell_period`, `secondary_swell_direction`
-  - Wind: `wind_speed`, `wind_direction` (surface level)
-  - Wind at different altitudes: `wind_speed_20m`, `wind_direction_20m`, etc.
-  - Wave data: `wave_height`, `wave_period`, `wave_direction`
-  - Tide: `sea_level` (tide height)
-  - Additional: `air_temperature`, `water_temperature`, `visibility`
-- Advanced charts with multiple data series
-- Hourly breakdown with all parameters
-- Ability to toggle between metric/imperial units
-- Swell/wind correlation analysis
+**Advanced Surfer - Home Dashboard**:
+```
+🏆 TODAY'S TOP SURF SPOTS (Detailed Analysis)
+┌─────────────────────────────────────────────────────┐
+│ 1. Biscarrosse (Score: 8.5/10)                     │
+│    Primary: 1.2m @ 12s from 270° (W)              │
+│    Secondary: 0.6m @ 8s from 225° (SW)            │
+│    Wind: 20km/h SW  Tide: Mid rising               │
+│    [View Details] [Start Session]                   │
+└─────────────────────────────────────────────────────┘
+```
+
+#### StormGlass API Integration
+- **Surf Condition Data**: Wind speed/direction, swell height/period/direction, tide levels
+- **Metric Units**: Default to metric (m, km/h, °C) with Imperial option
+- **Direction Precision**: 
+  - Basic: Compass directions (SW, W, NW)
+  - Advanced: Precise angles + compass (270° (W), 225° (SW))
+- **Real-time Updates**: Live condition data for accurate recommendations
 
 #### Technical Implementation
 ```javascript
