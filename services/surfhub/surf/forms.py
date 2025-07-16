@@ -1,6 +1,8 @@
 from django import forms
 from django.core.exceptions import ValidationError
 
+from .models import SurfSession
+
 
 class CSVUploadForm(forms.Form):
     """Form for uploading Garmin CSV files"""
@@ -57,3 +59,67 @@ class CSVUploadForm(forms.Form):
             raise ValidationError("File must be a valid UTF-8 text file.") from e
 
         return file
+
+
+class SessionEditForm(forms.ModelForm):
+    """Form for editing surf session details"""
+
+    class Meta:
+        model = SurfSession
+        fields = [
+            "title",
+            "datetime",
+            "surf_condition_rating",
+            "personal_rating",
+            "crowd_rating",
+            "comment",
+            "favorite",
+        ]
+        widgets = {
+            "title": forms.TextInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "Session title (optional)",
+                }
+            ),
+            "datetime": forms.DateTimeInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "type": "datetime-local",
+                }
+            ),
+            "surf_condition_rating": forms.Select(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                }
+            ),
+            "personal_rating": forms.Select(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                }
+            ),
+            "crowd_rating": forms.Select(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                }
+            ),
+            "comment": forms.Textarea(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "rows": 3,
+                    "placeholder": "Add notes about this session...",
+                }
+            ),
+            "favorite": forms.CheckboxInput(
+                attrs={
+                    "class": "rounded border-gray-300 text-blue-600 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                }
+            ),
+        }
+        labels = {
+            "surf_condition_rating": "How were the surf conditions?",
+            "personal_rating": "How was your personal session?",
+            "crowd_rating": "How crowded was it?",
+            "comment": "Session notes",
+            "favorite": "Mark as favorite session",
+        }

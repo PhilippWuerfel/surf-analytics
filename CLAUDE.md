@@ -80,14 +80,14 @@ The application follows a 3-section navigation structure:
 
 ### Key Components
 - **Data Processing**: Garmin activity CSV parsing and surf session analysis
-- **Surf Condition Integration**: StormGlass API for wind, swell, and tide data
+- **Surf Condition Integration**: Open-Meteo Marine API for wave data with StormGlass fallback
 - **Recommendation Engine**: Algorithm-based spot recommendations with personalization
 - **Persona System**: Adaptive UI for Basic vs Advanced users
 - **Analytics Engine**: Session analysis and condition correlation
 
 ### Data Flow
 1. Users check daily top 5 surf spots on Home dashboard
-2. Surf condition data retrieved from StormGlass API (wind, swell, tide)
+2. Surf condition data retrieved from Open-Meteo Marine API (wave, swell data)
 3. Users navigate to My Spots for detailed spot analysis and forecasting
 4. Session data imported via CSV upload or manual entry in My Sessions
 5. Analytics correlate session performance with surf conditions
@@ -104,7 +104,7 @@ The application follows a 3-section navigation structure:
 - **SurfSpot**: Enhanced with coordinates, persona-specific fields, and condition preferences
 - **SurfSession**: Complete Garmin data integration with ratings and condition correlation
 - **SurfRide**: Individual wave tracking for detailed session analysis
-- **WeatherData**: StormGlass API compatibility for wind, swell, and tide data
+- **WeatherData**: Open-Meteo Marine API compatibility for wave, swell data
 - **SpotRecommendation**: Algorithm-based daily recommendations with personalization
 
 ## Multi-Service Architecture
@@ -216,10 +216,10 @@ When adding a new Python service:
 - Analytics and progress tracking
 - Condition correlation analysis
 
-**Phase 5: StormGlass Integration** (HIGH PRIORITY)
-- Mock StormGlass API service for wind, swell, tide data
+**Phase 5: Open-Meteo Marine API Integration** (HIGH PRIORITY)
+- Real Open-Meteo Marine API service for wave data (wind, swell, tide)
 - Precise direction display (degrees + compass for advanced users)
-- Real-time condition updates
+- Real-time condition updates with higher free tier limits
 
 **Phase 6: Testing & Quality** (HIGH PRIORITY)
 - Unit tests with pytest for all user flows
@@ -277,7 +277,7 @@ When adding a new Python service:
 - **Frontend**: HTMX + Alpine.js + Tailwind CSS
 - **Maps**: Leaflet.js + OpenStreetMap
 - **Charts**: Chart.js for session analytics
-- **Surf Conditions**: StormGlass API (wind, swell, tide)
+- **Surf Conditions**: Open-Meteo Marine API (wave, swell) + StormGlass fallback
 - **Units**: Metric system default, Imperial option
 - **Future**: Celery + Redis + TimescaleDB
 

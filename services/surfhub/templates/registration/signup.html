@@ -1,0 +1,145 @@
+{% extends 'base.html' %}
+
+{% block title %}Sign Up - Surf Analytics{% endblock %}
+
+{% block content %}
+<div class="min-h-screen flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-md w-full space-y-8">
+        <div>
+            <h2 class="mt-6 text-center text-3xl font-extrabold text-gray-900">
+                Create your account
+            </h2>
+            <p class="mt-2 text-center text-sm text-gray-600">
+                Join the surf analytics community
+            </p>
+        </div>
+
+        <form class="mt-8 space-y-6" method="post">
+            {% csrf_token %}
+
+            <div class="space-y-4">
+                <!-- Email Field -->
+                <div>
+                    <label for="{{ signup_form.email.id_for_label }}" class="block text-sm font-medium text-gray-700">
+                        Email Address
+                    </label>
+                    <div class="mt-1">
+                        {{ signup_form.email }}
+                        {% if signup_form.email.errors %}
+                            <div class="text-red-600 text-sm mt-1">
+                                {{ signup_form.email.errors.0 }}
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Experience Level -->
+                <div>
+                    <label for="{{ signup_form.experience_level.id_for_label }}" class="block text-sm font-medium text-gray-700">
+                        Experience Level
+                    </label>
+                    <div class="mt-1">
+                        {{ signup_form.experience_level }}
+                        {% if signup_form.experience_level.errors %}
+                            <div class="text-red-600 text-sm mt-1">
+                                {{ signup_form.experience_level.errors.0 }}
+                            </div>
+                        {% endif %}
+                    </div>
+                    <p class="text-xs text-gray-500 mt-1">
+                        This determines your interface complexity. You can change this later.
+                    </p>
+                </div>
+
+                <!-- Units Preference -->
+                <div>
+                    <label for="{{ signup_form.preferred_units.id_for_label }}" class="block text-sm font-medium text-gray-700">
+                        Units Preference
+                    </label>
+                    <div class="mt-1">
+                        {{ signup_form.preferred_units }}
+                        {% if signup_form.preferred_units.errors %}
+                            <div class="text-red-600 text-sm mt-1">
+                                {{ signup_form.preferred_units.errors.0 }}
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Password Fields -->
+                <div>
+                    <label for="{{ signup_form.password1.id_for_label }}" class="block text-sm font-medium text-gray-700">
+                        Password
+                    </label>
+                    <div class="mt-1">
+                        {{ signup_form.password1 }}
+                        {% if signup_form.password1.errors %}
+                            <div class="text-red-600 text-sm mt-1">
+                                {{ signup_form.password1.errors.0 }}
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div>
+                    <label for="{{ signup_form.password2.id_for_label }}" class="block text-sm font-medium text-gray-700">
+                        Confirm Password
+                    </label>
+                    <div class="mt-1">
+                        {{ signup_form.password2 }}
+                        {% if signup_form.password2.errors %}
+                            <div class="text-red-600 text-sm mt-1">
+                                {{ signup_form.password2.errors.0 }}
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <button type="submit" class="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors">
+                    Create Account
+                </button>
+            </div>
+
+            <div class="text-center">
+                <p class="text-sm text-gray-600">
+                    Already have an account?
+                    <a href="/accounts/login/" class="text-blue-600 hover:text-blue-700">
+                        Sign in
+                    </a>
+                </p>
+            </div>
+        </form>
+    </div>
+</div>
+
+<style>
+    /* Style form fields */
+    input[type="email"], input[type="password"], select {
+        appearance: none;
+        border: 1px solid #d1d5db;
+        border-radius: 0.375rem;
+        padding: 0.5rem 0.75rem;
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        width: 100%;
+        background-color: white;
+        transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+    }
+
+    input[type="email"]:focus, input[type="password"]:focus, select:focus {
+        outline: none;
+        border-color: #3b82f6;
+        box-shadow: 0 0 0 1px #3b82f6;
+    }
+
+    select {
+        background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+        background-position: right 0.5rem center;
+        background-repeat: no-repeat;
+        background-size: 1.5em 1.5em;
+        padding-right: 2.5rem;
+    }
+</style>
+{% endblock %}

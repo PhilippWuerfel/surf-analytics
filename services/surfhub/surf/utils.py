@@ -338,6 +338,38 @@ def create_session_from_activity(user: User, activity_data: dict) -> SurfSession
     return session
 
 
+def create_session_from_activity_for_spot(
+    user: User, activity_data: dict, spot: SurfSpot
+) -> SurfSession:
+    """Create SurfSession from parsed activity data for a specific spot"""
+
+    # Create session directly for the provided spot
+    session = SurfSession.objects.create(
+        user=user,
+        surfspot=spot,
+        datetime=activity_data.get("datetime") or datetime.now(),
+        title=activity_data.get("title"),  # Keep original title without extraction
+        favorite=activity_data.get("favorite", False),
+        distance=activity_data.get("distance"),
+        calories=activity_data.get("calories"),
+        session_time=activity_data.get("session_time"),
+        avg_hr=activity_data.get("avg_hr"),
+        max_hr=activity_data.get("max_hr"),
+        aerobic_te=activity_data.get("aerobic_te"),
+        avg_speed=activity_data.get("avg_speed"),
+        max_speed=activity_data.get("max_speed"),
+        total_waves=activity_data.get("total_waves"),
+        longest_wave=activity_data.get("longest_wave"),
+        surf_time=activity_data.get("surf_time"),
+        surf_distance=activity_data.get("surf_distance"),
+        avg_surf_speed=activity_data.get("avg_surf_speed"),
+        moving_time=activity_data.get("moving_time"),
+        elapsed_time=activity_data.get("elapsed_time"),
+    )
+
+    return session
+
+
 def create_rides_from_detailed_csv(
     session: SurfSession, detailed_data: dict
 ) -> list[SurfRide]:
@@ -382,6 +414,58 @@ def process_garmin_csv_upload(
             for activity_data in activities:
                 try:
                     create_session_from_activity(user, activity_data)
+                    results["sessions_created"] += 1
+                except Exception as e:
+                    results["errors"].append(
+                        f"Error creating session for '{activity_data.get('title', 'Unknown')}': {str(e)}"
+                    )
+
+        elif csv_type == "detailed":
+            # Process detailed activity CSV (individual waves)
+            detailed_data = parser.parse_detailed_activity_csv()
+
+            if detailed_data:
+                # This would need to be associated with an existing session
+                # For now, we'll store this functionality for future use
+                results["warnings"].append(
+                    "Detailed CSV processing requires existing session - feature coming soon"
+                )
+
+        # Add parser errors
+        results["errors"].extend(parser.errors)
+
+        if results["errors"]:
+            results["success"] = False
+
+    except Exception as e:
+        results["success"] = False
+        results["errors"].append(f"Processing error: {str(e)}")
+
+    return results
+
+
+def process_garmin_csv_upload_for_spot(
+    user: User, csv_content: str, csv_type: str = "activities", spot: "SurfSpot" = None
+) -> dict:
+    """Process Garmin CSV upload for a specific spot"""
+
+    parser = GarminCSVParser(csv_content)
+    results = {
+        "success": True,
+        "sessions_created": 0,
+        "rides_created": 0,
+        "errors": [],
+        "warnings": [],
+    }
+
+    try:
+        if csv_type == "activities":
+            # Process activities summary CSV
+            activities = parser.parse_activities_csv()
+
+            for activity_data in activities:
+                try:
+                    create_session_from_activity_for_spot(user, activity_data, spot)
                     results["sessions_created"] += 1
                 except Exception as e:
                     results["errors"].append(

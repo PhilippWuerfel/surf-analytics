@@ -12,6 +12,7 @@ dependencies = [
     "python-json-logger~=3.3.0",
     "django-tailwind",
     "django-browser-reload",  # REMOVE IN PRODUCTION - development convenience only
+    "requests",  # For Open-Meteo Marine API integration
 ]
 
 [project.optional-dependencies]
@@ -31,6 +32,9 @@ python_classes = ["Test*"]
 python_functions = ["test_*"]
 testpaths = [".", "surf", "users", "weather"]
 addopts = "--tb=short --strict-markers"
+markers = [
+    "integration: marks tests as integration tests (may be slow, require network)",
+]
 
 [tool.black]
 line-length = 88
