@@ -59,6 +59,10 @@ ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", default="localhost").spli
 
 AUTH_USER_MODEL = "users.CustomUser"
 
+# Authentication redirects
+LOGIN_REDIRECT_URL = "/"
+LOGOUT_REDIRECT_URL = "/accounts/login/"
+
 
 # Application definition
 

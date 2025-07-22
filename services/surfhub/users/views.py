@@ -54,11 +54,10 @@ def user_settings(request):
     """
     context_ = {}
     if request.method == "POST":
-        form = CustomUserChangeForm(request.POST)
+        form = CustomUserChangeForm(request.POST, instance=request.user)
         if form.is_valid():
-            user = request.user
-            user.save()
-
+            form.save()  # This will save the form data to the user instance
+            messages.success(request, "Settings updated successfully!")
             return redirect("surf:home")
         else:
             context_["form"] = form

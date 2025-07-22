@@ -66,6 +66,9 @@ docker exec -it surfhub sh
   * Errors (failure/error rate)
   * Ressource Utilization Levels (CPU, RAM, connection nearing limits)
 
+## Bug's
+- DetailView should change view based on experience level setting
+
 ## Observability
 - Logging Package for json format logs: https://pypi.org/project/python-json-logger/
 - Prometheus for monitoring

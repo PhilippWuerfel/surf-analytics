@@ -7,7 +7,7 @@
     <!-- Welcome Section -->
     <div class="mb-8">
         <h1 class="text-3xl font-bold text-gray-900 mb-2">
-            Welcome back, {{ user.email }}!
+            Welcome back{% if user.first_name %}, {{ user.first_name }}{% endif %}!
         </h1>
         <p class="text-lg text-gray-600">
             Check out today's top surf spots and plan your next session

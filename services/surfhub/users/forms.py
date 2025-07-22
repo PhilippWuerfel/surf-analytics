@@ -6,10 +6,22 @@ from .models import CustomUser
 class CustomUserCreationForm(UserCreationForm):
     class Meta:
         model = CustomUser
-        fields = ("email", "experience_level", "preferred_units")
+        fields = (
+            "first_name",
+            "last_name",
+            "email",
+            "experience_level",
+            "preferred_units",
+        )
 
 
 class CustomUserChangeForm(UserChangeForm):
     class Meta:
         model = CustomUser
-        fields = ("email", "experience_level", "preferred_units")
+        fields = (
+            "first_name",
+            "last_name",
+            "email",
+            "experience_level",
+            "preferred_units",
+        )
