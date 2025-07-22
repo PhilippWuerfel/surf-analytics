@@ -67,7 +67,7 @@ uv run pylint .
 This is a surf analytics platform built with Django and containerized microservices architecture. The system tracks surfing sessions, analyzes surf conditions, and provides recommendations using ML models.
 
 ### Core Services
-- **Surfhub Service** (`services/surfhub/`): Main django web application with user management, surf session tracking, and data upload and all other potential future features
+- **Surfhub Service** (`services/surfhub/`): Main django web application with user management, surf session tracking, data upload, and forecast caching
 - **Django Backend** (`archive/django/`): Deprecated web application (moved to archive) - reference implementation for migration
 - **Observability Stack**: Prometheus (metrics), Loki (logs), Grafana (visualization), Alloy (log shipping)
 
@@ -80,18 +80,19 @@ The application follows a 3-section navigation structure:
 
 ### Key Components
 - **Data Processing**: Garmin activity CSV parsing and surf session analysis
-- **Surf Condition Integration**: Open-Meteo Marine API for wave data with StormGlass fallback
+- **Surf Condition Integration**: Open-Meteo Marine API for wave data with database caching
+- **Weather Caching System**: 1-hour database-first caching for performance optimization
 - **Recommendation Engine**: Algorithm-based spot recommendations with personalization
 - **Persona System**: Adaptive UI for Basic vs Advanced users
 - **Analytics Engine**: Session analysis and condition correlation
 
 ### Data Flow
 1. Users check daily top 5 surf spots on Home dashboard
-2. Surf condition data retrieved from Open-Meteo Marine API (wave, swell data)
-3. Users navigate to My Spots for detailed spot analysis and forecasting
+2. Surf condition data served from database cache (1-hour refresh from Open-Meteo Marine API)
+3. Users navigate to My Spots for detailed spot analysis and 3-day forecasting
 4. Session data imported via CSV upload or manual entry in My Sessions
-5. Analytics correlate session performance with surf conditions
-6. Recommendation engine personalizes spot suggestions based on user history
+5. Analytics correlate session performance with cached surf conditions
+6. Recommendation engine personalizes spot suggestions based on user history and real-time conditions
 
 ### Database
 - **SQLite for MVP**: Using SQLite with django_prometheus monitoring for MVP simplicity
@@ -174,6 +175,13 @@ When adding a new Python service:
 - **Error Handling**: Robust error reporting and user feedback
 - **Testing**: Successfully imported 6 sessions from example CSV
 
+**Phase 4: Weather Forecast Caching System** ✅
+- **Database-First Caching**: 1-hour cache strategy using existing WeatherData model
+- **3-Day Forecasts**: My Spots page displays forecast dates with condition indicators
+- **Performance Optimization**: Database queries instead of API calls on every page load
+- **API Integration**: Open-Meteo Marine API with bulk data saving
+- **Documentation**: Comprehensive docstrings for caching behavior and methods
+
 ### 🔧 TECHNICAL IMPLEMENTATION DETAILS
 
 **Database Schema**:
@@ -188,44 +196,49 @@ When adding a new Python service:
 - **HTMX**: Dynamic content loading
 - **Persona System**: LocalStorage-based user preference switching
 
+**Weather Service Architecture**:
+- **WeatherServiceManager**: Handles multiple API services with fallback
+- **Database Caching**: 1-hour cache using WeatherData model with bulk_create optimization
+- **Open-Meteo Integration**: Combined Marine + Weather APIs for comprehensive data
+- **Graceful Fallbacks**: Mock service when external APIs unavailable
+
 **CSV Processing**:
 - **German Locale**: Handles comma decimal separators
 - **Timezone Aware**: Proper datetime handling
 - **Spot Mapping**: Smart extraction from activity titles
 - **300m Radius**: Finds nearby spots to avoid duplicates
 
-### 🚀 NEXT STEPS - User Flow Implementation
+### 🚀 NEXT STEPS - User Experience Completion
 
 **Phase 1: Authentication & Navigation** (HIGH PRIORITY)
 - Email-based authentication with persona selection
-- Main navigation structure (Home/My Spots/My Sessions)
+- User registration and login flow
 - User settings with units preference (Metric/Imperial)
+- Fix navigation structure alignment with 3-section flow
 
-**Phase 2: Home Dashboard** (HIGH PRIORITY)
-- Daily top 5 surf spots recommendation engine
-- Persona-adaptive condition display (Basic: simple, Advanced: precise angles)
-- Quick navigation to My Spots and My Sessions
+**Phase 2: Home Dashboard Enhancement** (HIGH PRIORITY)
+- Verify daily top 5 surf spots with cached forecast data
+- Mobile optimization for daily surf checking
+- Persona-adaptive condition display refinement
+- Quick navigation improvements
 
-**Phase 3: My Spots Section** (HIGH PRIORITY)
-- Surf spot management and forecasting
-- Interactive maps with Leaflet.js
+**Phase 3: My Spots Interactive Features** (HIGH PRIORITY)
+- Interactive maps with Leaflet.js integration
+- GPS-based spot registration and management
 - Historical condition analysis and spot performance correlation
+- 7-day detailed forecast views
 
-**Phase 4: My Sessions Section** (HIGH PRIORITY)
-- Session tracking with CSV import/export
-- Analytics and progress tracking
-- Condition correlation analysis
+**Phase 4: My Sessions Analytics** (HIGH PRIORITY)
+- Session analytics dashboard with progress tracking
+- CSV export functionality for external analysis
+- Auto-populate conditions from cached weather data
+- Visual analytics with Chart.js integration
 
-**Phase 5: Open-Meteo Marine API Integration** (HIGH PRIORITY)
-- Real Open-Meteo Marine API service for wave data (wind, swell, tide)
-- Precise direction display (degrees + compass for advanced users)
-- Real-time condition updates with higher free tier limits
-
-**Phase 6: Testing & Quality** (HIGH PRIORITY)
-- Unit tests with pytest for all user flows
-- Integration tests for user workflows
+**Phase 5: Testing & Quality** (HIGH PRIORITY)
+- Unit tests for user flows and caching system
+- Integration tests for complete user journeys
+- Performance testing of database caching implementation
 - 90% code coverage target
-- Performance optimization
 
 ### 📊 TESTING STATUS
 
@@ -234,6 +247,9 @@ When adding a new Python service:
 - Model creation and relationships
 - Session import from real Garmin data
 - UI persona switching
+- Database-first weather caching system
+- 3-day forecast display functionality
+- Open-Meteo API integration and data normalization
 
 **Example Data Processed**:
 - 6 surf sessions from `/prototypes/garmin/Activities-favs-example.csv`
@@ -242,11 +258,11 @@ When adding a new Python service:
 
 ### 🎯 IMMEDIATE NEXT PRIORITIES
 
-1. **User Flow Implementation** - Complete 3-section navigation structure
-2. **Home Dashboard** - Daily top 5 surf spots with recommendations
-3. **Authentication System** - Email-based auth with persona selection
-4. **StormGlass Mock Service** - Surf condition data with precise directions
-5. **Units System** - Metric default with Imperial option in settings
+1. **Authentication System** - Email-based auth with persona selection (blocking full user flow)
+2. **Home Dashboard Polish** - Leverage new caching system for better recommendations
+3. **Interactive Maps** - Complete My Spots experience with Leaflet.js integration
+4. **User Settings** - Units preference (Metric/Imperial) and persona management
+5. **Testing Framework** - Validate caching system and user workflows
 
 ### Phase 4: Testing & Quality (1 week)
 **Reference**: `docs/implementation-plan.md`

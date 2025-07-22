@@ -3,6 +3,7 @@
 Goal is to build a service framework that allows features relevant to optimize surfing.
 
 Current idea:
+- instead of showing user "all" surfspots in a region, only show the most famous ones and let users build their own forcasting (don't share everything and instead build your own knowledge with the right tools)
 - Use SmartWatch to track your surfing (wave count, distance, ...) -> export on https://connect.garmin.com/modern/activities
 - Use public available forecast data relevant for surf conditions (wind, tide, time, swell, ...)
 - Consider development of basic machine learning models to predict "good surf probability" or to analyze surf
@@ -54,17 +55,21 @@ docker exec -it surfhub sh
 </code>
 
 # TODO's
-- develop surfhub service based on django service implementations
-- User model setup Setup https://testdriven.io/blog/django-custom-user-model/
-- Mock views and user flow
-- User Login/Logout Flow
-- Finalize CSV Upload
-- Design and implement weather data retrieval flow
-- Monitoring:
-  * Latency (Rrsponse time)
-  * Traffic (request volume)
-  * Errors (failure/error rate)
-  * Ressource Utilization Levels (CPU, RAM, connection nearing limits)
+
+## Next
+- Add New Spot
+- Data display in Map View
+- docker setup
+- add region field to surf spot
+
+## Future Future
+- Celery + Redis stack for background tasks (get fresh forecast data for surf spots (now + upcoming), automatically get forecast data for added user sessions)
+- Proper logic to remove outdated data (e.g. for history days delete all prediction datapoints and only store last "history" request)
+- start first basic ml surf recommendation model development
+- Proper recommendation logic for spot conditions
+
+## Bug's
+- DetailView should change view based on experience level setting
 
 ## Observability
 - Logging Package for json format logs: https://pypi.org/project/python-json-logger/
@@ -79,6 +84,12 @@ docker exec -it surfhub sh
   - https://grafana.com/docs/alloy/latest/get-started/configuration-syntax/
   - https://grafana.com/docs/alloy/latest/tutorials/send-logs-to-loki/
   - TODO setup retention period
+### ToDo's
+- Monitoring:
+  * Latency (Response time)
+  * Traffic (request volume)
+  * Errors (failure/error rate)
+  * Ressource Utilization Levels (CPU, RAM, connection nearing limits)
 
 ## Tools to checkout
 - https://github.com/cyberjunky/python-garminconnect

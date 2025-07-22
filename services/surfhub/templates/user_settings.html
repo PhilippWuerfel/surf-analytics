@@ -21,17 +21,43 @@
                 {% csrf_token %}
 
                 <div class="space-y-6">
-                    <!-- Email Field -->
+                    <!-- Name Fields -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label for="{{ form.first_name.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
+                                First Name
+                            </label>
+                            {{ form.first_name }}
+                            {% if form.first_name.errors %}
+                                <div class="text-red-600 text-sm mt-1">
+                                    {{ form.first_name.errors.0 }}
+                                </div>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <label for="{{ form.last_name.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
+                                Last Name
+                            </label>
+                            {{ form.last_name }}
+                            {% if form.last_name.errors %}
+                                <div class="text-red-600 text-sm mt-1">
+                                    {{ form.last_name.errors.0 }}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Email Field (Read-only) -->
                     <div>
-                        <label for="{{ form.email.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
                             Email Address
                         </label>
-                        {{ form.email }}
-                        {% if form.email.errors %}
-                            <div class="text-red-600 text-sm mt-1">
-                                {{ form.email.errors.0 }}
-                            </div>
-                        {% endif %}
+                        <div class="px-3 py-2 bg-gray-100 border border-gray-300 rounded-md text-gray-600">
+                            {{ user.email }}
+                        </div>
+                        <p class="text-xs text-gray-500 mt-1">
+                            Email address cannot be changed for security reasons
+                        </p>
                     </div>
 
                     <!-- Experience Level -->
@@ -120,7 +146,7 @@
 
 <style>
     /* Style form fields */
-    input[type="email"], select {
+    input[type="email"], input[type="text"], select {
         appearance: none;
         border: 1px solid #d1d5db;
         border-radius: 0.375rem;
@@ -132,7 +158,7 @@
         transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
     }
 
-    input[type="email"]:focus, select:focus {
+    input[type="email"]:focus, input[type="text"]:focus, select:focus {
         outline: none;
         border-color: #3b82f6;
         box-shadow: 0 0 0 1px #3b82f6;
