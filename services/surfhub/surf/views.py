@@ -36,23 +36,78 @@ def spot_list(request):
     spots_with_conditions = []
     for spot in spots:
         try:
-            # Get current conditions
-            conditions = recommendation_service.weather_service.get_current_conditions(
-                spot.name,
-                latitude=float(spot.latitude) if spot.latitude else None,
-                longitude=float(spot.longitude) if spot.longitude else None,
-            )
-            score = recommendation_service.weather_service.calculate_spot_score(
-                conditions
-            )
-            user_score = recommendation_service._apply_user_preferences(
-                spot, request.user, score
+            # Get current conditions from cache (database-first)
+            conditions = (
+                recommendation_service.weather_service.get_cached_current_conditions(
+                    spot, max_age_hours=1
+                )
             )
 
-            # Format conditions for display
-            formatted_conditions = recommendation_service._format_conditions_for_user(
-                conditions, request.user
+            # Get 3-day forecast from cache (database-first)
+            forecast = recommendation_service.weather_service.get_cached_forecast(
+                spot, hours=72, max_age_hours=1
             )
+
+            # Calculate score from current conditions
+            if conditions:
+                score = recommendation_service.weather_service.calculate_spot_score(
+                    conditions
+                )
+                user_score = recommendation_service._apply_user_preferences(
+                    spot, request.user, score
+                )
+                formatted_conditions = (
+                    recommendation_service._format_conditions_for_user(
+                        conditions, request.user
+                    )
+                )
+            else:
+                score = 5.0
+                user_score = 5.0
+                formatted_conditions = recommendation_service._get_fallback_conditions(
+                    request.user
+                )
+
+            # Process forecast into daily summaries
+            forecast_days = []
+            if forecast:
+                # Group hourly forecast by day (next 3 days)
+                daily_forecast = {}
+                for hour_conditions in forecast:
+                    date = hour_conditions["datetime"].date()
+                    if date not in daily_forecast:
+                        daily_forecast[date] = []
+                    daily_forecast[date].append(hour_conditions)
+
+                # Calculate daily averages and scores for next 3 days
+                for date in sorted(daily_forecast.keys())[:3]:
+                    day_hours = daily_forecast[date]
+                    if day_hours:  # Ensure we have data for this day
+                        # Calculate average conditions for the day
+                        avg_conditions = (
+                            recommendation_service._calculate_daily_average(day_hours)
+                        )
+                        day_score = (
+                            recommendation_service.weather_service.calculate_spot_score(
+                                avg_conditions
+                            )
+                        )
+                        day_user_score = recommendation_service._apply_user_preferences(
+                            spot, request.user, day_score
+                        )
+
+                        forecast_days.append(
+                            {
+                                "date": date,
+                                "score": day_user_score,
+                                "indicator": recommendation_service._get_condition_indicator(
+                                    day_user_score
+                                ),
+                                "conditions": recommendation_service._format_conditions_for_user(
+                                    avg_conditions, request.user
+                                ),
+                            }
+                        )
 
             spots_with_conditions.append(
                 {
@@ -62,13 +117,15 @@ def spot_list(request):
                     "indicator": recommendation_service._get_condition_indicator(
                         user_score
                     ),
+                    "forecast_days": forecast_days,
                     "user_sessions_count": SurfSession.objects.filter(
                         user=request.user, surfspot=spot
                     ).count(),
                 }
             )
-        except Exception:
+        except Exception as e:
             # Fallback if conditions can't be retrieved
+            print(f"Error getting conditions for {spot.name}: {e}")
             spots_with_conditions.append(
                 {
                     "spot": spot,
@@ -77,6 +134,7 @@ def spot_list(request):
                     ),
                     "score": 5.0,
                     "indicator": "🟡",
+                    "forecast_days": [],
                     "user_sessions_count": SurfSession.objects.filter(
                         user=request.user, surfspot=spot
                     ).count(),

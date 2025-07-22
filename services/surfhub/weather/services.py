@@ -583,6 +583,239 @@ class WeatherServiceManager:
 
         return []
 
+    def get_cached_current_conditions(
+        self, surfspot, max_age_hours: int = 1
+    ) -> dict | None:
+        """Get current surf conditions from database cache or API if stale.
+
+        This method implements a database-first caching strategy for current conditions.
+        It looks for recent weather data around the current time and only calls external
+        APIs if no suitable cached data exists.
+
+        Args:
+            surfspot: SurfSpot model instance with coordinates
+            max_age_hours: Maximum age of cached data before considered stale (default: 1)
+
+        Returns:
+            dict: Single conditions dictionary with current weather data, or None if unavailable.
+                 Contains fields like wave_height, wind_speed, air_temperature, etc.
+
+        Time Range:
+            - Searches for data within 30 minutes before to 1 hour after current time
+            - This window captures "current conditions" rather than historical data
+
+        Caching Logic:
+            1. Check database for recent data (created within max_age_hours)
+            2. If found, convert to conditions dict and return
+            3. If not found, fetch from API and cache to database
+            4. Return fresh API data or None on failure
+
+        Use Cases:
+            - Current spot scoring and condition indicators
+            - "What's it like right now?" displays
+            - Real-time condition checks
+        """
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        # Check if we have recent cached data
+        cutoff_time = timezone.now() - timedelta(hours=max_age_hours)
+        cached_data = surfspot.weather_data.filter(
+            created_at__gte=cutoff_time,
+            datetime__gte=timezone.now()
+            - timedelta(minutes=30),  # Current conditions (within 30min)
+            datetime__lte=timezone.now() + timedelta(hours=1),  # Not too far in future
+        ).first()
+
+        if cached_data:
+            # Convert database record to conditions dict
+            return self._weather_data_to_conditions_dict(cached_data)
+
+        # No recent data, fetch from API and cache
+        if surfspot.latitude and surfspot.longitude:
+            return self._fetch_and_cache_forecast(surfspot, hours=1)
+
+        return None
+
+    def get_cached_forecast(
+        self, surfspot, hours: int = 72, max_age_hours: int = 1
+    ) -> list[dict]:
+        """Get future surf forecast from database cache or API if stale.
+
+        This method implements a database-first caching strategy for forecast data.
+        It retrieves multiple time points of weather data covering the requested
+        future time range, only calling external APIs when insufficient cached data exists.
+
+        Args:
+            surfspot: SurfSpot model instance with coordinates
+            hours: Number of hours of forecast data to retrieve (default: 72 = 3 days)
+            max_age_hours: Maximum age of cached data before considered stale (default: 1)
+
+        Returns:
+            list[dict]: List of conditions dictionaries ordered by time, each containing
+                       weather data for a specific hour. Empty list if no data available.
+                       Each dict has fields like wave_height, wind_speed, datetime, etc.
+
+        Time Range:
+            - Searches for data from current time to X hours in the future
+            - Does not include historical data (datetime >= now)
+            - Default 72 hours provides 3-day forecast coverage
+
+        Caching Logic:
+            1. Check database for recent forecast data (created within max_age_hours)
+            2. If sufficient data exists (≥50% of requested hours), return cached data
+            3. If insufficient data, fetch fresh forecast from API and cache
+            4. Return fresh API data or empty list on failure
+
+        Use Cases:
+            - 3-day forecast displays on spot pages
+            - Surf trip planning and condition analysis
+            - Daily condition summaries and averages
+            - Future condition scoring and recommendations
+        """
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        # Check if we have recent cached data
+        cutoff_time = timezone.now() - timedelta(hours=max_age_hours)
+        cached_data = surfspot.weather_data.filter(
+            created_at__gte=cutoff_time,
+            datetime__gte=timezone.now(),  # Future data only
+            datetime__lte=timezone.now() + timedelta(hours=hours),
+        ).order_by("datetime")
+
+        # Check if we have enough recent data
+        if cached_data.count() >= hours // 2:  # At least half the requested hours
+            # Convert database records to forecast list
+            return [self._weather_data_to_conditions_dict(data) for data in cached_data]
+
+        # No sufficient recent data, fetch from API and cache
+        if surfspot.latitude and surfspot.longitude:
+            return self._fetch_and_cache_forecast(surfspot, hours=hours)
+
+        return []
+
+    def _fetch_and_cache_forecast(
+        self, surfspot, hours: int = 72
+    ) -> list[dict] | dict | None:
+        """Fetch forecast from external API and save to database cache.
+
+        This method handles the API call and database caching when no suitable
+        cached data exists. It fetches raw data, saves it to the database using
+        the existing bulk creation method, and returns normalized data.
+
+        Args:
+            surfspot: SurfSpot model instance with coordinates
+            hours: Number of hours of forecast data to fetch (default: 72)
+
+        Returns:
+            - dict: Single conditions dict if hours=1 (current conditions)
+            - list[dict]: Multiple conditions dicts if hours>1 (forecast)
+            - None/[]: None for single conditions or empty list for forecast on failure
+
+        Process:
+            1. Call current weather service API with spot coordinates
+            2. Save raw API response to database using WeatherData.create_from_open_meteo()
+            3. Normalize API data to standard conditions format
+            4. Return appropriate format based on hours parameter
+
+        Error Handling:
+            - Logs errors but doesn't raise exceptions
+            - Returns None/empty list to allow graceful fallbacks
+            - Preserves existing cached data if API fails
+
+        Database Impact:
+            - Uses bulk_create with update_conflicts for efficient storage
+            - Overwrites existing data for same spot/source/datetime
+            - Automatically sets created_at timestamp for cache aging
+        """
+        try:
+            # Get raw forecast data from API
+            raw_data = self.current_service.get_raw_forecast(
+                float(surfspot.latitude), float(surfspot.longitude), hours=hours
+            )
+
+            if raw_data:
+                # Save to database using existing method
+                from weather.models import WeatherData
+
+                WeatherData.create_from_open_meteo(surfspot, raw_data)
+
+                # Convert to normalized forecast format
+                normalized_forecast = self.current_service.normalize_forecast_data(
+                    raw_data
+                )
+
+                if hours == 1:
+                    # Return single conditions dict for current conditions
+                    return normalized_forecast[0] if normalized_forecast else None
+                else:
+                    # Return full forecast list
+                    return normalized_forecast
+
+        except Exception as e:
+            print(f"Error fetching and caching forecast for {surfspot.name}: {e}")
+
+        return [] if hours > 1 else None
+
+    def _weather_data_to_conditions_dict(self, weather_data) -> dict:
+        """Convert WeatherData database model to standard conditions dictionary.
+
+        This method transforms a database record into the same format returned by
+        external weather APIs, ensuring consistency throughout the application.
+        All consuming code can work with the same data structure regardless of
+        whether data comes from cache or fresh API calls.
+
+        Args:
+            weather_data: WeatherData model instance from database
+
+        Returns:
+            dict: Standardized conditions dictionary with all weather fields.
+                 Contains wave data, wind data, temperatures, and timestamps.
+                 Null database values are converted to sensible defaults.
+
+        Field Mapping:
+            - Database null values → Default values (e.g., 0 for heights/speeds)
+            - Database datetime → Both 'datetime' and 'timestamp' keys for compatibility
+            - All numeric fields preserved with float/int types
+            - Temperature defaults: air=20°C, water=18°C
+            - Pressure default: 1013 hPa (sea level standard)
+
+        Consistency:
+            - Maintains exact same field names as external API responses
+            - Compatible with existing recommendation and scoring algorithms
+            - Works seamlessly with persona-based formatting functions
+            - Preserves timezone information from database
+        """
+        return {
+            "datetime": weather_data.datetime,
+            "timestamp": weather_data.datetime,
+            "wave_height": weather_data.wave_height or 0,
+            "wave_direction": weather_data.wave_direction or 0,
+            "wave_period": weather_data.wave_period or 0,
+            "wind_wave_height": weather_data.wind_wave_height or 0,
+            "wind_wave_direction": weather_data.wind_wave_direction or 0,
+            "wind_wave_period": weather_data.wind_wave_period or 0,
+            "swell_wave_height": weather_data.swell_wave_height or 0,
+            "swell_wave_direction": weather_data.swell_wave_direction or 0,
+            "swell_wave_period": weather_data.swell_wave_period or 0,
+            "secondary_swell_wave_height": weather_data.secondary_swell_wave_height
+            or 0,
+            "secondary_swell_wave_direction": weather_data.secondary_swell_wave_direction
+            or 0,
+            "secondary_swell_wave_period": weather_data.secondary_swell_wave_period
+            or 0,
+            "sea_level_height_msl": weather_data.sea_level_height_msl or 0,
+            "sea_surface_temperature": weather_data.sea_surface_temperature or 18,
+            "wind_speed": weather_data.wind_speed or 0,
+            "wind_direction": weather_data.wind_direction or 0,
+            "air_temperature": weather_data.air_temperature or 20,
+            "pressure": weather_data.pressure or 1013,
+            "cloud_cover": weather_data.cloud_cover or 0,
+        }
+
     def calculate_spot_score(self, conditions: dict) -> float:
         """Calculate spot score using current service"""
         return self.current_service.calculate_spot_score(conditions)
