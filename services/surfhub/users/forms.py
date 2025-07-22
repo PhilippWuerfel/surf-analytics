@@ -21,7 +21,6 @@ class CustomUserChangeForm(UserChangeForm):
         fields = (
             "first_name",
             "last_name",
-            "email",
             "experience_level",
             "preferred_units",
         )
