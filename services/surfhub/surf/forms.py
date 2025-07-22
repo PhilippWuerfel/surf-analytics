@@ -1,0 +1,125 @@
+from django import forms
+from django.core.exceptions import ValidationError
+
+from .models import SurfSession
+
+
+class CSVUploadForm(forms.Form):
+    """Form for uploading Garmin CSV files"""
+
+    CSV_TYPE_CHOICES = [
+        ("activities", "Activities Summary (from Garmin Connect export)"),
+        ("detailed", "Detailed Activity (individual waves)"),
+    ]
+
+    csv_type = forms.ChoiceField(
+        choices=CSV_TYPE_CHOICES,
+        widget=forms.RadioSelect(attrs={"class": "form-radio"}),
+        initial="activities",
+        help_text="Select the type of CSV file you're uploading",
+    )
+
+    csv_file = forms.FileField(
+        help_text="Select your Garmin CSV file",
+        widget=forms.FileInput(
+            attrs={
+                "class": "block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100",
+                "accept": ".csv",
+            }
+        ),
+    )
+
+    def clean_csv_file(self):
+        """Validate CSV file"""
+        file = self.cleaned_data["csv_file"]
+
+        # Check file extension
+        if not file.name.lower().endswith(".csv"):
+            raise ValidationError("Please upload a CSV file.")
+
+        # Check file size (max 5MB)
+        if file.size > 5 * 1024 * 1024:
+            raise ValidationError("File size must be less than 5MB.")
+
+        # Try to read file content
+        try:
+            file.seek(0)
+            content = file.read().decode("utf-8")
+            file.seek(0)  # Reset file pointer
+
+            # Basic CSV validation
+            if not content.strip():
+                raise ValidationError("CSV file is empty.")
+
+            # Check for common CSV indicators
+            if "," not in content and ";" not in content:
+                raise ValidationError("File doesn't appear to be a valid CSV.")
+
+        except UnicodeDecodeError as e:
+            raise ValidationError("File must be a valid UTF-8 text file.") from e
+
+        return file
+
+
+class SessionEditForm(forms.ModelForm):
+    """Form for editing surf session details"""
+
+    class Meta:
+        model = SurfSession
+        fields = [
+            "title",
+            "datetime",
+            "surf_condition_rating",
+            "personal_rating",
+            "crowd_rating",
+            "comment",
+            "favorite",
+        ]
+        widgets = {
+            "title": forms.TextInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "Session title (optional)",
+                }
+            ),
+            "datetime": forms.DateTimeInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "type": "datetime-local",
+                }
+            ),
+            "surf_condition_rating": forms.Select(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                }
+            ),
+            "personal_rating": forms.Select(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                }
+            ),
+            "crowd_rating": forms.Select(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                }
+            ),
+            "comment": forms.Textarea(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "rows": 3,
+                    "placeholder": "Add notes about this session...",
+                }
+            ),
+            "favorite": forms.CheckboxInput(
+                attrs={
+                    "class": "rounded border-gray-300 text-blue-600 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                }
+            ),
+        }
+        labels = {
+            "surf_condition_rating": "How were the surf conditions?",
+            "personal_rating": "How was your personal session?",
+            "crowd_rating": "How crowded was it?",
+            "comment": "Session notes",
+            "favorite": "Mark as favorite session",
+        }

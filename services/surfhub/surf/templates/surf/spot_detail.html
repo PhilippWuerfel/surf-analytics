@@ -1,0 +1,302 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ spot.name }} - {{ block.super }}{% endblock %}
+
+{% block content %}
+<div class="px-4 py-6">
+    <div class="flex justify-between items-start mb-6">
+        <div>
+            <h1 class="text-3xl font-bold text-gray-900">{{ spot.name }}</h1>
+            <p class="text-gray-600 mt-1">{{ spot.country_code }}</p>
+        </div>
+        <a href="{% url 'surf:spot_list' %}" class="text-blue-600 hover:text-blue-800">
+            ← Back to spots
+        </a>
+    </div>
+
+    <!-- Tab Navigation -->
+    <div class="mb-6" x-data="{ activeTab: 'today' }">
+        <div class="border-b border-gray-200">
+            <nav class="-mb-px flex space-x-8">
+                <button @click="activeTab = 'today'"
+                        :class="activeTab === 'today' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                        class="py-2 px-1 border-b-2 font-medium text-sm">
+                    Today's Forecast
+                </button>
+                <button @click="activeTab = 'week'"
+                        :class="activeTab === 'week' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                        class="py-2 px-1 border-b-2 font-medium text-sm">
+                    7-Day Forecast
+                </button>
+                <button @click="activeTab = 'history'"
+                        :class="activeTab === 'history' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                        class="py-2 px-1 border-b-2 font-medium text-sm">
+                    History
+                </button>
+                <button @click="activeTab = 'personal'"
+                        :class="activeTab === 'personal' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                        class="py-2 px-1 border-b-2 font-medium text-sm">
+                    Personal
+                </button>
+            </nav>
+        </div>
+
+        <!-- Tab Content -->
+        <div class="mt-6">
+            <!-- Today's Forecast Tab -->
+            <div x-show="activeTab === 'today'">
+                <div class="grid lg:grid-cols-2 gap-8">
+                    <!-- Current Conditions -->
+                    <div class="bg-white rounded-lg shadow-sm border p-6">
+                        <h2 class="text-xl font-semibold mb-4">Current Conditions</h2>
+
+                        {% if spot_details.current_conditions %}
+                            <div class="space-y-4">
+                                <div class="flex items-center space-x-4">
+                                    <div class="text-4xl">
+                                        {% if spot_details.current_score >= 7 %}🟢
+                                        {% elif spot_details.current_score >= 4 %}🟡
+                                        {% else %}🔴{% endif %}
+                                    </div>
+                                    <div>
+                                        <div class="text-2xl font-bold text-gray-900">
+                                            {{ spot_details.current_score|floatformat:1 }}/10
+                                        </div>
+                                        <div class="text-sm text-gray-600">Condition Score</div>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <div class="text-sm text-gray-600">Wind</div>
+                                        <div class="font-medium">{{ spot_details.current_conditions.wind }}</div>
+                                    </div>
+                                    <div>
+                                        <div class="text-sm text-gray-600">Primary Swell</div>
+                                        <div class="font-medium">{{ spot_details.current_conditions.wave_height }}</div>
+                                    </div>
+                                    <div class="persona-advanced">
+                                        <div class="text-sm text-gray-600">Secondary Swell</div>
+                                        <div class="font-medium">{{ spot_details.current_conditions.secondary_wave }}</div>
+                                    </div>
+                                    <div>
+                                        <div class="text-sm text-gray-600">Temperature</div>
+                                        <div class="font-medium">{{ spot_details.current_conditions.temperature }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        {% else %}
+                            <div class="text-center py-8 text-gray-500">
+                                <p>Current conditions unavailable</p>
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Spot Information -->
+                    <div class="bg-white rounded-lg shadow-sm border p-6">
+                        <h2 class="text-xl font-semibold mb-4">Spot Information</h2>
+
+                        <div class="space-y-4">
+                            {% if spot.description %}
+                                <div>
+                                    <h3 class="font-medium text-gray-900">Description</h3>
+                                    <p class="text-gray-600">{{ spot.description }}</p>
+                                </div>
+                            {% endif %}
+
+                            {% if spot.break_type %}
+                                <div>
+                                    <h3 class="font-medium text-gray-900">Break Type</h3>
+                                    <p class="text-gray-600 capitalize">{{ spot.get_break_type_display }}</p>
+                                </div>
+                            {% endif %}
+
+                            {% if spot.best_tide %}
+                                <div>
+                                    <h3 class="font-medium text-gray-900">Best Tide</h3>
+                                    <p class="text-gray-600">{{ spot.get_best_tide_display }}</p>
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Advanced Mode -->
+                        <div x-show="persona === 'advanced'" class="space-y-4 mt-4">
+                            <div>
+                                <h3 class="font-medium text-gray-900">Coordinates</h3>
+                                <p class="text-gray-600 font-mono">{{ spot.latitude }}, {{ spot.longitude }}</p>
+                            </div>
+
+                            <div>
+                                <h3 class="font-medium text-gray-900">Optimal Conditions</h3>
+                                <div class="text-gray-600 space-y-1">
+                                    {% if spot.best_sea_level_any %}
+                                        <p>Sea Level: Any tide</p>
+                                    {% elif spot.best_sea_level_min and spot.best_sea_level_max %}
+                                        <p>Sea Level: {{ spot.best_sea_level_min }}m - {{ spot.best_sea_level_max }}m</p>
+                                    {% endif %}
+
+                                    {% if spot.best_swell_direction %}
+                                        <p>Swell: {{ spot.best_swell_direction }}° {{ spot.best_swell_size }}</p>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Today's Hourly Forecast -->
+                <div class="mt-8 bg-white rounded-lg shadow-sm border p-6">
+                    <h2 class="text-xl font-semibold mb-4">Today's Hourly Forecast</h2>
+                    <div class="overflow-x-auto">
+                        <div class="text-center py-8 text-gray-500">
+                            <p>Hourly forecast data coming soon</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 7-Day Forecast Tab -->
+            <div x-show="activeTab === 'week'">
+                {% if spot_details.forecast %}
+                    <div class="bg-white rounded-lg shadow-sm border p-6">
+                        <h2 class="text-xl font-semibold mb-4">7-Day Forecast</h2>
+                        <div class="space-y-3">
+                            {% for day in spot_details.forecast %}
+                                <div class="flex items-center justify-between p-3 border rounded-lg hover:bg-gray-50 cursor-pointer">
+                                    <div class="flex items-center space-x-4">
+                                        <div class="text-2xl">{{ day.indicator }}</div>
+                                        <div>
+                                            <div class="font-medium">{{ day.date|date:"l, M d" }}</div>
+                                            <div class="text-sm text-gray-600">Score: {{ day.score|floatformat:1 }}/10</div>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center space-x-6 text-sm">
+                                        <div>
+                                            <div class="text-gray-600">Wind</div>
+                                            <div class="font-medium">{{ day.conditions.wind }}</div>
+                                        </div>
+                                        <div>
+                                            <div class="text-gray-600">Swell</div>
+                                            <div class="font-medium">{{ day.conditions.wave_height }}</div>
+                                        </div>
+                                        <div class="persona-advanced">
+                                            <div class="text-gray-600">Secondary</div>
+                                            <div class="font-medium">{{ day.conditions.secondary_wave }}</div>
+                                        </div>
+                                        <div>
+                                            <div class="text-gray-600">Temp</div>
+                                            <div class="font-medium">{{ day.conditions.temperature }}</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="bg-white rounded-lg shadow-sm border p-6 text-center py-8 text-gray-500">
+                        <p>7-day forecast unavailable</p>
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- History Tab -->
+            <div x-show="activeTab === 'history'">
+                <div class="bg-white rounded-lg shadow-sm border p-6">
+                    <h2 class="text-xl font-semibold mb-4">Spot History Analysis</h2>
+                    <div class="text-center py-8 text-gray-500">
+                        <p>📊 Historical analysis coming soon</p>
+                        <p class="text-sm mt-2">Features planned: date picker, best surf days, condition correlation</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Personal Tab -->
+            <div x-show="activeTab === 'personal'">
+                <div class="space-y-6">
+                    <!-- Your Sessions -->
+                    <div class="bg-white rounded-lg shadow-sm border p-6">
+                        <div class="flex justify-between items-center mb-4">
+                            <h2 class="text-xl font-semibold">Your Sessions at {{ spot.name }}</h2>
+                            <button class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
+                                + Add Session
+                            </button>
+                        </div>
+
+                        {% if spot_details.user_sessions %}
+                            <div class="space-y-3">
+                                {% for session in spot_details.user_sessions %}
+                                    <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100">
+                                        <div>
+                                            <p class="font-medium">{{ session.datetime|date:"M d, Y" }}</p>
+                                            <p class="text-sm text-gray-600">{{ session.title|default:"Surf Session" }}</p>
+                                        </div>
+                                        <div class="flex items-center space-x-4">
+                                            <div class="text-right">
+                                                {% if session.surf_condition_rating %}
+                                                    <div class="text-sm">
+                                                        Conditions: {{ session.surf_condition_rating }}/5 ⭐
+                                                    </div>
+                                                {% endif %}
+                                                {% if session.personal_rating %}
+                                                    <div class="text-sm">
+                                                        Session: {{ session.personal_rating }}/5 ⭐
+                                                    </div>
+                                                {% endif %}
+                                            </div>
+                                            <a href="{% url 'surf:session_detail' session.id %}" class="text-blue-600 hover:text-blue-800">
+                                                Edit
+                                            </a>
+                                        </div>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <div class="text-center py-8 text-gray-500">
+                                <p>No sessions recorded for this spot yet</p>
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- CSV Upload -->
+                    <div class="bg-white rounded-lg shadow-sm border p-6">
+                        <h2 class="text-xl font-semibold mb-4">Upload Sessions</h2>
+                        <div class="bg-blue-50 border-l-4 border-blue-400 p-4 mb-4">
+                            <p class="text-sm text-blue-700">
+                                <strong>Upload sessions for {{ spot.name }}</strong><br>
+                                All uploaded sessions will be automatically assigned to this spot.
+                            </p>
+                        </div>
+                        <div class="text-center py-6">
+                            <a href="{% url 'surf:spot_csv_upload' spot.id %}"
+                               class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                                </svg>
+                                Upload CSV for {{ spot.name }}
+                            </a>
+                        </div>
+                        <div class="text-center">
+                            <p class="text-sm text-gray-600">
+                                Export your Garmin Connect activities and upload them here.<br>
+                                Make sure to filter for sessions from this location only.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Initialize persona detection for Alpine.js
+document.addEventListener('DOMContentLoaded', function() {
+    window.persona = localStorage.getItem('persona') || 'basic';
+});
+
+// Update persona display when changed
+document.addEventListener('persona-changed', function(event) {
+    window.persona = event.detail.persona;
+});
+</script>
+{% endblock %}

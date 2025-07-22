@@ -1,0 +1,140 @@
+{% extends 'base.html' %}
+
+{% block title %}Home - Surf Analytics{% endblock %}
+
+{% block content %}
+<div class="px-4 py-8">
+    <!-- Welcome Section -->
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold text-gray-900 mb-2">
+            Welcome back, {{ user.email }}!
+        </h1>
+        <p class="text-lg text-gray-600">
+            Check out today's top surf spots and plan your next session
+        </p>
+    </div>
+
+    <!-- Today's Top 5 Spots -->
+    <div class="bg-white rounded-lg shadow-sm border p-6 mb-8">
+        <h2 class="text-2xl font-bold text-gray-900 mb-6">
+            🏆 Today's Top Surf Spots
+        </h2>
+
+        {% if top_spots %}
+            <div class="space-y-4">
+                {% for spot_data in top_spots %}
+                    <div class="border rounded-lg p-4 hover:bg-gray-50 transition-colors">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center space-x-4">
+                                <div class="flex items-center">
+                                    <span class="text-2xl font-bold text-gray-500 mr-3">{{ forloop.counter }}</span>
+                                    <div class="text-2xl mr-3">{{ spot_data.indicator }}</div>
+                                    <h3 class="text-lg font-semibold text-gray-900">{{ spot_data.spot.name }}</h3>
+                                </div>
+                                <div class="text-sm text-gray-600">
+                                    {{ spot_data.spot.country }}
+                                </div>
+                            </div>
+
+                            <!-- Persona-adaptive condition display -->
+                            <div class="flex items-center space-x-6 text-sm">
+                                <div>
+                                    <span class="text-gray-600">Wind:</span>
+                                    <span class="font-medium">{{ spot_data.conditions.wind }}</span>
+                                </div>
+
+                                <div class="persona-basic">
+                                    <span class="text-gray-600">Swell:</span>
+                                    <span class="font-medium">{{ spot_data.conditions.wave_height }}</span>
+                                </div>
+                                <div class="persona-advanced hidden">
+                                    <span class="text-gray-600">Primary:</span>
+                                    <span class="font-medium">{{ spot_data.conditions.wave_height }}{% if spot_data.conditions.wave_period %} @ {{ spot_data.conditions.wave_period }}{% endif %}</span>
+                                </div>
+
+                                <div class="persona-advanced hidden">
+                                    <span class="text-gray-600">Temp:</span>
+                                    <span class="font-medium">{{ spot_data.conditions.temperature }}</span>
+                                </div>
+
+                                <a href="{% url 'surf:spot_detail' spot_data.spot.id %}"
+                                   class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors">
+                                    View Details
+                                </a>
+                            </div>
+                        </div>
+
+                        <!-- Advanced user additional info -->
+                        <div class="persona-advanced hidden mt-3 ml-10 text-sm text-gray-600">
+                            <div class="flex items-center space-x-6">
+                                <span>Secondary: {{ spot_data.conditions.secondary_wave }}{% if spot_data.conditions.secondary_wave_period %} @ {{ spot_data.conditions.secondary_wave_period }}{% endif %}</span>
+                                <span class="bg-green-100 text-green-800 px-2 py-1 rounded">Score: {{ spot_data.score|floatformat:1 }}/10</span>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="text-center py-8 text-gray-500">
+                <p class="text-lg">No surf spots found.</p>
+                <p class="mt-2">
+                    <a href="{% url 'surf:spot_list' %}" class="text-blue-600 hover:text-blue-700">
+                        Add your first surf spot
+                    </a>
+                </p>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-white rounded-lg shadow-sm border p-6">
+            <h3 class="text-lg font-semibold text-gray-900 mb-3">
+                📍 Manage Your Spots
+            </h3>
+            <p class="text-gray-600 mb-4">
+                View all your surf spots, add new ones, and analyze historical conditions
+            </p>
+            <a href="{% url 'surf:spot_list' %}"
+               class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors">
+                View All My Spots
+            </a>
+        </div>
+
+        <div class="bg-white rounded-lg shadow-sm border p-6">
+            <h3 class="text-lg font-semibold text-gray-900 mb-3">
+                📊 Track Your Sessions
+            </h3>
+            <p class="text-gray-600 mb-4">
+                Log new surf sessions, analyze your performance, and track progress
+            </p>
+            <a href="{% url 'surf:session_list' %}"
+               class="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700 transition-colors">
+                Check My Sessions
+            </a>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* Show/hide elements based on persona */
+    .persona-basic .persona-advanced {
+        display: none !important;
+    }
+    .persona-advanced .persona-basic {
+        display: none !important;
+    }
+    .persona-advanced .persona-advanced {
+        display: block !important;
+    }
+</style>
+
+<script>
+    // Apply persona-specific styling
+    document.addEventListener('DOMContentLoaded', function() {
+        const persona = localStorage.getItem('persona') || '{{ user.experience_level }}';
+        document.body.classList.remove('persona-basic', 'persona-advanced');
+        document.body.classList.add(`persona-${persona}`);
+    });
+</script>
+{% endblock %}

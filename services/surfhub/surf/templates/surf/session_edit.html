@@ -1,0 +1,173 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ title }} - {{ block.super }}{% endblock %}
+
+{% block content %}
+<div class="px-4 py-6">
+    <div class="max-w-2xl mx-auto">
+        <div class="flex justify-between items-center mb-6">
+            <h1 class="text-2xl font-bold text-gray-900">Edit Session</h1>
+            <a href="{% url 'surf:session_detail' session.id %}" class="text-blue-600 hover:text-blue-800">
+                ← Back to session
+            </a>
+        </div>
+
+        <!-- Session Info -->
+        <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+            <div class="flex items-center">
+                <div class="flex-shrink-0">
+                    <svg class="h-5 w-5 text-blue-400" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
+                    </svg>
+                </div>
+                <div class="ml-3">
+                    <p class="text-sm text-blue-700">
+                        <strong>{{ session.surfspot.name }}</strong> • {{ session.datetime|date:"M d, Y g:i A" }}
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow-sm border p-6">
+            <form method="post" class="space-y-6">
+                {% csrf_token %}
+
+                <!-- Title -->
+                <div>
+                    <label for="{{ form.title.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
+                        {{ form.title.label }}
+                    </label>
+                    {{ form.title }}
+                    {% if form.title.help_text %}
+                        <p class="mt-1 text-sm text-gray-500">{{ form.title.help_text }}</p>
+                    {% endif %}
+                    {% if form.title.errors %}
+                        <div class="mt-1 text-sm text-red-600">
+                            {{ form.title.errors }}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- Date and Time -->
+                <div>
+                    <label for="{{ form.datetime.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
+                        {{ form.datetime.label }}
+                    </label>
+                    {{ form.datetime }}
+                    {% if form.datetime.help_text %}
+                        <p class="mt-1 text-sm text-gray-500">{{ form.datetime.help_text }}</p>
+                    {% endif %}
+                    {% if form.datetime.errors %}
+                        <div class="mt-1 text-sm text-red-600">
+                            {{ form.datetime.errors }}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- Ratings -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div>
+                        <label for="{{ form.surf_condition_rating.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
+                            {{ form.surf_condition_rating.label }}
+                        </label>
+                        {{ form.surf_condition_rating }}
+                        {% if form.surf_condition_rating.errors %}
+                            <div class="mt-1 text-sm text-red-600">
+                                {{ form.surf_condition_rating.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <div>
+                        <label for="{{ form.personal_rating.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
+                            {{ form.personal_rating.label }}
+                        </label>
+                        {{ form.personal_rating }}
+                        {% if form.personal_rating.errors %}
+                            <div class="mt-1 text-sm text-red-600">
+                                {{ form.personal_rating.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <div>
+                        <label for="{{ form.crowd_rating.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
+                            {{ form.crowd_rating.label }}
+                        </label>
+                        {{ form.crowd_rating }}
+                        {% if form.crowd_rating.errors %}
+                            <div class="mt-1 text-sm text-red-600">
+                                {{ form.crowd_rating.errors }}
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Comment -->
+                <div>
+                    <label for="{{ form.comment.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
+                        {{ form.comment.label }}
+                    </label>
+                    {{ form.comment }}
+                    {% if form.comment.help_text %}
+                        <p class="mt-1 text-sm text-gray-500">{{ form.comment.help_text }}</p>
+                    {% endif %}
+                    {% if form.comment.errors %}
+                        <div class="mt-1 text-sm text-red-600">
+                            {{ form.comment.errors }}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- Favorite -->
+                <div>
+                    <div class="flex items-center">
+                        {{ form.favorite }}
+                        <label for="{{ form.favorite.id_for_label }}" class="ml-2 block text-sm text-gray-700">
+                            {{ form.favorite.label }}
+                        </label>
+                    </div>
+                    {% if form.favorite.errors %}
+                        <div class="mt-1 text-sm text-red-600">
+                            {{ form.favorite.errors }}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- Submit Buttons -->
+                <div class="flex justify-end space-x-4">
+                    <a href="{% url 'surf:session_detail' session.id %}"
+                       class="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 border border-gray-300 rounded-md hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                        Cancel
+                    </a>
+                    <button type="submit"
+                            class="px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                        Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Garmin Data Notice -->
+        {% if session.title %}
+            <div class="mt-6 bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                <div class="flex">
+                    <div class="flex-shrink-0">
+                        <svg class="h-5 w-5 text-yellow-400" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
+                        </svg>
+                    </div>
+                    <div class="ml-3">
+                        <h3 class="text-sm font-medium text-yellow-800">
+                            Garmin Data Preserved
+                        </h3>
+                        <p class="text-sm text-yellow-700 mt-1">
+                            This session was imported from Garmin Connect. The original activity data (speed, waves, etc.) will be preserved even if you edit the session details.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

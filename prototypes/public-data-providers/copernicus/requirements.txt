@@ -1,7 +1,7 @@
-xarray
-pydap
-netcdf4
-matplotlib
 beautifulsoup4
 lxml
+matplotlib
+netcdf4
+pydap
 python-dotenv
+xarray

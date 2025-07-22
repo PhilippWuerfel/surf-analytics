@@ -18,7 +18,7 @@ Components to be developed:
     * Data Processing: for now basic scripts & packages
     * Data Storage for processed data relevant for training (tracked surf, forcast data)
     * MLFlow for tracking, reproducibility, management and deployment of models (depl. at least experimental stage)
-    * Future: FastAPI to host model
+    * Future: hosting of model (e.g. FastAPI or other)
 
 ## Planned features
 
@@ -79,3 +79,7 @@ docker exec -it surfhub sh
   - https://grafana.com/docs/alloy/latest/get-started/configuration-syntax/
   - https://grafana.com/docs/alloy/latest/tutorials/send-logs-to-loki/
   - TODO setup retention period
+
+## Tools to checkout
+- https://github.com/cyberjunky/python-garminconnect
+- https://github.com/tcgoetz/GarminDB

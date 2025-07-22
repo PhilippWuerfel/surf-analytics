@@ -33,7 +33,7 @@ def signup(request):
             # needs the username parameter which will be in our cause user.email
             user = authenticate(username=user.email, password=raw_password)
             login(request, user)
-            return redirect("home")
+            return redirect("surf:home")
         else:
             context_["signup_form"] = form
             messages.error(request, form.errors)
@@ -59,7 +59,7 @@ def user_settings(request):
             user = request.user
             user.save()
 
-            return redirect("home")
+            return redirect("surf:home")
         else:
             context_["form"] = form
             messages.error(request, form.errors)

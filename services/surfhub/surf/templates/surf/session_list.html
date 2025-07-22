@@ -1,0 +1,124 @@
+{% extends 'base.html' %}
+
+{% block title %}My Sessions - {{ block.super }}{% endblock %}
+
+{% block content %}
+<div class="px-4 py-6">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-2xl font-bold text-gray-900">My Surf Sessions</h1>
+        <div class="text-sm text-gray-500">
+            {{ total_sessions }} session{{ total_sessions|pluralize }}
+        </div>
+    </div>
+
+    <div class="space-y-4">
+        {% for session in sessions %}
+            <div class="bg-white rounded-lg shadow-sm border p-6 hover:shadow-md transition-shadow"
+                 x-data="{ persona: localStorage.getItem('persona') || 'basic' }">
+
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h3 class="text-lg font-semibold text-gray-900">
+                            <a href="{% url 'surf:session_detail' session.id %}" class="hover:text-blue-600">
+                                {% if session.title %}{{ session.title }}{% else %}{{ session.surfspot.name }}{% endif %}
+                            </a>
+                        </h3>
+                        <p class="text-gray-600">{{ session.datetime|date:"M d, Y g:i A" }}</p>
+                    </div>
+                    <div class="text-right">
+                        {% if session.favorite %}
+                            <div class="text-yellow-500 mb-1">⭐ Favorite</div>
+                        {% endif %}
+                        <div class="text-sm text-gray-500">{{ session.surfspot.name }}</div>
+                    </div>
+                </div>
+
+                <!-- Basic Mode -->
+                <div x-show="persona === 'basic'" class="grid grid-cols-3 gap-4 text-center">
+                    {% if session.surf_condition_rating %}
+                        <div class="p-3 bg-blue-50 rounded-lg">
+                            <div class="text-lg font-semibold text-blue-600">{{ session.surf_condition_rating }}/5</div>
+                            <div class="text-sm text-gray-600">Conditions</div>
+                        </div>
+                    {% endif %}
+
+                    {% if session.personal_rating %}
+                        <div class="p-3 bg-green-50 rounded-lg">
+                            <div class="text-lg font-semibold text-green-600">{{ session.personal_rating }}/5</div>
+                            <div class="text-sm text-gray-600">Session</div>
+                        </div>
+                    {% endif %}
+
+                    {% if session.crowd_rating %}
+                        <div class="p-3 bg-yellow-50 rounded-lg">
+                            <div class="text-lg font-semibold text-yellow-600">{{ session.crowd_rating }}/5</div>
+                            <div class="text-sm text-gray-600">Crowd</div>
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- Advanced Mode -->
+                <div x-show="persona === 'advanced'" class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                    <div class="space-y-2">
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Duration:</span>
+                            <span class="font-medium">{{ session.session_time|default:"N/A" }}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Distance:</span>
+                            <span class="font-medium">{{ session.distance|default:"N/A" }}m</span>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Max Speed:</span>
+                            <span class="font-medium">{{ session.max_speed|default:"N/A" }} m/s</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Avg Speed:</span>
+                            <span class="font-medium">{{ session.avg_speed|default:"N/A" }} m/s</span>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Total Waves:</span>
+                            <span class="font-medium">{{ session.total_waves|default:"N/A" }}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Longest Wave:</span>
+                            <span class="font-medium">{{ session.longest_wave|default:"N/A" }}m</span>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Conditions:</span>
+                            <span class="font-medium">{{ session.surf_condition_rating|default:"N/A" }}/5</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Session:</span>
+                            <span class="font-medium">{{ session.personal_rating|default:"N/A" }}/5</span>
+                        </div>
+                    </div>
+                </div>
+
+                {% if session.comment %}
+                    <div class="mt-4 p-3 bg-gray-50 rounded-lg">
+                        <p class="text-gray-700">{{ session.comment }}</p>
+                    </div>
+                {% endif %}
+            </div>
+        {% empty %}
+            <div class="text-center py-12">
+                <div class="text-gray-500">
+                    <p class="text-xl mb-2">🌊</p>
+                    <p>No surf sessions yet.</p>
+                    <p class="text-sm mt-2">Upload your Garmin data to get started!</p>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

@@ -1,4 +1,7 @@
 # Commands
+
+[MCP Quickstart](https://pypi.org/project/mcp/#quickstart)
+
 - uv init mcp-server-demo
 - cd mcp-server-demo
 - uv add "mcp[cli]"

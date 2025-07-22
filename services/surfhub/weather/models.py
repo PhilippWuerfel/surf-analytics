@@ -1,0 +1,215 @@
+from datetime import datetime
+
+from django.db import models
+from django.utils import timezone
+
+
+class Source(models.Model):
+    """Model used in WeatherData to distinguish between data sources from public providers."""
+
+    name = models.CharField(max_length=20)  # e.g., 'dwd', 'noaa', 'sg', 'meteo'
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return str(self.name)
+
+
+class WeatherData(models.Model):
+    """Model to describe weather data based on time in relation to SurfSpot and Source model.
+    Data is usually retrieved from public forecast APIs like StormGlass."""
+
+    # Foreign key relationships
+    surfspot = models.ForeignKey(
+        "surf.SurfSpot", on_delete=models.CASCADE, related_name="weather_data"
+    )
+    source = models.ForeignKey(Source, on_delete=models.CASCADE)
+    datetime = models.DateTimeField()
+
+    # Weather attributes (all from StormGlass API)
+    air_temperature = models.FloatField(null=True, blank=True)
+    air_temperature_1000hpa = models.FloatField(null=True, blank=True)
+    air_temperature_100m = models.FloatField(null=True, blank=True)
+    air_temperature_200hpa = models.FloatField(null=True, blank=True)
+    air_temperature_500hpa = models.FloatField(null=True, blank=True)
+    air_temperature_800hpa = models.FloatField(null=True, blank=True)
+    air_temperature_80m = models.FloatField(null=True, blank=True)
+    cloud_cover = models.FloatField(null=True, blank=True)
+    current_direction = models.FloatField(null=True, blank=True)
+    current_speed = models.FloatField(null=True, blank=True)
+    gust = models.FloatField(null=True, blank=True)
+    humidity = models.FloatField(null=True, blank=True)
+    ice_cover = models.FloatField(null=True, blank=True)
+    precipitation = models.FloatField(null=True, blank=True)
+    pressure = models.FloatField(null=True, blank=True)
+    sea_level = models.FloatField(null=True, blank=True)
+    secondary_swell_wave_height = models.FloatField(
+        null=True, blank=True, help_text="Secondary swell wave height (m)"
+    )
+    secondary_swell_wave_direction = models.FloatField(
+        null=True, blank=True, help_text="Secondary swell wave direction (degrees)"
+    )
+    secondary_swell_wave_period = models.FloatField(
+        null=True, blank=True, help_text="Secondary swell wave period (seconds)"
+    )
+    snow_depth = models.FloatField(null=True, blank=True)
+    swell_wave_height = models.FloatField(
+        null=True, blank=True, help_text="Primary swell wave height (m)"
+    )
+    swell_wave_direction = models.FloatField(
+        null=True, blank=True, help_text="Primary swell wave direction (degrees)"
+    )
+    swell_wave_period = models.FloatField(
+        null=True, blank=True, help_text="Primary swell wave period (seconds)"
+    )
+    visibility = models.FloatField(null=True, blank=True)
+    water_temperature = models.FloatField(null=True, blank=True)
+    wave_direction = models.FloatField(null=True, blank=True)
+    wave_height = models.FloatField(null=True, blank=True)
+    wave_period = models.FloatField(null=True, blank=True)
+    wind_direction = models.FloatField(null=True, blank=True)
+    wind_direction_1000hpa = models.FloatField(null=True, blank=True)
+    wind_direction_100m = models.FloatField(null=True, blank=True)
+    wind_direction_200hpa = models.FloatField(null=True, blank=True)
+    wind_direction_20m = models.FloatField(null=True, blank=True)
+    wind_direction_30m = models.FloatField(null=True, blank=True)
+    wind_direction_40m = models.FloatField(null=True, blank=True)
+    wind_direction_500hpa = models.FloatField(null=True, blank=True)
+    wind_direction_50m = models.FloatField(null=True, blank=True)
+    wind_direction_800hpa = models.FloatField(null=True, blank=True)
+    wind_direction_80m = models.FloatField(null=True, blank=True)
+    wind_speed = models.FloatField(null=True, blank=True)
+    wind_speed_1000hpa = models.FloatField(null=True, blank=True)
+    wind_speed_100m = models.FloatField(null=True, blank=True)
+    wind_speed_200hpa = models.FloatField(null=True, blank=True)
+    wind_speed_20m = models.FloatField(null=True, blank=True)
+    wind_speed_30m = models.FloatField(null=True, blank=True)
+    wind_speed_40m = models.FloatField(null=True, blank=True)
+    wind_speed_500hpa = models.FloatField(null=True, blank=True)
+    wind_speed_50m = models.FloatField(null=True, blank=True)
+    wind_speed_800hpa = models.FloatField(null=True, blank=True)
+    wind_speed_80m = models.FloatField(null=True, blank=True)
+    wind_wave_direction = models.FloatField(null=True, blank=True)
+    wind_wave_height = models.FloatField(null=True, blank=True)
+    wind_wave_period = models.FloatField(null=True, blank=True)
+
+    # Open-Meteo Marine specific fields
+    wind_wave_peak_period = models.FloatField(
+        null=True, blank=True, help_text="Wind wave peak period (seconds)"
+    )
+    swell_wave_peak_period = models.FloatField(
+        null=True, blank=True, help_text="Primary swell wave peak period (seconds)"
+    )
+    sea_level_height_msl = models.FloatField(
+        null=True, blank=True, help_text="Sea level height MSL (m)"
+    )
+    sea_surface_temperature = models.FloatField(
+        null=True, blank=True, help_text="Sea surface temperature (°C)"
+    )
+
+    # Metadata
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ["surfspot", "source", "datetime"]
+        ordering = ["-datetime"]
+
+    def __str__(self):
+        return f"{self.surfspot.name} - {self.datetime} ({self.source.name})"
+
+    @classmethod
+    def create_from_open_meteo(cls, surfspot, forecast_data):
+        """Create WeatherData instances from combined Open-Meteo API response"""
+
+        # Get or create Open-Meteo source
+        source, created = Source.objects.get_or_create(name="open-meteo")
+
+        weather_instances = []
+        hourly = forecast_data.get("hourly", {})
+
+        for i, time_str in enumerate(hourly.get("time", [])):
+            # Parse time string to datetime
+            dt = datetime.fromisoformat(time_str.replace("Z", "+00:00"))
+            # Convert to Django timezone-aware datetime
+            dt = timezone.make_aware(dt.replace(tzinfo=None))
+
+            # Helper function to safely get value from hourly data
+            def safe_get(key, index):
+                if key not in hourly:
+                    return None
+                values = hourly[key]
+                if not isinstance(values, list) or index >= len(values):
+                    return None
+                value = values[index]
+                return float(value) if value is not None else None
+
+            # Create weather data instance with correct field mappings
+            weather_data = cls(
+                surfspot=surfspot,
+                source=source,
+                datetime=dt,
+                # Core wave data
+                wave_height=safe_get("wave_height", i),
+                wave_direction=safe_get("wave_direction", i),
+                wave_period=safe_get("wave_period", i),
+                # Wind wave data
+                wind_wave_height=safe_get("wind_wave_height", i),
+                wind_wave_direction=safe_get("wind_wave_direction", i),
+                wind_wave_period=safe_get("wind_wave_period", i),
+                wind_wave_peak_period=safe_get("wind_wave_peak_period", i),
+                # Primary swell data (NOT secondary_wave_height!)
+                swell_wave_height=safe_get("swell_wave_height", i),
+                swell_wave_direction=safe_get("swell_wave_direction", i),
+                swell_wave_period=safe_get("swell_wave_period", i),
+                swell_wave_peak_period=safe_get("swell_wave_peak_period", i),
+                # Secondary swell data (Open-Meteo specific)
+                secondary_swell_wave_height=safe_get("secondary_swell_wave_height", i),
+                secondary_swell_wave_direction=safe_get(
+                    "secondary_swell_wave_direction", i
+                ),
+                secondary_swell_wave_period=safe_get("secondary_swell_wave_period", i),
+                # Environmental data
+                sea_level_height_msl=safe_get("sea_level_height_msl", i),
+                sea_surface_temperature=safe_get("sea_surface_temperature", i),
+                # Weather data from combined API
+                wind_speed=safe_get("wind_speed_10m", i),
+                wind_direction=safe_get("wind_direction_10m", i),
+                gust=safe_get("wind_gusts_10m", i),
+                air_temperature=safe_get("temperature_2m", i),
+                pressure=safe_get("surface_pressure", i),
+                cloud_cover=safe_get("cloud_cover", i),
+            )
+            weather_instances.append(weather_data)
+
+        # Bulk create to improve performance
+        # Use update_conflicts to ensure fresh data overwrites old data
+        cls.objects.bulk_create(
+            weather_instances,
+            update_conflicts=True,
+            unique_fields=["surfspot", "source", "datetime"],
+            update_fields=[
+                "wave_height",
+                "wave_direction",
+                "wave_period",
+                "wind_wave_height",
+                "wind_wave_direction",
+                "wind_wave_period",
+                "wind_wave_peak_period",
+                "swell_wave_height",
+                "swell_wave_direction",
+                "swell_wave_period",
+                "swell_wave_peak_period",
+                "secondary_swell_wave_height",
+                "secondary_swell_wave_direction",
+                "secondary_swell_wave_period",
+                "sea_level_height_msl",
+                "sea_surface_temperature",
+                "wind_speed",
+                "wind_direction",
+                "gust",
+                "air_temperature",
+                "pressure",
+                "cloud_cover",
+            ],
+        )
+
+        return weather_instances

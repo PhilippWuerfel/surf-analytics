@@ -1,0 +1,258 @@
+"""
+Surf spot recommendation and analysis services.
+"""
+
+from django.contrib.auth import get_user_model
+from django.db.models import Avg
+from weather.services import (
+    format_condition_for_display,
+    get_condition_indicator,
+    weather_service_manager,
+)
+
+from .models import SurfSession, SurfSpot
+
+User = get_user_model()
+
+
+class SpotRecommendationService:
+    """Service for recommending surf spots based on conditions and user preferences"""
+
+    def __init__(self):
+        self.weather_service = weather_service_manager
+
+    def get_top_spots_for_user(self, user: User, limit: int = 5) -> list[dict]:
+        """Get top recommended spots for a user"""
+        # Get all spots (in production, might filter by user's region)
+        spots = SurfSpot.objects.all()
+
+        spot_scores = []
+
+        for spot in spots:
+            try:
+                # Get current conditions
+                if spot.latitude and spot.longitude:
+                    conditions = self.weather_service.get_current_conditions(
+                        float(spot.latitude), float(spot.longitude)
+                    )
+                else:
+                    conditions = None
+
+                # Calculate base score from conditions
+                if conditions:
+                    base_score = self.weather_service.calculate_spot_score(conditions)
+                else:
+                    base_score = 5.0  # Default score for spots without coordinates
+
+                # Apply user preferences
+                user_score = self._apply_user_preferences(spot, user, base_score)
+
+                # Format conditions for display
+                if conditions:
+                    formatted_conditions = self._format_conditions_for_user(
+                        conditions, user
+                    )
+                else:
+                    formatted_conditions = self._get_fallback_conditions(user)
+
+                spot_data = {
+                    "spot": spot,
+                    "score": user_score,
+                    "conditions": formatted_conditions,
+                    "raw_conditions": conditions or {},
+                    "indicator": get_condition_indicator(user_score),
+                }
+
+                spot_scores.append(spot_data)
+
+            except Exception:
+                # If we can't get conditions, still include the spot with a neutral score
+                spot_scores.append(
+                    {
+                        "spot": spot,
+                        "score": 5.0,
+                        "conditions": self._get_fallback_conditions(user),
+                        "raw_conditions": {},
+                        "indicator": "🟡",
+                    }
+                )
+
+        # Sort by score (highest first) and return top spots
+        spot_scores.sort(key=lambda x: x["score"], reverse=True)
+        return spot_scores[:limit]
+
+    def _apply_user_preferences(
+        self, spot: SurfSpot, user: User, base_score: float
+    ) -> float:
+        """Apply user preferences to modify the base score"""
+        score = base_score
+
+        # Check if user has sessions at this spot (increase score for familiar spots)
+        user_sessions = SurfSession.objects.filter(user=user, surfspot=spot)
+        if user_sessions.exists():
+            # Boost score for spots where user has surfed
+            avg_rating = user_sessions.aggregate(Avg("personal_rating"))[
+                "personal_rating__avg"
+            ]
+            if avg_rating:
+                # If user likes this spot historically, boost the score
+                score += (avg_rating - 3) * 0.5  # Scale from rating to score boost
+
+        # TODO: Add more user preference factors:
+        # - Preferred swell directions
+        # - Preferred wind conditions
+        # - Distance from user location
+        # - Recent activity at the spot
+
+        return min(10.0, max(0.0, score))
+
+    def _format_conditions_for_user(self, conditions: dict, user: User) -> dict:
+        """Format conditions based on user preferences"""
+        is_advanced = getattr(user, "is_advanced_user", False)
+        units = getattr(user, "preferred_units", "metric")
+
+        return format_condition_for_display(conditions, is_advanced, units)
+
+    def _get_condition_indicator(self, score: float) -> str:
+        """Get traffic light indicator for conditions"""
+        return get_condition_indicator(score)
+
+    def _get_fallback_conditions(self, user: User) -> dict:
+        """Get fallback conditions when API is unavailable"""
+        return {
+            "wind": "N/A",
+            "wave_height": "N/A",
+            "secondary_wave": "N/A",
+            "temperature": "N/A",
+        }
+
+    def get_spot_details(self, spot: SurfSpot, user: User) -> dict:
+        """Get detailed information for a specific spot"""
+        try:
+            # Get current conditions and forecast only if spot has coordinates
+            if spot.latitude and spot.longitude:
+                conditions = self.weather_service.get_current_conditions(
+                    float(spot.latitude), float(spot.longitude)
+                )
+
+                # Get 7-day forecast (168 hours)
+                forecast = self.weather_service.get_forecast(
+                    float(spot.latitude), float(spot.longitude), hours=168
+                )
+            else:
+                conditions = None
+                forecast = []
+
+            # Calculate scores for forecast (group by day)
+            forecast_with_scores = []
+            if forecast:
+                # Group hourly forecast by day
+                daily_forecast = {}
+                for hour_conditions in forecast:
+                    date = hour_conditions["datetime"].date()
+                    if date not in daily_forecast:
+                        daily_forecast[date] = []
+                    daily_forecast[date].append(hour_conditions)
+
+                # Calculate daily averages and scores
+                for date, day_hours in daily_forecast.items():
+                    # Calculate average conditions for the day
+                    avg_conditions = self._calculate_daily_average(day_hours)
+                    score = self.weather_service.calculate_spot_score(avg_conditions)
+                    user_score = self._apply_user_preferences(spot, user, score)
+
+                    forecast_with_scores.append(
+                        {
+                            "date": date,
+                            "conditions": self._format_conditions_for_user(
+                                avg_conditions, user
+                            ),
+                            "score": user_score,
+                            "indicator": self._get_condition_indicator(user_score),
+                        }
+                    )
+
+            # Get user's session history at this spot
+            user_sessions = SurfSession.objects.filter(
+                user=user, surfspot=spot
+            ).order_by("-datetime")[:10]
+
+            return {
+                "spot": spot,
+                "current_conditions": self._format_conditions_for_user(conditions, user)
+                if conditions
+                else self._get_fallback_conditions(user),
+                "current_score": self._apply_user_preferences(
+                    spot, user, self.weather_service.calculate_spot_score(conditions)
+                )
+                if conditions
+                else 5.0,
+                "forecast": forecast_with_scores,
+                "user_sessions": user_sessions,
+                "total_sessions": user_sessions.count(),
+            }
+
+        except Exception as e:
+            return {
+                "spot": spot,
+                "current_conditions": self._get_fallback_conditions(user),
+                "current_score": 5.0,
+                "forecast": [],
+                "user_sessions": [],
+                "total_sessions": 0,
+                "error": str(e),
+            }
+
+    def _calculate_daily_average(self, hourly_conditions: list[dict]) -> dict:
+        """Calculate daily average from hourly conditions"""
+        if not hourly_conditions:
+            return {}
+
+        # Fields to average
+        numeric_fields = [
+            "wave_height",
+            "wave_period",
+            "wave_direction",
+            "wind_speed",
+            "wind_direction",
+            "secondary_swell_wave_height",
+            "secondary_swell_wave_period",
+            "secondary_swell_wave_direction",
+            "sea_surface_temperature",
+            "air_temperature",
+            "sea_level_height_msl",
+        ]
+
+        averages = {}
+        for field in numeric_fields:
+            values = [
+                h.get(field, 0) for h in hourly_conditions if h.get(field) is not None
+            ]
+            if values:
+                if field.endswith("_direction"):
+                    # Handle circular averaging for directions
+                    averages[field] = self._average_direction(values)
+                else:
+                    averages[field] = sum(values) / len(values)
+            else:
+                averages[field] = 0
+
+        return averages
+
+    def _average_direction(self, directions: list[float]) -> float:
+        """Calculate average direction handling circular nature"""
+        import math
+
+        # Convert to radians, calculate average, convert back
+        x = sum(math.cos(math.radians(d)) for d in directions)
+        y = sum(math.sin(math.radians(d)) for d in directions)
+
+        avg_rad = math.atan2(y, x)
+        avg_deg = math.degrees(avg_rad)
+
+        # Normalize to 0-360 range
+        return (avg_deg + 360) % 360
+
+
+# Initialize service instance
+recommendation_service = SpotRecommendationService()

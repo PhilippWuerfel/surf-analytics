@@ -1,9 +1,13 @@
 # See https://pre-commit.com for more information
 # See https://pre-commit.com/hooks.html for more hooks
 fail_fast: true
+
+# Global exclusions for prototypes, archive, and docs folders
+exclude: ^(prototypes/|archive/|docs/)
+
 repos:
 -   repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v4.4.0
+    rev: v5.0.0
     hooks:
     - id: check-ast
     - id: trailing-whitespace
@@ -20,75 +24,19 @@ repos:
 #    hooks:
 #    - id: dockerfilelint
 
--   repo: local
+-   repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.8.0
     hooks:
-      - id: isort
-        name: isort
-        language: system
-        entry: isort
-        args: ["--skip='migrations'", "--profile=black"]
-        pass_filenames: true
-        types: [file,python]
+      - id: ruff
+        name: ruff (linter)
+        args: [--fix]
+      - id: ruff-format
+        name: ruff (formatter)
 
--   repo: local
-    hooks:
-      - id: black
-        name: black
-        language: system
-        entry: black
-        args: ["--exclude='migrations|packages' --line-length=300 --preview"]
-        pass_filenames: true
-        types: [file,python]
-- repo: local
-  hooks:
-    - id: pylint
-      name: pylint
-      entry: pylint
-      language: system
-      types: [file,python]
-      args:
-        [
-          "-rn", # Only display messages
-          "-d C,no-error,design,E0401,W,R,E", # please remove W later
-          "--extension-pkg-whitelist=pydantic"
-        ]
-      require_serial: true
-
-- repo: local
-  hooks:
-    - id: flake8
-      name: flake8
-      entry: flake8
-      language: system
-      types: [file,python]
-      args: []
-      require_serial: true
-# - repo: local
-#   hooks:
-#     - id: Django unit tests
-#       name: Django unit tests Webscraping
-#       entry: python services/backend/manage.py test --pattern="django_tests_*.py" services/backend/webscraping/tests/
-#       language: system
-#       types: [file,python]
-#       pass_filenames: false
-#       always_run: true
-
-# - repo: local
-#   hooks:
-#     - id: Django unit tests
-#       name: Django unit tests Maintenance
-#       entry: python services/backend/manage.py test --pattern="django_tests_*.py" services/backend/maintenance/tests/
-#       language: system
-#       types: [file,python]
-#       pass_filenames: false
-#       always_run: true
-
-# - repo: local
-#   hooks:
-#     - id: pytest
-#       name: pytest
-#       entry: pytest services/backend/ --tb=short
-#       language: system
-#       types: [file,python]
-#       pass_filenames: false
-#       always_run: true
+# Temporarily disabled mypy during MVP development
+# -   repo: https://github.com/pre-commit/mirrors-mypy
+#     rev: v1.13.0
+#     hooks:
+#       - id: mypy
+#         additional_dependencies: [types-requests]
+#         args: [--ignore-missing-imports]

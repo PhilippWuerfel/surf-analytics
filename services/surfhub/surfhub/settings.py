@@ -9,6 +9,7 @@ https://docs.djangoproject.com/en/5.2/topics/settings/
 For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
+
 import os
 import sys
 from pathlib import Path
@@ -70,8 +71,13 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     # addons
     "django_prometheus",
+    "tailwind",
+    "theme",
+    "django_browser_reload",  # REMOVE IN PRODUCTION
     # django apps
     "users",
+    "surf",
+    "weather",
 ]
 
 MIDDLEWARE = [
@@ -84,6 +90,8 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     # monitoring
     "django_prometheus.middleware.PrometheusAfterMiddleware",
+    # development only - REMOVE IN PRODUCTION
+    "django_browser_reload.middleware.BrowserReloadMiddleware",
 ]
 
 ROOT_URLCONF = "surfhub.urls"
@@ -91,7 +99,7 @@ ROOT_URLCONF = "surfhub.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -159,6 +167,12 @@ STATIC_ROOT = os.path.join(BASE_DIR, "static")
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Tailwind CSS configuration
+TAILWIND_APP_NAME = "theme"
+INTERNAL_IPS = [
+    "127.0.0.1",
+]
 
 # monitor cache
 # CACHES = {
