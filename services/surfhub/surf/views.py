@@ -246,9 +246,6 @@ def session_detail(request, session_id):
     """Display surf session details"""
     session = get_object_or_404(SurfSession, id=session_id, user=request.user)
 
-    # Get individual rides for this session
-    rides = session.rides.all().order_by("wave_number")
-
     # Get weather conditions for the session time
     session_weather = None
     if session.surfspot.latitude and session.surfspot.longitude:
@@ -310,8 +307,6 @@ def session_detail(request, session_id):
 
     context = {
         "session": session,
-        "rides": rides,
-        "total_rides": rides.count(),
         "session_weather": session_weather,
     }
     return render(request, "surf/session_detail.html", context)
@@ -348,19 +343,16 @@ def csv_upload(request):
         form = CSVUploadForm(request.POST, request.FILES)
         if form.is_valid():
             csv_file = form.cleaned_data["csv_file"]
-            csv_type = form.cleaned_data["csv_type"]
-
             # Read file content
             csv_content = csv_file.read().decode("utf-8")
 
             # Process the CSV
-            results = process_garmin_csv_upload(request.user, csv_content, csv_type)
+            results = process_garmin_csv_upload(request.user, csv_content)
 
             if results["success"]:
                 messages.success(
                     request,
-                    f"Successfully imported {results['sessions_created']} session(s) "
-                    f"and {results['rides_created']} ride(s).",
+                    f"Successfully imported {results['sessions_created']} session(s).",
                 )
                 return redirect("surf:session_list")
             else:
@@ -387,14 +379,12 @@ def spot_csv_upload(request, spot_id):
         form = CSVUploadForm(request.POST, request.FILES)
         if form.is_valid():
             csv_file = form.cleaned_data["csv_file"]
-            csv_type = form.cleaned_data["csv_type"]
-
             # Read file content
             csv_content = csv_file.read().decode("utf-8")
 
             # Process the CSV with the specific spot
             results = process_garmin_csv_upload_for_spot(
-                request.user, csv_content, csv_type, spot
+                request.user, csv_content, spot
             )
 
             if results["success"]:

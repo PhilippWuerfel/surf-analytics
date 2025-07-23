@@ -65,6 +65,8 @@ docker exec -it surfhub sh
 - DetailView of SurfSpot tab 7-Day Forecast stick to this data display but instead show 4 forecast fractions of the day (6 hour interval), make that day clickable to access DetailView like we have on "Today's Forecast tab
 - My Surf Sessions: use surfspot as main information and make it clickable and instead move activity title to old destination of surf spot.
 - remove Detailed Activity (individual waves) in csv session upload
+- allow user to remove added sessions (list and detailview)
+- error handling / messages / feedback for wrong data formats, or wrong csv structure in csv session upload
 
 ## Future Future
 - Celery + Redis stack for background tasks (get fresh forecast data for surf spots (now + upcoming), automatically get forecast data for added user sessions)

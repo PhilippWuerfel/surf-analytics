@@ -6,7 +6,7 @@ from decimal import Decimal, InvalidOperation
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 
-from .models import SurfRide, SurfSession, SurfSpot
+from .models import SurfSession, SurfSpot
 
 User = get_user_model()
 
@@ -34,36 +34,6 @@ class GarminCSVParser:
         except Exception as e:
             self.errors.append(f"CSV parsing error: {str(e)}")
             return []
-
-    def parse_detailed_activity_csv(self) -> dict:
-        """Parse detailed Garmin activity CSV (individual waves)"""
-        try:
-            reader = csv.DictReader(io.StringIO(self.csv_content))
-            rows = list(reader)
-
-            if not rows:
-                raise ValueError("CSV file is empty")
-
-            rides_data = []
-            summary_data = None
-
-            for row in rows:
-                if row.get("Wave") == "Summary":
-                    summary_data = self._extract_summary_data(row)
-                else:
-                    ride_data = self._extract_wave_data(row)
-                    if ride_data:
-                        rides_data.append(ride_data)
-
-            return {
-                "summary": summary_data,
-                "rides": rides_data,
-                "total_waves": len(rides_data),
-            }
-
-        except Exception as e:
-            self.errors.append(f"Detailed CSV parsing error: {str(e)}")
-            return None
 
     def _extract_activity_data(self, row: dict) -> dict | None:
         """Extract activity data from summary CSV row"""
@@ -109,29 +79,6 @@ class GarminCSVParser:
         )
 
         return activity_data
-
-    def _extract_summary_data(self, row: dict) -> dict:
-        """Extract summary data from detailed CSV"""
-        return {
-            "total_time": self._parse_duration(row.get("Time")),
-            "total_distance": self._parse_int(row.get("Distance")),
-            "max_speed": self._parse_float_german(row.get("Max Speed")),
-            "avg_speed": self._parse_float_german(row.get("Avg Speed")),
-        }
-
-    def _extract_wave_data(self, row: dict) -> dict | None:
-        """Extract individual wave data from detailed CSV"""
-        wave_number = self._parse_int(row.get("Wave"))
-        if not wave_number:
-            return None
-
-        return {
-            "wave_number": wave_number,
-            "time": self._parse_duration(row.get("Time")),
-            "distance": self._parse_decimal(row.get("Distance")),
-            "max_speed": self._parse_decimal_german(row.get("Max Speed")),
-            "avg_speed": self._parse_decimal_german(row.get("Avg Speed")),
-        }
 
     def _parse_datetime(self, value: str) -> datetime | None:
         """Parse datetime string from CSV"""
@@ -370,65 +317,28 @@ def create_session_from_activity_for_spot(
     return session
 
 
-def create_rides_from_detailed_csv(
-    session: SurfSession, detailed_data: dict
-) -> list[SurfRide]:
-    """Create SurfRide objects from detailed CSV data"""
-
-    rides = []
-    rides_data = detailed_data.get("rides", [])
-
-    for ride_data in rides_data:
-        ride = SurfRide.objects.create(
-            surfsession=session,
-            wave_number=ride_data.get("wave_number"),
-            time=ride_data.get("time"),
-            distance=ride_data.get("distance"),
-            max_speed=ride_data.get("max_speed"),
-            avg_speed=ride_data.get("avg_speed"),
-        )
-        rides.append(ride)
-
-    return rides
-
-
-def process_garmin_csv_upload(
-    user: User, csv_content: str, csv_type: str = "activities"
-) -> dict:
-    """Process Garmin CSV upload and create sessions/rides"""
+def process_garmin_csv_upload(user: User, csv_content: str) -> dict:
+    """Process Garmin CSV upload and create sessions"""
 
     parser = GarminCSVParser(csv_content)
     results = {
         "success": True,
         "sessions_created": 0,
-        "rides_created": 0,
         "errors": [],
         "warnings": [],
     }
 
     try:
-        if csv_type == "activities":
-            # Process activities summary CSV
-            activities = parser.parse_activities_csv()
+        # Process activities summary CSV
+        activities = parser.parse_activities_csv()
 
-            for activity_data in activities:
-                try:
-                    create_session_from_activity(user, activity_data)
-                    results["sessions_created"] += 1
-                except Exception as e:
-                    results["errors"].append(
-                        f"Error creating session for '{activity_data.get('title', 'Unknown')}': {str(e)}"
-                    )
-
-        elif csv_type == "detailed":
-            # Process detailed activity CSV (individual waves)
-            detailed_data = parser.parse_detailed_activity_csv()
-
-            if detailed_data:
-                # This would need to be associated with an existing session
-                # For now, we'll store this functionality for future use
-                results["warnings"].append(
-                    "Detailed CSV processing requires existing session - feature coming soon"
+        for activity_data in activities:
+            try:
+                create_session_from_activity(user, activity_data)
+                results["sessions_created"] += 1
+            except Exception as e:
+                results["errors"].append(
+                    f"Error creating session for '{activity_data.get('title', 'Unknown')}': {str(e)}"
                 )
 
         # Add parser errors
@@ -445,7 +355,7 @@ def process_garmin_csv_upload(
 
 
 def process_garmin_csv_upload_for_spot(
-    user: User, csv_content: str, csv_type: str = "activities", spot: "SurfSpot" = None
+    user: User, csv_content: str, spot: "SurfSpot" = None
 ) -> dict:
     """Process Garmin CSV upload for a specific spot"""
 
@@ -453,34 +363,21 @@ def process_garmin_csv_upload_for_spot(
     results = {
         "success": True,
         "sessions_created": 0,
-        "rides_created": 0,
         "errors": [],
         "warnings": [],
     }
 
     try:
-        if csv_type == "activities":
-            # Process activities summary CSV
-            activities = parser.parse_activities_csv()
+        # Process activities summary CSV
+        activities = parser.parse_activities_csv()
 
-            for activity_data in activities:
-                try:
-                    create_session_from_activity_for_spot(user, activity_data, spot)
-                    results["sessions_created"] += 1
-                except Exception as e:
-                    results["errors"].append(
-                        f"Error creating session for '{activity_data.get('title', 'Unknown')}': {str(e)}"
-                    )
-
-        elif csv_type == "detailed":
-            # Process detailed activity CSV (individual waves)
-            detailed_data = parser.parse_detailed_activity_csv()
-
-            if detailed_data:
-                # This would need to be associated with an existing session
-                # For now, we'll store this functionality for future use
-                results["warnings"].append(
-                    "Detailed CSV processing requires existing session - feature coming soon"
+        for activity_data in activities:
+            try:
+                create_session_from_activity_for_spot(user, activity_data, spot)
+                results["sessions_created"] += 1
+            except Exception as e:
+                results["errors"].append(
+                    f"Error creating session for '{activity_data.get('title', 'Unknown')}': {str(e)}"
                 )
 
         # Add parser errors

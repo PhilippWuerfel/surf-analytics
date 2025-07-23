@@ -9,14 +9,13 @@ class CSVUploadForm(forms.Form):
 
     CSV_TYPE_CHOICES = [
         ("activities", "Activities Summary (from Garmin Connect export)"),
-        ("detailed", "Detailed Activity (individual waves)"),
     ]
 
     csv_type = forms.ChoiceField(
         choices=CSV_TYPE_CHOICES,
         widget=forms.RadioSelect(attrs={"class": "form-radio"}),
         initial="activities",
-        help_text="Select the type of CSV file you're uploading",
+        help_text="Upload your Garmin Connect activities CSV export",
     )
 
     csv_file = forms.FileField(
