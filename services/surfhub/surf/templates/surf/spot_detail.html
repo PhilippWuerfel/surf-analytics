@@ -7,7 +7,9 @@
     <div class="flex justify-between items-start mb-6">
         <div>
             <h1 class="text-3xl font-bold text-gray-900">{{ spot.name }}</h1>
-            <p class="text-gray-600 mt-1">{{ spot.country_code }}</p>
+            <p class="text-gray-600 mt-1">
+                {% if spot.region %}{{ spot.region }}, {% endif %}{{ spot.country_code }}
+            </p>
         </div>
         <a href="{% url 'surf:spot_list' %}" class="text-blue-600 hover:text-blue-800">
             ← Back to spots
@@ -97,6 +99,13 @@
                         <h2 class="text-xl font-semibold mb-4">Spot Information</h2>
 
                         <div class="space-y-4">
+                            <div>
+                                <h3 class="font-medium text-gray-900">Location</h3>
+                                <p class="text-gray-600">
+                                    {% if spot.region %}{{ spot.region }}, {% endif %}{{ spot.country_code }}
+                                </p>
+                            </div>
+
                             {% if spot.description %}
                                 <div>
                                     <h3 class="font-medium text-gray-900">Description</h3>

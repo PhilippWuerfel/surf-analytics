@@ -63,7 +63,9 @@
                                         {{ spot_data.spot.name }}
                                     </a>
                                 </h3>
-                                <p class="text-sm text-gray-500">{{ spot_data.spot.country_code }}</p>
+                                <p class="text-sm text-gray-500">
+                                    {% if spot_data.spot.region %}{{ spot_data.spot.region }}, {% endif %}{{ spot_data.spot.country_code }}
+                                </p>
                             </div>
                         </div>
                         <div class="text-right">
@@ -126,7 +128,10 @@
                                         {{ spot_data.spot.name }}
                                     </a>
                                 </h3>
-                                <p class="text-sm text-gray-500 font-mono">{{ spot_data.spot.latitude }}, {{ spot_data.spot.longitude }}</p>
+                                <p class="text-sm text-gray-500">
+                                    {% if spot_data.spot.region %}{{ spot_data.spot.region }}, {% endif %}{{ spot_data.spot.country_code }}
+                                </p>
+                                <p class="text-xs text-gray-400 font-mono">{{ spot_data.spot.latitude }}, {{ spot_data.spot.longitude }}</p>
                             </div>
                         </div>
                         <div class="text-right">
