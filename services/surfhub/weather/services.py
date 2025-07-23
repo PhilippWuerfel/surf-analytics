@@ -906,8 +906,3 @@ def get_condition_indicator(score: float) -> str:
         return "🟡"  # Okay
     else:
         return "🔴"  # Poor
-
-
-# Legacy compatibility - keep old interface working
-weather_service = weather_service_manager
-forecast_service = None  # Will be deprecated

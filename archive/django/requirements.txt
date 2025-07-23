@@ -1,7 +1,0 @@
-# djantic
-# django-ninja
-
-arrow # consider removal
-django
-pydantic
-requests

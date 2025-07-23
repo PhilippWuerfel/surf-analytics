@@ -68,7 +68,7 @@ This is a surf analytics platform built with Django and containerized microservi
 
 ### Core Services
 - **Surfhub Service** (`services/surfhub/`): Main django web application with user management, surf session tracking, data upload, and forecast caching
-- **Django Backend** (`archive/django/`): Deprecated web application (moved to archive) - reference implementation for migration
+- **Deprecated Django Backend**: Removed from codebase - functionality migrated to services/surfhub
 - **Observability Stack**: Prometheus (metrics), Loki (logs), Grafana (visualization), Alloy (log shipping)
 
 ### User Flow Structure
