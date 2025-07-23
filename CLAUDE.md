@@ -182,13 +182,19 @@ When adding a new Python service:
 - **API Integration**: Open-Meteo Marine API with bulk data saving
 - **Documentation**: Comprehensive docstrings for caching behavior and methods
 
+**Phase 5: Foundation Enhancements** ✅ (NEW)
+- **Add New Spot Functionality**: Complete form with persona-adaptive fields and region support
+- **Today's Hourly Forecast**: Detailed hourly surf conditions in spot detail view
+- **Clickable Session Rows**: Improved UX with clickable session list and edit icons
+- **Session Weather Context**: Historical weather conditions displayed in session details
+
 ### 🔧 TECHNICAL IMPLEMENTATION DETAILS
 
 **Database Schema**:
-- **SurfSpot**: Enhanced with nullable coordinates, persona-specific fields
-- **SurfSession**: Complete Garmin data integration with ratings
+- **SurfSpot**: Enhanced with nullable coordinates, persona-specific fields, and region support
+- **SurfSession**: Complete Garmin data integration with ratings and weather context
 - **SurfRide**: Individual wave tracking
-- **WeatherData**: Full StormGlass API compatibility
+- **WeatherData**: Full Open-Meteo Marine API compatibility with sea level, swell data
 
 **Frontend Stack**:
 - **Tailwind CSS**: Responsive design framework
@@ -208,33 +214,32 @@ When adding a new Python service:
 - **Spot Mapping**: Smart extraction from activity titles
 - **300m Radius**: Finds nearby spots to avoid duplicates
 
-### 🚀 NEXT STEPS - User Experience Completion
+### 🚀 NEXT STEPS - Advanced Features
 
-**Phase 1: Authentication & Navigation** (HIGH PRIORITY)
-- Email-based authentication with persona selection
-- User registration and login flow
+**Phase 6: UI/UX Polish & Authentication** (HIGH PRIORITY)
+- **Region Field Enhancement**: Add region field to MySurfSpots and SurfSpot DetailView
+- **7-Day Forecast Redesign**: Change to 4 forecast fractions per day (6-hour intervals), make days clickable for detail view
+- **My Surf Sessions UX**: Use surfspot as main information (clickable), move activity title to secondary position
+- **Remove CSV Individual Waves**: Remove Detailed Activity (individual waves) from CSV session upload
+- Email-based authentication with persona selection (partially complete)
+- User registration and login flow (partially complete)
 - User settings with units preference (Metric/Imperial)
 - Fix navigation structure alignment with 3-section flow
 
-**Phase 2: Home Dashboard Enhancement** (HIGH PRIORITY)
-- Verify daily top 5 surf spots with cached forecast data
-- Mobile optimization for daily surf checking
-- Persona-adaptive condition display refinement
-- Quick navigation improvements
-
-**Phase 3: My Spots Interactive Features** (HIGH PRIORITY)
-- Interactive maps with Leaflet.js integration
-- GPS-based spot registration and management
+**Phase 7: Interactive Features** (MEDIUM PRIORITY)
+- Enhanced interactive maps with GPS-based spot registration
+- Session analytics dashboard with Chart.js visualizations
+- CSV export functionality for sessions and spots
 - Historical condition analysis and spot performance correlation
-- 7-day detailed forecast views
 
-**Phase 4: My Sessions Analytics** (HIGH PRIORITY)
-- Session analytics dashboard with progress tracking
-- CSV export functionality for external analysis
-- Auto-populate conditions from cached weather data
-- Visual analytics with Chart.js integration
+**Phase 8: ML & Analytics** (FUTURE)
+- **Global vs Private Spots**: Implement system for "global" surfspots users can attach to "My Surf Spots" vs "add new spot" for private spots
+- Implement basic ML surf recommendation model (plan completed)
+- Session performance correlation with weather conditions
+- Predictive surf condition scoring
+- Personalized spot recommendations based on user history
 
-**Phase 5: Testing & Quality** (HIGH PRIORITY)
+**Phase 9: Testing & Quality** (HIGH PRIORITY)
 - Unit tests for user flows and caching system
 - Integration tests for complete user journeys
 - Performance testing of database caching implementation
@@ -244,17 +249,22 @@ When adding a new Python service:
 
 **Completed Tests**:
 - CSV parser functionality (German locale, timezone handling)
-- Model creation and relationships
+- Model creation and relationships with region field
 - Session import from real Garmin data
-- UI persona switching
+- UI persona switching (Basic/Advanced modes)
 - Database-first weather caching system
 - 3-day forecast display functionality
 - Open-Meteo API integration and data normalization
+- Add New Spot form with validation
+- Clickable session rows with edit functionality
+- Today's hourly forecast display
+- Session weather context integration
 
 **Example Data Processed**:
 - 6 surf sessions from `/prototypes/garmin/Activities-favs-example.csv`
 - Surf spots: Biscarrosse, Seignosse, Saint-Jean-de-Luz, Valdoviño, Castrillón
 - All Garmin metrics: waves, distance, heart rate, speed, training effect
+- Hourly weather data with primary/secondary swell, wind, sea level
 
 ### 🎯 IMMEDIATE NEXT PRIORITIES
 

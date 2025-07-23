@@ -1,0 +1,185 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ title }} - {{ block.super }}{% endblock %}
+
+{% block content %}
+<div class="px-4 py-8 max-w-4xl mx-auto">
+    <!-- Header -->
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold text-gray-900 mb-2">
+            📍 Add New Surf Spot
+        </h1>
+        <p class="text-lg text-gray-600">
+            Add a new surf spot to your collection with location and condition details
+        </p>
+    </div>
+
+    <!-- Back Button -->
+    <div class="mb-6">
+        <a href="{% url 'surf:spot_list' %}"
+           class="inline-flex items-center px-4 py-2 bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200 transition-colors">
+            ← Back to My Spots
+        </a>
+    </div>
+
+    <!-- Form -->
+    <div class="bg-white rounded-lg shadow-sm border">
+        <form method="post" class="p-6" x-data="{ persona: localStorage.getItem('persona') || 'basic' }">
+            {% csrf_token %}
+
+            <!-- Basic Information (All Users) -->
+            <div class="mb-8">
+                <h2 class="text-xl font-semibold text-gray-900 mb-4">Basic Information</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        {{ form.name.label_tag }}
+                        {{ form.name }}
+                        {% if form.name.help_text %}
+                            <p class="mt-1 text-sm text-gray-500">{{ form.name.help_text }}</p>
+                        {% endif %}
+                        {% if form.name.errors %}
+                            <p class="mt-1 text-sm text-red-600">{{ form.name.errors.0 }}</p>
+                        {% endif %}
+                    </div>
+
+                    <div>
+                        {{ form.region.label_tag }}
+                        {{ form.region }}
+                        {% if form.region.help_text %}
+                            <p class="mt-1 text-sm text-gray-500">{{ form.region.help_text }}</p>
+                        {% endif %}
+                    </div>
+
+                    <div>
+                        {{ form.country_code.label_tag }}
+                        {{ form.country_code }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Location (All Users) -->
+            <div class="mb-8">
+                <h2 class="text-xl font-semibold text-gray-900 mb-4">Location</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        {{ form.latitude.label_tag }}
+                        {{ form.latitude }}
+                        <p class="mt-1 text-sm text-gray-500">Decimal degrees (e.g., 43.123456)</p>
+                        {% if form.latitude.errors %}
+                            <p class="mt-1 text-sm text-red-600">{{ form.latitude.errors.0 }}</p>
+                        {% endif %}
+                    </div>
+
+                    <div>
+                        {{ form.longitude.label_tag }}
+                        {{ form.longitude }}
+                        <p class="mt-1 text-sm text-gray-500">Decimal degrees (e.g., -1.123456)</p>
+                        {% if form.longitude.errors %}
+                            <p class="mt-1 text-sm text-red-600">{{ form.longitude.errors.0 }}</p>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="mt-4">
+                    {{ form.description.label_tag }}
+                    {{ form.description }}
+                    {% if form.description.help_text %}
+                        <p class="mt-1 text-sm text-gray-500">{{ form.description.help_text }}</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Basic Surf Conditions (All Users) -->
+            <div class="mb-8">
+                <h2 class="text-xl font-semibold text-gray-900 mb-4">Surf Conditions</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        {{ form.break_type.label_tag }}
+                        {{ form.break_type }}
+                    </div>
+
+                    <div>
+                        {{ form.best_tide.label_tag }}
+                        {{ form.best_tide }}
+                        <p class="mt-1 text-sm text-gray-500">For basic users - simple tide categories</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Advanced Conditions (Advanced Users Only) -->
+            <div x-show="persona === 'advanced'" class="mb-8">
+                <h2 class="text-xl font-semibold text-gray-900 mb-4">Advanced Conditions</h2>
+                <div class="bg-blue-50 p-4 rounded-lg mb-4">
+                    <p class="text-sm text-blue-800">
+                        ⚡ Advanced Mode: Detailed sea level and swell preferences
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div>
+                        {{ form.best_sea_level_any.label_tag }}
+                        <div class="mt-1">
+                            {{ form.best_sea_level_any }}
+                            <label for="{{ form.best_sea_level_any.id_for_label }}" class="ml-2 text-sm text-gray-700">
+                                Works at any sea level
+                            </label>
+                        </div>
+                    </div>
+
+                    <div>
+                        {{ form.best_sea_level_min.label_tag }}
+                        {{ form.best_sea_level_min }}
+                        <p class="mt-1 text-sm text-gray-500">Minimum sea level (meters)</p>
+                    </div>
+
+                    <div>
+                        {{ form.best_sea_level_max.label_tag }}
+                        {{ form.best_sea_level_max }}
+                        <p class="mt-1 text-sm text-gray-500">Maximum sea level (meters)</p>
+                    </div>
+
+                    <div>
+                        {{ form.best_swell_direction.label_tag }}
+                        {{ form.best_swell_direction }}
+                    </div>
+
+                    <div>
+                        {{ form.best_swell_size.label_tag }}
+                        {{ form.best_swell_size }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Form Actions -->
+            <div class="flex items-center justify-between pt-6 border-t border-gray-200">
+                <a href="{% url 'surf:spot_list' %}"
+                   class="px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                    Cancel
+                </a>
+                <button type="submit"
+                        class="px-6 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                    Create Surf Spot
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Help Section -->
+    <div class="mt-8 bg-gray-50 rounded-lg p-6" x-data="{ persona: localStorage.getItem('persona') || 'basic' }">
+        <h3 class="text-lg font-semibold text-gray-900 mb-4">💡 Tips for Adding Spots</h3>
+
+        <div x-show="persona === 'basic'" class="space-y-2 text-sm text-gray-700">
+            <p><strong>Location:</strong> You can find coordinates using Google Maps - right-click on the location and copy the coordinates.</p>
+            <p><strong>Break Type:</strong> Beach breaks work over sand, point breaks wrap around rocks/headlands, reef breaks work over coral/rock.</p>
+            <p><strong>Best Tide:</strong> When does this spot work best? This helps with recommendations.</p>
+        </div>
+
+        <div x-show="persona === 'advanced'" class="space-y-2 text-sm text-gray-700">
+            <p><strong>Location:</strong> Use precise decimal coordinates for accurate weather data retrieval.</p>
+            <p><strong>Sea Level:</strong> Specify the optimal sea level range in meters, or check "any sea level" if it works at all tides.</p>
+            <p><strong>Swell Direction:</strong> Best swell direction in degrees (e.g., 270° for W, 225° for SW).</p>
+            <p><strong>Swell Size:</strong> Optimal swell height range (e.g., "1-2m" or "3-5ft").</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

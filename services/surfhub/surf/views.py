@@ -5,7 +5,7 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
-from .forms import CSVUploadForm, SessionEditForm
+from .forms import CSVUploadForm, SessionEditForm, SurfSpotCreateForm
 from .models import SurfSession, SurfSpot
 from .services import recommendation_service
 from .utils import process_garmin_csv_upload, process_garmin_csv_upload_for_spot
@@ -249,10 +249,70 @@ def session_detail(request, session_id):
     # Get individual rides for this session
     rides = session.rides.all().order_by("wave_number")
 
+    # Get weather conditions for the session time
+    session_weather = None
+    if session.surfspot.latitude and session.surfspot.longitude:
+        try:
+            # Query WeatherData for conditions closest to session time
+            from datetime import timedelta
+
+            from weather.models import WeatherData
+
+            # Look for weather data within 6 hours of the session (more flexible)
+            start_time = session.datetime - timedelta(hours=6)
+            end_time = session.datetime + timedelta(hours=6)
+
+            weather_data = (
+                WeatherData.objects.filter(
+                    surfspot=session.surfspot, datetime__range=(start_time, end_time)
+                )
+                .order_by("datetime")
+                .first()
+            )
+
+            # If no data in 6-hour window, look for closest data within 24 hours
+            if not weather_data:
+                start_time_wide = session.datetime - timedelta(hours=24)
+                end_time_wide = session.datetime + timedelta(hours=24)
+
+                weather_data = (
+                    WeatherData.objects.filter(
+                        surfspot=session.surfspot,
+                        datetime__range=(start_time_wide, end_time_wide),
+                    )
+                    .order_by("datetime")
+                    .first()
+                )
+
+            if weather_data:
+                # Format weather data for display
+                session_weather = {
+                    "datetime": weather_data.datetime,
+                    "primary_swell": {
+                        "height": weather_data.swell_wave_height or 0,
+                        "direction": weather_data.swell_wave_direction or 0,
+                        "period": weather_data.swell_wave_period or 0,
+                    },
+                    "secondary_swell": {
+                        "height": weather_data.secondary_swell_wave_height or 0,
+                        "direction": weather_data.secondary_swell_wave_direction or 0,
+                        "period": weather_data.secondary_swell_wave_period or 0,
+                    },
+                    "wind": {
+                        "speed": weather_data.wind_speed or 0,
+                        "direction": weather_data.wind_direction or 0,
+                    },
+                    "sea_level": weather_data.sea_level_height_msl or 0,
+                    "temperature": weather_data.air_temperature,
+                }
+        except Exception as e:
+            print(f"Error fetching weather data for session {session_id}: {e}")
+
     context = {
         "session": session,
         "rides": rides,
         "total_rides": rides.count(),
+        "session_weather": session_weather,
     }
     return render(request, "surf/session_detail.html", context)
 
@@ -379,3 +439,25 @@ def session_edit(request, session_id):
         "title": f"Edit {session.title or session.surfspot.name}",
     }
     return render(request, "surf/session_edit.html", context)
+
+
+@login_required
+def spot_create(request):
+    """Create a new surf spot"""
+    if request.method == "POST":
+        form = SurfSpotCreateForm(request.POST)
+        if form.is_valid():
+            spot = form.save(commit=False)
+            spot.created_by = request.user
+            spot.save()
+            messages.success(request, f"Successfully created surf spot '{spot.name}'.")
+            return redirect("surf:spot_detail", spot_id=spot.id)
+    else:
+        form = SurfSpotCreateForm()
+
+    context = {
+        "form": form,
+        "title": "Add New Surf Spot",
+        "user": request.user,
+    }
+    return render(request, "surf/spot_create.html", context)

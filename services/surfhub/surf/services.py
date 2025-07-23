@@ -190,6 +190,9 @@ class SpotRecommendationService:
                 "forecast": forecast_with_scores,
                 "user_sessions": user_sessions,
                 "total_sessions": user_sessions.count(),
+                "hourly_forecast": self._get_todays_hourly_forecast(
+                    spot, user, forecast
+                ),
             }
 
         except Exception as e:
@@ -200,6 +203,7 @@ class SpotRecommendationService:
                 "forecast": [],
                 "user_sessions": [],
                 "total_sessions": 0,
+                "hourly_forecast": [],
                 "error": str(e),
             }
 
@@ -252,6 +256,63 @@ class SpotRecommendationService:
 
         # Normalize to 0-360 range
         return (avg_deg + 360) % 360
+
+    def _get_todays_hourly_forecast(
+        self, spot: SurfSpot, user: User, forecast: list
+    ) -> list:
+        """Extract today's hourly forecast with detailed surf conditions"""
+        from datetime import date
+
+        if not forecast:
+            return []
+
+        today = date.today()
+        todays_hours = []
+
+        for hour_conditions in forecast:
+            if hour_conditions["datetime"].date() == today:
+                # Format conditions for display with detailed surf metrics
+                formatted = {
+                    "datetime": hour_conditions["datetime"],
+                    "hour": hour_conditions["datetime"].strftime("%H:%M"),
+                    # Primary swell data
+                    "primary_swell": {
+                        "height": hour_conditions.get("swell_wave_height", 0) or 0,
+                        "direction": hour_conditions.get("swell_wave_direction", 0)
+                        or 0,
+                        "period": hour_conditions.get("swell_wave_period", 0) or 0,
+                    },
+                    # Secondary swell data
+                    "secondary_swell": {
+                        "height": hour_conditions.get("secondary_swell_wave_height", 0)
+                        or 0,
+                        "direction": hour_conditions.get(
+                            "secondary_swell_wave_direction", 0
+                        )
+                        or 0,
+                        "period": hour_conditions.get("secondary_swell_wave_period", 0)
+                        or 0,
+                    },
+                    # Wind data
+                    "wind": {
+                        "speed": hour_conditions.get("wind_speed", 0) or 0,
+                        "direction": hour_conditions.get("wind_direction", 0) or 0,
+                    },
+                    # Sea level
+                    "sea_level": hour_conditions.get("sea_level_height_msl", 0) or 0,
+                    # Overall score and indicator
+                    "score": self._apply_user_preferences(
+                        spot,
+                        user,
+                        self.weather_service.calculate_spot_score(hour_conditions),
+                    ),
+                }
+                formatted["indicator"] = self._get_condition_indicator(
+                    formatted["score"]
+                )
+                todays_hours.append(formatted)
+
+        return todays_hours
 
 
 # Initialize service instance

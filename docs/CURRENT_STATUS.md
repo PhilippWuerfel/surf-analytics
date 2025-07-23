@@ -1,7 +1,7 @@
 # Current Development Status - Surf Analytics Platform
 
-**Last Updated**: July 15, 2025
-**Development Branch**: `phiwue-fundamentals`
+**Last Updated**: July 22, 2025  
+**Development Branch**: `phiwue-mvp`
 
 ## 📊 Project Overview
 
@@ -31,6 +31,18 @@ This document tracks the current state of the surf analytics platform MVP implem
 - **Error Handling**: Robust error reporting and user feedback
 - **Smart Mapping**: Extracts surf spot names from activity titles
 
+### Phase 4: Weather API Integration (COMPLETED)
+- **Open-Meteo Marine API**: Real-time surf condition data
+- **Database Caching**: 1-hour cache strategy for performance
+- **Forecast System**: 7-day and hourly forecast capabilities
+- **Condition Scoring**: Algorithm-based condition evaluation
+
+### Phase 5: Foundation Enhancements (COMPLETED)
+- **Add New Spot**: Complete spot creation form with region field
+- **Hourly Forecast**: Today's detailed weather in spot detail view
+- **Session UX**: Clickable session rows with edit icons
+- **Weather Context**: Historical conditions shown in session details
+
 ## 🔧 TECHNICAL IMPLEMENTATION
 
 ### Database Schema
@@ -40,6 +52,7 @@ class SurfSpot(models.Model):
     name = models.CharField(max_length=200, unique=True)
     latitude = models.DecimalField(null=True, blank=True)  # Nullable for CSV imports
     longitude = models.DecimalField(null=True, blank=True)
+    region = models.CharField(max_length=100, blank=True)  # NEW: Regional organization
     # Persona-specific fields for Basic vs Advanced users
     best_tide = models.CharField(...)  # Basic users
     best_sea_level_min/max = models.DecimalField(...)  # Advanced users
@@ -89,17 +102,18 @@ class SurfRide(models.Model):
 
 ## 🚀 NEXT PRIORITIES
 
-### Phase 4: Weather API Integration (HIGH PRIORITY)
-**Files to create/modify**:
-- `services/surfhub/weather/services.py` - StormGlass API integration
-- `services/surfhub/weather/tasks.py` - Background weather fetching
-- `services/surfhub/weather/views.py` - Weather forecast views
+### Phase 6: User Experience Polish (HIGH PRIORITY)
+**Current Focus**: Complete authentication and UI/UX improvements based on user feedback
 
 **Implementation steps**:
-1. Create StormGlass API service class
-2. Add background task system (Celery + Redis)
-3. Implement weather data fetching and storage
-4. Create weather forecast views for both personas
+1. **Region Field Enhancement**: Add region field to MySurfSpots and SurfSpot DetailView
+2. **7-Day Forecast Redesign**: Change to 4 forecast fractions per day (6-hour intervals), make days clickable for detail view  
+3. **My Surf Sessions UX**: Use surfspot as main information (clickable), move activity title to secondary position
+4. **Remove CSV Individual Waves**: Remove Detailed Activity (individual waves) from CSV session upload
+5. Enhance user registration/login flow
+6. Add user settings page with units preference 
+7. Improve mobile responsiveness
+8. Navigation structure refinements
 
 ### Phase 5: Testing & Quality (HIGH PRIORITY)
 **Files to create**:
@@ -113,10 +127,15 @@ class SurfRide(models.Model):
 - API tests for weather integration
 - 90% code coverage target
 
-### Phase 6: Advanced Features (MEDIUM PRIORITY)
-- Interactive maps with Leaflet.js
+### Phase 7: Advanced Features (MEDIUM PRIORITY)
+- Interactive maps with Leaflet.js (already planned)
 - Session analytics and progress tracking
 - Advanced user management features
+
+### Phase 8: Future Features (FUTURE)
+- **Global vs Private Spots**: Brainstorm system for "global" surfspots users can attach to "My Surf Spots" vs "add new spot" for private spots
+- Celery + Redis stack for background tasks
+- Spot History Analysis and advanced analytics
 
 ## 🗂️ Key Files & Locations
 
@@ -187,15 +206,18 @@ uv run python manage.py tailwind build
 
 ## 📈 Progress Summary
 
-**Overall Progress**: ~70% of MVP completed
-**Completed**: Foundation, Core UI, CSV Upload System
-**Next**: Weather API Integration (critical for MVP completion)
-**Timeline**: ~2-3 weeks remaining for MVP completion
+**Overall Progress**: ~85% of MVP completed
+**Completed**: Foundation, Core UI, CSV Upload, Weather Integration, Foundation Enhancements
+**Next**: User Experience Polish & Testing
+**Timeline**: ~1-2 weeks remaining for MVP completion
 
 The platform is now at a stage where users can:
 1. Switch between Basic and Advanced personas
-2. Upload Garmin CSV data and create sessions
-3. View surf spots and sessions with adaptive UI
-4. Navigate the system with full responsive design
+2. Upload Garmin CSV data and create sessions  
+3. View surf spots with real-time weather conditions
+4. Create new surf spots with detailed condition preferences
+5. View today's hourly forecast with primary/secondary swell data
+6. Access session details with historical weather context
+7. Navigate with intuitive clickable interfaces
 
-The next major milestone is completing weather API integration to provide the core forecast functionality that makes this a complete surf analytics platform.
+The platform provides a complete surf analytics foundation with weather integration, spot management, and session tracking. The next milestone is user experience refinements and comprehensive testing.

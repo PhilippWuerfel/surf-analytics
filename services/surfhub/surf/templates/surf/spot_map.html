@@ -21,9 +21,9 @@
                 <a href="{% url 'surf:spot_list' %}" class="text-blue-600 hover:text-blue-800">
                     📋 List View
                 </a>
-                <button id="addSpotBtn" class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors">
+                <a href="{% url 'surf:spot_create' %}" class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors">
                     + Add New Spot
-                </button>
+                </a>
             </div>
             <div class="flex items-center space-x-4">
                 <div class="text-sm text-gray-600">
@@ -239,10 +239,6 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     };
 
-    // Add spot button functionality
-    document.getElementById('addSpotBtn').addEventListener('click', function() {
-        alert('Add new spot functionality coming soon!');
-    });
 });
 </script>
 {% endblock %}

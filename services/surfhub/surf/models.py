@@ -39,6 +39,11 @@ class SurfSpot(models.Model):
         max_digits=9, decimal_places=6, null=True, blank=True
     )
     description = models.TextField(blank=True)
+    region = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="Region or province (e.g., Landes, Cantabria, Basque Country)",
+    )
     country_code = models.CharField(
         choices=COUNTRY_CODE_CHOICES, max_length=2, null=True, blank=True
     )

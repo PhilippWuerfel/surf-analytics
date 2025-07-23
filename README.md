@@ -57,19 +57,25 @@ docker exec -it surfhub sh
 # TODO's
 
 ## Next
-- Add New Spot
+- Add New Surf Spot possibility to add latitude and longitude based pin on open street maps through user input (leaflet.js?)
+- DetailView for Surf Session: show condition window (start to end through session duration) > hourly forecast as conditions can change during session.
+- My Sessions: make sessions list scrollable and add filters and sorting options for surf_spot, title, datetime, favorite
 - Data display in Map View
-- docker setup
-- add region field to surf spot
+- add region field MySurfSpots and SurfSpot DetailView
+- DetailView of SurfSpot tab 7-Day Forecast stick to this data display but instead show 4 forecast fractions of the day (6 hour interval), make that day clickable to access DetailView like we have on "Today's Forecast tab
+- My Surf Sessions: use surfspot as main information and make it clickable and instead move activity title to old destination of surf spot.
+- remove Detailed Activity (individual waves) in csv session upload
 
 ## Future Future
 - Celery + Redis stack for background tasks (get fresh forecast data for surf spots (now + upcoming), automatically get forecast data for added user sessions)
+- brainstorm about general "global" surfspots users can attach to "My Surf Spots" and additionally "add new spot" for private surf spots.
 - Proper logic to remove outdated data (e.g. for history days delete all prediction datapoints and only store last "history" request)
-- start first basic ml surf recommendation model development
+- Spot History Analysis (tbd)
+- plan first basic ml surf recommendation model development
 - Proper recommendation logic for spot conditions
 
 ## Bug's
-- DetailView should change view based on experience level setting
+-
 
 ## Observability
 - Logging Package for json format logs: https://pypi.org/project/python-json-logger/

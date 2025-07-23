@@ -246,6 +246,123 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Weather Context -->
+            <div class="bg-white rounded-lg shadow-sm border p-6"
+                 x-data="{ persona: localStorage.getItem('persona') || 'basic' }">
+                <h2 class="text-xl font-semibold mb-4">Conditions During Session</h2>
+
+                {% if session_weather %}
+                    <div class="text-sm text-gray-500 mb-4">
+                        Weather data from {{ session_weather.datetime|date:"M d, Y g:i A" }}
+                    </div>
+
+                    <!-- Basic Mode -->
+                    <div x-show="persona === 'basic'" class="grid grid-cols-2 gap-4">
+                        <div class="p-4 bg-blue-50 rounded-lg text-center">
+                            <div class="text-lg font-bold text-blue-600">{{ session_weather.primary_swell.height|floatformat:1 }}m</div>
+                            <div class="text-sm text-gray-600">Swell Height</div>
+                        </div>
+                        <div class="p-4 bg-green-50 rounded-lg text-center">
+                            <div class="text-lg font-bold text-green-600">{{ session_weather.wind.speed|floatformat:0 }}</div>
+                            <div class="text-sm text-gray-600">Wind Speed (km/h)</div>
+                        </div>
+                    </div>
+
+                    <!-- Advanced Mode -->
+                    <div x-show="persona === 'advanced'" class="space-y-4">
+                        <div class="grid grid-cols-3 gap-6">
+                            <div>
+                                <h3 class="font-semibold text-gray-900 mb-2">Primary Swell</h3>
+                                <div class="space-y-1 text-sm">
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">Height:</span>
+                                        <span class="font-medium">{{ session_weather.primary_swell.height|floatformat:1 }}m</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">Direction:</span>
+                                        <span class="font-medium">{{ session_weather.primary_swell.direction|floatformat:0 }}°</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">Period:</span>
+                                        <span class="font-medium">{{ session_weather.primary_swell.period|floatformat:0 }}s</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {% if session_weather.secondary_swell.height > 0 %}
+                                <div>
+                                    <h3 class="font-semibold text-gray-900 mb-2">Secondary Swell</h3>
+                                    <div class="space-y-1 text-sm">
+                                        <div class="flex justify-between">
+                                            <span class="text-gray-600">Height:</span>
+                                            <span class="font-medium">{{ session_weather.secondary_swell.height|floatformat:1 }}m</span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span class="text-gray-600">Direction:</span>
+                                            <span class="font-medium">{{ session_weather.secondary_swell.direction|floatformat:0 }}°</span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span class="text-gray-600">Period:</span>
+                                            <span class="font-medium">{{ session_weather.secondary_swell.period|floatformat:0 }}s</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endif %}
+
+                            <div>
+                                <h3 class="font-semibold text-gray-900 mb-2">Wind & Environment</h3>
+                                <div class="space-y-1 text-sm">
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">Wind Speed:</span>
+                                        <span class="font-medium">{{ session_weather.wind.speed|floatformat:0 }} km/h</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">Wind Direction:</span>
+                                        <span class="font-medium">{{ session_weather.wind.direction|floatformat:0 }}°</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-600">Sea Level:</span>
+                                        <span class="font-medium">{{ session_weather.sea_level|floatformat:2 }}m</span>
+                                    </div>
+                                    {% if session_weather.temperature %}
+                                        <div class="flex justify-between">
+                                            <span class="text-gray-600">Air Temp:</span>
+                                            <span class="font-medium">{{ session_weather.temperature|floatformat:1 }}°C</span>
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Weather vs Performance correlation hint -->
+                        <div class="mt-6 p-4 bg-blue-50 rounded-lg">
+                            <h4 class="font-medium text-blue-900 mb-2">💡 Session Context</h4>
+                            <p class="text-sm text-blue-800">
+                                Compare these conditions with your session ratings to understand what works best for you at {{ session.surfspot.name }}.
+                            </p>
+                        </div>
+                    </div>
+                {% else %}
+                    <!-- No weather data available -->
+                    <div class="text-center py-8">
+                        <div class="text-gray-400 text-4xl mb-3">🌊</div>
+                        <h3 class="text-lg font-medium text-gray-900 mb-2">No Weather Data Available</h3>
+                        <p class="text-gray-600 text-sm mb-4">
+                            Weather conditions for {{ session.datetime|date:"M d, Y" }} are not available in our database.
+                        </p>
+                        <div class="bg-blue-50 p-4 rounded-lg text-left">
+                            <h4 class="font-medium text-blue-900 mb-2">💡 About Weather Data</h4>
+                            <p class="text-sm text-blue-800">
+                                Our weather database contains recent forecast data. Historical sessions from before our weather tracking began won't have condition data available.
+                            </p>
+                            <p class="text-sm text-blue-800 mt-2">
+                                <strong>Future sessions</strong> will automatically include weather conditions when they occur during our active forecast period.
+                            </p>
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
         </div>
     </div>
 </div>
