@@ -43,6 +43,13 @@ This document tracks the current state of the surf analytics platform MVP implem
 - **Session UX**: Clickable session rows with edit icons
 - **Weather Context**: Historical conditions shown in session details
 
+### Phase 6: Session Detail View Consolidation (COMPLETED)
+- **SurfRide Model Removal**: Eliminated individual wave tracking from CSV uploads
+- **Unified Session Layout**: Consolidated Session Overview, Session Details, and Health Metrics into single comprehensive section
+- **Layout Optimization**: Weather section moved to full-width for better data presentation
+- **Persona-Adaptive Design**: Basic mode shows clean summary cards, Advanced mode displays comprehensive metrics grid
+- **Database Migration**: Applied 0004_remove_surfride.py to clean up database schema
+
 ## 🔧 TECHNICAL IMPLEMENTATION
 
 ### Database Schema
@@ -62,10 +69,7 @@ class SurfSession(models.Model):
     total_waves, longest_wave, surf_time, surf_distance, avg_surf_speed
     # Heart rate, speed, distance, calories, training effect
     # Rating system for crowd, conditions, personal experience
-
-class SurfRide(models.Model):
-    # Individual wave tracking
-    wave_number, time, distance, max_speed, avg_speed
+    # NOTE: Individual wave tracking (SurfRide) removed for MVP simplicity
 ```
 
 ### Frontend Stack
@@ -102,20 +106,19 @@ class SurfRide(models.Model):
 
 ## 🚀 NEXT PRIORITIES
 
-### Phase 6: User Experience Polish (HIGH PRIORITY)
+### Phase 7: User Experience Polish (HIGH PRIORITY)
 **Current Focus**: Complete authentication and UI/UX improvements based on user feedback
 
 **Implementation steps**:
 1. **Region Field Enhancement**: Add region field to MySurfSpots and SurfSpot DetailView
 2. **7-Day Forecast Redesign**: Change to 4 forecast fractions per day (6-hour intervals), make days clickable for detail view  
 3. **My Surf Sessions UX**: Use surfspot as main information (clickable), move activity title to secondary position
-4. **Remove CSV Individual Waves**: Remove Detailed Activity (individual waves) from CSV session upload
-5. Enhance user registration/login flow
-6. Add user settings page with units preference 
-7. Improve mobile responsiveness
-8. Navigation structure refinements
+4. Enhance user registration/login flow
+5. Add user settings page with units preference 
+6. Improve mobile responsiveness
+7. Navigation structure refinements
 
-### Phase 5: Testing & Quality (HIGH PRIORITY)
+### Phase 8: Testing & Quality (HIGH PRIORITY)
 **Files to create**:
 - `services/surfhub/surf/tests/` - Comprehensive test suite
 - `services/surfhub/weather/tests/` - Weather API tests
@@ -127,12 +130,12 @@ class SurfRide(models.Model):
 - API tests for weather integration
 - 90% code coverage target
 
-### Phase 7: Advanced Features (MEDIUM PRIORITY)
+### Phase 9: Advanced Features (MEDIUM PRIORITY)
 - Interactive maps with Leaflet.js (already planned)
 - Session analytics and progress tracking
 - Advanced user management features
 
-### Phase 8: Future Features (FUTURE)
+### Phase 10: Future Features (FUTURE)
 - **Global vs Private Spots**: Brainstorm system for "global" surfspots users can attach to "My Surf Spots" vs "add new spot" for private spots
 - Celery + Redis stack for background tasks
 - Spot History Analysis and advanced analytics
@@ -143,7 +146,7 @@ class SurfRide(models.Model):
 ```
 services/surfhub/
 ├── surf/
-│   ├── models.py          # SurfSpot, SurfSession, SurfRide models
+│   ├── models.py          # SurfSpot, SurfSession models (SurfRide removed)
 │   ├── views.py           # All surf-related views
 │   ├── utils.py           # Garmin CSV parser and processing
 │   ├── forms.py           # CSV upload form
@@ -206,18 +209,25 @@ uv run python manage.py tailwind build
 
 ## 📈 Progress Summary
 
-**Overall Progress**: ~85% of MVP completed
-**Completed**: Foundation, Core UI, CSV Upload, Weather Integration, Foundation Enhancements
+**Overall Progress**: ~90% of MVP completed
+**Completed**: Foundation, Core UI, CSV Upload, Weather Integration, Foundation Enhancements, Session Detail View Consolidation
 **Next**: User Experience Polish & Testing
-**Timeline**: ~1-2 weeks remaining for MVP completion
+**Timeline**: ~1 week remaining for MVP completion
 
 The platform is now at a stage where users can:
 1. Switch between Basic and Advanced personas
-2. Upload Garmin CSV data and create sessions  
+2. Upload Garmin CSV data and create sessions (simplified without individual wave tracking)
 3. View surf spots with real-time weather conditions
 4. Create new surf spots with detailed condition preferences
 5. View today's hourly forecast with primary/secondary swell data
-6. Access session details with historical weather context
+6. Access consolidated session details with historical weather context
 7. Navigate with intuitive clickable interfaces
+8. Experience unified session overview with persona-adaptive layouts
+
+**Recent Improvements**:
+- **Simplified Data Model**: Eliminated individual wave tracking for cleaner UX
+- **Consolidated Session Views**: Single comprehensive overview instead of fragmented sections
+- **Optimized Layout**: Full-width weather section for better data presentation
+- **Enhanced Persona System**: Adaptive layouts that scale complexity appropriately
 
 The platform provides a complete surf analytics foundation with weather integration, spot management, and session tracking. The next milestone is user experience refinements and comprehensive testing.

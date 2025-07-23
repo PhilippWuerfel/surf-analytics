@@ -101,7 +101,12 @@ class SurfSpot(models.Model):
 
 
 class SurfSession(models.Model):
-    """Model to describe surf sessions."""
+    """Model to describe surf sessions.
+
+    Stores session-level data from Garmin activities including performance metrics,
+    ratings, and condition context. Individual wave tracking was removed for MVP
+    simplicity - all surf metrics are aggregated at the session level.
+    """
 
     # Core fields
     surfspot = models.ForeignKey(

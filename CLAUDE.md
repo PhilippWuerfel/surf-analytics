@@ -104,7 +104,6 @@ The application follows a 3-section navigation structure:
 - **CustomUser**: Email-based auth with persona selection (Basic/Advanced) and units preference
 - **SurfSpot**: Enhanced with coordinates, persona-specific fields, and condition preferences
 - **SurfSession**: Complete Garmin data integration with ratings and condition correlation
-- **SurfRide**: Individual wave tracking for detailed session analysis
 - **WeatherData**: Open-Meteo Marine API compatibility for wave, swell data
 - **SpotRecommendation**: Algorithm-based daily recommendations with personalization
 
@@ -193,7 +192,6 @@ When adding a new Python service:
 **Database Schema**:
 - **SurfSpot**: Enhanced with nullable coordinates, persona-specific fields, and region support
 - **SurfSession**: Complete Garmin data integration with ratings and weather context
-- **SurfRide**: Individual wave tracking
 - **WeatherData**: Full Open-Meteo Marine API compatibility with sea level, swell data
 
 **Frontend Stack**:
@@ -220,11 +218,17 @@ When adding a new Python service:
 - **Region Field Enhancement**: Add region field to MySurfSpots and SurfSpot DetailView
 - **7-Day Forecast Redesign**: Change to 4 forecast fractions per day (6-hour intervals), make days clickable for detail view
 - **My Surf Sessions UX**: Use surfspot as main information (clickable), move activity title to secondary position
-- **Remove CSV Individual Waves**: Remove Detailed Activity (individual waves) from CSV session upload
 - Email-based authentication with persona selection (partially complete)
 - User registration and login flow (partially complete)
 - User settings with units preference (Metric/Imperial)
 - Fix navigation structure alignment with 3-section flow
+
+**Phase 6.5: Session Detail View Consolidation** ✅ (COMPLETED)
+- ✅ **Remove CSV Individual Waves**: Eliminated SurfRide model and individual wave tracking from CSV uploads
+- ✅ **Unified Session Overview**: Consolidated Session Overview, Session Details, and Health Metrics into single section
+- ✅ **Layout Optimization**: Weather section moved to full-width, eliminated sidebar duplication
+- ✅ **Persona-Adaptive Layout**: Basic mode shows clean cards, Advanced mode shows comprehensive metrics
+- ✅ **Database Migration**: Applied 0004_remove_surfride.py to drop SurfRide table
 
 **Phase 7: Interactive Features** (MEDIUM PRIORITY)
 - Enhanced interactive maps with GPS-based spot registration

@@ -58,15 +58,16 @@ docker exec -it surfhub sh
 
 ## Next
 - Add New Surf Spot possibility to add latitude and longitude based pin on open street maps through user input (leaflet.js?)
-- DetailView for Surf Session: show condition window (start to end through session duration) > hourly forecast as conditions can change during session.
 - My Sessions: make sessions list scrollable and add filters and sorting options for surf_spot, title, datetime, favorite
 - Data display in Map View
-- add region field MySurfSpots and SurfSpot DetailView
 - DetailView of SurfSpot tab 7-Day Forecast stick to this data display but instead show 4 forecast fractions of the day (6 hour interval), make that day clickable to access DetailView like we have on "Today's Forecast tab
 - My Surf Sessions: use surfspot as main information and make it clickable and instead move activity title to old destination of surf spot.
-- remove Detailed Activity (individual waves) in csv session upload
 - allow user to remove added sessions (list and detailview)
 - error handling / messages / feedback for wrong data formats, or wrong csv structure in csv session upload
+
+## Recently Completed ✅
+- ✅ **DetailView for Surf Session**: Unified session overview with consolidated layout and weather conditions
+- ✅ **CSV Individual Waves Removal**: Eliminated individual wave tracking for simplified session management
 
 ## Future Future
 - Celery + Redis stack for background tasks (get fresh forecast data for surf spots (now + upcoming), automatically get forecast data for added user sessions)
