@@ -231,12 +231,63 @@ def spot_detail(request, spot_id):
 
 @login_required
 def session_list(request):
-    """Display user's surf sessions"""
-    sessions = SurfSession.objects.filter(user=request.user).order_by("-datetime")
+    """Display user's surf sessions with filtering and sorting"""
+    sessions = SurfSession.objects.filter(user=request.user)
+
+    # Get filter parameters
+    surf_spot_filter = request.GET.get("surf_spot", "")
+    title_filter = request.GET.get("title", "")
+    favorite_filter = request.GET.get("favorite", "")
+    sort_by = request.GET.get("sort", "-datetime")  # Default to newest first
+
+    # Apply filters
+    if surf_spot_filter:
+        sessions = sessions.filter(surfspot__name__icontains=surf_spot_filter)
+
+    if title_filter:
+        sessions = sessions.filter(title__icontains=title_filter)
+
+    if favorite_filter == "true":
+        sessions = sessions.filter(favorite=True)
+    elif favorite_filter == "false":
+        sessions = sessions.filter(favorite=False)
+
+    # Apply sorting
+    valid_sort_fields = [
+        "datetime",
+        "-datetime",
+        "surfspot__name",
+        "-surfspot__name",
+        "title",
+        "-title",
+        "favorite",
+        "-favorite",
+        "personal_rating",
+        "-personal_rating",
+        "surf_condition_rating",
+        "-surf_condition_rating",
+    ]
+
+    if sort_by in valid_sort_fields:
+        sessions = sessions.order_by(sort_by)
+    else:
+        sessions = sessions.order_by("-datetime")
+
+    # Get all surf spots for filter dropdown
+    user_surf_spots = (
+        SurfSpot.objects.filter(sessions__user=request.user).distinct().order_by("name")
+    )
 
     context = {
         "sessions": sessions,
         "total_sessions": sessions.count(),
+        "user_surf_spots": user_surf_spots,
+        "current_filters": {
+            "surf_spot": surf_spot_filter,
+            "title": title_filter,
+            "favorite": favorite_filter,
+            "sort": sort_by,
+        },
     }
     return render(request, "surf/session_list.html", context)
 
@@ -429,6 +480,42 @@ def session_edit(request, session_id):
         "title": f"Edit {session.title or session.surfspot.name}",
     }
     return render(request, "surf/session_edit.html", context)
+
+
+@login_required
+@require_http_methods(["POST"])
+def session_delete(request, session_id):
+    """Delete surf session"""
+    session = get_object_or_404(SurfSession, id=session_id, user=request.user)
+
+    session_title = session.title or session.surfspot.name
+    session.delete()
+
+    messages.success(request, f"Session '{session_title}' deleted successfully.")
+    return redirect("surf:session_list")
+
+
+@login_required
+@require_http_methods(["POST"])
+def session_bulk_delete(request):
+    """Delete multiple surf sessions"""
+    session_ids = request.POST.getlist("session_ids")
+
+    if not session_ids:
+        messages.error(request, "No sessions selected for deletion.")
+        return redirect("surf:session_list")
+
+    # Get sessions owned by the user
+    sessions = SurfSession.objects.filter(id__in=session_ids, user=request.user)
+
+    session_count = sessions.count()
+    sessions.delete()
+
+    messages.success(
+        request,
+        f"{session_count} session{'s' if session_count != 1 else ''} deleted successfully.",
+    )
+    return redirect("surf:session_list")
 
 
 @login_required

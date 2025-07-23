@@ -13,6 +13,12 @@ urlpatterns = [
     path("sessions/", views.session_list, name="session_list"),
     path("sessions/<int:session_id>/", views.session_detail, name="session_detail"),
     path("sessions/<int:session_id>/edit/", views.session_edit, name="session_edit"),
+    path(
+        "sessions/<int:session_id>/delete/", views.session_delete, name="session_delete"
+    ),
+    path(
+        "sessions/bulk-delete/", views.session_bulk_delete, name="session_bulk_delete"
+    ),
     path("upload/", views.csv_upload, name="csv_upload"),
     path("spots/<int:spot_id>/upload/", views.spot_csv_upload, name="spot_csv_upload"),
     path(

@@ -188,6 +188,9 @@ class SpotRecommendationService:
                 if conditions
                 else 5.0,
                 "forecast": forecast_with_scores,
+                "detailed_forecast": self._get_detailed_7day_forecast(
+                    spot, user, forecast
+                ),
                 "user_sessions": user_sessions,
                 "total_sessions": user_sessions.count(),
                 "hourly_forecast": self._get_todays_hourly_forecast(
@@ -313,6 +316,109 @@ class SpotRecommendationService:
                 todays_hours.append(formatted)
 
         return todays_hours
+
+    def _get_detailed_7day_forecast(
+        self, spot: SurfSpot, user: User, forecast: list
+    ) -> list:
+        """Get 7-day forecast with 4 time periods per day (6-hour intervals)"""
+        if not forecast:
+            return []
+
+        detailed_forecast = []
+
+        # Group hourly forecast by day
+        daily_forecast = {}
+        for hour_conditions in forecast:
+            date = hour_conditions["datetime"].date()
+            if date not in daily_forecast:
+                daily_forecast[date] = []
+            daily_forecast[date].append(hour_conditions)
+
+        # Process each day with 4 time periods (6-hour intervals)
+        for date, day_hours in sorted(daily_forecast.items())[:7]:  # Only first 7 days
+            day_periods = []
+
+            # Define 4 time periods: 00-06, 06-12, 12-18, 18-24
+            time_periods = [
+                {"name": "Early Morning", "start": 0, "end": 6, "hours": []},
+                {"name": "Morning", "start": 6, "end": 12, "hours": []},
+                {"name": "Afternoon", "start": 12, "end": 18, "hours": []},
+                {"name": "Evening", "start": 18, "end": 24, "hours": []},
+            ]
+
+            # Group hours into time periods
+            for hour_data in day_hours:
+                hour_of_day = hour_data["datetime"].hour
+                for period in time_periods:
+                    if period["start"] <= hour_of_day < period["end"]:
+                        period["hours"].append(hour_data)
+                        break
+
+            # Calculate averages for each time period
+            for period in time_periods:
+                if period["hours"]:
+                    avg_conditions = self._calculate_daily_average(period["hours"])
+                    score = self.weather_service.calculate_spot_score(avg_conditions)
+                    user_score = self._apply_user_preferences(spot, user, score)
+
+                    day_periods.append(
+                        {
+                            "time_period": period["name"],
+                            "time_range": f"{period['start']:02d}:00-{period['end']:02d}:00",
+                            "conditions": self._format_conditions_for_user(
+                                avg_conditions, user
+                            ),
+                            "score": user_score,
+                            "indicator": self._get_condition_indicator(user_score),
+                        }
+                    )
+
+            # Format hourly data for the day
+            hourly_data = []
+            for hour_data in day_hours:
+                score = self.weather_service.calculate_spot_score(hour_data)
+                user_score = self._apply_user_preferences(spot, user, score)
+
+                hourly_data.append(
+                    {
+                        "hour": hour_data["datetime"].strftime("%H:%M"),
+                        "datetime": hour_data["datetime"],
+                        "conditions": self._format_conditions_for_user(hour_data, user),
+                        "score": user_score,
+                        "indicator": self._get_condition_indicator(user_score),
+                        "primary_swell": {
+                            "height": hour_data.get("wave_height", 0),
+                            "direction": hour_data.get("wave_direction", 0),
+                            "period": hour_data.get("wave_period", 0),
+                        },
+                        "secondary_swell": {
+                            "height": hour_data.get("secondary_swell_wave_height", 0),
+                            "direction": hour_data.get(
+                                "secondary_swell_wave_direction", 0
+                            ),
+                            "period": hour_data.get("secondary_swell_wave_period", 0),
+                        },
+                        "wind": {
+                            "speed": hour_data.get("wind_speed", 0),
+                            "direction": hour_data.get("wind_direction", 0),
+                        },
+                        "sea_level": hour_data.get("sea_level_height_msl", 0),
+                    }
+                )
+
+            detailed_forecast.append(
+                {
+                    "date": date,
+                    "periods": day_periods,
+                    "daily_score": sum(p["score"] for p in day_periods)
+                    / len(day_periods)
+                    if day_periods
+                    else 0,
+                    "hourly_data": hourly_data,
+                }
+            )
+
+        return detailed_forecast
 
 
 # Initialize service instance

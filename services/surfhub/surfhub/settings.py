@@ -55,7 +55,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.environ.get("SECRET_KEY", default="fabulous secret")
 DEBUG = int(os.environ.get("DEBUG", default=False))
-ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", default="localhost").split(" ")
+ALLOWED_HOSTS = os.environ.get(
+    "DJANGO_ALLOWED_HOSTS", default="localhost 127.0.0.1 testserver"
+).split(" ")
 
 AUTH_USER_MODEL = "users.CustomUser"
 

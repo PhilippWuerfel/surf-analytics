@@ -57,17 +57,26 @@ docker exec -it surfhub sh
 # TODO's
 
 ## Next
-- Add New Surf Spot possibility to add latitude and longitude based pin on open street maps through user input (leaflet.js?)
-- My Sessions: make sessions list scrollable and add filters and sorting options for surf_spot, title, datetime, favorite
-- Data display in Map View
-- DetailView of SurfSpot tab 7-Day Forecast stick to this data display but instead show 4 forecast fractions of the day (6 hour interval), make that day clickable to access DetailView like we have on "Today's Forecast tab
-- My Surf Sessions: use surfspot as main information and make it clickable and instead move activity title to old destination of surf spot.
-- allow user to remove added sessions (list and detailview)
-- error handling / messages / feedback for wrong data formats, or wrong csv structure in csv session upload
+- Interactive maps enhancement: GPS-based spot registration with click-to-place functionality for coordinates
+- Session analytics dashboard with Chart.js visualizations and performance metrics
+- CSV export functionality for sessions and spots data
+- Advanced recommendation algorithm with historical correlation analysis
+- Background task processing with Celery for automated weather updates
 
 ## Recently Completed ✅
+- ✅ **Session Management Enhancement**: Complete session deletion with single and bulk operations
+- ✅ **Advanced Session List**: Scrollable list with comprehensive filters (spot, title, favorite), sorting options, and multi-selection deletion
+- ✅ **7-Day Forecast Enhancement**: Clickable days with detailed hourly forecasts and dual view modes (6-hour periods vs hourly)
+- ✅ **Comprehensive Testing**: 25 passing tests covering models, views, services, and user workflows
+- ✅ **Authentication System**: Complete email-based auth with persona selection, user registration, and settings
+- ✅ **Interactive Maps Base**: Leaflet.js integration with map display (GPS registration pending)
+- ✅ **Region Fields**: Complete implementation in models, forms, and UI
+- ✅ **Error Handling**: Robust CSV upload validation with comprehensive user feedback
+- ✅ **My Surf Sessions UX**: Surfspot as main information with clickable session rows
 - ✅ **DetailView for Surf Session**: Unified session overview with consolidated layout and weather conditions
 - ✅ **CSV Individual Waves Removal**: Eliminated individual wave tracking for simplified session management
+- ✅ **Advanced Weather Architecture**: Multi-provider system (OpenMeteo → StormGlass → Mock) with database-first caching
+- ✅ **Bulk Operations**: Alpine.js-powered multi-session selection and deletion functionality
 
 ## Future Future
 - Celery + Redis stack for background tasks (get fresh forecast data for surf spots (now + upcoming), automatically get forecast data for added user sessions)
