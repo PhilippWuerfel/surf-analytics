@@ -249,6 +249,15 @@ When adding a new Python service:
 - **Spot Mapping**: Smart extraction from activity titles
 - **300m Radius**: Finds nearby spots to avoid duplicates
 
+**Historical Weather Architecture** 🔄 (In Development):
+- **Queue-Based System**: PostgreSQL-backed MissingWeatherData queue for session backfilling
+- **StormGlass Integration**: Free tier historical API (10 requests/day) with intelligent batching
+- **Date Range Optimization**: Minimizes API calls by fetching consecutive date ranges
+- **Priority System**: Recent sessions get higher priority for weather data fetching
+- **Automatic Triggering**: CSV uploads automatically queue missing weather data requests
+- **Background Processing**: Daily batch tasks fetch historical data respecting API limits
+- **Progressive Enhancement**: User experience improves over time as more sessions get weather context
+
 ### 🚀 NEXT STEPS - Advanced Features
 
 **Phase 6: UI/UX Polish & Authentication** ✅ (COMPLETED)
@@ -319,20 +328,24 @@ When adding a new Python service:
 5. ✅ **Production Dependencies** - Added psycopg2, celery, redis to tech stack
 6. ✅ **Periodic Task Scheduling** - Added django-celery-beat for automated operations
 7. ✅ **Task Monitoring** - Flower web UI for real-time task monitoring
+8. ✅ **Database-First Architecture** - All views use cached weather data with graceful fallbacks
+9. 🔄 **Historical Weather Queue System** - Queue-based historical weather fetching (Implementation Plan: `docs/historical-weather-implementation.md`)
 
 **Automated Periodic Tasks:**
 - **Hourly**: Weather forecast updates and spot recommendation scoring
-- **Daily**: Old weather data cleanup (2 AM UTC)
-- **Weekly**: Inactive user cleanup (Mondays 3 AM UTC)
+- **Daily**: Old weather data cleanup (2 AM UTC), Historical weather batch processing
+- **Weekly**: Inactive user cleanup (Mondays 3 AM UTC), Missing weather data discovery
 - **On-Demand**: Historical weather fetching and session analysis
 
 ### 🎯 IMMEDIATE NEXT PRIORITIES
 
-**With infrastructure complete, focus shifts to features:**
+**With database-first architecture and infrastructure complete, focus shifts to historical data:**
 
-1. **Interactive Map GPS Registration** - Add click-to-place functionality for new spot coordinates
-2. **Recommendation Algorithm Enhancement** - Use background tasks for ML-based scoring
-3. **Session Analytics Dashboard** - Chart.js integration with async data processing
+1. **Historical Weather Queue System** - Implement MissingWeatherData model and background tasks (`docs/historical-weather-implementation.md`)
+2. **StormGlass Historical Integration** - Extend weather services for queue-based historical data fetching
+3. **Interactive Map GPS Registration** - Add click-to-place functionality for new spot coordinates
+4. **Session Weather Context Enhancement** - Rich historical weather display in session details
+5. **Session Analytics Dashboard** - Chart.js integration with historical weather correlation analysis
 
 ### Phase 4: Testing & Quality
 **Reference**: `docs/implementation-plan.md`
