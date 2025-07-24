@@ -79,6 +79,7 @@ INSTALLED_APPS = [
     "tailwind",
     "theme",
     "django_browser_reload",  # REMOVE IN PRODUCTION
+    "django_celery_beat",  # Periodic task scheduling
     # django apps
     "users",
     "surf",
@@ -124,11 +125,25 @@ WSGI_APPLICATION = "surfhub.wsgi.application"
 
 DATABASES = {
     "default": {
-        # "ENGINE": "django.db.backends.sqlite3",
-        "ENGINE": "django_prometheus.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+        "ENGINE": "django_prometheus.db.backends.postgresql",
+        "NAME": os.getenv("POSTGRES_DB", "surfhub_db"),
+        "USER": os.getenv("POSTGRES_USER", "surfhub"),
+        "PASSWORD": os.getenv("POSTGRES_PASSWORD", "surfhub"),
+        "HOST": os.getenv("POSTGRES_HOST", "db-postgres"),
+        "PORT": os.getenv("POSTGRES_PORT", "5432"),
     }
 }
+
+# Celery Configuration
+CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://redis:6379/0")
+CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", "redis://redis:6379/0")
+CELERY_ACCEPT_CONTENT = ["json"]
+CELERY_TASK_SERIALIZER = "json"
+CELERY_RESULT_SERIALIZER = "json"
+CELERY_TIMEZONE = "UTC"
+
+# Django Celery Beat Configuration
+CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
 
 
 # Password validation

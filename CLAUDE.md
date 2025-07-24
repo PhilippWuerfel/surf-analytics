@@ -22,7 +22,7 @@ cd services/surfhub && source .venv/bin/activate  # Service-specific venv
 
 ### Docker Operations
 ```bash
-# Start full stack (includes observability)
+# Start full stack (includes observability and task monitoring)
 docker compose --env-file .envs/.compose up -d --build
 
 # Run tests in container
@@ -42,6 +42,16 @@ pytest .  # From within service directory
 
 # Run tests for surfhub service
 docker compose exec surfhub pytest .
+
+# Test background tasks
+docker compose exec surfhub uv run python manage.py shell -c "
+from weather.tasks import update_spot_forecasts
+result = update_spot_forecasts.delay()
+print(result.get(timeout=10))
+"
+
+# Setup periodic tasks
+docker compose exec surfhub uv run python manage.py setup_periodic_tasks
 ```
 
 ### Code Quality
@@ -64,8 +74,12 @@ uv run ruff format . && uv run ruff check .
 This is a surf analytics platform built with Django and containerized microservices architecture. The system tracks surfing sessions, analyzes surf conditions, and provides recommendations using ML models.
 
 ### Core Services
-- **Surfhub Service** (`services/surfhub/`): Main django web application with user management, surf session tracking, data upload, and forecast caching
-- **Deprecated Django Backend**: Removed from codebase - functionality migrated to services/surfhub
+- **Surfhub Service** (`services/surfhub/`): Main Django web application with user management, surf session tracking, data upload, and forecast caching
+- **PostgreSQL Database**: Production database with persistent storage
+- **Redis**: Message broker and caching layer for background tasks
+- **Celery Worker**: Background task processing for weather data and analytics
+- **Celery Beat**: Database-backed periodic task scheduler for automated operations
+- **Flower**: Celery task monitoring web UI (http://localhost:5555)
 - **Observability Stack**: Prometheus (metrics), Loki (logs), Grafana (visualization), Alloy (log shipping)
 
 ### User Flow Structure
@@ -92,10 +106,10 @@ The application follows a 3-section navigation structure:
 6. Recommendation engine personalizes spot suggestions based on user history and real-time conditions
 
 ### Database
-- **SQLite for MVP**: Using SQLite with django_prometheus monitoring for MVP simplicity
-- **PostgreSQL**: Planned for production deployment
+- **PostgreSQL**: Production-ready database with django_prometheus monitoring
+- **Persistent Storage**: Configured with persistent volumes in Docker Compose
 - Handles user accounts, surf sessions, and forecast data
-- Configured with persistent volumes in Docker Compose
+- Database migrations managed through Django ORM
 
 ### Key Models
 - **CustomUser**: Email-based auth with persona selection (Basic/Advanced) and units preference
@@ -125,14 +139,36 @@ When adding a new Python service:
 ## Development Notes
 
 ### Testing Configuration
-- pytest configured for Django in `services/django/pytest.ini` and `services/surfhub/pytest.ini`
-- Test paths include user management and surf-related modules
+- Tests located in individual app `tests.py` files and dedicated `tests/` directories
+- Surfhub service contains: `surf/tests.py`, `users/tests.py`, `weather/tests/`
 - Tests run in containerized environment for consistency
 
 ### Environment Files
 - `.envs/.compose`: Docker Compose environment variables
 - `.envs/.postgres`: PostgreSQL database configuration
 - `.envs/.surfhub`: Surfhub service configuration
+
+### Background Task System
+- **Celery + Redis**: Async task processing for data-intensive operations
+- **Django Celery Beat**: Database-backed periodic task scheduling
+- **Flower Monitoring**: Web UI for task monitoring at http://localhost:5555
+- **Task Categories**:
+  - `weather.tasks`: Weather data fetching and forecast updates
+  - `surf.tasks`: Session analysis and recommendation scoring
+  - `users.tasks`: User analytics and notifications
+- **Key Tasks**:
+  - `fetch_weather_for_session`: Get historical weather for surf sessions
+  - `update_spot_forecasts`: Refresh weather forecasts for all spots (hourly)
+  - `analyze_session_performance`: Correlate sessions with conditions
+  - `update_spot_recommendations`: Calculate spot recommendation scores (hourly)
+  - `cleanup_old_weather_data`: Remove old weather data (daily at 2 AM)
+  - `cleanup_inactive_users`: Weekly inactive user cleanup (Mondays at 3 AM)
+
+### Periodic Task Management
+- **Django Admin**: `/admin/django_celery_beat/periodictask/` for task management
+- **Management Command**: `python manage.py setup_periodic_tasks` to initialize tasks
+- **Dynamic Scheduling**: Add/modify/disable tasks without code deployment
+- **Database Storage**: All schedules persisted in PostgreSQL database
 
 ### Observability
 - Prometheus metrics collection on port 9090
@@ -234,9 +270,6 @@ When adding a new Python service:
 **Phase 7: Interactive Features** (PARTIALLY COMPLETED)
 - ✅ **Interactive maps base**: Leaflet.js integrated in templates
 - **GPS-based spot registration**: Interactive map pin selection for coordinates (next priority)
-- **Session analytics dashboard**: Chart.js visualizations (future enhancement)
-- **CSV export functionality**: For sessions and spots (future enhancement)
-- **Historical condition analysis**: Spot performance correlation (future enhancement)
 
 **Phase 8: ML & Analytics** (FUTURE)
 - **Algorithmic Recommendations**: Current basic scoring system working (0-10 scale)
@@ -268,22 +301,40 @@ When adding a new Python service:
 - Session weather context integration
 
 **Example Data Processed**:
-- 6 surf sessions from `/prototypes/garmin/Activities-favs-example.csv`
-- Surf spots: Biscarrosse, Seignosse, Saint-Jean-de-Luz, Valdoviño, Castrillón
+- NOTE: before processing such data make sure user has added relevant surfspot for Castrillón
+- 14 surf sessions from `/prototypes/garmin/Activities-example.csv`
+- Surf spot: Salinas y Espartal, latitude: 43.58556, longitude: -5.952856, region: Asturias, country: Spain
+- Activity titles: Castrillón Surfing, Castrillón Surfen
 - All Garmin metrics: waves, distance, heart rate, speed, training effect
 - Hourly weather data with primary/secondary swell, wind, sea level
 
+### 🎯 INFRASTRUCTURE UPGRADE COMPLETED ✅
+
+**Production-Ready Architecture (2025-07-24):**
+
+1. ✅ **PostgreSQL Database Migration** - Switched from SQLite to PostgreSQL with persistent volumes
+2. ✅ **Background Task System** - Implemented Celery + Redis for async processing
+3. ✅ **Docker Microservices** - Complete containerized stack with proper networking
+4. ✅ **Task Framework** - Created task modules in weather/, surf/, users/ apps
+5. ✅ **Production Dependencies** - Added psycopg2, celery, redis to tech stack
+6. ✅ **Periodic Task Scheduling** - Added django-celery-beat for automated operations
+7. ✅ **Task Monitoring** - Flower web UI for real-time task monitoring
+
+**Automated Periodic Tasks:**
+- **Hourly**: Weather forecast updates and spot recommendation scoring
+- **Daily**: Old weather data cleanup (2 AM UTC)
+- **Weekly**: Inactive user cleanup (Mondays 3 AM UTC)
+- **On-Demand**: Historical weather fetching and session analysis
+
 ### 🎯 IMMEDIATE NEXT PRIORITIES
 
-**The core MVP is essentially complete. Next priorities are enhancements:**
+**With infrastructure complete, focus shifts to features:**
 
 1. **Interactive Map GPS Registration** - Add click-to-place functionality for new spot coordinates
-2. **Session Analytics Dashboard** - Chart.js integration for performance visualization
-3. **CSV Export Functionality** - Allow users to export session and spot data
-4. **Advanced Recommendation Algorithm** - Enhance scoring with historical correlation analysis
-5. **Background Task Processing** - Celery integration for automated weather updates
+2. **Recommendation Algorithm Enhancement** - Use background tasks for ML-based scoring
+3. **Session Analytics Dashboard** - Chart.js integration with async data processing
 
-### Phase 4: Testing & Quality (1 week)
+### Phase 4: Testing & Quality
 **Reference**: `docs/implementation-plan.md`
 
 9. **Comprehensive Testing**
@@ -293,12 +344,10 @@ When adding a new Python service:
    - Performance testing and optimization
 
 ### Post-MVP Enhancements
-**Reference**: `docs/tech-stack-analysis.md`
 
 10. **Background Processing** (Future)
-    - Add Celery + Redis for weather updates
+    - Add Celery + Redis for automated forecast updates
     - Email notification system for surf alerts
-    - Automated forecast updates
 
 11. **Advanced Features** (Future)
     - TimescaleDB for time-series optimization
@@ -307,14 +356,15 @@ When adding a new Python service:
     - Mobile API development
 
 ### Tech Stack Summary
-**Reference**: `docs/tech-stack-analysis.md`
-- **Backend**: Django 5.2 + SQLite (MVP) → PostgreSQL (production)
+- **Backend**: Django 5.2 + PostgreSQL (production-ready)
 - **Frontend**: HTMX + Alpine.js + Tailwind CSS
+- **Background Tasks**: Celery + Redis for async processing
+- **Database**: PostgreSQL with persistent Docker volumes
 - **Maps**: Leaflet.js + OpenStreetMap
 - **Charts**: Chart.js for session analytics
 - **Surf Conditions**: Open-Meteo Marine API (wave, swell) + StormGlass fallback
 - **Units**: Metric system default, Imperial option
-- **Future**: Celery + Redis + TimescaleDB
+- **Future**: TimescaleDB for time-series optimization
 
 ### Team Capacity
 - **Backend Developer**: 1 Python developer (full-time)
@@ -324,5 +374,3 @@ When adding a new Python service:
 See `docs/` folder for detailed specifications:
 - `mvp-requirements.md`: Feature specifications with user personas
 - `implementation-plan.md`: Detailed timeline and testing strategy
-- `migration-strategy.md`: Step-by-step migration from services/django
-- `tech-stack-analysis.md`: Technology choices and comparisons

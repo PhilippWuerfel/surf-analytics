@@ -106,40 +106,6 @@ class SurfSession(models.Model):
 
 ## 🚀 NEXT PRIORITIES
 
-### Phase 7: User Experience Polish (HIGH PRIORITY)
-**Current Focus**: Complete authentication and UI/UX improvements based on user feedback
-
-**Implementation steps**:
-1. **Region Field Enhancement**: Add region field to MySurfSpots and SurfSpot DetailView
-2. **7-Day Forecast Redesign**: Change to 4 forecast fractions per day (6-hour intervals), make days clickable for detail view  
-3. **My Surf Sessions UX**: Use surfspot as main information (clickable), move activity title to secondary position
-4. Enhance user registration/login flow
-5. Add user settings page with units preference 
-6. Improve mobile responsiveness
-7. Navigation structure refinements
-
-### Phase 8: Testing & Quality (HIGH PRIORITY)
-**Files to create**:
-- `services/surfhub/surf/tests/` - Comprehensive test suite
-- `services/surfhub/weather/tests/` - Weather API tests
-- `services/surfhub/users/tests/` - User management tests
-
-**Testing targets**:
-- Unit tests for all models and views
-- Integration tests for CSV upload workflow
-- API tests for weather integration
-- 90% code coverage target
-
-### Phase 9: Advanced Features (MEDIUM PRIORITY)
-- Interactive maps with Leaflet.js (already planned)
-- Session analytics and progress tracking
-- Advanced user management features
-
-### Phase 10: Future Features (FUTURE)
-- **Global vs Private Spots**: Brainstorm system for "global" surfspots users can attach to "My Surf Spots" vs "add new spot" for private spots
-- Celery + Redis stack for background tasks
-- Spot History Analysis and advanced analytics
-
 ## 🗂️ Key Files & Locations
 
 ### Core Implementation Files

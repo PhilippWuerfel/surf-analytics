@@ -13,6 +13,11 @@ dependencies = [
     "django-tailwind",
     "django-browser-reload",  # REMOVE IN PRODUCTION - development convenience only
     "requests",  # For Open-Meteo Marine API integration
+    "psycopg2-binary",  # PostgreSQL adapter
+    "celery[redis]~=5.4.0",  # Background task processing with Redis broker
+    "redis~=5.2.0",  # Redis client
+    "flower~=2.0.1",  # Celery task monitoring web UI
+    "django-celery-beat~=2.8.1",  # Database-backed periodic task scheduling
 ]
 
 [project.optional-dependencies]

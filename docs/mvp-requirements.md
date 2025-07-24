@@ -602,7 +602,6 @@ class SurfSpot(models.Model):
 - **ML Analytics**: Performance prediction models
 - **API Integration**: Connect with fitness trackers
 - **Custom Dashboards**: Fully customizable interface
-- **Data Export**: Integration with analysis tools
 
 ## Conclusion
 
