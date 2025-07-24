@@ -6,6 +6,8 @@ from .managers import CustomUserManager
 
 
 class CustomUser(AbstractUser):
+    """Custom user model with email authentication and surf persona preferences."""
+
     username = None
     email = models.EmailField(_("email address"), unique=True)
 
@@ -46,8 +48,10 @@ class CustomUser(AbstractUser):
 
     @property
     def is_basic_user(self):
+        """Check if user prefers basic interface."""
         return self.experience_level == "basic"
 
     @property
     def is_advanced_user(self):
+        """Check if user prefers advanced interface."""
         return self.experience_level == "advanced"

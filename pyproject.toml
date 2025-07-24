@@ -27,10 +27,21 @@ select = [
     "C4", # flake8-comprehensions
     "UP", # pyupgrade
     "N",  # pep8-naming
+    "D",  # pydocstyle
+    "S",  # flake8-bandit
+    "T20", # flake8-print
+    "PT", # flake8-pytest-style
 ]
 ignore = [
-    "E203", # whitespace before ':'
     "E501", # line too long, handled by formatter
+    "D100", # missing docstring in public module
+    "D104", # missing docstring in public package
+    "D105", # missing docstring in magic method
+    "D106", # missing docstring in public nested class (Django Meta classes)
+    "D107", # missing docstring in __init__ (too verbose for simple cases)
+    "S110", # try-except-pass detected (acceptable in some contexts)
+    "S112", # try-except-continue detected (acceptable for fallback patterns)
+    "S311", # standard pseudo-random generators (fine for non-crypto use)
 ]
 exclude = [
     "migrations",
@@ -40,7 +51,18 @@ exclude = [
 
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]
-"tests/*" = ["F401", "F811"]
+"**/tests.py" = ["F401", "F811", "S101", "S106", "PT009", "D102"]  # Allow test patterns: assert, passwords, unittest assertions, setUp methods
+"**/test_*.py" = ["F401", "F811", "S101", "S106", "PT009", "D102"]  # Allow test patterns: assert, passwords, unittest assertions, setUp methods
+"**/admin.py" = ["D101", "D102", "D103"]  # Django admin boilerplate doesn't need docstrings
+"**/apps.py" = ["D101", "D102", "D103"]  # Django apps config boilerplate
+"**/migrations/*.py" = ["D101", "D102", "D103"]  # Django migrations are auto-generated
+"**/models.py" = ["D401"]  # Django models can use descriptive mood ("Model representing...")
+"manage.py" = ["T20"]  # allow print in Django manage.py
+"settings.py" = ["S105", "S106"]  # Django settings: allow fallback secrets for development (env vars used in production)
+
+[tool.ruff.lint.isort]
+known-first-party = ["surf", "users", "weather", "surfhub"]
+section-order = ["future", "standard-library", "third-party", "first-party", "local-folder"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -57,5 +79,4 @@ ignore_missing_imports = true
 exclude = [
     "migrations/",
     ".venv/",
-    "services/django/",
 ]

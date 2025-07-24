@@ -1,5 +1,4 @@
-"""
-ASGI config for surfhub project.
+"""ASGI config for surfhub project.
 
 It exposes the ASGI callable as a module-level variable named ``application``.
 

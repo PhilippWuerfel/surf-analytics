@@ -34,7 +34,7 @@ Components to be developed:
 # Testing, Linting, Committing
 ## First time setup
 
-* pip install -r .\requirements_development.txt
+* uv sync --extra dev
 * pre-commit install
 
 ## Docker Compose

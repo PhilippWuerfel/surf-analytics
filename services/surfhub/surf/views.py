@@ -15,7 +15,7 @@ User = get_user_model()
 
 @login_required
 def home(request):
-    """Home dashboard with daily top 5 surf spots"""
+    """Home dashboard with daily top 5 surf spots."""
     # Get top recommended spots for the user
     top_spots = recommendation_service.get_top_spots_for_user(request.user, limit=5)
 
@@ -28,7 +28,7 @@ def home(request):
 
 @login_required
 def spot_list(request):
-    """Display surf spots with persona-adaptive UI and live conditions"""
+    """Display surf spots with persona-adaptive UI and live conditions."""
     # Get all spots with live conditions
     spots = SurfSpot.objects.all().order_by("name")
 
@@ -123,9 +123,8 @@ def spot_list(request):
                     ).count(),
                 }
             )
-        except Exception as e:
+        except Exception:
             # Fallback if conditions can't be retrieved
-            print(f"Error getting conditions for {spot.name}: {e}")
             spots_with_conditions.append(
                 {
                     "spot": spot,
@@ -154,7 +153,7 @@ def spot_list(request):
 
 @login_required
 def spot_map(request):
-    """Display interactive map of all surf spots"""
+    """Display interactive map of all surf spots."""
     # Get all spots with their conditions
     spots = SurfSpot.objects.all()
 
@@ -215,7 +214,7 @@ def spot_map(request):
 
 @login_required
 def spot_detail(request, spot_id):
-    """Display surf spot details with weather data"""
+    """Display surf spot details with weather data."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
 
     # Get detailed spot information with conditions and forecast
@@ -231,7 +230,7 @@ def spot_detail(request, spot_id):
 
 @login_required
 def session_list(request):
-    """Display user's surf sessions with filtering and sorting"""
+    """Display user's surf sessions with filtering and sorting."""
     sessions = SurfSession.objects.filter(user=request.user)
 
     # Get filter parameters
@@ -294,7 +293,7 @@ def session_list(request):
 
 @login_required
 def session_detail(request, session_id):
-    """Display surf session details"""
+    """Display surf session details."""
     session = get_object_or_404(SurfSession, id=session_id, user=request.user)
 
     # Get weather conditions for the session time
@@ -353,8 +352,8 @@ def session_detail(request, session_id):
                     "sea_level": weather_data.sea_level_height_msl or 0,
                     "temperature": weather_data.air_temperature,
                 }
-        except Exception as e:
-            print(f"Error fetching weather data for session {session_id}: {e}")
+        except Exception:
+            pass
 
     context = {
         "session": session,
@@ -365,7 +364,7 @@ def session_detail(request, session_id):
 
 @require_http_methods(["GET"])
 def spot_weather_api(request, spot_id):
-    """API endpoint for weather data (HTMX)"""
+    """Provide weather data API endpoint for HTMX requests."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
     weather_data = spot.weather_data.all()[:24]  # Last 24 hours
 
@@ -389,7 +388,7 @@ def spot_weather_api(request, spot_id):
 
 @login_required
 def csv_upload(request):
-    """Handle CSV file upload for Garmin data"""
+    """Handle CSV file upload for Garmin data."""
     if request.method == "POST":
         form = CSVUploadForm(request.POST, request.FILES)
         if form.is_valid():
@@ -423,7 +422,7 @@ def csv_upload(request):
 
 @login_required
 def spot_csv_upload(request, spot_id):
-    """Handle CSV file upload for a specific spot"""
+    """Handle CSV file upload for a specific spot."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
 
     if request.method == "POST":
@@ -462,7 +461,7 @@ def spot_csv_upload(request, spot_id):
 
 @login_required
 def session_edit(request, session_id):
-    """Edit surf session details"""
+    """Edit surf session details."""
     session = get_object_or_404(SurfSession, id=session_id, user=request.user)
 
     if request.method == "POST":
@@ -485,7 +484,7 @@ def session_edit(request, session_id):
 @login_required
 @require_http_methods(["POST"])
 def session_delete(request, session_id):
-    """Delete surf session"""
+    """Delete surf session."""
     session = get_object_or_404(SurfSession, id=session_id, user=request.user)
 
     session_title = session.title or session.surfspot.name
@@ -498,7 +497,7 @@ def session_delete(request, session_id):
 @login_required
 @require_http_methods(["POST"])
 def session_bulk_delete(request):
-    """Delete multiple surf sessions"""
+    """Delete multiple surf sessions."""
     session_ids = request.POST.getlist("session_ids")
 
     if not session_ids:
@@ -520,7 +519,7 @@ def session_bulk_delete(request):
 
 @login_required
 def spot_create(request):
-    """Create a new surf spot"""
+    """Create a new surf spot."""
     if request.method == "POST":
         form = SurfSpotCreateForm(request.POST)
         if form.is_valid():

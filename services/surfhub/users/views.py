@@ -17,6 +17,7 @@ def signup(request):
 
     Returns:
         Rendered signup template with CustomUserCreationForm attached to context.
+
     """
     template_name = "registration/signup.html"
     context_ = {}
@@ -51,6 +52,7 @@ def user_settings(request):
 
     Returns:
         Rendered user_settings template with UserSettingsForm attached to context.
+
     """
     context_ = {}
     if request.method == "POST":

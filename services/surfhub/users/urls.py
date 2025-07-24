@@ -1,6 +1,4 @@
-"""
-users - user system URL Configuration
-"""
+"""users - user system URL Configuration."""
 
 from django.urls import include, path
 

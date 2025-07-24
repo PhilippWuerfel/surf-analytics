@@ -46,20 +46,17 @@ docker compose exec surfhub pytest .
 
 ### Code Quality
 ```bash
-# Format code (from root directory)
-uv run --extra dev black .
-uv run --extra dev isort .
-
-# Linting (from root directory)
-uv run --extra dev flake8 .
-uv run --extra dev pylint .
-
-# Or from services/surfhub directory
+# Format and lint code (from services/surfhub directory)
 cd services/surfhub
-uv run black .
-uv run isort .
-uv run flake8 .
-uv run pylint .
+uv run ruff format .
+uv run ruff check .
+uv run ruff check --fix .  # Auto-fix issues
+
+# Combined format + check
+uv run ruff format . && uv run ruff check .
+
+# Note: Run from services/surfhub directory since ruff is installed there
+# The root pyproject.toml configuration will be inherited
 ```
 
 ## Architecture Overview

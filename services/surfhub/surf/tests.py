@@ -1,6 +1,4 @@
-"""
-Comprehensive test suite for surf app.
-"""
+"""Comprehensive test suite for surf app."""
 
 from datetime import datetime, timedelta
 from unittest.mock import patch
@@ -17,7 +15,7 @@ User = get_user_model()
 
 
 class SurfSpotModelTest(TestCase):
-    """Test SurfSpot model functionality"""
+    """Test SurfSpot model functionality."""
 
     def setUp(self):
         self.user = User.objects.create_user(
@@ -25,7 +23,7 @@ class SurfSpotModelTest(TestCase):
         )
 
     def test_surf_spot_creation(self):
-        """Test creating a surf spot"""
+        """Test creating a surf spot."""
         spot = SurfSpot.objects.create(
             name="Test Spot",
             country_code="PT",
@@ -36,31 +34,31 @@ class SurfSpotModelTest(TestCase):
             best_tide="mid",
         )
 
-        self.assertEqual(spot.name, "Test Spot")
-        self.assertEqual(spot.country_code, "PT")
-        self.assertEqual(spot.region, "Ericeira")
-        self.assertEqual(float(spot.latitude), 39.4158)
-        self.assertEqual(float(spot.longitude), -9.4161)
-        self.assertEqual(spot.break_type, "beach")
-        self.assertEqual(spot.best_tide, "mid")
+        assert spot.name == "Test Spot"
+        assert spot.country_code == "PT"
+        assert spot.region == "Ericeira"
+        assert float(spot.latitude) == 39.4158
+        assert float(spot.longitude) == -9.4161
+        assert spot.break_type == "beach"
+        assert spot.best_tide == "mid"
 
     def test_surf_spot_str_representation(self):
-        """Test string representation of surf spot"""
+        """Test string representation of surf spot."""
         spot = SurfSpot.objects.create(name="Test Spot", country_code="PT")
-        self.assertEqual(str(spot), "Test Spot (Portugal)")
+        assert str(spot) == "Test Spot (Portugal)"
 
     def test_surf_spot_optional_fields(self):
-        """Test surf spot with minimal required fields"""
+        """Test surf spot with minimal required fields."""
         spot = SurfSpot.objects.create(name="Minimal Spot", country_code="FR")
 
-        self.assertIsNone(spot.latitude)
-        self.assertIsNone(spot.longitude)
-        self.assertEqual(spot.region, "")  # CharField defaults to empty string
-        self.assertEqual(spot.description, "")  # TextField defaults to empty string
+        assert spot.latitude is None
+        assert spot.longitude is None
+        assert spot.region == ""  # CharField defaults to empty string
+        assert spot.description == ""  # TextField defaults to empty string
 
 
 class SurfSessionModelTest(TestCase):
-    """Test SurfSession model functionality"""
+    """Test SurfSession model functionality."""
 
     def setUp(self):
         self.user = User.objects.create_user(
@@ -72,7 +70,7 @@ class SurfSessionModelTest(TestCase):
         )
 
     def test_surf_session_creation(self):
-        """Test creating a surf session"""
+        """Test creating a surf session."""
         session_time = datetime.now()
 
         session = SurfSession.objects.create(
@@ -88,17 +86,17 @@ class SurfSessionModelTest(TestCase):
             crowd_rating=3,
         )
 
-        self.assertEqual(session.user, self.user)
-        self.assertEqual(session.surfspot, self.spot)
-        self.assertEqual(session.title, "Epic Session")
-        self.assertEqual(session.distance, 1500.5)
-        self.assertEqual(session.total_waves, 15)
-        self.assertEqual(session.surf_condition_rating, 4)
-        self.assertEqual(session.personal_rating, 5)
-        self.assertEqual(session.crowd_rating, 3)
+        assert session.user == self.user
+        assert session.surfspot == self.spot
+        assert session.title == "Epic Session"
+        assert session.distance == 1500.5
+        assert session.total_waves == 15
+        assert session.surf_condition_rating == 4
+        assert session.personal_rating == 5
+        assert session.crowd_rating == 3
 
     def test_surf_session_str_representation(self):
-        """Test string representation includes user, spot and date"""
+        """Test string representation includes user, spot and date."""
         session_time = datetime.now()
 
         session = SurfSession.objects.create(
@@ -109,10 +107,10 @@ class SurfSessionModelTest(TestCase):
         )
 
         expected = f"{self.user.email} - {self.spot.name} ({session_time.date()})"
-        self.assertEqual(str(session), expected)
+        assert str(session) == expected
 
     def test_surf_session_without_title(self):
-        """Test session string representation without title"""
+        """Test session string representation without title."""
         session_time = datetime.now()
 
         session = SurfSession.objects.create(
@@ -120,11 +118,11 @@ class SurfSessionModelTest(TestCase):
         )
 
         expected = f"{self.user.email} - {self.spot.name} ({session_time.date()})"
-        self.assertEqual(str(session), expected)
+        assert str(session) == expected
 
 
 class SurfViewsTest(TestCase):
-    """Test surf app views"""
+    """Test surf app views."""
 
     def setUp(self):
         self.client = Client()
@@ -144,36 +142,36 @@ class SurfViewsTest(TestCase):
         )
 
     def test_home_view_requires_login(self):
-        """Test home view requires authentication"""
+        """Test home view requires authentication."""
         response = self.client.get(reverse("surf:home"))
-        self.assertEqual(response.status_code, 302)  # Redirect to login
+        assert response.status_code == 302  # Redirect to login
 
     def test_home_view_authenticated(self):
-        """Test home view with authenticated user"""
+        """Test home view with authenticated user."""
         self.client.login(email="test@example.com", password="testpass123")
         response = self.client.get(reverse("surf:home"))
-        self.assertEqual(response.status_code, 200)
+        assert response.status_code == 200
         self.assertContains(response, "Today's Top Surf Spots")
 
     def test_spot_list_view(self):
-        """Test spot list view"""
+        """Test spot list view."""
         self.client.login(email="test@example.com", password="testpass123")
         response = self.client.get(reverse("surf:spot_list"))
-        self.assertEqual(response.status_code, 200)
+        assert response.status_code == 200
         self.assertContains(response, "Test Spot")
 
     def test_spot_detail_view(self):
-        """Test spot detail view"""
+        """Test spot detail view."""
         self.client.login(email="test@example.com", password="testpass123")
         response = self.client.get(reverse("surf:spot_detail", args=[self.spot.id]))
-        self.assertEqual(response.status_code, 200)
+        assert response.status_code == 200
         self.assertContains(response, "Test Spot")
 
     def test_session_list_view(self):
-        """Test session list view"""
+        """Test session list view."""
         self.client.login(email="test@example.com", password="testpass123")
         response = self.client.get(reverse("surf:session_list"))
-        self.assertEqual(response.status_code, 200)
+        assert response.status_code == 200
         self.assertContains(response, "Test Session")
         # Check that bulk actions are included in template
         self.assertContains(
@@ -184,27 +182,27 @@ class SurfViewsTest(TestCase):
         self.assertContains(response, "session-checkbox")
 
     def test_session_detail_view(self):
-        """Test session detail view"""
+        """Test session detail view."""
         self.client.login(email="test@example.com", password="testpass123")
         response = self.client.get(
             reverse("surf:session_detail", args=[self.session.id])
         )
-        self.assertEqual(response.status_code, 200)
+        assert response.status_code == 200
         self.assertContains(response, "Test Session")
 
     def test_session_edit_view(self):
-        """Test session edit view"""
+        """Test session edit view."""
         self.client.login(email="test@example.com", password="testpass123")
         response = self.client.get(reverse("surf:session_edit", args=[self.session.id]))
-        self.assertEqual(response.status_code, 200)
+        assert response.status_code == 200
         self.assertContains(response, "Edit")
 
     def test_session_delete_view(self):
-        """Test session delete functionality"""
+        """Test session delete functionality."""
         self.client.login(email="test@example.com", password="testpass123")
 
         # Verify session exists
-        self.assertTrue(SurfSession.objects.filter(id=self.session.id).exists())
+        assert SurfSession.objects.filter(id=self.session.id).exists()
 
         # Delete session
         response = self.client.post(
@@ -212,14 +210,14 @@ class SurfViewsTest(TestCase):
         )
 
         # Should redirect to session list
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, reverse("surf:session_list"))
+        assert response.status_code == 302
+        assert response.url == reverse("surf:session_list")
 
         # Verify session is deleted
-        self.assertFalse(SurfSession.objects.filter(id=self.session.id).exists())
+        assert not SurfSession.objects.filter(id=self.session.id).exists()
 
     def test_session_delete_unauthorized(self):
-        """Test session delete by wrong user"""
+        """Test session delete by wrong user."""
         # Create another user
         User.objects.create_user(
             email="other@example.com", password="testpass123", experience_level="basic"
@@ -233,13 +231,13 @@ class SurfViewsTest(TestCase):
         )
 
         # Should return 404 (get_object_or_404 filters by user)
-        self.assertEqual(response.status_code, 404)
+        assert response.status_code == 404
 
         # Verify session still exists
-        self.assertTrue(SurfSession.objects.filter(id=self.session.id).exists())
+        assert SurfSession.objects.filter(id=self.session.id).exists()
 
     def test_session_bulk_delete_view(self):
-        """Test bulk deletion of multiple sessions"""
+        """Test bulk deletion of multiple sessions."""
         # Create additional sessions
         session2 = SurfSession.objects.create(
             user=self.user,
@@ -257,7 +255,7 @@ class SurfViewsTest(TestCase):
         self.client.login(email="test@example.com", password="testpass123")
 
         # Verify all sessions exist
-        self.assertEqual(SurfSession.objects.filter(user=self.user).count(), 3)
+        assert SurfSession.objects.filter(user=self.user).count() == 3
 
         # Bulk delete sessions
         response = self.client.post(
@@ -266,37 +264,37 @@ class SurfViewsTest(TestCase):
         )
 
         # Should redirect to session list
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, reverse("surf:session_list"))
+        assert response.status_code == 302
+        assert response.url == reverse("surf:session_list")
 
         # Verify only selected sessions are deleted
-        self.assertFalse(SurfSession.objects.filter(id=self.session.id).exists())
-        self.assertFalse(SurfSession.objects.filter(id=session2.id).exists())
-        self.assertTrue(SurfSession.objects.filter(id=session3.id).exists())
+        assert not SurfSession.objects.filter(id=self.session.id).exists()
+        assert not SurfSession.objects.filter(id=session2.id).exists()
+        assert SurfSession.objects.filter(id=session3.id).exists()
 
     def test_session_bulk_delete_no_selection(self):
-        """Test bulk delete with no sessions selected"""
+        """Test bulk delete with no sessions selected."""
         self.client.login(email="test@example.com", password="testpass123")
 
         # Try bulk delete with no session_ids
         response = self.client.post(reverse("surf:session_bulk_delete"), data={})
 
         # Should redirect to session list
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, reverse("surf:session_list"))
+        assert response.status_code == 302
+        assert response.url == reverse("surf:session_list")
 
         # Verify session still exists
-        self.assertTrue(SurfSession.objects.filter(id=self.session.id).exists())
+        assert SurfSession.objects.filter(id=self.session.id).exists()
 
     def test_spot_create_view(self):
-        """Test spot create view"""
+        """Test spot create view."""
         self.client.login(email="test@example.com", password="testpass123")
         response = self.client.get(reverse("surf:spot_create"))
-        self.assertEqual(response.status_code, 200)
+        assert response.status_code == 200
         self.assertContains(response, "Add New Surf Spot")
 
     def test_spot_create_post(self):
-        """Test creating a new spot via POST"""
+        """Test creating a new spot via POST."""
         self.client.login(email="test@example.com", password="testpass123")
 
         form_data = {
@@ -312,16 +310,16 @@ class SurfViewsTest(TestCase):
         response = self.client.post(reverse("surf:spot_create"), data=form_data)
 
         # Should redirect to spot list
-        self.assertEqual(response.status_code, 302)
+        assert response.status_code == 302
 
         # Verify spot was created
         new_spot = SurfSpot.objects.get(name="New Spot")
-        self.assertEqual(new_spot.country_code, "ES")
-        self.assertEqual(new_spot.region, "Galicia")
+        assert new_spot.country_code == "ES"
+        assert new_spot.region == "Galicia"
 
 
 class SpotRecommendationServiceTest(TestCase):
-    """Test SpotRecommendationService functionality"""
+    """Test SpotRecommendationService functionality."""
 
     def setUp(self):
         self.user = User.objects.create_user(
@@ -336,7 +334,7 @@ class SpotRecommendationServiceTest(TestCase):
 
     @patch("surf.services.weather_service_manager")
     def test_get_top_spots_for_user(self, mock_weather_service):
-        """Test getting top recommended spots"""
+        """Test getting top recommended spots."""
         # Mock weather service response
         mock_weather_service.get_current_conditions.return_value = {
             "wave_height": 1.5,
@@ -347,14 +345,14 @@ class SpotRecommendationServiceTest(TestCase):
 
         spots = self.service.get_top_spots_for_user(self.user, limit=5)
 
-        self.assertIsInstance(spots, list)
+        assert isinstance(spots, list)
         if spots:  # If weather service returns data
-            self.assertIn("spot", spots[0])
-            self.assertIn("score", spots[0])
+            assert "spot" in spots[0]
+            assert "score" in spots[0]
 
     @patch("surf.services.weather_service_manager")
     def test_get_spot_details(self, mock_weather_service):
-        """Test getting detailed spot information"""
+        """Test getting detailed spot information."""
         # Mock weather service responses
         mock_weather_service.get_current_conditions.return_value = {
             "wave_height": 1.5,
@@ -366,27 +364,27 @@ class SpotRecommendationServiceTest(TestCase):
 
         details = self.service.get_spot_details(self.spot, self.user)
 
-        self.assertIn("spot", details)
-        self.assertIn("current_conditions", details)
-        self.assertIn("current_score", details)
-        self.assertIn("forecast", details)
-        self.assertIn("detailed_forecast", details)
-        self.assertIn("user_sessions", details)
-        self.assertIn("hourly_forecast", details)
+        assert "spot" in details
+        assert "current_conditions" in details
+        assert "current_score" in details
+        assert "forecast" in details
+        assert "detailed_forecast" in details
+        assert "user_sessions" in details
+        assert "hourly_forecast" in details
 
-        self.assertEqual(details["spot"], self.spot)
+        assert details["spot"] == self.spot
 
     def test_apply_user_preferences_basic_user(self):
-        """Test user preference application for basic users"""
+        """Test user preference application for basic users."""
         # Basic users should get simplified scoring
         score = self.service._apply_user_preferences(self.spot, self.user, 7.5)
-        self.assertIsInstance(score, float)
-        self.assertGreaterEqual(score, 0)
-        self.assertLessEqual(score, 10)
+        assert isinstance(score, float)
+        assert score >= 0
+        assert score <= 10
 
 
 class CSVUploadTest(TestCase):
-    """Test CSV upload functionality"""
+    """Test CSV upload functionality."""
 
     def setUp(self):
         self.client = Client()
@@ -395,21 +393,21 @@ class CSVUploadTest(TestCase):
         )
 
     def test_csv_upload_view(self):
-        """Test CSV upload view is accessible"""
+        """Test CSV upload view is accessible."""
         self.client.login(email="test@example.com", password="testpass123")
         response = self.client.get(reverse("surf:csv_upload"))
-        self.assertEqual(response.status_code, 200)
+        assert response.status_code == 200
         self.assertContains(response, "Upload")
 
     def test_csv_upload_post_no_file(self):
-        """Test CSV upload without file"""
+        """Test CSV upload without file."""
         self.client.login(email="test@example.com", password="testpass123")
         response = self.client.post(reverse("surf:csv_upload"), data={})
         # Should show form error
-        self.assertEqual(response.status_code, 200)
+        assert response.status_code == 200
 
     def test_csv_upload_post_invalid_file(self):
-        """Test CSV upload with invalid file"""
+        """Test CSV upload with invalid file."""
         self.client.login(email="test@example.com", password="testpass123")
 
         # Create invalid file
@@ -422,4 +420,4 @@ class CSVUploadTest(TestCase):
         )
 
         # Should show form with error
-        self.assertEqual(response.status_code, 200)
+        assert response.status_code == 200

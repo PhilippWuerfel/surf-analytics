@@ -5,7 +5,7 @@ from .models import SurfSession, SurfSpot
 
 
 class CSVUploadForm(forms.Form):
-    """Form for uploading Garmin CSV files"""
+    """Form for uploading Garmin CSV files."""
 
     CSV_TYPE_CHOICES = [
         ("activities", "Activities Summary (from Garmin Connect export)"),
@@ -29,7 +29,7 @@ class CSVUploadForm(forms.Form):
     )
 
     def clean_csv_file(self):
-        """Validate CSV file"""
+        """Validate CSV file."""
         file = self.cleaned_data["csv_file"]
 
         # Check file extension
@@ -61,7 +61,7 @@ class CSVUploadForm(forms.Form):
 
 
 class SessionEditForm(forms.ModelForm):
-    """Form for editing surf session details"""
+    """Form for editing surf session details."""
 
     class Meta:
         model = SurfSession
@@ -125,7 +125,7 @@ class SessionEditForm(forms.ModelForm):
 
 
 class SurfSpotCreateForm(forms.ModelForm):
-    """Form for creating new surf spots"""
+    """Form for creating new surf spots."""
 
     class Meta:
         model = SurfSpot

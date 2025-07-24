@@ -1,9 +1,8 @@
-"""
-Surf spot recommendation and analysis services.
-"""
+"""Surf spot recommendation and analysis services."""
 
 from django.contrib.auth import get_user_model
 from django.db.models import Avg
+
 from weather.services import (
     format_condition_for_display,
     get_condition_indicator,
@@ -16,13 +15,14 @@ User = get_user_model()
 
 
 class SpotRecommendationService:
-    """Service for recommending surf spots based on conditions and user preferences"""
+    """Service for recommending surf spots based on conditions and user preferences."""
 
     def __init__(self):
+        """Initialize the recommendation service."""
         self.weather_service = weather_service_manager
 
     def get_top_spots_for_user(self, user: User, limit: int = 5) -> list[dict]:
-        """Get top recommended spots for a user"""
+        """Get top recommended spots for a user."""
         # Get all spots (in production, might filter by user's region)
         spots = SurfSpot.objects.all()
 
@@ -84,7 +84,7 @@ class SpotRecommendationService:
     def _apply_user_preferences(
         self, spot: SurfSpot, user: User, base_score: float
     ) -> float:
-        """Apply user preferences to modify the base score"""
+        """Apply user preferences to modify the base score."""
         score = base_score
 
         # Check if user has sessions at this spot (increase score for familiar spots)
@@ -107,18 +107,18 @@ class SpotRecommendationService:
         return min(10.0, max(0.0, score))
 
     def _format_conditions_for_user(self, conditions: dict, user: User) -> dict:
-        """Format conditions based on user preferences"""
+        """Format conditions based on user preferences."""
         is_advanced = getattr(user, "is_advanced_user", False)
         units = getattr(user, "preferred_units", "metric")
 
         return format_condition_for_display(conditions, is_advanced, units)
 
     def _get_condition_indicator(self, score: float) -> str:
-        """Get traffic light indicator for conditions"""
+        """Get traffic light indicator for conditions."""
         return get_condition_indicator(score)
 
     def _get_fallback_conditions(self, user: User) -> dict:
-        """Get fallback conditions when API is unavailable"""
+        """Get fallback conditions when API is unavailable."""
         return {
             "wind": "N/A",
             "wave_height": "N/A",
@@ -127,7 +127,7 @@ class SpotRecommendationService:
         }
 
     def get_spot_details(self, spot: SurfSpot, user: User) -> dict:
-        """Get detailed information for a specific spot"""
+        """Get detailed information for a specific spot."""
         try:
             # Get current conditions and forecast only if spot has coordinates
             if spot.latitude and spot.longitude:
@@ -211,7 +211,7 @@ class SpotRecommendationService:
             }
 
     def _calculate_daily_average(self, hourly_conditions: list[dict]) -> dict:
-        """Calculate daily average from hourly conditions"""
+        """Calculate daily average from hourly conditions."""
         if not hourly_conditions:
             return {}
 
@@ -247,7 +247,7 @@ class SpotRecommendationService:
         return averages
 
     def _average_direction(self, directions: list[float]) -> float:
-        """Calculate average direction handling circular nature"""
+        """Calculate average direction handling circular nature."""
         import math
 
         # Convert to radians, calculate average, convert back
@@ -263,7 +263,7 @@ class SpotRecommendationService:
     def _get_todays_hourly_forecast(
         self, spot: SurfSpot, user: User, forecast: list
     ) -> list:
-        """Extract today's hourly forecast with detailed surf conditions"""
+        """Extract today's hourly forecast with detailed surf conditions."""
         from datetime import date
 
         if not forecast:
@@ -320,7 +320,7 @@ class SpotRecommendationService:
     def _get_detailed_7day_forecast(
         self, spot: SurfSpot, user: User, forecast: list
     ) -> list:
-        """Get 7-day forecast with 4 time periods per day (6-hour intervals)"""
+        """Get 7-day forecast with 4 time periods per day (6-hour intervals)."""
         if not forecast:
             return []
 

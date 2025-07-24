@@ -4,6 +4,8 @@ from .models import CustomUser
 
 
 class CustomUserCreationForm(UserCreationForm):
+    """Form for creating new users with email authentication."""
+
     class Meta:
         model = CustomUser
         fields = (
@@ -16,6 +18,8 @@ class CustomUserCreationForm(UserCreationForm):
 
 
 class CustomUserChangeForm(UserChangeForm):
+    """Form for editing existing user profiles."""
+
     class Meta:
         model = CustomUser
         fields = (

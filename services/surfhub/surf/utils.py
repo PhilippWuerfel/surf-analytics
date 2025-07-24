@@ -12,14 +12,15 @@ User = get_user_model()
 
 
 class GarminCSVParser:
-    """Parser for Garmin Connect CSV activity exports"""
+    """Parser for Garmin Connect CSV activity exports."""
 
     def __init__(self, csv_content: str):
+        """Initialize the CSV parser with content."""
         self.csv_content = csv_content
         self.errors = []
 
     def parse_activities_csv(self) -> list[dict]:
-        """Parse Garmin activities CSV (summary format)"""
+        """Parse Garmin activities CSV (summary format)."""
         try:
             reader = csv.DictReader(io.StringIO(self.csv_content))
             activities = []
@@ -36,7 +37,7 @@ class GarminCSVParser:
             return []
 
     def _extract_activity_data(self, row: dict) -> dict | None:
-        """Extract activity data from summary CSV row"""
+        """Extract activity data from summary CSV row."""
         if row.get("Activity Type") != "Surfing":
             return None
 
@@ -81,7 +82,7 @@ class GarminCSVParser:
         return activity_data
 
     def _parse_datetime(self, value: str) -> datetime | None:
-        """Parse datetime string from CSV"""
+        """Parse datetime string from CSV."""
         if not value:
             return None
 
@@ -105,7 +106,7 @@ class GarminCSVParser:
         return None
 
     def _parse_duration(self, value: str) -> timedelta | None:
-        """Parse duration string (HH:MM:SS, MM:SS, or M:SS,S)"""
+        """Parse duration string (HH:MM:SS, MM:SS, or M:SS,S)."""
         if not value:
             return None
 
@@ -137,7 +138,7 @@ class GarminCSVParser:
         return None
 
     def _parse_float_german(self, value: str) -> float | None:
-        """Parse float value with German decimal separator (comma)"""
+        """Parse float value with German decimal separator (comma)."""
         if not value or value.strip() == "":
             return None
         try:
@@ -148,7 +149,7 @@ class GarminCSVParser:
             return None
 
     def _parse_float(self, value: str) -> float | None:
-        """Parse float value from CSV"""
+        """Parse float value from CSV."""
         if not value or value.strip() == "":
             return None
         try:
@@ -157,7 +158,7 @@ class GarminCSVParser:
             return None
 
     def _parse_int(self, value: str) -> int | None:
-        """Parse integer value from CSV"""
+        """Parse integer value from CSV."""
         if not value or value.strip() == "":
             return None
         try:
@@ -168,7 +169,7 @@ class GarminCSVParser:
             return None
 
     def _parse_decimal_german(self, value: str) -> Decimal | None:
-        """Parse decimal value with German formatting"""
+        """Parse decimal value with German formatting."""
         if not value or value.strip() == "":
             return None
         try:
@@ -179,7 +180,7 @@ class GarminCSVParser:
             return None
 
     def _parse_decimal(self, value: str) -> Decimal | None:
-        """Parse decimal value from CSV"""
+        """Parse decimal value from CSV."""
         if not value or value.strip() == "":
             return None
         try:
@@ -189,7 +190,7 @@ class GarminCSVParser:
 
 
 def extract_spot_name_from_title(title: str) -> str:
-    """Extract surf spot name from Garmin activity title"""
+    """Extract surf spot name from Garmin activity title."""
     # Remove common suffixes like "Surfen", "Surfing"
     title = title.strip()
 
@@ -212,15 +213,14 @@ def extract_spot_name_from_title(title: str) -> str:
 
 
 def find_surfspot_by_name(name: str) -> SurfSpot | None:
-    """Find surf spot by name (case-insensitive)"""
+    """Find surf spot by name (case-insensitive)."""
     return SurfSpot.objects.filter(name__iexact=name).first()
 
 
 def find_or_create_surfspot(
     name: str, latitude: float = None, longitude: float = None
 ) -> SurfSpot:
-    """Find existing surf spot by name or create new one"""
-
+    """Find existing surf spot by name or create new one."""
     # First try to find by exact name
     spot = find_surfspot_by_name(name)
     if spot:
@@ -250,8 +250,7 @@ def find_or_create_surfspot(
 
 
 def create_session_from_activity(user: User, activity_data: dict) -> SurfSession:
-    """Create SurfSession from parsed activity data"""
-
+    """Create SurfSession from parsed activity data."""
     # Extract surf spot name from title
     spot_name = extract_spot_name_from_title(activity_data.get("title", ""))
 
@@ -288,8 +287,7 @@ def create_session_from_activity(user: User, activity_data: dict) -> SurfSession
 def create_session_from_activity_for_spot(
     user: User, activity_data: dict, spot: SurfSpot
 ) -> SurfSession:
-    """Create SurfSession from parsed activity data for a specific spot"""
-
+    """Create SurfSession from parsed activity data for a specific spot."""
     # Create session directly for the provided spot
     session = SurfSession.objects.create(
         user=user,
@@ -318,8 +316,7 @@ def create_session_from_activity_for_spot(
 
 
 def process_garmin_csv_upload(user: User, csv_content: str) -> dict:
-    """Process Garmin CSV upload and create sessions"""
-
+    """Process Garmin CSV upload and create sessions."""
     parser = GarminCSVParser(csv_content)
     results = {
         "success": True,
@@ -357,8 +354,7 @@ def process_garmin_csv_upload(user: User, csv_content: str) -> dict:
 def process_garmin_csv_upload_for_spot(
     user: User, csv_content: str, spot: "SurfSpot" = None
 ) -> dict:
-    """Process Garmin CSV upload for a specific spot"""
-
+    """Process Garmin CSV upload for a specific spot."""
     parser = GarminCSVParser(csv_content)
     results = {
         "success": True,
