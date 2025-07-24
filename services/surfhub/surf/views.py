@@ -161,15 +161,19 @@ def spot_map(request):
     spots_with_conditions = []
     for spot in spots:
         try:
-            # Get current conditions
-            conditions = recommendation_service.weather_service.get_current_conditions(
-                spot.name,
-                latitude=float(spot.latitude) if spot.latitude else None,
-                longitude=float(spot.longitude) if spot.longitude else None,
+            # Get current conditions from cache (database-first)
+            conditions = (
+                recommendation_service.weather_service.get_cached_current_conditions(
+                    spot
+                )
             )
-            score = recommendation_service.weather_service.calculate_spot_score(
-                conditions
-            )
+            # Calculate score (handle case when conditions are not available)
+            if conditions:
+                score = recommendation_service.weather_service.calculate_spot_score(
+                    conditions
+                )
+            else:
+                score = None  # No score when weather data unavailable
             user_score = recommendation_service._apply_user_preferences(
                 spot, request.user, score
             )

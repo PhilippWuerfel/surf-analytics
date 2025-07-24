@@ -30,6 +30,7 @@
                     <span class="mr-2">🟢 Good</span>
                     <span class="mr-2">🟡 Okay</span>
                     <span class="mr-2">🔴 Poor</span>
+                    <span class="mr-2">⚪ No data</span>
                 </div>
             </div>
         </div>
@@ -93,7 +94,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 longitude: {{ spot_data.spot.longitude|default:"null" }}
             },
             indicator: "{{ spot_data.indicator|escapejs }}",
-            score: {{ spot_data.score }},
+            score: {{ spot_data.score|default:"null" }},
             user_sessions_count: {{ spot_data.user_sessions_count }},
             conditions: {
                 wind: "{{ spot_data.conditions.wind|escapejs }}",
@@ -119,6 +120,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 markerColor = '#10b981'; // green
             } else if (spotData.indicator === '🟡') {
                 markerColor = '#f59e0b'; // yellow
+            } else if (spotData.indicator === '⚪') {
+                markerColor = '#9ca3af'; // gray (no data)
             } else {
                 markerColor = '#ef4444'; // red
             }
@@ -195,7 +198,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 content += `
                         <div>
                             <span class="text-gray-500">Score:</span>
-                            <span class="ml-2 font-medium">${spotData.score.toFixed(1)}/10</span>
+                            <span class="ml-2 font-medium">${spotData.score !== null ? spotData.score.toFixed(1) + '/10' : 'No data'}</span>
                         </div>
                         <div>
                             <span class="text-gray-500">Secondary:</span>

@@ -895,9 +895,11 @@ def format_condition_for_display(
     return formatted
 
 
-def get_condition_indicator(score: float) -> str:
+def get_condition_indicator(score: float | None) -> str:
     """Get traffic light indicator for conditions."""
-    if score >= 7:
+    if score is None:
+        return "⚪"  # Unknown/No data
+    elif score >= 7:
         return "🟢"  # Good
     elif score >= 4:
         return "🟡"  # Okay

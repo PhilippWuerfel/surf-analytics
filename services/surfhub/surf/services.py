@@ -30,10 +30,10 @@ class SpotRecommendationService:
 
         for spot in spots:
             try:
-                # Get current conditions
+                # Get current conditions from cache (database-first)
                 if spot.latitude and spot.longitude:
-                    conditions = self.weather_service.get_current_conditions(
-                        float(spot.latitude), float(spot.longitude)
+                    conditions = self.weather_service.get_cached_current_conditions(
+                        spot
                     )
                 else:
                     conditions = None
@@ -42,7 +42,7 @@ class SpotRecommendationService:
                 if conditions:
                     base_score = self.weather_service.calculate_spot_score(conditions)
                 else:
-                    base_score = 5.0  # Default score for spots without coordinates
+                    base_score = None  # No score when weather data unavailable
 
                 # Apply user preferences
                 user_score = self._apply_user_preferences(spot, user, base_score)
@@ -77,14 +77,19 @@ class SpotRecommendationService:
                     }
                 )
 
-        # Sort by score (highest first) and return top spots
-        spot_scores.sort(key=lambda x: x["score"], reverse=True)
+        # Sort by score (highest first), handling None scores by putting them last
+        spot_scores.sort(
+            key=lambda x: x["score"] if x["score"] is not None else -1, reverse=True
+        )
         return spot_scores[:limit]
 
     def _apply_user_preferences(
-        self, spot: SurfSpot, user: User, base_score: float
-    ) -> float:
+        self, spot: SurfSpot, user: User, base_score: float | None
+    ) -> float | None:
         """Apply user preferences to modify the base score."""
+        if base_score is None:
+            return None  # Can't apply preferences if no base score available
+
         score = base_score
 
         # Check if user has sessions at this spot (increase score for familiar spots)
@@ -126,19 +131,19 @@ class SpotRecommendationService:
             "temperature": "N/A",
         }
 
+    def _get_data_unavailable_message(self) -> str:
+        """Get user-friendly message when weather data is unavailable."""
+        return "Weather data is being updated. Please refresh the page in a few minutes or check back later."
+
     def get_spot_details(self, spot: SurfSpot, user: User) -> dict:
         """Get detailed information for a specific spot."""
         try:
-            # Get current conditions and forecast only if spot has coordinates
+            # Get current conditions and forecast from cache (database-first)
             if spot.latitude and spot.longitude:
-                conditions = self.weather_service.get_current_conditions(
-                    float(spot.latitude), float(spot.longitude)
-                )
+                conditions = self.weather_service.get_cached_current_conditions(spot)
 
                 # Get 7-day forecast (168 hours)
-                forecast = self.weather_service.get_forecast(
-                    float(spot.latitude), float(spot.longitude), hours=168
-                )
+                forecast = self.weather_service.get_cached_forecast(spot, hours=168)
             else:
                 conditions = None
                 forecast = []
@@ -186,7 +191,7 @@ class SpotRecommendationService:
                     spot, user, self.weather_service.calculate_spot_score(conditions)
                 )
                 if conditions
-                else 5.0,
+                else None,
                 "forecast": forecast_with_scores,
                 "detailed_forecast": self._get_detailed_7day_forecast(
                     spot, user, forecast
