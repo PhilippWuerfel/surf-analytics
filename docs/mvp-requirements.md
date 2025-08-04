@@ -12,19 +12,31 @@ Detailed requirements specification for the Minimum Viable Product (MVP) of the 
 
 The application follows a 3-section navigation structure designed for intuitive surf session management:
 
+```
+┌─────────────────────────────────────────────────────┐
+│  🏠 Home    📍 My Spots    📊 My Sessions    ⚙️ Settings  │
+└─────────────────────────────────────────────────────┘
+```
+
 ### 🏠 Home Dashboard - "Today's Top 5 Spots"
-**Purpose**: Daily surf check and quick decision making
+**Purpose**: Daily surf check and quick decision making for surfers who want to know "where should I surf today?"
 **Key Features**:
 - Algorithm-based recommendations of top 5 surf spots for the day
 - Essential surf condition data (wind, swell height, swell direction)
 - Persona-adaptive display (Basic: simple indicators, Advanced: precise angles)
 - Quick navigation to detailed spot analysis or session tracking
 
+**Recommendation Algorithm**:
+- **Condition Quality**: Wind strength/direction, swell height/period/direction
+- **User Preferences**: Favorite spots get priority boost
+- **Historical Performance**: Spots where user had good sessions
+- **Real-time Updates**: Live condition data from API
+
 ### 📍 My Spots - Surf Spot Management
-**Purpose**: Comprehensive surf spot analysis and management
+**Purpose**: Comprehensive surf spot analysis and management for detailed condition tracking and discovery
 **Key Features**:
 - All user's surf spots with live condition data
-- Interactive maps with GPS detection for adding new spots
+- Interactive maps with GPS detection for adding new spots (Leaflet.js)
 - Detailed spot analysis with 7-day forecasts
 - Historical condition analysis and session performance correlation
 - Spot discovery and recommendations
@@ -52,6 +64,33 @@ My Spots → Browse All → Spot Detail → Historical Analysis → Add to Favor
 #### Session Analysis Flow:
 ```
 My Sessions → View History → Session Detail → Condition Analysis → Insights
+```
+
+### User Experience Examples by Persona
+
+#### Basic User Dashboard
+```
+🏆 TODAY'S TOP SURF SPOTS
+┌─────────────────────────────────────────────────────┐
+│ 1. 🟢 Biscarrosse      Wind: 20km/h SW  Swell: 1.2m W │
+│ 2. 🟡 Seignosse        Wind: 24km/h NW  Swell: 0.9m NW│
+│ 3. 🟢 Saint-Jean-de-Luz Wind: 16km/h S   Swell: 1.5m W │
+│ 4. 🔴 Valdoviño        Wind: 40km/h N   Swell: 0.6m N │
+│ 5. 🟡 Castrillón       Wind: 29km/h NE  Swell: 0.9m NE│
+└─────────────────────────────────────────────────────┘
+[View All My Spots] [Check My Sessions]
+```
+
+#### Advanced User Dashboard
+```
+🏆 TODAY'S TOP SURF SPOTS (Detailed Analysis)
+┌─────────────────────────────────────────────────────┐
+│ 1. Biscarrosse (Score: 8.5/10)                     │
+│    Primary: 1.2m @ 12s from 270° (W)              │
+│    Secondary: 0.6m @ 8s from 225° (SW)            │
+│    Wind: 20km/h SW  Tide: Mid rising               │
+│    [View Details] [Start Session]                   │
+└─────────────────────────────────────────────────────┘
 ```
 
 ### Units & Direction System
@@ -93,15 +132,19 @@ My Sessions → View History → Session Detail → Condition Analysis → Insig
 
 ### 🚧 IN PROGRESS / NEXT STEPS
 
-**Phase 4: Weather API Integration** (NEXT PRIORITY)
-- StormGlass API service integration
-- Background tasks for weather data fetching
-- Weather forecast views and scheduling
+**Phase 6: UI/UX Polish** (NEXT PRIORITY)
+- **Region Field Enhancement**: Add region field to MySurfSpots and SurfSpot DetailView
+- **7-Day Forecast Redesign**: Change to 4 forecast fractions per day (6-hour intervals), make days clickable for detail view
+- **My Surf Sessions UX**: Use surfspot as main information (clickable), move activity title to secondary position
+- **Remove CSV Individual Waves**: Remove Detailed Activity (individual waves) from CSV session upload
 
-**Phase 5: Advanced Features** (FUTURE)
+**Phase 7: Advanced Features** (FUTURE)
 - Interactive maps with Leaflet.js
-- Session analytics and progress tracking
+- Session analytics and progress tracking  
 - Advanced user management features
+
+**Phase 8: Future Features** (POST-MVP)
+- **Global vs Private Spots**: System for "global" surfspots users can attach to "My Surf Spots" vs "add new spot" for private spots
 
 ## Core User Personas
 
@@ -249,14 +292,16 @@ My Sessions → View History → Session Detail → Condition Analysis → Insig
 - [ ] Filtering works for both user types
 - [ ] Favorite spots system works for both levels
 
-### 4. Home Dashboard - Daily Top 5 Spots (NEW PRIORITY)
+### 4. Home Dashboard - Daily Top 5 Spots (COMPLETED ✅)
 **Priority**: Critical
 **Complexity**: Medium-High (4-5 days)
 
 #### Functional Requirements
 - **Spot Recommendation Algorithm**: Daily ranking based on surf conditions + user preferences
-- **Condition Display**: Essential surf data with persona-adaptive detail levels
+- **Condition Display**: Essential surf data with persona-adaptive detail levels  
 - **Quick Navigation**: Direct access to spot details and session tracking
+- **Region Field Enhancement**: Display regional organization in MySurfSpots and DetailView
+- **7-Day Forecast Enhancement**: 4 forecast fractions per day (6-hour intervals) with clickable day navigation
 
 #### User Experience by Persona
 **Basic Surfer - Home Dashboard**:
@@ -316,8 +361,9 @@ if (user.experience_level === 'basic') {
 
 #### Functional Requirements
 - **Manual session entry** for all users
-- **CSV upload** for advanced users
+- **CSV upload** for advanced users (individual waves processing REMOVED)
 - **Different tracking levels** based on user profile
+- **Enhanced UX**: Surfspot as main information (clickable), activity title as secondary
 
 #### User Experience by Persona
 **Basic Surfer**:
@@ -465,6 +511,7 @@ class SurfSpot(models.Model):
     longitude = models.DecimalField(max_digits=9, decimal_places=6)
     description = models.TextField(blank=True)
     country = models.CharField(max_length=100)
+    region = models.CharField(max_length=100, blank=True)  # NEW: Regional organization
 
     # Advanced fields (advanced users only)
     break_type = models.CharField(
@@ -555,7 +602,6 @@ class SurfSpot(models.Model):
 - **ML Analytics**: Performance prediction models
 - **API Integration**: Connect with fitness trackers
 - **Custom Dashboards**: Fully customizable interface
-- **Data Export**: Integration with analysis tools
 
 ## Conclusion
 

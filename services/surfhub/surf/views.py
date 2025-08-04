@@ -5,7 +5,7 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
-from .forms import CSVUploadForm, SessionEditForm
+from .forms import CSVUploadForm, SessionEditForm, SurfSpotCreateForm
 from .models import SurfSession, SurfSpot
 from .services import recommendation_service
 from .utils import process_garmin_csv_upload, process_garmin_csv_upload_for_spot
@@ -15,7 +15,7 @@ User = get_user_model()
 
 @login_required
 def home(request):
-    """Home dashboard with daily top 5 surf spots"""
+    """Home dashboard with daily top 5 surf spots."""
     # Get top recommended spots for the user
     top_spots = recommendation_service.get_top_spots_for_user(request.user, limit=5)
 
@@ -28,7 +28,7 @@ def home(request):
 
 @login_required
 def spot_list(request):
-    """Display surf spots with persona-adaptive UI and live conditions"""
+    """Display surf spots with persona-adaptive UI and live conditions."""
     # Get all spots with live conditions
     spots = SurfSpot.objects.all().order_by("name")
 
@@ -123,9 +123,8 @@ def spot_list(request):
                     ).count(),
                 }
             )
-        except Exception as e:
+        except Exception:
             # Fallback if conditions can't be retrieved
-            print(f"Error getting conditions for {spot.name}: {e}")
             spots_with_conditions.append(
                 {
                     "spot": spot,
@@ -154,7 +153,7 @@ def spot_list(request):
 
 @login_required
 def spot_map(request):
-    """Display interactive map of all surf spots"""
+    """Display interactive map of all surf spots."""
     # Get all spots with their conditions
     spots = SurfSpot.objects.all()
 
@@ -162,15 +161,19 @@ def spot_map(request):
     spots_with_conditions = []
     for spot in spots:
         try:
-            # Get current conditions
-            conditions = recommendation_service.weather_service.get_current_conditions(
-                spot.name,
-                latitude=float(spot.latitude) if spot.latitude else None,
-                longitude=float(spot.longitude) if spot.longitude else None,
+            # Get current conditions from cache (database-first)
+            conditions = (
+                recommendation_service.weather_service.get_cached_current_conditions(
+                    spot
+                )
             )
-            score = recommendation_service.weather_service.calculate_spot_score(
-                conditions
-            )
+            # Calculate score (handle case when conditions are not available)
+            if conditions:
+                score = recommendation_service.weather_service.calculate_spot_score(
+                    conditions
+                )
+            else:
+                score = None  # No score when weather data unavailable
             user_score = recommendation_service._apply_user_preferences(
                 spot, request.user, score
             )
@@ -215,7 +218,7 @@ def spot_map(request):
 
 @login_required
 def spot_detail(request, spot_id):
-    """Display surf spot details with weather data"""
+    """Display surf spot details with weather data."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
 
     # Get detailed spot information with conditions and forecast
@@ -231,35 +234,141 @@ def spot_detail(request, spot_id):
 
 @login_required
 def session_list(request):
-    """Display user's surf sessions"""
-    sessions = SurfSession.objects.filter(user=request.user).order_by("-datetime")
+    """Display user's surf sessions with filtering and sorting."""
+    sessions = SurfSession.objects.filter(user=request.user)
+
+    # Get filter parameters
+    surf_spot_filter = request.GET.get("surf_spot", "")
+    title_filter = request.GET.get("title", "")
+    favorite_filter = request.GET.get("favorite", "")
+    sort_by = request.GET.get("sort", "-datetime")  # Default to newest first
+
+    # Apply filters
+    if surf_spot_filter:
+        sessions = sessions.filter(surfspot__name__icontains=surf_spot_filter)
+
+    if title_filter:
+        sessions = sessions.filter(title__icontains=title_filter)
+
+    if favorite_filter == "true":
+        sessions = sessions.filter(favorite=True)
+    elif favorite_filter == "false":
+        sessions = sessions.filter(favorite=False)
+
+    # Apply sorting
+    valid_sort_fields = [
+        "datetime",
+        "-datetime",
+        "surfspot__name",
+        "-surfspot__name",
+        "title",
+        "-title",
+        "favorite",
+        "-favorite",
+        "personal_rating",
+        "-personal_rating",
+        "surf_condition_rating",
+        "-surf_condition_rating",
+    ]
+
+    if sort_by in valid_sort_fields:
+        sessions = sessions.order_by(sort_by)
+    else:
+        sessions = sessions.order_by("-datetime")
+
+    # Get all surf spots for filter dropdown
+    user_surf_spots = (
+        SurfSpot.objects.filter(sessions__user=request.user).distinct().order_by("name")
+    )
 
     context = {
         "sessions": sessions,
         "total_sessions": sessions.count(),
+        "user_surf_spots": user_surf_spots,
+        "current_filters": {
+            "surf_spot": surf_spot_filter,
+            "title": title_filter,
+            "favorite": favorite_filter,
+            "sort": sort_by,
+        },
     }
     return render(request, "surf/session_list.html", context)
 
 
 @login_required
 def session_detail(request, session_id):
-    """Display surf session details"""
+    """Display surf session details."""
     session = get_object_or_404(SurfSession, id=session_id, user=request.user)
 
-    # Get individual rides for this session
-    rides = session.rides.all().order_by("wave_number")
+    # Get weather conditions for the session time
+    session_weather = None
+    if session.surfspot.latitude and session.surfspot.longitude:
+        try:
+            # Query WeatherData for conditions closest to session time
+            from datetime import timedelta
+
+            from weather.models import WeatherData
+
+            # Look for weather data within 6 hours of the session (more flexible)
+            start_time = session.datetime - timedelta(hours=6)
+            end_time = session.datetime + timedelta(hours=6)
+
+            weather_data = (
+                WeatherData.objects.filter(
+                    surfspot=session.surfspot, datetime__range=(start_time, end_time)
+                )
+                .order_by("datetime")
+                .first()
+            )
+
+            # If no data in 6-hour window, look for closest data within 24 hours
+            if not weather_data:
+                start_time_wide = session.datetime - timedelta(hours=24)
+                end_time_wide = session.datetime + timedelta(hours=24)
+
+                weather_data = (
+                    WeatherData.objects.filter(
+                        surfspot=session.surfspot,
+                        datetime__range=(start_time_wide, end_time_wide),
+                    )
+                    .order_by("datetime")
+                    .first()
+                )
+
+            if weather_data:
+                # Format weather data for display
+                session_weather = {
+                    "datetime": weather_data.datetime,
+                    "primary_swell": {
+                        "height": weather_data.swell_wave_height or 0,
+                        "direction": weather_data.swell_wave_direction or 0,
+                        "period": weather_data.swell_wave_period or 0,
+                    },
+                    "secondary_swell": {
+                        "height": weather_data.secondary_swell_wave_height or 0,
+                        "direction": weather_data.secondary_swell_wave_direction or 0,
+                        "period": weather_data.secondary_swell_wave_period or 0,
+                    },
+                    "wind": {
+                        "speed": weather_data.wind_speed or 0,
+                        "direction": weather_data.wind_direction or 0,
+                    },
+                    "sea_level": weather_data.sea_level_height_msl or 0,
+                    "temperature": weather_data.air_temperature,
+                }
+        except Exception:
+            pass
 
     context = {
         "session": session,
-        "rides": rides,
-        "total_rides": rides.count(),
+        "session_weather": session_weather,
     }
     return render(request, "surf/session_detail.html", context)
 
 
 @require_http_methods(["GET"])
 def spot_weather_api(request, spot_id):
-    """API endpoint for weather data (HTMX)"""
+    """Provide weather data API endpoint for HTMX requests."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
     weather_data = spot.weather_data.all()[:24]  # Last 24 hours
 
@@ -283,24 +392,21 @@ def spot_weather_api(request, spot_id):
 
 @login_required
 def csv_upload(request):
-    """Handle CSV file upload for Garmin data"""
+    """Handle CSV file upload for Garmin data."""
     if request.method == "POST":
         form = CSVUploadForm(request.POST, request.FILES)
         if form.is_valid():
             csv_file = form.cleaned_data["csv_file"]
-            csv_type = form.cleaned_data["csv_type"]
-
             # Read file content
             csv_content = csv_file.read().decode("utf-8")
 
             # Process the CSV
-            results = process_garmin_csv_upload(request.user, csv_content, csv_type)
+            results = process_garmin_csv_upload(request.user, csv_content)
 
             if results["success"]:
                 messages.success(
                     request,
-                    f"Successfully imported {results['sessions_created']} session(s) "
-                    f"and {results['rides_created']} ride(s).",
+                    f"Successfully imported {results['sessions_created']} session(s).",
                 )
                 return redirect("surf:session_list")
             else:
@@ -320,21 +426,19 @@ def csv_upload(request):
 
 @login_required
 def spot_csv_upload(request, spot_id):
-    """Handle CSV file upload for a specific spot"""
+    """Handle CSV file upload for a specific spot."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
 
     if request.method == "POST":
         form = CSVUploadForm(request.POST, request.FILES)
         if form.is_valid():
             csv_file = form.cleaned_data["csv_file"]
-            csv_type = form.cleaned_data["csv_type"]
-
             # Read file content
             csv_content = csv_file.read().decode("utf-8")
 
             # Process the CSV with the specific spot
             results = process_garmin_csv_upload_for_spot(
-                request.user, csv_content, csv_type, spot
+                request.user, csv_content, spot
             )
 
             if results["success"]:
@@ -361,7 +465,7 @@ def spot_csv_upload(request, spot_id):
 
 @login_required
 def session_edit(request, session_id):
-    """Edit surf session details"""
+    """Edit surf session details."""
     session = get_object_or_404(SurfSession, id=session_id, user=request.user)
 
     if request.method == "POST":
@@ -379,3 +483,61 @@ def session_edit(request, session_id):
         "title": f"Edit {session.title or session.surfspot.name}",
     }
     return render(request, "surf/session_edit.html", context)
+
+
+@login_required
+@require_http_methods(["POST"])
+def session_delete(request, session_id):
+    """Delete surf session."""
+    session = get_object_or_404(SurfSession, id=session_id, user=request.user)
+
+    session_title = session.title or session.surfspot.name
+    session.delete()
+
+    messages.success(request, f"Session '{session_title}' deleted successfully.")
+    return redirect("surf:session_list")
+
+
+@login_required
+@require_http_methods(["POST"])
+def session_bulk_delete(request):
+    """Delete multiple surf sessions."""
+    session_ids = request.POST.getlist("session_ids")
+
+    if not session_ids:
+        messages.error(request, "No sessions selected for deletion.")
+        return redirect("surf:session_list")
+
+    # Get sessions owned by the user
+    sessions = SurfSession.objects.filter(id__in=session_ids, user=request.user)
+
+    session_count = sessions.count()
+    sessions.delete()
+
+    messages.success(
+        request,
+        f"{session_count} session{'s' if session_count != 1 else ''} deleted successfully.",
+    )
+    return redirect("surf:session_list")
+
+
+@login_required
+def spot_create(request):
+    """Create a new surf spot."""
+    if request.method == "POST":
+        form = SurfSpotCreateForm(request.POST)
+        if form.is_valid():
+            spot = form.save(commit=False)
+            spot.created_by = request.user
+            spot.save()
+            messages.success(request, f"Successfully created surf spot '{spot.name}'.")
+            return redirect("surf:spot_detail", spot_id=spot.id)
+    else:
+        form = SurfSpotCreateForm()
+
+    context = {
+        "form": form,
+        "title": "Add New Surf Spot",
+        "user": request.user,
+    }
+    return render(request, "surf/spot_create.html", context)

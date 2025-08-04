@@ -1,7 +1,7 @@
 # Current Development Status - Surf Analytics Platform
 
-**Last Updated**: July 15, 2025
-**Development Branch**: `phiwue-fundamentals`
+**Last Updated**: July 22, 2025  
+**Development Branch**: `phiwue-mvp`
 
 ## 📊 Project Overview
 
@@ -31,6 +31,25 @@ This document tracks the current state of the surf analytics platform MVP implem
 - **Error Handling**: Robust error reporting and user feedback
 - **Smart Mapping**: Extracts surf spot names from activity titles
 
+### Phase 4: Weather API Integration (COMPLETED)
+- **Open-Meteo Marine API**: Real-time surf condition data
+- **Database Caching**: 1-hour cache strategy for performance
+- **Forecast System**: 7-day and hourly forecast capabilities
+- **Condition Scoring**: Algorithm-based condition evaluation
+
+### Phase 5: Foundation Enhancements (COMPLETED)
+- **Add New Spot**: Complete spot creation form with region field
+- **Hourly Forecast**: Today's detailed weather in spot detail view
+- **Session UX**: Clickable session rows with edit icons
+- **Weather Context**: Historical conditions shown in session details
+
+### Phase 6: Session Detail View Consolidation (COMPLETED)
+- **SurfRide Model Removal**: Eliminated individual wave tracking from CSV uploads
+- **Unified Session Layout**: Consolidated Session Overview, Session Details, and Health Metrics into single comprehensive section
+- **Layout Optimization**: Weather section moved to full-width for better data presentation
+- **Persona-Adaptive Design**: Basic mode shows clean summary cards, Advanced mode displays comprehensive metrics grid
+- **Database Migration**: Applied 0004_remove_surfride.py to clean up database schema
+
 ## 🔧 TECHNICAL IMPLEMENTATION
 
 ### Database Schema
@@ -40,6 +59,7 @@ class SurfSpot(models.Model):
     name = models.CharField(max_length=200, unique=True)
     latitude = models.DecimalField(null=True, blank=True)  # Nullable for CSV imports
     longitude = models.DecimalField(null=True, blank=True)
+    region = models.CharField(max_length=100, blank=True)  # NEW: Regional organization
     # Persona-specific fields for Basic vs Advanced users
     best_tide = models.CharField(...)  # Basic users
     best_sea_level_min/max = models.DecimalField(...)  # Advanced users
@@ -49,10 +69,7 @@ class SurfSession(models.Model):
     total_waves, longest_wave, surf_time, surf_distance, avg_surf_speed
     # Heart rate, speed, distance, calories, training effect
     # Rating system for crowd, conditions, personal experience
-
-class SurfRide(models.Model):
-    # Individual wave tracking
-    wave_number, time, distance, max_speed, avg_speed
+    # NOTE: Individual wave tracking (SurfRide) removed for MVP simplicity
 ```
 
 ### Frontend Stack
@@ -89,42 +106,13 @@ class SurfRide(models.Model):
 
 ## 🚀 NEXT PRIORITIES
 
-### Phase 4: Weather API Integration (HIGH PRIORITY)
-**Files to create/modify**:
-- `services/surfhub/weather/services.py` - StormGlass API integration
-- `services/surfhub/weather/tasks.py` - Background weather fetching
-- `services/surfhub/weather/views.py` - Weather forecast views
-
-**Implementation steps**:
-1. Create StormGlass API service class
-2. Add background task system (Celery + Redis)
-3. Implement weather data fetching and storage
-4. Create weather forecast views for both personas
-
-### Phase 5: Testing & Quality (HIGH PRIORITY)
-**Files to create**:
-- `services/surfhub/surf/tests/` - Comprehensive test suite
-- `services/surfhub/weather/tests/` - Weather API tests
-- `services/surfhub/users/tests/` - User management tests
-
-**Testing targets**:
-- Unit tests for all models and views
-- Integration tests for CSV upload workflow
-- API tests for weather integration
-- 90% code coverage target
-
-### Phase 6: Advanced Features (MEDIUM PRIORITY)
-- Interactive maps with Leaflet.js
-- Session analytics and progress tracking
-- Advanced user management features
-
 ## 🗂️ Key Files & Locations
 
 ### Core Implementation Files
 ```
 services/surfhub/
 ├── surf/
-│   ├── models.py          # SurfSpot, SurfSession, SurfRide models
+│   ├── models.py          # SurfSpot, SurfSession models (SurfRide removed)
 │   ├── views.py           # All surf-related views
 │   ├── utils.py           # Garmin CSV parser and processing
 │   ├── forms.py           # CSV upload form
@@ -187,15 +175,25 @@ uv run python manage.py tailwind build
 
 ## 📈 Progress Summary
 
-**Overall Progress**: ~70% of MVP completed
-**Completed**: Foundation, Core UI, CSV Upload System
-**Next**: Weather API Integration (critical for MVP completion)
-**Timeline**: ~2-3 weeks remaining for MVP completion
+**Overall Progress**: ~90% of MVP completed
+**Completed**: Foundation, Core UI, CSV Upload, Weather Integration, Foundation Enhancements, Session Detail View Consolidation
+**Next**: User Experience Polish & Testing
+**Timeline**: ~1 week remaining for MVP completion
 
 The platform is now at a stage where users can:
 1. Switch between Basic and Advanced personas
-2. Upload Garmin CSV data and create sessions
-3. View surf spots and sessions with adaptive UI
-4. Navigate the system with full responsive design
+2. Upload Garmin CSV data and create sessions (simplified without individual wave tracking)
+3. View surf spots with real-time weather conditions
+4. Create new surf spots with detailed condition preferences
+5. View today's hourly forecast with primary/secondary swell data
+6. Access consolidated session details with historical weather context
+7. Navigate with intuitive clickable interfaces
+8. Experience unified session overview with persona-adaptive layouts
 
-The next major milestone is completing weather API integration to provide the core forecast functionality that makes this a complete surf analytics platform.
+**Recent Improvements**:
+- **Simplified Data Model**: Eliminated individual wave tracking for cleaner UX
+- **Consolidated Session Views**: Single comprehensive overview instead of fragmented sections
+- **Optimized Layout**: Full-width weather section for better data presentation
+- **Enhanced Persona System**: Adaptive layouts that scale complexity appropriately
+
+The platform provides a complete surf analytics foundation with weather integration, spot management, and session tracking. The next milestone is user experience refinements and comprehensive testing.

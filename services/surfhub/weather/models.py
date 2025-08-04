@@ -16,7 +16,10 @@ class Source(models.Model):
 
 class WeatherData(models.Model):
     """Model to describe weather data based on time in relation to SurfSpot and Source model.
-    Data is usually retrieved from public forecast APIs like StormGlass."""
+
+    Data is usually retrieved from public forecast APIs like Open-Meteo Marine API
+    and StormGlass, providing surf conditions, wind, swell, and temperature data.
+    """
 
     # Foreign key relationships
     surfspot = models.ForeignKey(
@@ -118,8 +121,7 @@ class WeatherData(models.Model):
 
     @classmethod
     def create_from_open_meteo(cls, surfspot, forecast_data):
-        """Create WeatherData instances from combined Open-Meteo API response"""
-
+        """Create WeatherData instances from combined Open-Meteo API response."""
         # Get or create Open-Meteo source
         source, created = Source.objects.get_or_create(name="open-meteo")
 

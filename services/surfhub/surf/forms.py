@@ -1,22 +1,21 @@
 from django import forms
 from django.core.exceptions import ValidationError
 
-from .models import SurfSession
+from .models import SurfSession, SurfSpot
 
 
 class CSVUploadForm(forms.Form):
-    """Form for uploading Garmin CSV files"""
+    """Form for uploading Garmin CSV files."""
 
     CSV_TYPE_CHOICES = [
         ("activities", "Activities Summary (from Garmin Connect export)"),
-        ("detailed", "Detailed Activity (individual waves)"),
     ]
 
     csv_type = forms.ChoiceField(
         choices=CSV_TYPE_CHOICES,
         widget=forms.RadioSelect(attrs={"class": "form-radio"}),
         initial="activities",
-        help_text="Select the type of CSV file you're uploading",
+        help_text="Upload your Garmin Connect activities CSV export",
     )
 
     csv_file = forms.FileField(
@@ -30,7 +29,7 @@ class CSVUploadForm(forms.Form):
     )
 
     def clean_csv_file(self):
-        """Validate CSV file"""
+        """Validate CSV file."""
         file = self.cleaned_data["csv_file"]
 
         # Check file extension
@@ -62,7 +61,7 @@ class CSVUploadForm(forms.Form):
 
 
 class SessionEditForm(forms.ModelForm):
-    """Form for editing surf session details"""
+    """Form for editing surf session details."""
 
     class Meta:
         model = SurfSession
@@ -122,4 +121,122 @@ class SessionEditForm(forms.ModelForm):
             "crowd_rating": "How crowded was it?",
             "comment": "Session notes",
             "favorite": "Mark as favorite session",
+        }
+
+
+class SurfSpotCreateForm(forms.ModelForm):
+    """Form for creating new surf spots."""
+
+    class Meta:
+        model = SurfSpot
+        fields = [
+            "name",
+            "latitude",
+            "longitude",
+            "region",
+            "country_code",
+            "description",
+            "break_type",
+            "best_tide",
+            "best_sea_level_min",
+            "best_sea_level_max",
+            "best_sea_level_any",
+            "best_swell_direction",
+            "best_swell_size",
+        ]
+        widgets = {
+            "name": forms.TextInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "Enter spot name (e.g., Biscarrosse, Pipeline)",
+                }
+            ),
+            "latitude": forms.NumberInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "43.123456",
+                    "step": "0.000001",
+                }
+            ),
+            "longitude": forms.NumberInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "-1.123456",
+                    "step": "0.000001",
+                }
+            ),
+            "region": forms.TextInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "e.g., Landes, Cantabria, Basque Country",
+                }
+            ),
+            "country_code": forms.Select(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                }
+            ),
+            "description": forms.Textarea(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "rows": 3,
+                    "placeholder": "Describe the surf spot, access, hazards, best conditions...",
+                }
+            ),
+            "break_type": forms.Select(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                }
+            ),
+            "best_tide": forms.Select(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                }
+            ),
+            "best_sea_level_min": forms.NumberInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "0.5",
+                    "step": "0.1",
+                }
+            ),
+            "best_sea_level_max": forms.NumberInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "2.0",
+                    "step": "0.1",
+                }
+            ),
+            "best_sea_level_any": forms.CheckboxInput(
+                attrs={
+                    "class": "rounded border-gray-300 text-blue-600 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                }
+            ),
+            "best_swell_direction": forms.TextInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "270 (W), 225 (SW)",
+                }
+            ),
+            "best_swell_size": forms.TextInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "1-2m, 3-5ft",
+                }
+            ),
+        }
+        labels = {
+            "name": "Spot Name",
+            "latitude": "Latitude",
+            "longitude": "Longitude",
+            "region": "Region/Province",
+            "country_code": "Country",
+            "description": "Description",
+            "break_type": "Break Type",
+            "best_tide": "Best Tide (Basic Users)",
+            "best_sea_level_min": "Min Sea Level (meters)",
+            "best_sea_level_max": "Max Sea Level (meters)",
+            "best_sea_level_any": "Works at any sea level",
+            "best_swell_direction": "Best Swell Direction",
+            "best_swell_size": "Best Swell Size",
         }

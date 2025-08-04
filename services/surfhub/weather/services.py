@@ -1,6 +1,4 @@
-"""
-Refactored weather service with proper base class and API-specific implementations.
-"""
+"""Refactored weather service with proper base class and API-specific implementations."""
 
 import random
 from abc import ABC, abstractmethod
@@ -11,7 +9,7 @@ from django.utils import timezone
 
 
 class BaseWeatherService(ABC):
-    """Base class for all weather services"""
+    """Base class for all weather services."""
 
     def __init__(self):
         self.session = requests.Session()
@@ -20,35 +18,35 @@ class BaseWeatherService(ABC):
     def get_raw_forecast(
         self, latitude: float, longitude: float, **kwargs
     ) -> dict | None:
-        """Get raw forecast data from the API"""
+        """Get raw forecast data from the API."""
         pass
 
     @abstractmethod
     def normalize_forecast_data(self, raw_data: dict) -> list[dict]:
-        """Convert raw API data to normalized format"""
+        """Convert raw API data to normalized format."""
         pass
 
     @abstractmethod
     def get_api_field_mapping(self) -> dict[str, str]:
-        """Get mapping from API fields to our standard fields"""
+        """Get mapping from API fields to our standard fields."""
         pass
 
     def get_current_conditions(self, latitude: float, longitude: float) -> dict | None:
-        """Get current conditions (first hour of forecast)"""
+        """Get current conditions (first hour of forecast)."""
         forecast = self.get_forecast(latitude, longitude, hours=1)
         return forecast[0] if forecast else None
 
     def get_forecast(
         self, latitude: float, longitude: float, hours: int = 168
     ) -> list[dict]:
-        """Get forecast data for specified hours"""
+        """Get forecast data for specified hours."""
         raw_data = self.get_raw_forecast(latitude, longitude, hours=hours)
         if raw_data:
             return self.normalize_forecast_data(raw_data)
         return []
 
     def calculate_spot_score(self, conditions: dict) -> float:
-        """Calculate surf spot score based on conditions (0-10)"""
+        """Calculate surf spot score based on conditions (0-10)."""
         # Wave height score (1-2m is ideal)
         wave_height = conditions.get("wave_height", 0)
         if 1.0 <= wave_height <= 2.0:
@@ -73,13 +71,13 @@ class BaseWeatherService(ABC):
 
 
 class OpenMeteoWeatherService(BaseWeatherService):
-    """Combined Open-Meteo service using both Marine and Weather APIs"""
+    """Combined Open-Meteo service using both Marine and Weather APIs."""
 
     MARINE_URL = "https://marine-api.open-meteo.com/v1/marine"
     WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
 
     def get_api_field_mapping(self) -> dict[str, str]:
-        """Map combined Open-Meteo API fields to our standard fields"""
+        """Map combined Open-Meteo API fields to our standard fields."""
         return {
             # Marine API fields
             "wave_height": "wave_height",
@@ -108,7 +106,7 @@ class OpenMeteoWeatherService(BaseWeatherService):
         }
 
     def get_marine_parameters(self) -> list[str]:
-        """Get parameters for Open-Meteo Marine API"""
+        """Get parameters for Open-Meteo Marine API."""
         return [
             "wave_height",
             "wave_direction",
@@ -129,7 +127,7 @@ class OpenMeteoWeatherService(BaseWeatherService):
         ]
 
     def get_weather_parameters(self) -> list[str]:
-        """Get parameters for Open-Meteo Weather API"""
+        """Get parameters for Open-Meteo Weather API."""
         return [
             "wind_speed_10m",
             "wind_direction_10m",
@@ -142,7 +140,7 @@ class OpenMeteoWeatherService(BaseWeatherService):
     def _get_marine_data(
         self, latitude: float, longitude: float, **kwargs
     ) -> dict | None:
-        """Get raw forecast data from Open-Meteo Marine API"""
+        """Get raw forecast data from Open-Meteo Marine API."""
         params = kwargs.get("marine_params", self.get_marine_parameters())
         hours = kwargs.get("hours", 168)  # 7 days default
 
@@ -158,14 +156,13 @@ class OpenMeteoWeatherService(BaseWeatherService):
             response = self.session.get(self.MARINE_URL, params=query_params)
             response.raise_for_status()
             return response.json()
-        except requests.exceptions.RequestException as e:
-            print(f"Error fetching Open-Meteo Marine data: {e}")
+        except requests.exceptions.RequestException:
             return None
 
     def _get_weather_data(
         self, latitude: float, longitude: float, **kwargs
     ) -> dict | None:
-        """Get raw forecast data from Open-Meteo Weather API"""
+        """Get raw forecast data from Open-Meteo Weather API."""
         params = kwargs.get("weather_params", self.get_weather_parameters())
         hours = kwargs.get("hours", 168)  # 7 days default
 
@@ -181,14 +178,13 @@ class OpenMeteoWeatherService(BaseWeatherService):
             response = self.session.get(self.WEATHER_URL, params=query_params)
             response.raise_for_status()
             return response.json()
-        except requests.exceptions.RequestException as e:
-            print(f"Error fetching Open-Meteo Weather data: {e}")
+        except requests.exceptions.RequestException:
             return None
 
     def _align_time_series(
         self, data_values: list, data_times: list[str], target_times: list[str]
     ) -> list:
-        """Align time series data to match target timeline"""
+        """Align time series data to match target timeline."""
         aligned_data = []
 
         for target_time in target_times:
@@ -207,7 +203,7 @@ class OpenMeteoWeatherService(BaseWeatherService):
     def _combine_api_data(
         self, marine_data: dict | None, weather_data: dict | None
     ) -> dict | None:
-        """Combine marine and weather API responses"""
+        """Combine marine and weather API responses."""
         if not marine_data and not weather_data:
             return None
 
@@ -248,7 +244,7 @@ class OpenMeteoWeatherService(BaseWeatherService):
     def get_raw_forecast(
         self, latitude: float, longitude: float, **kwargs
     ) -> dict | None:
-        """Get combined forecast data from both Marine and Weather APIs"""
+        """Get combined forecast data from both Marine and Weather APIs."""
         # Fetch from both APIs
         marine_data = self._get_marine_data(latitude, longitude, **kwargs)
         weather_data = self._get_weather_data(latitude, longitude, **kwargs)
@@ -257,7 +253,7 @@ class OpenMeteoWeatherService(BaseWeatherService):
         return self._combine_api_data(marine_data, weather_data)
 
     def normalize_forecast_data(self, raw_data: dict) -> list[dict]:
-        """Convert combined Open-Meteo API data to normalized format"""
+        """Convert combined Open-Meteo API data to normalized format."""
         if "hourly" not in raw_data:
             return []
 
@@ -296,7 +292,7 @@ class OpenMeteoWeatherService(BaseWeatherService):
 
 
 class StormGlassService(BaseWeatherService):
-    """StormGlass API service implementation"""
+    """StormGlass API service implementation."""
 
     BASE_URL = "https://api.stormglass.io/v2/weather/point"
 
@@ -306,7 +302,7 @@ class StormGlassService(BaseWeatherService):
         self.session.headers.update({"Authorization": api_key})
 
     def get_api_field_mapping(self) -> dict[str, str]:
-        """Map StormGlass API fields to our standard fields"""
+        """Map StormGlass API fields to our standard fields."""
         return {
             # Wave data
             "waveHeight": "wave_height",
@@ -333,7 +329,7 @@ class StormGlassService(BaseWeatherService):
         }
 
     def get_default_parameters(self) -> list[str]:
-        """Get default parameters for StormGlass API"""
+        """Get default parameters for StormGlass API."""
         return [
             "waveHeight",
             "waveDirection",
@@ -357,7 +353,7 @@ class StormGlassService(BaseWeatherService):
     def get_raw_forecast(
         self, latitude: float, longitude: float, **kwargs
     ) -> dict | None:
-        """Get raw forecast data from StormGlass API"""
+        """Get raw forecast data from StormGlass API."""
         params = kwargs.get("params", self.get_default_parameters())
         hours = kwargs.get("hours", 168)  # 7 days default
 
@@ -374,12 +370,11 @@ class StormGlassService(BaseWeatherService):
             response = self.session.get(self.BASE_URL, params=query_params)
             response.raise_for_status()
             return response.json()
-        except requests.exceptions.RequestException as e:
-            print(f"Error fetching StormGlass data: {e}")
+        except requests.exceptions.RequestException:
             return None
 
     def normalize_forecast_data(self, raw_data: dict) -> list[dict]:
-        """Convert StormGlass API data to normalized format"""
+        """Convert StormGlass API data to normalized format."""
         if "hours" not in raw_data:
             return []
 
@@ -432,7 +427,7 @@ class StormGlassService(BaseWeatherService):
 
 
 class MockWeatherService(BaseWeatherService):
-    """Mock weather service for testing and fallback"""
+    """Mock weather service for testing and fallback."""
 
     def __init__(self):
         super().__init__()
@@ -459,13 +454,13 @@ class MockWeatherService(BaseWeatherService):
         }
 
     def get_api_field_mapping(self) -> dict[str, str]:
-        """Mock service uses direct field mapping"""
+        """Mock service uses direct field mapping."""
         return {field: field for field in self.base_conditions["default"].keys()}
 
     def get_raw_forecast(
         self, latitude: float, longitude: float, **kwargs
     ) -> dict | None:
-        """Generate mock forecast data"""
+        """Generate mock forecast data."""
         hours = kwargs.get("hours", 168)
 
         # Generate hourly data
@@ -492,7 +487,7 @@ class MockWeatherService(BaseWeatherService):
         return {"hourly": {"time": time_data, **hourly_data}}
 
     def normalize_forecast_data(self, raw_data: dict) -> list[dict]:
-        """Normalize mock data"""
+        """Normalize mock data."""
         if "hourly" not in raw_data:
             return []
 
@@ -535,7 +530,7 @@ class MockWeatherService(BaseWeatherService):
 
 
 class WeatherServiceManager:
-    """Manager class to handle multiple weather services with fallback"""
+    """Manager class to handle multiple weather services with fallback."""
 
     def __init__(self):
         self.services = []
@@ -543,7 +538,7 @@ class WeatherServiceManager:
         self._setup_services()
 
     def _setup_services(self):
-        """Setup weather services in order of preference"""
+        """Set up weather services in order of preference."""
         # Primary: Combined Open-Meteo (Marine + Weather, free, no API key required)
         self.services.append(OpenMeteoWeatherService())
 
@@ -556,14 +551,13 @@ class WeatherServiceManager:
         self.current_service = self.services[0]
 
     def get_current_conditions(self, latitude: float, longitude: float) -> dict | None:
-        """Get current conditions with fallback"""
+        """Get current conditions with fallback."""
         for service in self.services:
             try:
                 conditions = service.get_current_conditions(latitude, longitude)
                 if conditions:
                     return conditions
-            except Exception as e:
-                print(f"Error with {service.__class__.__name__}: {e}")
+            except Exception:
                 continue
 
         return None
@@ -571,14 +565,13 @@ class WeatherServiceManager:
     def get_forecast(
         self, latitude: float, longitude: float, hours: int = 168
     ) -> list[dict]:
-        """Get forecast with fallback"""
+        """Get forecast with fallback."""
         for service in self.services:
             try:
                 forecast = service.get_forecast(latitude, longitude, hours=hours)
                 if forecast:
                     return forecast
-            except Exception as e:
-                print(f"Error with {service.__class__.__name__}: {e}")
+            except Exception:
                 continue
 
         return []
@@ -614,6 +607,7 @@ class WeatherServiceManager:
             - Current spot scoring and condition indicators
             - "What's it like right now?" displays
             - Real-time condition checks
+
         """
         from datetime import timedelta
 
@@ -673,6 +667,7 @@ class WeatherServiceManager:
             - Surf trip planning and condition analysis
             - Daily condition summaries and averages
             - Future condition scoring and recommendations
+
         """
         from datetime import timedelta
 
@@ -730,6 +725,7 @@ class WeatherServiceManager:
             - Uses bulk_create with update_conflicts for efficient storage
             - Overwrites existing data for same spot/source/datetime
             - Automatically sets created_at timestamp for cache aging
+
         """
         try:
             # Get raw forecast data from API
@@ -755,8 +751,8 @@ class WeatherServiceManager:
                     # Return full forecast list
                     return normalized_forecast
 
-        except Exception as e:
-            print(f"Error fetching and caching forecast for {surfspot.name}: {e}")
+        except Exception:
+            pass
 
         return [] if hours > 1 else None
 
@@ -788,6 +784,7 @@ class WeatherServiceManager:
             - Compatible with existing recommendation and scoring algorithms
             - Works seamlessly with persona-based formatting functions
             - Preserves timezone information from database
+
         """
         return {
             "datetime": weather_data.datetime,
@@ -817,7 +814,7 @@ class WeatherServiceManager:
         }
 
     def calculate_spot_score(self, conditions: dict) -> float:
-        """Calculate spot score using current service"""
+        """Calculate spot score using current service."""
         return self.current_service.calculate_spot_score(conditions)
 
 
@@ -826,7 +823,7 @@ weather_service_manager = WeatherServiceManager()
 
 
 def get_direction_display(direction_degrees: float, is_advanced: bool = False) -> str:
-    """Convert direction degrees to display string"""
+    """Convert direction degrees to display string."""
     # Direction mapping
     directions = [
         (0, "N"),
@@ -852,7 +849,7 @@ def get_direction_display(direction_degrees: float, is_advanced: bool = False) -
 def format_condition_for_display(
     conditions: dict, is_advanced: bool = False, units: str = "metric"
 ) -> dict:
-    """Format condition data for display based on user preferences"""
+    """Format condition data for display based on user preferences."""
     formatted = {}
 
     # Wind
@@ -869,7 +866,7 @@ def format_condition_for_display(
         secondary_wave_height = (
             f"{conditions.get('secondary_swell_wave_height', 0) * 3.28084:.1f}ft"
         )
-        temperature = f"{conditions.get('air_temperature', 20) * 9/5 + 32:.0f}°F"
+        temperature = f"{conditions.get('air_temperature', 20) * 9 / 5 + 32:.0f}°F"
 
     formatted["wind"] = (
         f"{wind_speed} {get_direction_display(conditions.get('wind_direction', 0), is_advanced)}"
@@ -892,22 +889,19 @@ def format_condition_for_display(
         formatted["water_temperature"] = (
             f"{conditions.get('sea_surface_temperature', 18):.0f}°C"
             if units == "metric"
-            else f"{conditions.get('sea_surface_temperature', 18) * 9/5 + 32:.0f}°F"
+            else f"{conditions.get('sea_surface_temperature', 18) * 9 / 5 + 32:.0f}°F"
         )
 
     return formatted
 
 
-def get_condition_indicator(score: float) -> str:
-    """Get traffic light indicator for conditions"""
-    if score >= 7:
+def get_condition_indicator(score: float | None) -> str:
+    """Get traffic light indicator for conditions."""
+    if score is None:
+        return "⚪"  # Unknown/No data
+    elif score >= 7:
         return "🟢"  # Good
     elif score >= 4:
         return "🟡"  # Okay
     else:
         return "🔴"  # Poor
-
-
-# Legacy compatibility - keep old interface working
-weather_service = weather_service_manager
-forecast_service = None  # Will be deprecated

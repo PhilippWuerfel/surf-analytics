@@ -1,3 +1,14 @@
 DEBUG=1
 SECRET_KEY=foobarfoo
 DJANGO_ALLOWED_HOSTS=localhost 127.0.0.1 [::1] 0.0.0.0 surfhub
+
+# Database Configuration
+POSTGRES_DB=surfhub_db
+POSTGRES_USER=surfhub
+POSTGRES_PASSWORD=surfhub
+POSTGRES_HOST=surfhub_sqldb
+POSTGRES_PORT=5432
+
+# Redis/Celery Configuration
+CELERY_BROKER_URL=redis://surfhub_redis:6379/0
+CELERY_RESULT_BACKEND=redis://surfhub_redis:6379/0

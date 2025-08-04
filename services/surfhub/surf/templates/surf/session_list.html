@@ -4,121 +4,276 @@
 
 {% block content %}
 <div class="px-4 py-6">
+    <!-- Header with Actions -->
     <div class="flex justify-between items-center mb-6">
-        <h1 class="text-2xl font-bold text-gray-900">My Surf Sessions</h1>
-        <div class="text-sm text-gray-500">
-            {{ total_sessions }} session{{ total_sessions|pluralize }}
+        <div>
+            <h1 class="text-2xl font-bold text-gray-900">My Surf Sessions</h1>
+            <div class="text-sm text-gray-500">
+                {{ total_sessions }} session{{ total_sessions|pluralize }}
+                {% if current_filters.surf_spot or current_filters.title or current_filters.favorite %}
+                    (filtered)
+                {% endif %}
+            </div>
         </div>
     </div>
 
-    <div class="space-y-4">
-        {% for session in sessions %}
-            <div class="bg-white rounded-lg shadow-sm border p-6 hover:shadow-md transition-shadow"
-                 x-data="{ persona: localStorage.getItem('persona') || 'basic' }">
-
-                <div class="flex items-center justify-between mb-4">
-                    <div>
-                        <h3 class="text-lg font-semibold text-gray-900">
-                            <a href="{% url 'surf:session_detail' session.id %}" class="hover:text-blue-600">
-                                {% if session.title %}{{ session.title }}{% else %}{{ session.surfspot.name }}{% endif %}
-                            </a>
-                        </h3>
-                        <p class="text-gray-600">{{ session.datetime|date:"M d, Y g:i A" }}</p>
-                    </div>
-                    <div class="text-right">
-                        {% if session.favorite %}
-                            <div class="text-yellow-500 mb-1">⭐ Favorite</div>
-                        {% endif %}
-                        <div class="text-sm text-gray-500">{{ session.surfspot.name }}</div>
-                    </div>
+    <!-- Filters and Sorting -->
+    <div class="bg-white rounded-lg shadow-sm border p-4 mb-6">
+        <form method="get" class="space-y-4 lg:space-y-0 lg:flex lg:items-end lg:space-x-4">
+            <div class="flex-1 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- Surf Spot Filter -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Surf Spot</label>
+                    <select name="surf_spot" class="w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                        <option value="">All Spots</option>
+                        {% for spot in user_surf_spots %}
+                            <option value="{{ spot.name }}" {% if current_filters.surf_spot == spot.name %}selected{% endif %}>
+                                {{ spot.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
                 </div>
 
-                <!-- Basic Mode -->
-                <div x-show="persona === 'basic'" class="grid grid-cols-3 gap-4 text-center">
-                    {% if session.surf_condition_rating %}
-                        <div class="p-3 bg-blue-50 rounded-lg">
-                            <div class="text-lg font-semibold text-blue-600">{{ session.surf_condition_rating }}/5</div>
-                            <div class="text-sm text-gray-600">Conditions</div>
-                        </div>
-                    {% endif %}
-
-                    {% if session.personal_rating %}
-                        <div class="p-3 bg-green-50 rounded-lg">
-                            <div class="text-lg font-semibold text-green-600">{{ session.personal_rating }}/5</div>
-                            <div class="text-sm text-gray-600">Session</div>
-                        </div>
-                    {% endif %}
-
-                    {% if session.crowd_rating %}
-                        <div class="p-3 bg-yellow-50 rounded-lg">
-                            <div class="text-lg font-semibold text-yellow-600">{{ session.crowd_rating }}/5</div>
-                            <div class="text-sm text-gray-600">Crowd</div>
-                        </div>
-                    {% endif %}
+                <!-- Title Filter -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Title</label>
+                    <input type="text"
+                           name="title"
+                           value="{{ current_filters.title }}"
+                           placeholder="Search by title..."
+                           class="w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
                 </div>
 
-                <!-- Advanced Mode -->
-                <div x-show="persona === 'advanced'" class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                    <div class="space-y-2">
-                        <div class="flex justify-between">
-                            <span class="text-gray-600">Duration:</span>
-                            <span class="font-medium">{{ session.session_time|default:"N/A" }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="text-gray-600">Distance:</span>
-                            <span class="font-medium">{{ session.distance|default:"N/A" }}m</span>
-                        </div>
-                    </div>
-
-                    <div class="space-y-2">
-                        <div class="flex justify-between">
-                            <span class="text-gray-600">Max Speed:</span>
-                            <span class="font-medium">{{ session.max_speed|default:"N/A" }} m/s</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="text-gray-600">Avg Speed:</span>
-                            <span class="font-medium">{{ session.avg_speed|default:"N/A" }} m/s</span>
-                        </div>
-                    </div>
-
-                    <div class="space-y-2">
-                        <div class="flex justify-between">
-                            <span class="text-gray-600">Total Waves:</span>
-                            <span class="font-medium">{{ session.total_waves|default:"N/A" }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="text-gray-600">Longest Wave:</span>
-                            <span class="font-medium">{{ session.longest_wave|default:"N/A" }}m</span>
-                        </div>
-                    </div>
-
-                    <div class="space-y-2">
-                        <div class="flex justify-between">
-                            <span class="text-gray-600">Conditions:</span>
-                            <span class="font-medium">{{ session.surf_condition_rating|default:"N/A" }}/5</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="text-gray-600">Session:</span>
-                            <span class="font-medium">{{ session.personal_rating|default:"N/A" }}/5</span>
-                        </div>
-                    </div>
+                <!-- Favorite Filter -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Favorites</label>
+                    <select name="favorite" class="w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                        <option value="">All Sessions</option>
+                        <option value="true" {% if current_filters.favorite == 'true' %}selected{% endif %}>Favorites Only</option>
+                        <option value="false" {% if current_filters.favorite == 'false' %}selected{% endif %}>Non-Favorites</option>
+                    </select>
                 </div>
 
-                {% if session.comment %}
-                    <div class="mt-4 p-3 bg-gray-50 rounded-lg">
-                        <p class="text-gray-700">{{ session.comment }}</p>
-                    </div>
-                {% endif %}
+                <!-- Sort By -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Sort By</label>
+                    <select name="sort" class="w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                        <option value="-datetime" {% if current_filters.sort == '-datetime' %}selected{% endif %}>Newest First</option>
+                        <option value="datetime" {% if current_filters.sort == 'datetime' %}selected{% endif %}>Oldest First</option>
+                        <option value="surfspot__name" {% if current_filters.sort == 'surfspot__name' %}selected{% endif %}>Spot (A-Z)</option>
+                        <option value="-surfspot__name" {% if current_filters.sort == '-surfspot__name' %}selected{% endif %}>Spot (Z-A)</option>
+                        <option value="title" {% if current_filters.sort == 'title' %}selected{% endif %}>Title (A-Z)</option>
+                        <option value="-title" {% if current_filters.sort == '-title' %}selected{% endif %}>Title (Z-A)</option>
+                        <option value="-favorite" {% if current_filters.sort == '-favorite' %}selected{% endif %}>Favorites First</option>
+                        <option value="-personal_rating" {% if current_filters.sort == '-personal_rating' %}selected{% endif %}>Best Rated</option>
+                        <option value="-surf_condition_rating" {% if current_filters.sort == '-surf_condition_rating' %}selected{% endif %}>Best Conditions</option>
+                    </select>
+                </div>
             </div>
-        {% empty %}
+
+            <!-- Filter Actions -->
+            <div class="flex space-x-2">
+                <button type="submit"
+                        class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 text-sm font-medium">
+                    Apply Filters
+                </button>
+                <a href="{% url 'surf:session_list' %}"
+                   class="bg-gray-100 text-gray-700 px-4 py-2 rounded-md hover:bg-gray-200 text-sm font-medium">
+                    Clear All
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Sessions List -->
+    <div class="bg-white rounded-lg shadow-sm border overflow-hidden" x-data="{ selectedSessions: [], selectAll: false }"
+         x-init="$watch('selectAll', value => {
+             const checkboxes = document.querySelectorAll('.session-checkbox');
+             checkboxes.forEach(cb => cb.checked = value);
+             // Trigger change event to update selectedSessions
+             checkboxes.forEach(cb => cb.dispatchEvent(new Event('change')));
+         })">
+        {% if sessions %}
+            <!-- List Header with Select All -->
+            <div class="bg-gray-50 px-6 py-3 border-b border-gray-200">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                        <input type="checkbox"
+                               x-model="selectAll"
+                               class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                        <span class="text-sm font-medium text-gray-700">Select All</span>
+                    </div>
+                    <div class="text-sm text-gray-500">
+                        Click sessions to view details
+                    </div>
+                </div>
+            </div>
+
+            <!-- Scrollable Sessions Container -->
+            <div class="max-h-96 overflow-y-auto">
+                {% for session in sessions %}
+                    <div class="border-b border-gray-100 last:border-b-0 hover:bg-gray-50 transition-colors">
+                        <div class="px-6 py-4">
+                            <div class="flex items-center space-x-4">
+                                <!-- Selection Checkbox -->
+                                <input type="checkbox"
+                                       value="{{ session.id }}"
+                                       class="session-checkbox rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                       @change="
+                                           if ($event.target.checked) {
+                                               selectedSessions.push({{ session.id }});
+                                           } else {
+                                               selectedSessions = selectedSessions.filter(id => id !== {{ session.id }});
+                                           }
+                                       ">
+
+                                <!-- Session Content (Clickable for details) -->
+                                <div class="flex-1 cursor-pointer"
+                                     onclick="window.location.href='{% url 'surf:session_detail' session.id %}'">
+
+                                    <!-- Main Session Info -->
+                                    <div class="flex items-center justify-between mb-3">
+                                        <div class="flex items-center space-x-3">
+                                            <!-- Surf Spot (Primary) -->
+                                            <div>
+                                                <h3 class="text-lg font-semibold text-blue-600 hover:text-blue-700">
+                                                    {{ session.surfspot.name }}
+                                                </h3>
+                                                <p class="text-sm text-gray-600">
+                                                    {% if session.title %}{{ session.title }} • {% endif %}{{ session.datetime|date:"M d, Y g:i A" }}
+                                                </p>
+                                            </div>
+
+                                            <!-- Favorite Star -->
+                                            {% if session.favorite %}
+                                                <div class="text-yellow-500 text-lg">⭐</div>
+                                            {% endif %}
+                                        </div>
+
+                                    </div>
+
+                                    <!-- Session Metrics -->
+                                    <div class="grid grid-cols-3 md:grid-cols-6 gap-4 text-sm"
+                                         x-data="{ persona: localStorage.getItem('persona') || 'basic' }">
+
+                                        <!-- Always visible metrics -->
+                                        {% if session.surf_condition_rating %}
+                                            <div class="text-center">
+                                                <div class="font-semibold text-blue-600">{{ session.surf_condition_rating }}/5</div>
+                                                <div class="text-gray-600">Conditions</div>
+                                            </div>
+                                        {% endif %}
+
+                                        {% if session.personal_rating %}
+                                            <div class="text-center">
+                                                <div class="font-semibold text-green-600">{{ session.personal_rating }}/5</div>
+                                                <div class="text-gray-600">Session</div>
+                                            </div>
+                                        {% endif %}
+
+                                        {% if session.crowd_rating %}
+                                            <div class="text-center">
+                                                <div class="font-semibold text-yellow-600">{{ session.crowd_rating }}/5</div>
+                                                <div class="text-gray-600">Crowd</div>
+                                            </div>
+                                        {% endif %}
+
+                                        <!-- Advanced mode additional metrics -->
+                                        <div x-show="persona === 'advanced'" class="hidden md:block text-center">
+                                            <div class="font-medium">{{ session.total_waves|default:"—" }}</div>
+                                            <div class="text-gray-600">Waves</div>
+                                        </div>
+
+                                        <div x-show="persona === 'advanced'" class="hidden md:block text-center">
+                                            <div class="font-medium">{{ session.distance|default:"—"|floatformat:0 }}m</div>
+                                            <div class="text-gray-600">Distance</div>
+                                        </div>
+
+                                        <div x-show="persona === 'advanced'" class="hidden md:block text-center">
+                                            <div class="font-medium">{{ session.max_speed|default:"—"|floatformat:1 }} m/s</div>
+                                            <div class="text-gray-600">Max Speed</div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Comment Preview -->
+                                    {% if session.comment %}
+                                        <div class="mt-3 text-sm text-gray-600 italic line-clamp-2">
+                                            "{{ session.comment|truncatechars:100 }}"
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+
+            <!-- Bulk Actions -->
+            <div class="bg-gray-50 px-6 py-3 border-t border-gray-200" x-show="selectedSessions.length > 0">
+                <div class="flex items-center justify-between">
+                    <span class="text-sm text-gray-600" x-text="`${selectedSessions.length} session${selectedSessions.length === 1 ? '' : 's'} selected`"></span>
+                    <form method="post" action="{% url 'surf:session_bulk_delete' %}" class="inline"
+                          @submit.prevent="
+                              if (confirm('Are you sure you want to delete ' + selectedSessions.length + ' session' + (selectedSessions.length === 1 ? '' : 's') + '?')) {
+                                  // Add selected session IDs as hidden inputs
+                                  const form = $event.target;
+                                  selectedSessions.forEach(id => {
+                                      const input = document.createElement('input');
+                                      input.type = 'hidden';
+                                      input.name = 'session_ids';
+                                      input.value = id;
+                                      form.appendChild(input);
+                                  });
+                                  form.submit();
+                              }
+                          ">
+                        {% csrf_token %}
+                        <button type="submit"
+                                class="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 text-sm font-medium">
+                            Delete Selected
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Pagination Info -->
+            <div class="bg-gray-50 px-6 py-3 border-t border-gray-200">
+                <div class="text-sm text-gray-600 text-center">
+                    Showing {{ sessions.count }} of {{ total_sessions }} sessions
+                    {% if sessions.count != total_sessions %}• <a href="{% url 'surf:session_list' %}" class="text-blue-600 hover:text-blue-700">Show all</a>{% endif %}
+                </div>
+            </div>
+
+        {% else %}
+            <!-- Empty State -->
             <div class="text-center py-12">
                 <div class="text-gray-500">
                     <p class="text-xl mb-2">🌊</p>
-                    <p>No surf sessions yet.</p>
-                    <p class="text-sm mt-2">Upload your Garmin data to get started!</p>
+                    {% if current_filters.surf_spot or current_filters.title or current_filters.favorite %}
+                        <p>No sessions match your current filters.</p>
+                        <p class="text-sm mt-2">
+                            <a href="{% url 'surf:session_list' %}" class="text-blue-600 hover:text-blue-700">Clear filters</a>
+                            to see all sessions.
+                        </p>
+                    {% else %}
+                        <p>No surf sessions yet.</p>
+                        <p class="text-sm mt-2">Upload your Garmin data to get started!</p>
+                    {% endif %}
                 </div>
             </div>
-        {% endfor %}
+        {% endif %}
     </div>
 </div>
+
+<script>
+// Initialize persona detection for Alpine.js
+document.addEventListener('DOMContentLoaded', function() {
+    window.persona = localStorage.getItem('persona') || 'basic';
+});
+
+// Update persona display when changed
+document.addEventListener('persona-changed', function(event) {
+    window.persona = event.detail.persona;
+});
+</script>
 {% endblock %}

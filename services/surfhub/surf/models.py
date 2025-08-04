@@ -39,6 +39,11 @@ class SurfSpot(models.Model):
         max_digits=9, decimal_places=6, null=True, blank=True
     )
     description = models.TextField(blank=True)
+    region = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="Region or province (e.g., Landes, Cantabria, Basque Country)",
+    )
     country_code = models.CharField(
         choices=COUNTRY_CODE_CHOICES, max_length=2, null=True, blank=True
     )
@@ -96,7 +101,12 @@ class SurfSpot(models.Model):
 
 
 class SurfSession(models.Model):
-    """Model to describe surf sessions."""
+    """Model to describe surf sessions.
+
+    Stores session-level data from Garmin activities including performance metrics,
+    ratings, and condition context. Individual wave tracking was removed for MVP
+    simplicity - all surf metrics are aggregated at the session level.
+    """
 
     # Core fields
     surfspot = models.ForeignKey(
@@ -172,40 +182,3 @@ class SurfSession(models.Model):
 
     def __str__(self):
         return f"{self.user.email} - {self.surfspot.name} ({self.datetime.date()})"
-
-
-class SurfRide(models.Model):
-    """Model to describe details of each wave surfed in a surf session."""
-
-    surfsession = models.ForeignKey(
-        SurfSession, on_delete=models.CASCADE, related_name="rides"
-    )
-    wave_number = models.IntegerField(null=True, blank=True)
-    time = models.DurationField(null=True, blank=True, help_text="Duration of the ride")
-    distance = models.DecimalField(
-        max_digits=5,
-        decimal_places=2,
-        null=True,
-        blank=True,
-        help_text="Distance of the ride in meters",
-    )
-    max_speed = models.DecimalField(
-        max_digits=4,
-        decimal_places=1,
-        null=True,
-        blank=True,
-        help_text="Maximum speed during ride in m/s",
-    )
-    avg_speed = models.DecimalField(
-        max_digits=4,
-        decimal_places=1,
-        null=True,
-        blank=True,
-        help_text="Average speed during ride in m/s",
-    )
-
-    class Meta:
-        ordering = ["wave_number"]
-
-    def __str__(self):
-        return f"Ride {self.wave_number or self.id} - {self.surfsession}"

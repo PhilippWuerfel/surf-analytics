@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import SurfRide, SurfSession, SurfSpot
+from .models import SurfSession, SurfSpot
 
 
 @admin.register(SurfSpot)
@@ -31,10 +31,3 @@ class SurfSessionAdmin(admin.ModelAdmin):
     search_fields = ["user__email", "surfspot__name", "comment"]
     readonly_fields = ["created_at", "updated_at"]
     date_hierarchy = "datetime"
-
-
-@admin.register(SurfRide)
-class SurfRideAdmin(admin.ModelAdmin):
-    list_display = ["surfsession", "wave_number", "distance", "max_speed", "time"]
-    list_filter = ["surfsession__surfspot"]
-    search_fields = ["surfsession__user__email", "surfsession__surfspot__name"]

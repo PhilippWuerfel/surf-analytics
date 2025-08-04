@@ -11,6 +11,18 @@ services:
       - "5432:5432"
     volumes:
       - surfhub_db_data:/var/lib/postgresql/data
+    networks:
+      - loki
+
+  redis:
+    image: redis:7-alpine
+    container_name: surfhub_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - loki
   surfhub:
     container_name: surfhub
     build:
@@ -26,13 +38,67 @@ services:
     command: uv run python manage.py runserver 0.0.0.0:8000
     depends_on:
       - db-postgres
+      - redis
+    networks:
+      - loki
+
+  celery-worker:
+    container_name: surfhub_celery_worker
+    build:
+      context: ./services/surfhub
+      dockerfile: Dockerfile
+      target: dev
+    volumes:
+      - ./services/surfhub:/app
+    env_file:
+    - ./.envs/.surfhub
+    command: uv run celery -A surfhub worker --loglevel=info
+    depends_on:
+      - db-postgres
+      - redis
+    networks:
+      - loki
+
+  flower:
+    container_name: surfhub_flower
+    build:
+      context: ./services/surfhub
+      dockerfile: Dockerfile
+      target: dev
+    volumes:
+      - ./services/surfhub:/app
+    env_file:
+    - ./.envs/.surfhub
+    command: uv run celery -A surfhub flower --port=5555
+    ports:
+      - "5555:5555"
+    depends_on:
+      - redis
+      - celery-worker
+    networks:
+      - loki
+
+  celery-beat:
+    container_name: surfhub_celery_beat
+    build:
+      context: ./services/surfhub
+      dockerfile: Dockerfile
+      target: dev
+    volumes:
+      - ./services/surfhub:/app
+    env_file:
+    - ./.envs/.surfhub
+    command: uv run celery -A surfhub beat --loglevel=info
+    depends_on:
+      - db-postgres
+      - redis
     networks:
       - loki
 
   prometheus: # monitor & store metrics and make them available for grafana
     image: prom/prometheus:latest
     volumes:
-      - ./data/prometheus-data:/prometheus # persist time-series metrics data and configurations
+      - prometheus-data:/prometheus # persist time-series metrics data and configurations
       - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
     ports:
       - "9090:9090"
@@ -45,7 +111,7 @@ services:
       - "3100:3100"
     command: -config.file=/etc/loki/loki-config.yml
     volumes:
-      - ./data/loki-data:/loki # persist ingested logs
+      - loki-data:/loki # persist ingested logs
       - ./observability/loki/loki-config.yml:/etc/loki/loki-config.yml
     networks:
       - loki
@@ -56,7 +122,7 @@ services:
     volumes:
       - /var/lib/docker/containers:/var/lib/docker/containers:ro  # Linux only
       - ./observability/agent/config.alloy:/etc/alloy/config.alloy
-      - ./data/alloy-data:/var/lib/alloy/data # persist alloy's position and state
+      - alloy-data:/var/lib/alloy/data # persist alloy's position and state
     command: run --server.http.listen-addr=0.0.0.0:12345 --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
     ports:
       - "12345:12345"
@@ -75,16 +141,20 @@ services:
     ports:
       - "3000:3000"
     volumes:
-      - ./data/grafana-data:/var/lib/grafana # persist dashboards, users and settings
+      - grafana-data:/var/lib/grafana # persist dashboards, users and settings
       - ./observability/grafana/provisioning:/etc/grafana/provisioning # automatically provision (e.g. datasources)
     networks:
       - loki
 volumes:
   surfhub_db_data:
     driver: local
+  redis_data:
+    driver: local
   grafana-data:
     driver: local
   prometheus-data:
     driver: local
   loki-data:
+    driver: local
+  alloy-data:
     driver: local

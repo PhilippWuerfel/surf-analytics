@@ -1,5 +1,4 @@
-"""
-WSGI config for surfhub project.
+"""WSGI config for surfhub project.
 
 It exposes the WSGI callable as a module-level variable named ``application``.
 
