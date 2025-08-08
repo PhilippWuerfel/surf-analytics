@@ -172,3 +172,4 @@ cython_debug/
 # data mostly used in local services but required for setup
 data/*
 !data/.gitkeep
+!uv.lock
