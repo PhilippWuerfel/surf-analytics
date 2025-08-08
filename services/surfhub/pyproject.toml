@@ -18,6 +18,7 @@ dependencies = [
     "redis~=5.2.0",  # Redis client
     "flower~=2.0.1",  # Celery task monitoring web UI
     "django-celery-beat~=2.8.1",  # Database-backed periodic task scheduling
+    "whitenoise~=6.9.0",  # Static file serving for production
 ]
 
 [project.optional-dependencies]

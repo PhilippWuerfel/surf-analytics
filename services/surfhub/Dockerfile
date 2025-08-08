@@ -20,7 +20,8 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv
 # Copy project configuration and lock file
 COPY pyproject.toml uv.lock ./
 
-# Install dependencies from lock file
+# Install dependencies from lock file to Docker-specific venv
+ENV UV_PROJECT_ENVIRONMENT=/app/.venv-docker
 RUN uv sync --frozen
 
 # Copy application files
@@ -30,6 +31,7 @@ COPY . .
 FROM builder AS dev
 # setup env vars
 ENV LOG=1
+ENV UV_PROJECT_ENVIRONMENT=/app/.venv-docker
 # install test dependencies
 RUN uv sync --frozen --extra test
 
@@ -40,18 +42,35 @@ CMD ["uv", "run", "python", "manage.py", "runserver", "0.0.0.0:8000"]
 FROM builder AS test
 # setup env vars
 ENV LOG=1
+ENV UV_PROJECT_ENVIRONMENT=/app/.venv-docker
 # install test dependencies
 RUN uv sync --frozen --extra test
 CMD ["uv", "run", "pytest"]
 
-# # ----- PROD STAGE -----
+# ----- PROD STAGE -----
 FROM builder AS prod
-# usually you would copy app files, but for here we just copy test files
-# setup env vars
-ENV LOG=0
-# create a non-root user and switch to it
-RUN useradd produser
-USER produser
 
-# TODO handle static files
-# TODO setup proper server (e.g. gunicorn)
+# Install production dependencies
+RUN apt-get update \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Gunicorn for production
+RUN uv add gunicorn
+
+# Setup env vars
+ENV LOG=0
+
+# Create static files directory
+RUN mkdir -p /app/staticfiles
+
+# Collect static files (will be overridden by management command in production)
+RUN uv run python manage.py collectstatic --noinput --settings=surfhub.settings || true
+
+# Create a non-root app user with proper home directory and switch to it
+RUN addgroup --system app && adduser --system --group app --home /app
+RUN chown -R app:app /app
+USER app
+
+    # Default production command
+CMD ["uv", "run", "gunicorn", "surfhub.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2"]

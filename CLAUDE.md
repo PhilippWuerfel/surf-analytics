@@ -182,6 +182,9 @@ When adding a new Python service:
 - Surf alerts and monitoring
 - Machine learning lifecycle with MLFlow integration
 
+### Security TODO Items
+- **Redis SSL Certificate Validation**: Currently using `ssl_cert_reqs=CERT_NONE` for Upstash Redis in production. Should upgrade to `CERT_REQUIRED` with proper certificate validation for enhanced security.
+
 ## Current Status - Implementation Progress
 
 ### ✅ COMPLETED: Phases 1-6.5 (Full MVP + Advanced Features)

@@ -18,9 +18,20 @@ Including another URLconf
 
 from django.conf import settings
 from django.contrib import admin
+from django.http import JsonResponse
 from django.urls import include, path
 
+
+def health_check(request):
+    """Perform simple health check endpoint for production monitoring.
+
+    Returns a JSON response indicating the service is healthy.
+    """
+    return JsonResponse({"status": "healthy", "service": "surfhub"})
+
+
 urlpatterns = [
+    path("health/", health_check, name="health_check"),
     path("admin/", admin.site.urls),
     path("", include("django_prometheus.urls")),
     path("accounts/", include("users.urls")),
