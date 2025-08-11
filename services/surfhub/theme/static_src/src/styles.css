@@ -8,3 +8,6 @@
   * the scope of this path.
   */
 @source "../../../**/*.{html,py,js}";
+@source "../../../templates/**/*.html";
+@source "../../../surf/templates/**/*.html";
+@source "../../../users/templates/**/*.html";
