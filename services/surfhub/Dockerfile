@@ -82,8 +82,8 @@ RUN uv add gunicorn
 # Setup env vars
 ENV LOG=0
 
-# Create static files directory
-RUN mkdir -p /app/staticfiles
+# Create static files directory (matching Django STATIC_ROOT)
+RUN mkdir -p /app/static
 
 # Collect static files (will be overridden by management command in production)
 RUN uv run python manage.py collectstatic --noinput --settings=surfhub.settings || true
