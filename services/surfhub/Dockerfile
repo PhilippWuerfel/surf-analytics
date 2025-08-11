@@ -1,3 +1,21 @@
+# ----- CSS BUILD STAGE -----
+FROM node:18-alpine AS css-builder
+
+WORKDIR /app/theme/static_src
+
+# Copy package files for CSS build
+COPY theme/static_src/package*.json ./
+COPY theme/static_src/postcss.config.js ./
+
+# Install CSS build dependencies (including dev dependencies for build tools)
+RUN npm ci
+
+# Copy CSS source files
+COPY theme/static_src/src ./src
+
+# Build production CSS
+RUN npm run build
+
 # ----- BASE BUILD STAGE -----
 FROM python:3.12.3-slim AS builder
 
@@ -26,6 +44,9 @@ RUN uv sync --frozen
 
 # Copy application files
 COPY . .
+
+# Copy built CSS from css-builder stage
+COPY --from=css-builder /app/theme/static/css/dist /app/theme/static/css/dist
 
 # ----- DEV STAGE -----
 FROM builder AS dev
