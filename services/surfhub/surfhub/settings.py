@@ -58,6 +58,13 @@ ALLOWED_HOSTS = os.environ.get(
     "DJANGO_ALLOWED_HOSTS", default="localhost 127.0.0.1 testserver"
 ).split(" ")
 
+# CSRF trusted origins for production
+CSRF_TRUSTED_ORIGINS = (
+    os.environ.get("CSRF_TRUSTED_ORIGINS", default="").split(" ")
+    if os.environ.get("CSRF_TRUSTED_ORIGINS")
+    else []
+)
+
 AUTH_USER_MODEL = "users.CustomUser"
 
 # Authentication redirects
