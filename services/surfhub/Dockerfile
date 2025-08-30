@@ -1,20 +1,26 @@
 # ----- CSS BUILD STAGE -----
 FROM node:18-alpine AS css-builder
 
-WORKDIR /app/theme/static_src
+WORKDIR /app
 
 # Copy package files for CSS build
-COPY theme/static_src/package*.json ./
-COPY theme/static_src/postcss.config.js ./
+COPY theme/static_src/package*.json ./theme/static_src/
+COPY theme/static_src/postcss.config.js ./theme/static_src/
+COPY theme/static_src/tailwind.config.js ./theme/static_src/
 
 # Install CSS build dependencies (including dev dependencies for build tools)
-RUN npm ci
+RUN cd theme/static_src && npm ci
 
 # Copy CSS source files
-COPY theme/static_src/src ./src
+COPY theme/static_src/src ./theme/static_src/src
 
-# Build production CSS
-RUN npm run build
+# Copy template files so Tailwind can scan them for classes
+COPY templates ./templates
+COPY surf/templates ./surf/templates
+COPY theme/templates ./theme/templates
+
+# Build production CSS (run from theme/static_src directory)
+RUN cd theme/static_src && npm run build
 
 # ----- BASE BUILD STAGE -----
 FROM python:3.12.3-slim AS builder
