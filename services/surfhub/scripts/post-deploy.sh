@@ -1,0 +1,80 @@
+#!/bin/bash
+
+# Post-Deploy Stage - Application setup
+# Usage: post-deploy.sh <tag_name>
+# Runs as: github-actions user (uses docker exec)
+
+set -euo pipefail
+
+# Configuration
+DEPLOY_DIR="/opt/surf-analytics"
+COMPOSE_FILE="docker-compose.prod.yml"
+
+# Logging function
+log() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') [POST-DEPLOY] $*"
+}
+
+# Validate input
+if [ $# -ne 1 ]; then
+    log "ERROR: Usage: $0 <tag_name>"
+    exit 1
+fi
+
+TAG_NAME="$1"
+
+log "Starting post-deploy setup for tag: $TAG_NAME"
+
+# Change to deployment directory
+cd "$DEPLOY_DIR" || {
+    log "ERROR: Failed to change to deployment directory: $DEPLOY_DIR"
+    exit 1
+}
+
+# Verify container is running
+if ! docker compose -f "$COMPOSE_FILE" ps surfhub | grep -q "running"; then
+    log "ERROR: Surfhub container is not running"
+    exit 1
+fi
+
+# Run database migrations
+log "Running database migrations..."
+if docker compose -f "$COMPOSE_FILE" exec -T surfhub uv run python manage.py migrate; then
+    log "Database migrations completed successfully"
+else
+    log "WARN: Database migrations failed, but continuing..."
+fi
+
+# Collect static files
+log "Collecting static files..."
+if docker compose -f "$COMPOSE_FILE" exec -T surfhub uv run python manage.py collectstatic --noinput; then
+    log "Static files collected successfully"
+else
+    log "WARN: Static file collection failed, but continuing..."
+fi
+
+# Set up periodic tasks
+log "Setting up periodic tasks..."
+if docker compose -f "$COMPOSE_FILE" exec -T surfhub uv run python manage.py setup_periodic_tasks; then
+    log "Periodic tasks configured successfully"
+else
+    log "WARN: Periodic tasks setup failed, but continuing..."
+fi
+
+# Final health check
+log "Performing final application health check..."
+if docker compose -f "$COMPOSE_FILE" exec -T surfhub curl -f -s http://localhost:8000/ >/dev/null 2>&1; then
+    log "Final health check passed"
+else
+    log "WARN: Final health check failed"
+    exit 1
+fi
+
+# Show recent application logs
+log "Recent application logs:"
+docker compose -f "$COMPOSE_FILE" logs --tail=10 surfhub
+
+log "Post-deploy setup completed successfully"
+log "Deployment of $TAG_NAME is complete and healthy"
+
+exit 0

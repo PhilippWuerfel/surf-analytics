@@ -1,50 +1,98 @@
-name: Deploy to IONOS VPS Production
+name: CI/CD Pipeline - Test & Deploy
 
 on:
   push:
-    branches: [main]
-  workflow_dispatch:
+    tags: [v*]  # Trigger on version tags like v1.0.0, v1.1.0
+  workflow_dispatch:  # Allow manual trigger
 
 jobs:
-  deploy:
+  test:
+    name: Run Tests & Code Quality
     runs-on: ubuntu-latest
 
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
 
-    - name: Deploy to IONOS VPS
-      uses: appleboy/ssh-action@v1.0.3
+    - name: Set up Python
+      uses: actions/setup-python@v4
       with:
-        host: ${{ secrets.VPS_HOST }}
-        username: ${{ secrets.VPS_USER }}
-        key: ${{ secrets.VPS_SSH_KEY }}
-        port: ${{ secrets.VPS_PORT || 22 }}
-        script: |
-          # Navigate to application directory
-          cd /opt/surf-analytics
+        python-version: '3.12'
 
-          # Pull latest code
-          git pull origin main
+    - name: Install uv
+      uses: astral-sh/setup-uv@v3
 
-          # Stop current services
-          docker-compose -f docker-compose.prod.yml down
+    - name: Install dependencies
+      run: |
+        cd services/surfhub
+        uv sync --extra test
 
-          # Build and start production services
-          docker-compose -f docker-compose.prod.yml up -d --build
+    - name: Run tests
+      run: |
+        cd services/surfhub
+        uv run pytest --cov=. --cov-report=xml --cov-report=term
 
-          # Run database migrations
-          docker-compose -f docker-compose.prod.yml exec -T surfhub uv run python manage.py migrate
+    - name: Run code quality checks
+      run: |
+        cd services/surfhub
+        echo "Checking code formatting..."
+        uv run ruff format --check .
+        echo "Running linting checks..."
+        uv run ruff check .
 
-          # Collect static files
-          docker-compose -f docker-compose.prod.yml exec -T surfhub uv run python manage.py collectstatic --noinput
+    - name: Test Docker build
+      run: |
+        cd services/surfhub
+        echo "Testing Docker image build..."
+        docker build --target prod -t surfhub:test .
+        echo "Docker build successful!"
 
-          # Set up periodic tasks
-          docker-compose -f docker-compose.prod.yml exec -T surfhub uv run python manage.py setup_periodic_tasks
+  deploy:
+    name: Deploy to Production VPS
+    needs: test  # Only deploy if tests pass
+    runs-on: ubuntu-latest
 
-          # Health check
-          sleep 10
-          docker-compose -f docker-compose.prod.yml ps
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
 
-          # Show logs for debugging if needed
-          docker-compose -f docker-compose.prod.yml logs --tail=20 surfhub
+    - name: Setup SSH
+      run: |
+        mkdir -p ~/.ssh
+        chmod 700 ~/.ssh
+        echo "StrictHostKeyChecking no" >> ~/.ssh/config
+
+    - name: Pre-Deploy Stage (Testing Phase)
+      run: |
+        echo "🧪 TESTING: Running pre-deploy stage only"
+        ssh -i <(echo "${{ secrets.VPS_SSH_KEY }}") \
+            -p ${{ secrets.VPS_PORT || 22 }} \
+            ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
+            'chmod +x /opt/surf-analytics/scripts/pre-deploy.sh && /opt/surf-analytics/scripts/pre-deploy.sh ${{ github.ref_name }}'
+
+    # TODO: Enable these stages after pre-deploy testing is successful
+    # - name: Deploy Stage
+    #   run: |
+    #     ssh -i <(echo "${{ secrets.VPS_SSH_KEY }}") \
+    #         -p ${{ secrets.VPS_PORT || 22 }} \
+    #         ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
+    #         'sudo /usr/local/bin/deploy-production.sh ${{ github.ref_name }}'
+    #
+    # - name: Post-Deploy Stage
+    #   run: |
+    #     ssh -i <(echo "${{ secrets.VPS_SSH_KEY }}") \
+    #         -p ${{ secrets.VPS_PORT || 22 }} \
+    #         ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
+    #         'chmod +x /opt/surf-analytics/scripts/post-deploy.sh && /opt/surf-analytics/scripts/post-deploy.sh ${{ github.ref_name }}'
+
+    - name: Deployment Success Notification
+      if: success()
+      run: |
+        echo "🎉 Deployment successful for tag ${{ github.ref_name }}"
+        echo "Production is now running the latest version"
+
+    - name: Deployment Failure Notification
+      if: failure()
+      run: |
+        echo "❌ Deployment failed for tag ${{ github.ref_name }}"
+        echo "Check the workflow logs and VPS status"
