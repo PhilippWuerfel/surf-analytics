@@ -10,6 +10,44 @@ jobs:
     name: Run Tests & Code Quality
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: surfhub
+          POSTGRES_USER: surfhub
+          POSTGRES_DB: surfhub_db
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+      redis:
+        image: redis:7
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6379:6379
+
+    env:
+      # Test database configuration (matching .envs/.surfhub)
+      DEBUG: 1
+      SECRET_KEY: foobarfoo
+      DJANGO_ALLOWED_HOSTS: localhost 127.0.0.1 [::1] 0.0.0.0
+      POSTGRES_DB: surfhub_db
+      POSTGRES_USER: surfhub
+      POSTGRES_PASSWORD: surfhub
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: 5432
+      CELERY_BROKER_URL: redis://localhost:6379/0
+      CELERY_RESULT_BACKEND: redis://localhost:6379/0
+
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
@@ -26,6 +64,11 @@ jobs:
       run: |
         cd services/surfhub
         uv sync --extra test
+
+    - name: Run database migrations
+      run: |
+        cd services/surfhub
+        uv run python manage.py migrate
 
     - name: Run tests
       run: |

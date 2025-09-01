@@ -115,16 +115,23 @@ ssh github-actions@vps "/opt/surf-analytics/scripts/post-deploy.sh v1.0.0"
 ## Step-by-Step Testing Implementation
 
 ### Phase 1: Pre-Deploy Testing (Current)
-**Status**: 🧪 **TESTING PHASE**
+**Status**: 🔧 **DEBUGGING PHASE**
 - **What**: Only pre-deploy stage runs (git operations, validation)
 - **Risk**: Low - no Docker operations, no sudo required
 - **Goal**: Validate SSH connection, script execution, git operations
 
 **Testing checklist**:
-- [ ] SSH connection works with github-actions user
-- [ ] Scripts are executable on VPS
+- [x] SSH connection works with github-actions user
+- [x] GitHub secrets configured (VPS_HOST, VPS_USER, VPS_SSH_KEY, VPS_PORT)
+- [x] Workflow triggered successfully with test tag `v0.1.0-test`
+- [x] Plain SSH approach working (no more appleboy dependency)
+- [ ] Pre-deploy script execution (currently has errors - debug tomorrow)
 - [ ] Git fetch and checkout operations work
 - [ ] File validation passes
+
+**Current Issues to Debug**:
+- ❌ Pre-deploy stage has errors (check GitHub Actions logs)
+- 🔍 Need to investigate script execution or path issues
 
 ### Phase 2: Deploy Stage Testing (Next)
 **Status**: ⏳ **Commented out until Phase 1 passes**
@@ -150,14 +157,26 @@ ssh github-actions@vps "/opt/surf-analytics/scripts/post-deploy.sh v1.0.0"
 
 ## Testing Steps
 
-### Step 1: Test Pre-Deploy Stage
+### Step 1: Test Pre-Deploy Stage ✅ TRIGGERED
 ```bash
-# Create test tag to trigger workflow
+# ✅ COMPLETED: Created and pushed test tag
 git tag v0.1.0-test
 git push origin v0.1.0-test
 
-# Monitor GitHub Actions for results
+# ✅ COMPLETED: Workflow triggered successfully
+# ❌ DEBUGGING: Pre-deploy stage has errors - check logs tomorrow
 ```
+
+**Tomorrow's Debugging Steps**:
+1. **Check GitHub Actions logs** for specific error messages
+2. **Verify VPS file permissions** - ensure scripts directory exists with correct permissions
+3. **Test script manually** via SSH to isolate the issue:
+   ```bash
+   ssh -i ~/.ssh/github_actions_surf github-actions@85.215.144.188
+   ls -la /opt/surf-analytics/scripts/
+   /opt/surf-analytics/scripts/pre-deploy.sh v0.1.0-test
+   ```
+4. **Fix identified issues** and re-test with new tag
 
 ### Step 2: Enable Deploy Stage (After Step 1 passes)
 1. Uncomment Deploy Stage in workflow
