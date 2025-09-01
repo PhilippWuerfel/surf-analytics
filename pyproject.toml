@@ -49,6 +49,7 @@ exclude = [
     "migrations",
     ".venv",
     "__pycache__",
+    "prototypes",
 ]
 
 [tool.ruff.lint.per-file-ignores]
