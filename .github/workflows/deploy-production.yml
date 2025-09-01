@@ -107,14 +107,16 @@ jobs:
         mkdir -p ~/.ssh
         chmod 700 ~/.ssh
         echo "StrictHostKeyChecking no" >> ~/.ssh/config
+        echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy_key
+        chmod 600 ~/.ssh/deploy_key
 
     - name: Pre-Deploy Stage (Testing Phase)
       run: |
         echo "🧪 TESTING: Running pre-deploy stage only"
-        ssh -i <(echo "${{ secrets.VPS_SSH_KEY }}") \
+        ssh -i ~/.ssh/deploy_key \
             -p ${{ secrets.VPS_PORT || 22 }} \
             ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
-            'chmod +x /opt/surf-analytics/scripts/pre-deploy.sh && /opt/surf-analytics/scripts/pre-deploy.sh ${{ github.ref_name }}'
+            '/opt/surf-analytics/scripts/pre-deploy.sh ${{ github.ref_name }}'
 
     # TODO: Enable these stages after pre-deploy testing is successful
     # - name: Deploy Stage
