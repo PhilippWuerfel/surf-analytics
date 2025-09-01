@@ -87,11 +87,11 @@ class Command(BaseCommand):
 
             if created:
                 self.stdout.write(
-                    self.style.SUCCESS(f'Created periodic task: {task_config["name"]}')
+                    self.style.SUCCESS(f"Created periodic task: {task_config['name']}")
                 )
             else:
                 self.stdout.write(
-                    self.style.WARNING(f'Updated existing task: {task_config["name"]}')
+                    self.style.WARNING(f"Updated existing task: {task_config['name']}")
                 )
 
         self.stdout.write(
@@ -117,7 +117,7 @@ class Command(BaseCommand):
             self.stdout.write(f"• {task.name}: {schedule_info}")
             self.stdout.write(f"  Task: {task.task}")
             self.stdout.write(
-                f'  Status: {"✅ Enabled" if task.enabled else "❌ Disabled"}'
+                f"  Status: {'✅ Enabled' if task.enabled else '❌ Disabled'}"
             )
             self.stdout.write("")
 
