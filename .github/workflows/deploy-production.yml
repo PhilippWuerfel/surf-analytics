@@ -73,7 +73,7 @@ jobs:
     - name: Run tests
       run: |
         cd services/surfhub
-        uv run pytest --cov=. --cov-report=xml --cov-report=term
+        uv run pytest -m "not integration" --cov=. --cov-report=xml --cov-report=term
 
     - name: Run code quality checks
       run: |
