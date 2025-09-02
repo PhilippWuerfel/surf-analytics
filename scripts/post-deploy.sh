@@ -7,7 +7,7 @@
 set -euo pipefail
 
 # Configuration
-DEPLOY_DIR="/opt/surf-analytics"
+DEPLOY_DIR="/opt/git/surf-analytics"
 COMPOSE_FILE="docker-compose.prod.yml"
 
 # Logging function
