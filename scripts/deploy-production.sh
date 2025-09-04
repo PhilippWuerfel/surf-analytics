@@ -2,14 +2,14 @@
 
 # Production Deploy Stage - Docker operations only
 # Usage: deploy-production.sh <tag_name>
-# Runs as: root via sudo (minimal Docker operations)
+# Runs as: github-actions user (requires docker group membership)
 
 set -euo pipefail
 
 # Configuration
 DEPLOY_DIR="/opt/git/surf-analytics"
 COMPOSE_FILE="docker-compose.prod.yml"
-LOG_FILE="/var/log/surf-analytics-deploy.log"
+LOG_FILE="/tmp/surf-analytics-deploy-logs/deploy.log"
 MAX_HEALTH_CHECKS=12
 HEALTH_CHECK_INTERVAL=10
 
@@ -28,17 +28,15 @@ fi
 
 TAG_NAME="$1"
 
-# Ensure running as root
-if [ "$EUID" -ne 0 ]; then
-    log "ERROR: This script must be run as root (via sudo)"
-    exit 1
-fi
 
 # Change to deployment directory
 cd "$DEPLOY_DIR" || {
     log "ERROR: Failed to change to deployment directory: $DEPLOY_DIR"
     exit 1
 }
+
+# Create logs directory if it doesn't exist
+mkdir -p /tmp/surf-analytics-deploy-logs
 
 log "Starting production deployment for tag: $TAG_NAME"
 START_TIME=$(date +%s)

@@ -9,10 +9,13 @@ set -euo pipefail
 # Configuration
 DEPLOY_DIR="/opt/git/surf-analytics"
 COMPOSE_FILE="docker-compose.prod.yml"
+LOG_FILE="/tmp/surf-analytics-deploy-logs/post-deploy.log"
 
 # Logging function
 log() {
-    echo "$(date '+%Y-%m-%d %H:%M:%S') [POST-DEPLOY] $*"
+    local message="$(date '+%Y-%m-%d %H:%M:%S') [POST-DEPLOY] $*"
+    echo "$message"
+    echo "$message" >> "$LOG_FILE"
 }
 
 # Validate input
@@ -22,6 +25,9 @@ if [ $# -ne 1 ]; then
 fi
 
 TAG_NAME="$1"
+
+# Create logs directory if it doesn't exist
+mkdir -p /tmp/surf-analytics-deploy-logs
 
 log "Starting post-deploy setup for tag: $TAG_NAME"
 
