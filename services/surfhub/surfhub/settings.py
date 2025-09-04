@@ -150,6 +150,10 @@ CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = "UTC"
 
+# Celery Result Retention (cleanup after 24 hours)
+CELERY_RESULT_EXPIRES = 86400  # 24 hours in seconds (24 * 60 * 60)
+CELERY_TASK_RESULT_EXPIRES = 86400  # Same for task results
+
 # Django Celery Beat Configuration
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
 

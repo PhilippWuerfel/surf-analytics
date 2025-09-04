@@ -1,0 +1,195 @@
+# Production Deployment Guide
+
+## ✅ Current Production Setup (Secure)
+
+This documents the **final secure CI/CD deployment configuration** for the surf-analytics application.
+
+### Architecture Overview
+
+```
+GitHub Actions → SSH → VPS → Sudo → Protected Scripts → Docker Operations
+```
+
+**Security Model:**
+- 🔒 **github-actions user**: Minimal permissions (SSH access only)
+- 🔒 **Protected scripts**: Root-owned, immutable deployment logic
+- 🔒 **Limited sudo**: Only specific deployment scripts allowed
+- 🔒 **Docker isolation**: No direct docker group access
+
+### File Structure
+
+```
+/opt/git/surf-analytics/          # Source repository (github-actions owns)
+├── .git/                         # Git operations (github-actions access)
+├── services/                     # Application code
+├── docker-compose.prod.yml       # Production compose file
+└── .envs/                        # Environment files
+    ├── .compose                  # Shared (github-actions owns)
+    ├── .postgres                 # Shared (github-actions owns)  
+    ├── .surfhub                  # Shared (github-actions owns)
+    └── .production               # User-managed (surf owns, 640 permissions)
+
+/opt/deployment-scripts/          # Protected scripts (root owns)
+├── pre-deploy.sh                 # Git operations (runs as github-actions)
+├── deploy-production.sh          # Docker operations (runs as root via sudo)
+└── post-deploy.sh                # App setup (runs as root via sudo)
+```
+
+### User Permissions
+
+| User | Groups | Access | Purpose |
+|------|--------|--------|---------|
+| **github-actions** | `github-actions` | SSH, limited sudo | CI/CD execution |
+| **surf** | `surf`, `sudo`, `github-actions`, `docker` | Full project access | Development & management |
+| **root** | - | System administration | Script execution via sudo |
+
+### Sudoers Configuration
+
+```bash
+# /etc/sudoers.d/github-actions
+github-actions ALL=(root) NOPASSWD: /opt/deployment-scripts/deploy-production.sh, /opt/deployment-scripts/pre-deploy.sh, /opt/deployment-scripts/post-deploy.sh
+```
+
+### Deployment Pipeline
+
+**GitHub Actions Workflow (`deploy-production.yml`):**
+
+1. **Pre-Deploy Stage** - Runs as `github-actions` user
+   ```bash
+   ssh github-actions@vps '/opt/deployment-scripts/pre-deploy.sh v1.0.0'
+   ```
+   - Git fetch operations
+   - Repository status checks
+   - Uses github-actions SSH keys for GitHub access
+
+2. **Deploy Stage** - Runs as `root` via sudo
+   ```bash
+   ssh github-actions@vps 'sudo /opt/deployment-scripts/deploy-production.sh v1.0.0'
+   ```
+   - Docker compose operations
+   - Container health checks
+   - Full docker socket access
+
+3. **Post-Deploy Stage** - Runs as `root` via sudo
+   ```bash
+   ssh github-actions@vps 'sudo /opt/deployment-scripts/post-deploy.sh v1.0.0'
+   ```
+   - Database migrations
+   - Static file collection
+   - Periodic task setup
+   - Final health verification
+   - Django production security checklist
+
+### Security Features
+
+**✅ Achieved Security Goals:**
+- **No docker group membership** for github-actions user (eliminates root-equivalent access)
+- **Immutable deployment scripts** (root-owned, github-actions cannot modify)
+- **Limited sudo scope** (only specific deployment operations)
+- **Proper access separation** (Git operations vs Docker operations)
+- **Protected environment files** (surf-managed .production file)
+
+**🔒 Security Boundaries:**
+- **github-actions user** cannot directly access Docker daemon
+- **github-actions user** cannot modify deployment scripts
+- **Deployment logic** is protected from tampering
+- **Environment secrets** have restricted file permissions
+
+### Configuration Management
+
+**Environment File Ownership:**
+```bash
+# Shared deployment configs (github-actions owns)
+-rw-rw-r-- github-actions:github-actions .compose
+-rw-rw-r-- github-actions:github-actions .postgres
+-rw-rw-r-- github-actions:github-actions .surfhub
+
+# Production secrets (surf manages)
+-rw-r----- surf:github-actions .production
+```
+
+**Updating Production Configuration:**
+```bash
+# As surf user - upload new .production file
+scp .envs/.production surf@vps:~/temp/
+```
+ssh as surf user to server and make it readable by github-actions group
+```bash
+ssh surf@vps
+mv ~/temp/.production /opt/git/surf-analytics/.envs/.production
+sudo chgrp github-actions /opt/git/surf-analytics/.envs/.production
+chmod 640 /opt/git/surf-analytics/.envs/.production
+```
+
+### Logging
+
+All deployment operations log to `/tmp/surf-analytics-deploy-logs/`:
+- `deploy.log` - Docker operations and health checks
+- `post-deploy.log` - Application setup and migrations
+- Console output visible in GitHub Actions
+
+Logs automatically cleared on system reboot (temporary storage).
+
+### Health Checks
+
+**Two-tier health verification:**
+1. **Container Status**: Docker compose container health
+2. **Application Health**: Django `/health/` endpoint verification
+
+**Health check flow:**
+- Deploy stage: Container-level health only (before migrations)
+- Post-deploy stage: Full application health (after migrations)
+
+### Troubleshooting
+
+**Common Issues:**
+
+1. **SSH Key Access**: Ensure github-actions user has proper SSH keys for GitHub
+2. **Environment File Permissions**: Verify github-actions can read .production (640 perms)
+3. **Sudoers Rule**: Test with `sudo -l` as github-actions user
+4. **Docker Socket**: Should only be accessible via sudo-executed scripts
+
+**Manual Testing:**
+```bash
+# Test as github-actions user
+ssh github-actions@vps
+
+# Test Git operations (should work)
+/opt/deployment-scripts/pre-deploy.sh v0.2.6-test
+
+# Test Docker operations (should work with sudo)
+sudo /opt/deployment-scripts/deploy-production.sh v0.2.6-test
+sudo /opt/deployment-scripts/post-deploy.sh v0.2.6-test
+
+# Test Docker access (should fail - security working)
+docker ps  # Should get permission denied
+```
+
+### Production Deployment Commands
+
+**Trigger Deployment:**
+```bash
+# Create and push tag to trigger CI/CD
+git tag v0.0.0-test
+git push origin v0.0.0-test
+
+# Or manually trigger via GitHub Actions UI
+```
+
+**Monitor Deployment:**
+- GitHub Actions logs: Real-time deployment progress
+- VPS logs: `/tmp/surf-analytics-deploy-logs/`
+- Application health: `https://yourdomain.com/health/`
+
+---
+
+## Summary
+
+This setup achieves **production-grade security** while maintaining deployment automation:
+
+- ✅ **Secure**: Limited permissions, immutable scripts, proper access control
+- ✅ **Automated**: Full CI/CD pipeline with health checks
+- ✅ **Maintainable**: Clear separation of concerns, comprehensive logging
+- ✅ **Reliable**: Two-tier health checks, graceful error handling
+
+The deployment pipeline is now **production-ready** with enterprise-level security practices.

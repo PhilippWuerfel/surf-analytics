@@ -1,6 +1,9 @@
 networks:
   app-network:
 
+volumes:
+  redis_data:
+
 services:
   surfhub:
     container_name: surfhub_prod
@@ -52,4 +55,39 @@ services:
     restart: unless-stopped
     depends_on:
       surfhub:
+        condition: service_healthy
+
+  redis:
+    container_name: redis_prod
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    networks:
+      - app-network
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  flower:
+    container_name: flower_prod
+    build:
+      context: ./services/surfhub
+      dockerfile: Dockerfile
+      target: prod
+    env_file:
+      - ./.envs/.production
+    command: uv run celery -A surfhub flower --port=5555 --basic-auth=${FLOWER_USER}:${FLOWER_PASSWORD}
+    ports:
+      - "5555:5555"
+    networks:
+      - app-network
+    restart: unless-stopped
+    depends_on:
+      redis:
         condition: service_healthy
