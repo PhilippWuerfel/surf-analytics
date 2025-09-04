@@ -1,0 +1,93 @@
+networks:
+  app-network:
+
+volumes:
+  redis_data:
+
+services:
+  surfhub:
+    container_name: surfhub_prod
+    build:
+      context: ./services/surfhub
+      dockerfile: Dockerfile
+      target: prod
+    ports:
+      - "8000:8000"
+    env_file:
+      - ./.envs/.production
+    command: uv run gunicorn surfhub.wsgi:application --bind 0.0.0.0:8000 --workers 2
+    networks:
+      - app-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  celery-worker:
+    container_name: surfhub_celery_worker_prod
+    build:
+      context: ./services/surfhub
+      dockerfile: Dockerfile
+      target: prod
+    env_file:
+      - ./.envs/.production
+    command: uv run celery -A surfhub worker --loglevel=info --concurrency=2
+    networks:
+      - app-network
+    restart: unless-stopped
+    depends_on:
+      surfhub:
+        condition: service_healthy
+
+  celery-beat:
+    container_name: surfhub_celery_beat_prod
+    build:
+      context: ./services/surfhub
+      dockerfile: Dockerfile
+      target: prod
+    env_file:
+      - ./.envs/.production
+    command: uv run celery -A surfhub beat --loglevel=info
+    networks:
+      - app-network
+    restart: unless-stopped
+    depends_on:
+      surfhub:
+        condition: service_healthy
+
+  redis:
+    container_name: redis_prod
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    networks:
+      - app-network
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  flower:
+    container_name: flower_prod
+    build:
+      context: ./services/surfhub
+      dockerfile: Dockerfile
+      target: prod
+    env_file:
+      - ./.envs/.production
+    command: uv run celery -A surfhub flower --port=5555
+    ports:
+      - "5555:5555"
+    networks:
+      - app-network
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy

@@ -1,3 +1,7 @@
+# LOCAL DEVELOPMENT CONFIGURATION
+# This Docker Compose file is for local development only
+# For production deployment, use: docker-compose -f docker-compose.prod.yml up -d
+
 networks:
   loki:
 
@@ -31,6 +35,8 @@ services:
       target: dev
     volumes:
       - ./services/surfhub:/app
+    environment:
+      - UV_PROJECT_ENVIRONMENT=/app/.venv-docker
     ports:
       - "8000:8000"
     env_file:
@@ -50,6 +56,8 @@ services:
       target: dev
     volumes:
       - ./services/surfhub:/app
+    environment:
+      - UV_PROJECT_ENVIRONMENT=/app/.venv-docker
     env_file:
     - ./.envs/.surfhub
     command: uv run celery -A surfhub worker --loglevel=info
@@ -67,6 +75,8 @@ services:
       target: dev
     volumes:
       - ./services/surfhub:/app
+    environment:
+      - UV_PROJECT_ENVIRONMENT=/app/.venv-docker
     env_file:
     - ./.envs/.surfhub
     command: uv run celery -A surfhub flower --port=5555
@@ -86,6 +96,8 @@ services:
       target: dev
     volumes:
       - ./services/surfhub:/app
+    environment:
+      - UV_PROJECT_ENVIRONMENT=/app/.venv-docker
     env_file:
     - ./.envs/.surfhub
     command: uv run celery -A surfhub beat --loglevel=info

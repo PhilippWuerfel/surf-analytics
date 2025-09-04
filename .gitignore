@@ -131,6 +131,10 @@ ENV/
 env.bak/
 venv.bak/
 
+# Env Files
+.env
+*.production
+
 # Spyder project settings
 .spyderproject
 .spyproject
@@ -168,3 +172,4 @@ cython_debug/
 # data mostly used in local services but required for setup
 data/*
 !data/.gitkeep
+!uv.lock

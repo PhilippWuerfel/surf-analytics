@@ -58,6 +58,13 @@ ALLOWED_HOSTS = os.environ.get(
     "DJANGO_ALLOWED_HOSTS", default="localhost 127.0.0.1 testserver"
 ).split(" ")
 
+# CSRF trusted origins for production
+CSRF_TRUSTED_ORIGINS = (
+    os.environ.get("CSRF_TRUSTED_ORIGINS", default="").split(" ")
+    if os.environ.get("CSRF_TRUSTED_ORIGINS")
+    else []
+)
+
 AUTH_USER_MODEL = "users.CustomUser"
 
 # Authentication redirects
@@ -88,6 +95,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",  # Static file serving for production
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -141,6 +149,10 @@ CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = "UTC"
+
+# Celery Result Retention (cleanup after 24 hours)
+CELERY_RESULT_EXPIRES = 86400  # 24 hours in seconds (24 * 60 * 60)
+CELERY_TASK_RESULT_EXPIRES = 86400  # Same for task results
 
 # Django Celery Beat Configuration
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"

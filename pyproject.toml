@@ -39,6 +39,8 @@ ignore = [
     "D105", # missing docstring in magic method
     "D106", # missing docstring in public nested class (Django Meta classes)
     "D107", # missing docstring in __init__ (too verbose for simple cases)
+    "D203", # 1 blank line required before class docstring (conflicts with D211)
+    "D213", # Multi-line docstring summary should start at the second line (conflicts with D212)
     "S110", # try-except-pass detected (acceptable in some contexts)
     "S112", # try-except-continue detected (acceptable for fallback patterns)
     "S311", # standard pseudo-random generators (fine for non-crypto use)
@@ -47,6 +49,7 @@ exclude = [
     "migrations",
     ".venv",
     "__pycache__",
+    "prototypes/**/*",
 ]
 
 [tool.ruff.lint.per-file-ignores]

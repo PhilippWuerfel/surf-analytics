@@ -1,0 +1,147 @@
+name: CI/CD Pipeline - Test & Deploy
+
+on:
+  push:
+    tags: [v*]  # Trigger on version tags like v1.0.0, v1.1.0
+  workflow_dispatch:  # Allow manual trigger
+
+jobs:
+  test:
+    name: Run Tests & Code Quality
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: surfhub
+          POSTGRES_USER: surfhub
+          POSTGRES_DB: surfhub_db
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+      redis:
+        image: redis:7
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6379:6379
+
+    env:
+      # Test database configuration (matching .envs/.surfhub)
+      DEBUG: 1
+      SECRET_KEY: foobarfoo
+      DJANGO_ALLOWED_HOSTS: localhost 127.0.0.1 [::1] 0.0.0.0
+      POSTGRES_DB: surfhub_db
+      POSTGRES_USER: surfhub
+      POSTGRES_PASSWORD: surfhub
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: 5432
+      CELERY_BROKER_URL: redis://localhost:6379/0
+      CELERY_RESULT_BACKEND: redis://localhost:6379/0
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.12'
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@v3
+
+    - name: Install root dependencies (ruff, dev tools)
+      run: |
+        uv sync --extra dev
+
+    - name: Install service dependencies
+      run: |
+        cd services/surfhub
+        uv sync --extra test
+
+    - name: Run database migrations
+      run: |
+        cd services/surfhub
+        uv run python manage.py migrate
+
+    - name: Run tests
+      run: |
+        cd services/surfhub
+        uv run pytest -m "not integration" --cov=. --cov-report=xml --cov-report=term
+
+    - name: Run code quality checks
+      run: |
+        echo "Checking code formatting..."
+        uv run ruff format --check .
+        echo "Running linting checks..."
+        uv run ruff check .
+
+    - name: Test Docker build
+      run: |
+        cd services/surfhub
+        echo "Testing Docker image build..."
+        docker build --target prod -t surfhub:test .
+        echo "Docker build successful!"
+
+  deploy:
+    name: Deploy to Production VPS
+    needs: test  # Only deploy if tests pass
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup SSH
+      run: |
+        mkdir -p ~/.ssh
+        chmod 700 ~/.ssh
+        echo "StrictHostKeyChecking no" >> ~/.ssh/config
+        echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy_key
+        chmod 600 ~/.ssh/deploy_key
+
+    - name: Pre-Deploy Stage (Testing Phase)
+      run: |
+        echo "--- Running PRE-DEPLOY stage ---"
+        ssh -i ~/.ssh/deploy_key \
+            -p ${{ secrets.VPS_PORT || 22 }} \
+            ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
+            '/opt/deployment-scripts/pre-deploy.sh ${{ github.ref_name }}'
+
+    - name: Deploy Stage
+      run: |
+        echo "--- Running DEPLOY stage ---"
+        ssh -i ~/.ssh/deploy_key \
+            -p ${{ secrets.VPS_PORT || 22 }} \
+            ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
+            'sudo /opt/deployment-scripts/deploy-production.sh ${{ github.ref_name }}'
+
+    - name: Post-Deploy Stage
+      run: |
+        echo "--- Running POST-DEPLOY stage ---"
+        ssh -i ~/.ssh/deploy_key \
+            -p ${{ secrets.VPS_PORT || 22 }} \
+            ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
+            'sudo /opt/deployment-scripts/post-deploy.sh ${{ github.ref_name }}'
+
+    - name: Deployment Success Notification
+      if: success()
+      run: |
+        echo "🎉 Deployment successful for tag ${{ github.ref_name }}"
+        echo "Production is now running the latest version"
+
+    - name: Deployment Failure Notification
+      if: failure()
+      run: |
+        echo "❌ Deployment failed for tag ${{ github.ref_name }}"
+        echo "Check the workflow logs and VPS status"
