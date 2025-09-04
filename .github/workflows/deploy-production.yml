@@ -116,7 +116,7 @@ jobs:
         ssh -i ~/.ssh/deploy_key \
             -p ${{ secrets.VPS_PORT || 22 }} \
             ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
-            '/opt/deployment-scripts/pre-deploy.sh ${{ github.ref_name }}'
+            'sudo /opt/deployment-scripts/pre-deploy.sh ${{ github.ref_name }}'
 
     - name: Deploy Stage
       run: |
@@ -124,7 +124,7 @@ jobs:
         ssh -i ~/.ssh/deploy_key \
             -p ${{ secrets.VPS_PORT || 22 }} \
             ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
-            '/opt/deployment-scripts/deploy-production.sh ${{ github.ref_name }}'
+            'sudo /opt/deployment-scripts/deploy-production.sh ${{ github.ref_name }}'
 
     - name: Post-Deploy Stage
       run: |
@@ -132,7 +132,7 @@ jobs:
         ssh -i ~/.ssh/deploy_key \
             -p ${{ secrets.VPS_PORT || 22 }} \
             ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
-            '/opt/deployment-scripts/post-deploy.sh ${{ github.ref_name }}'
+            'sudo /opt/deployment-scripts/post-deploy.sh ${{ github.ref_name }}'
 
     - name: Deployment Success Notification
       if: success()
