@@ -69,10 +69,10 @@ fi
 
 # Final health check
 log "Performing final application health check..."
-if docker compose -f "$COMPOSE_FILE" exec -T surfhub curl -f -s http://localhost:8000/ >/dev/null 2>&1; then
-    log "Final health check passed"
+if docker compose -f "$COMPOSE_FILE" exec -T surfhub curl -f -s http://localhost:8000/health/ >/dev/null 2>&1; then
+    log "Final health check passed - application is healthy"
 else
-    log "WARN: Final health check failed"
+    log "ERROR: Final health check failed - application not responding properly"
     exit 1
 fi
 

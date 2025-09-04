@@ -65,17 +65,14 @@ log "Performing health checks..."
 HEALTH_OK=false
 
 for i in $(seq 1 $MAX_HEALTH_CHECKS); do
-    # Check if container is running
-    if docker compose -f "$COMPOSE_FILE" ps surfhub | grep -q "running"; then
-        # Check HTTP endpoint
-        if docker compose -f "$COMPOSE_FILE" exec -T surfhub curl -f -s http://localhost:8000/ >/dev/null 2>&1; then
-            log "Health check passed on attempt $i"
-            HEALTH_OK=true
-            break
-        fi
+    # Check if container is running and healthy
+    if docker compose -f "$COMPOSE_FILE" ps surfhub | grep -q "healthy\|running"; then
+        log "Health check passed on attempt $i (container is running)"
+        HEALTH_OK=true
+        break
     fi
 
-    log "Health check attempt $i/$MAX_HEALTH_CHECKS failed, retrying..."
+    log "Health check attempt $i/$MAX_HEALTH_CHECKS: container not ready, retrying..."
     sleep $HEALTH_CHECK_INTERVAL
 done
 
