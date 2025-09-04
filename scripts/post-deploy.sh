@@ -38,7 +38,7 @@ cd "$DEPLOY_DIR" || {
 }
 
 # Verify container is running
-if ! docker compose -f "$COMPOSE_FILE" ps surfhub | grep -q "running"; then
+if ! docker compose -f "$COMPOSE_FILE" ps surfhub | grep -q "healthy\|running"; then
     log "ERROR: Surfhub container is not running"
     exit 1
 fi
