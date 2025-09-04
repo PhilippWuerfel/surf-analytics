@@ -116,7 +116,7 @@ jobs:
         ssh -i ~/.ssh/deploy_key \
             -p ${{ secrets.VPS_PORT || 22 }} \
             ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
-            '/opt/surf-analytics/scripts/pre-deploy.sh ${{ github.ref_name }}'
+            '/opt/git/surf-analytics/scripts/pre-deploy.sh ${{ github.ref_name }}'
 
     # TODO: Enable these stages after pre-deploy testing is successful
     # - name: Deploy Stage
