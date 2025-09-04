@@ -76,6 +76,15 @@ else
     exit 1
 fi
 
+# Security checklist
+log "Running Django production security checklist..."
+if docker compose -f "$COMPOSE_FILE" exec -T surfhub uv run python manage.py check
+--deploy; then
+    log "Security checklist passed"
+else
+    log "WARN: Security checklist has warnings - check logs"
+fi
+
 # Show recent application logs
 log "Recent application logs:"
 docker compose -f "$COMPOSE_FILE" logs --tail=10 surfhub
