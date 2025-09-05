@@ -185,13 +185,8 @@
                                         </div>
 
                                         <div x-show="persona === 'advanced'" class="hidden md:block text-center">
-                                            <div class="font-medium">{{ session.distance|default:"—"|floatformat:0 }}m</div>
-                                            <div class="text-gray-600">Distance</div>
-                                        </div>
-
-                                        <div x-show="persona === 'advanced'" class="hidden md:block text-center">
-                                            <div class="font-medium">{{ session.max_speed|default:"—"|floatformat:1 }} m/s</div>
-                                            <div class="text-gray-600">Max Speed</div>
+                                            <div class="font-medium">{{ session.session_time|default:"—" }}</div>
+                                            <div class="text-gray-600">Duration</div>
                                         </div>
                                     </div>
 

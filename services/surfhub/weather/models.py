@@ -215,3 +215,120 @@ class WeatherData(models.Model):
         )
 
         return weather_instances
+
+    @classmethod
+    def create_from_stormglass(cls, surfspot, historical_data):
+        """Create WeatherData instances from StormGlass API response."""
+        # Get or create StormGlass source
+        source, created = Source.objects.get_or_create(name="stormglass")
+
+        weather_instances = []
+        hours_data = historical_data.get("hours", [])
+
+        for hour_data in hours_data:
+            # Parse time string to datetime
+            dt = datetime.fromisoformat(hour_data["time"].replace("Z", "+00:00"))
+            # Convert to Django timezone-aware datetime
+            dt = timezone.make_aware(dt.replace(tzinfo=None))
+
+            # Helper function to safely get value from StormGlass multi-source data
+            def safe_get_stormglass(key, data):
+                if key not in data:
+                    return None
+                value = data[key]
+                if isinstance(value, dict):
+                    # StormGlass provides multiple sources, prioritize "sg" (Storm Glass AI)
+                    # which automatically chooses the best weather source by location
+                    if "sg" in value and value["sg"] is not None:
+                        return float(value["sg"])
+
+                    # Fallback to first available source if sg not available
+                    for source_value in value.values():
+                        if source_value is not None:
+                            return float(source_value)
+                    return None
+                else:
+                    return float(value) if value is not None else None
+
+            # Create weather data instance with StormGlass field mappings
+            weather_data = cls(
+                surfspot=surfspot,
+                source=source,
+                datetime=dt,
+                # Core wave data
+                wave_height=safe_get_stormglass("waveHeight"),
+                wave_direction=safe_get_stormglass("waveDirection"),
+                wave_period=safe_get_stormglass("wavePeriod"),
+                # Wind wave data
+                wind_wave_height=safe_get_stormglass("windWaveHeight"),
+                wind_wave_direction=safe_get_stormglass("windWaveDirection"),
+                wind_wave_period=safe_get_stormglass("windWavePeriod"),
+                # Primary swell data
+                swell_wave_height=safe_get_stormglass("swellHeight"),
+                swell_wave_direction=safe_get_stormglass("swellDirection"),
+                swell_wave_period=safe_get_stormglass("swellPeriod"),
+                # Secondary swell data
+                secondary_swell_wave_height=safe_get_stormglass("secondarySwellHeight"),
+                secondary_swell_wave_direction=safe_get_stormglass(
+                    "secondarySwellDirection"
+                ),
+                secondary_swell_wave_period=safe_get_stormglass("secondarySwellPeriod"),
+                # Environmental data
+                sea_level=safe_get_stormglass("seaLevel"),
+                sea_level_height_msl=safe_get_stormglass("seaLevel"),
+                water_temperature=safe_get_stormglass("waterTemperature"),
+                air_temperature=safe_get_stormglass("airTemperature"),
+                wind_speed=safe_get_stormglass("windSpeed"),
+                wind_direction=safe_get_stormglass("windDirection"),
+                gust=safe_get_stormglass("gust"),
+                pressure=safe_get_stormglass("pressure"),
+                cloud_cover=safe_get_stormglass("cloudCover"),
+                humidity=safe_get_stormglass("humidity"),
+                precipitation=safe_get_stormglass("precipitation"),
+                visibility=safe_get_stormglass("visibility"),
+                current_speed=safe_get_stormglass("currentSpeed"),
+                current_direction=safe_get_stormglass("currentDirection"),
+                ice_cover=safe_get_stormglass("iceCover"),
+                snow_depth=safe_get_stormglass("snowDepth"),
+            )
+            weather_instances.append(weather_data)
+
+        # Bulk create to improve performance
+        # Use update_conflicts to ensure fresh data overwrites old data
+        cls.objects.bulk_create(
+            weather_instances,
+            update_conflicts=True,
+            unique_fields=["surfspot", "source", "datetime"],
+            update_fields=[
+                "wave_height",
+                "wave_direction",
+                "wave_period",
+                "wind_wave_height",
+                "wind_wave_direction",
+                "wind_wave_period",
+                "swell_wave_height",
+                "swell_wave_direction",
+                "swell_wave_period",
+                "secondary_swell_wave_height",
+                "secondary_swell_wave_direction",
+                "secondary_swell_wave_period",
+                "sea_level",
+                "sea_level_height_msl",
+                "water_temperature",
+                "air_temperature",
+                "wind_speed",
+                "wind_direction",
+                "gust",
+                "pressure",
+                "cloud_cover",
+                "humidity",
+                "precipitation",
+                "visibility",
+                "current_speed",
+                "current_direction",
+                "ice_cover",
+                "snow_depth",
+            ],
+        )
+
+        return weather_instances

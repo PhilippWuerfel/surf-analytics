@@ -332,44 +332,41 @@ def session_detail(request, session_id):
     """Display surf session details."""
     session = get_object_or_404(SurfSession, id=session_id, user=request.user)
 
-    # Get weather conditions for the session time
+    # Get hourly weather conditions around the session time
     session_weather = None
+    hourly_weather = []
     if session.surfspot.latitude and session.surfspot.longitude:
         try:
-            # Query WeatherData for conditions closest to session time
             from datetime import timedelta
 
             from weather.models import WeatherData
 
-            # Look for weather data within 6 hours of the session (more flexible)
-            start_time = session.datetime - timedelta(hours=6)
-            end_time = session.datetime + timedelta(hours=6)
+            # Get session duration but limit total hours to prevent endless displays
+            if hasattr(session, "session_time") and session.session_time:
+                # Parse session time (format like "2:30:00" for 2 hours 30 minutes)
+                time_parts = str(session.session_time).split(":")
+                session_duration_hours = int(time_parts[0]) + int(time_parts[1]) / 60
+            else:
+                # Default session duration assumption
+                session_duration_hours = 2
 
-            weather_data = (
-                WeatherData.objects.filter(
-                    surfspot=session.surfspot, datetime__range=(start_time, end_time)
-                )
-                .order_by("datetime")
-                .first()
-            )
+            # Get hourly data: 1 hour before + session duration + 1 hour after
+            # But limit total to 5 hours maximum (1 before + 3 session + 1 after)
+            total_hours = 1 + session_duration_hours + 1  # before + session + after
+            if total_hours > 5:
+                # Cap at 5 hours total: 1 before + 3 session + 1 after
+                session_duration_hours = 3
 
-            # If no data in 6-hour window, look for closest data within 24 hours
-            if not weather_data:
-                start_time_wide = session.datetime - timedelta(hours=24)
-                end_time_wide = session.datetime + timedelta(hours=24)
+            start_time = session.datetime - timedelta(hours=1)
+            end_time = session.datetime + timedelta(hours=session_duration_hours + 1)
 
-                weather_data = (
-                    WeatherData.objects.filter(
-                        surfspot=session.surfspot,
-                        datetime__range=(start_time_wide, end_time_wide),
-                    )
-                    .order_by("datetime")
-                    .first()
-                )
+            weather_data_queryset = WeatherData.objects.filter(
+                surfspot=session.surfspot, datetime__range=(start_time, end_time)
+            ).order_by("datetime")
 
-            if weather_data:
-                # Format weather data for display
-                session_weather = {
+            # Convert to list of formatted weather data
+            for weather_data in weather_data_queryset:
+                weather_point = {
                     "datetime": weather_data.datetime,
                     "primary_swell": {
                         "height": weather_data.swell_wave_height or 0,
@@ -387,13 +384,30 @@ def session_detail(request, session_id):
                     },
                     "sea_level": weather_data.sea_level_height_msl or 0,
                     "temperature": weather_data.air_temperature,
+                    "is_session_time": (
+                        session.datetime
+                        <= weather_data.datetime
+                        <= session.datetime + timedelta(hours=session_duration_hours)
+                    ),
                 }
+                hourly_weather.append(weather_point)
+
+            # Keep the single weather point for backward compatibility
+            if hourly_weather:
+                # Find weather data closest to session start time
+                session_weather = min(
+                    hourly_weather,
+                    key=lambda x: abs(
+                        (x["datetime"] - session.datetime).total_seconds()
+                    ),
+                )
         except Exception:
             pass
 
     context = {
         "session": session,
         "session_weather": session_weather,
+        "hourly_weather": hourly_weather,
     }
     return render(request, "surf/session_detail.html", context)
 

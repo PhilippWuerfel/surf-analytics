@@ -41,6 +41,7 @@ services:
       - "8000:8000"
     env_file:
     - ./.envs/.surfhub
+    - ./.envs/.env
     command: uv run python manage.py runserver 0.0.0.0:8000
     depends_on:
       - db-postgres
@@ -60,6 +61,7 @@ services:
       - UV_PROJECT_ENVIRONMENT=/app/.venv-docker
     env_file:
     - ./.envs/.surfhub
+    - ./.envs/.env
     command: uv run celery -A surfhub worker --loglevel=info
     depends_on:
       - db-postgres

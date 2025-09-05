@@ -12,6 +12,8 @@ from .services import WeatherServiceManager
 
 logger = logging.getLogger(__name__)
 
+MAX_DAYS_PER_REQUEST = 14  # StormGlass allows up to 14 days per request
+
 
 @shared_task
 def fetch_historical_forecast_for_session(session_id):
@@ -206,7 +208,6 @@ def analyze_historical_data_gaps(self):
     """
     try:
         from collections import defaultdict
-        from datetime import datetime
 
         from surf.models import SurfSession
         from weather.models import WeatherData
@@ -237,44 +238,44 @@ def analyze_historical_data_gaps(self):
             )
 
             for session_date in session_dates:
-                # Check if we have complete 24-hour data for this date
-                # We need hourly data covering the full day, not just around session time
-                start_datetime = timezone.make_aware(
-                    datetime.combine(session_date, datetime.min.time())
-                )
-                end_datetime = start_datetime + timedelta(days=1)
+                # Check if we have any weather data for this date (any source)
+                has_weather_data = WeatherData.objects.filter(
+                    surfspot=spot, datetime__date=session_date
+                ).exists()
 
-                # Count existing hourly records for this date
-                existing_hours = WeatherData.objects.filter(
-                    surfspot=spot, datetime__range=(start_datetime, end_datetime)
-                ).count()
-
-                # If we have less than 20 hours of data, consider it incomplete
-                # (allows for some missing hours due to API gaps)
-                if existing_hours < 20:
+                # If we don't have any weather data, mark as missing
+                if not has_weather_data:
                     missing_dates.append(session_date)
 
             if missing_dates:
-                # Group consecutive dates into ranges to optimize API requests
+                # Smart batching: Use maximum API range (14 days) to minimize requests
                 date_ranges = []
-                current_range_start = missing_dates[0]
-                current_range_end = missing_dates[0]
 
-                for i in range(1, len(missing_dates)):
-                    current_date = missing_dates[i]
-                    prev_date = missing_dates[i - 1]
+                # Sort dates to ensure proper grouping
+                missing_dates.sort()
 
-                    # If dates are consecutive, extend current range
-                    if (current_date - prev_date).days == 1:
-                        current_range_end = current_date
-                    else:
-                        # Save current range and start new one
-                        date_ranges.append((current_range_start, current_range_end))
-                        current_range_start = current_date
-                        current_range_end = current_date
+                i = 0
+                while i < len(missing_dates):
+                    range_start = missing_dates[i]
+                    range_end = range_start
 
-                # Don't forget the last range
-                date_ranges.append((current_range_start, current_range_end))
+                    # Extend range to include as many dates as possible within 14-day limit
+                    for j in range(i + 1, len(missing_dates)):
+                        potential_end = missing_dates[j]
+                        # Check if this date fits within our 14-day window
+                        if (potential_end - range_start).days < MAX_DAYS_PER_REQUEST:
+                            range_end = potential_end
+                        else:
+                            break
+
+                    date_ranges.append((range_start, range_end))
+
+                    # Move to next ungrouped date
+                    i = (
+                        j
+                        if "j" in locals() and j < len(missing_dates)
+                        else len(missing_dates)
+                    )
 
                 spots_needing_data[spot_id] = {
                     "spot_name": spot.name,
@@ -357,43 +358,99 @@ def fetch_historical_conditions_date_range(self, spot_id, start_date_str, end_da
             datetime.combine(end_date, datetime.max.time())
         )
 
-        existing_count = WeatherData.objects.filter(
+        # Check if we already have any weather data for this date range
+        has_data_in_range = WeatherData.objects.filter(
             surfspot=spot, datetime__range=(start_datetime, end_datetime)
-        ).count()
+        ).exists()
 
-        expected_hours = (end_date - start_date).days * 24 + 24
-
-        if existing_count >= expected_hours * 0.8:  # 80% coverage threshold
+        if has_data_in_range:
             logger.info(
-                f"Sufficient historical data already exists for {spot.name} ({date_range_str})"
+                f"Weather data already exists for {spot.name} ({date_range_str})"
             )
             return {
                 "status": "skipped",
-                "reason": "sufficient_data_exists",
-                "existing_hours": existing_count,
-                "expected_hours": expected_hours,
+                "reason": "data_already_exists",
             }
 
-        # TODO: Implement StormGlass Historical API call here
-        # Request format should be:
-        # - Endpoint: GET /weather/point/historical
-        # - Parameters: lat, lng, start, end, params
-        # - Date range: start_date to end_date (check API max range limit)
-        # - Parameters: wave_height, wave_direction, wave_period, swell_wave_height,
-        #               swell_wave_direction, swell_wave_period, wind_speed, wind_direction, etc.
+        # Fetch historical data using WeatherServiceManager
+        weather_service = WeatherServiceManager()
 
-        logger.warning(
-            f"StormGlass Historical API not yet implemented for {spot.name} ({date_range_str})"
-        )
+        # Get historical weather data for the date range (let it fail where it actually fails)
+        try:
+            historical_data = weather_service.get_historical(
+                float(spot.latitude), float(spot.longitude), start_date, end_date
+            )
+        except Exception as e:
+            # Import here to avoid circular imports
+            from weather.services import (
+                APIRequestFailedError,
+                QuotaExceededError,
+                RateLimitExceededError,
+            )
 
-        return {
-            "status": "todo",
-            "spot_id": spot_id,
-            "spot_name": spot.name,
-            "date_range": f"{start_date_str} to {end_date_str}",
-            "expected_hours": expected_hours,
-            "message": "StormGlass Historical API integration pending - will fetch complete 24h data per day",
-        }
+            if isinstance(e, RateLimitExceededError):
+                logger.warning(
+                    f"Rate limit exceeded for {spot.name} ({date_range_str}) - not retrying"
+                )
+                # Don't retry rate limit errors - fail immediately with clear message
+                raise RateLimitExceededError(
+                    f"StormGlass daily rate limit exceeded for {spot.name} ({date_range_str}). "
+                    f"Try again tomorrow."
+                ) from e
+            elif isinstance(e, QuotaExceededError):
+                logger.warning(
+                    f"API quota exceeded for {spot.name} ({date_range_str}) - not retrying"
+                )
+                # Don't retry quota errors - fail immediately with clear message
+                raise QuotaExceededError(
+                    f"StormGlass API quota exceeded for {spot.name} ({date_range_str}). "
+                    f"Upgrade plan or wait for billing cycle reset."
+                ) from e
+            elif isinstance(e, APIRequestFailedError):
+                logger.error(
+                    f"API request failed for {spot.name} ({date_range_str}): {str(e)}"
+                )
+                # Let Celery retry with exponential backoff for network/API issues
+                raise self.retry(exc=e) from e
+            else:
+                # Unknown error, let it bubble up
+                raise
+
+        if historical_data:
+            # Get raw data directly from StormGlass service and save to database
+            from weather.models import WeatherData
+
+            raw_data = weather_service.historical_service.get_raw_data(
+                float(spot.latitude),
+                float(spot.longitude),
+                start_date=start_date,
+                end_date=end_date,
+            )
+
+            # Save raw StormGlass data to database
+            WeatherData.create_from_stormglass(spot, raw_data)
+
+            logger.info(
+                f"Successfully fetched and saved {len(historical_data)} hours of historical data for {spot.name} ({date_range_str})"
+            )
+            return {
+                "status": "success",
+                "spot_id": spot_id,
+                "spot_name": spot.name,
+                "date_range": f"{start_date_str} to {end_date_str}",
+                "hours_fetched": len(historical_data),
+            }
+        else:
+            logger.warning(
+                f"No historical data available for {spot.name} ({date_range_str})"
+            )
+            return {
+                "status": "no_data",
+                "spot_id": spot_id,
+                "spot_name": spot.name,
+                "date_range": f"{start_date_str} to {end_date_str}",
+                "message": "No historical data available from StormGlass API",
+            }
 
     except SurfSpot.DoesNotExist:
         logger.error(f"SurfSpot {spot_id} not found for historical data fetch")
