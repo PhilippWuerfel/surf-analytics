@@ -32,9 +32,7 @@ class SpotRecommendationService:
             try:
                 # Get current conditions from cache (database-first)
                 if spot.latitude and spot.longitude:
-                    conditions = self.weather_service.get_cached_current_conditions(
-                        spot
-                    )
+                    conditions = self.weather_service.get_cached_nowcast(spot)
                 else:
                     conditions = None
 
@@ -140,7 +138,7 @@ class SpotRecommendationService:
         try:
             # Get current conditions and forecast from cache (database-first)
             if spot.latitude and spot.longitude:
-                conditions = self.weather_service.get_cached_current_conditions(spot)
+                conditions = self.weather_service.get_cached_nowcast(spot)
 
                 # Get 7-day forecast (168 hours)
                 forecast = self.weather_service.get_cached_forecast(spot, hours=168)

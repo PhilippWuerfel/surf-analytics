@@ -80,7 +80,24 @@
                     </div>
                 </div>
 
-                <div class="mt-4">
+                <!-- Interactive Map for GPS Selection -->
+                <div class="mt-6">
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">📍 Select Location on Map</h3>
+                    <p class="text-sm text-gray-600 mb-4">Click on the map to set coordinates, or enter them manually above</p>
+
+                    <!-- Map Container -->
+                    <div class="bg-white rounded-lg border shadow-sm">
+                        <div id="locationMap" class="h-96 w-full rounded-lg bg-gray-100 flex items-center justify-center" style="min-height: 400px;">
+                            <div class="text-gray-500 text-sm">Loading map...</div>
+                        </div>
+                    </div>
+
+                    <div class="mt-2 text-sm text-gray-500">
+                        💡 Tip: Click anywhere on the map to set the surf spot coordinates
+                    </div>
+                </div>
+
+                <div class="mt-6">
                     {{ form.description.label_tag }}
                     {{ form.description }}
                     {% if form.description.help_text %}
@@ -182,4 +199,109 @@
         </div>
     </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Check if Leaflet is available
+    if (typeof L === 'undefined') {
+        console.error('Leaflet library is not loaded');
+        document.getElementById('locationMap').innerHTML = '<div class="p-4 text-center text-red-600">Map library failed to load</div>';
+        return;
+    }
+
+    // Check if map container exists
+    const mapContainer = document.getElementById('locationMap');
+    if (!mapContainer) {
+        console.error('Map container not found');
+        return;
+    }
+
+    console.log('Initializing map...');
+
+    // Initialize interactive map for GPS selection
+    const map = L.map('locationMap').setView([46.2276, 2.2137], 6); // Center on France initially
+
+    // Add OpenStreetMap tiles
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    // Get form input fields
+    const latInput = document.getElementById('id_latitude');
+    const lngInput = document.getElementById('id_longitude');
+
+    let marker = null;
+
+    // Function to add/update marker
+    function addMarker(lat, lng) {
+        // Remove existing marker
+        if (marker) {
+            map.removeLayer(marker);
+        }
+
+        // Add new marker
+        marker = L.marker([lat, lng], {
+            draggable: true
+        }).addTo(map);
+
+        // Update form fields
+        latInput.value = lat.toFixed(6);
+        lngInput.value = lng.toFixed(6);
+
+        // Handle marker drag
+        marker.on('dragend', function(e) {
+            const position = e.target.getLatLng();
+            latInput.value = position.lat.toFixed(6);
+            lngInput.value = position.lng.toFixed(6);
+        });
+
+        // Add popup
+        marker.bindPopup(`
+            <div class="text-sm">
+                <strong>Selected Location</strong><br>
+                Lat: ${lat.toFixed(6)}<br>
+                Lng: ${lng.toFixed(6)}<br>
+                <em>Drag marker to adjust</em>
+            </div>
+        `).openPopup();
+    }
+
+    // Handle map clicks
+    map.on('click', function(e) {
+        const lat = e.latlng.lat;
+        const lng = e.latlng.lng;
+        addMarker(lat, lng);
+    });
+
+    // Handle manual coordinate input
+    function updateMapFromInputs() {
+        const lat = parseFloat(latInput.value);
+        const lng = parseFloat(lngInput.value);
+
+        if (!isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+            addMarker(lat, lng);
+            map.setView([lat, lng], 12); // Zoom to location
+        }
+    }
+
+    // Listen for input changes
+    latInput.addEventListener('input', updateMapFromInputs);
+    lngInput.addEventListener('input', updateMapFromInputs);
+
+    // Initialize marker if coordinates already exist
+    updateMapFromInputs();
+
+    // Try to get user's location (optional)
+    if (navigator.geolocation && !latInput.value && !lngInput.value) {
+        navigator.geolocation.getCurrentPosition(function(position) {
+            const lat = position.coords.latitude;
+            const lng = position.coords.longitude;
+            map.setView([lat, lng], 10);
+        }, function(error) {
+            // Geolocation failed, keep default view
+            console.log('Geolocation not available or denied');
+        });
+    }
+});
+</script>
 {% endblock %}

@@ -28,47 +28,58 @@ def home(request):
 
 @login_required
 def spot_list(request):
-    """Display surf spots with persona-adaptive UI and live conditions."""
-    # Get all spots with live conditions
-    spots = SurfSpot.objects.all().order_by("name")
+    """Display surf spots with persona-adaptive UI and live surf conditions."""
+    # Get all spots with optimized session count queries
+    # Prefetch user sessions to avoid N+1 queries when counting sessions per spot
+    spots = SurfSpot.objects.prefetch_related(
+        "sessions"  # Pre-fetch all sessions for all spots
+    ).order_by("name")
 
-    # Get condition data for each spot
+    # Build enriched spot data with surf conditions and forecast summaries
+    # This view serves the main spots listing with real-time condition indicators
     spots_with_conditions = []
     for spot in spots:
         try:
-            # Get current conditions from cache (database-first)
-            conditions = (
-                recommendation_service.weather_service.get_cached_current_conditions(
+            # Fetch nowcast data (current surf conditions) from database cache
+            # Uses 1-hour cache timeout for balance of freshness vs performance
+            current_conditions = (
+                recommendation_service.weather_service.get_cached_nowcast(
                     spot, max_age_hours=1
                 )
             )
 
-            # Get 3-day forecast from cache (database-first)
+            # Fetch 3-day forecast data from database cache
+            # Provides short-term forecast for user planning decisions
             forecast = recommendation_service.weather_service.get_cached_forecast(
                 spot, hours=72, max_age_hours=1
             )
 
-            # Calculate score from current conditions
-            if conditions:
-                score = recommendation_service.weather_service.calculate_spot_score(
-                    conditions
+            # Calculate surf condition score from nowcast data
+            # Score represents surf quality on 0-10 scale, considering waves/wind/conditions
+            if current_conditions:
+                base_score = (
+                    recommendation_service.weather_service.calculate_spot_score(
+                        current_conditions
+                    )
                 )
+                # Apply user-specific preferences (experience level, preferred conditions)
                 user_score = recommendation_service._apply_user_preferences(
-                    spot, request.user, score
+                    spot, request.user, base_score
                 )
+                # Format conditions for display based on user's persona (basic vs advanced)
                 formatted_conditions = (
                     recommendation_service._format_conditions_for_user(
-                        conditions, request.user
+                        current_conditions, request.user
                     )
                 )
             else:
-                score = 5.0
-                user_score = 5.0
-                formatted_conditions = recommendation_service._get_fallback_conditions(
-                    request.user
-                )
+                # No surf condition data available - be honest about missing data
+                base_score = None
+                user_score = None
+                formatted_conditions = None
 
-            # Process forecast into daily summaries
+            # Process hourly forecast into daily summaries for easier consumption
+            # Groups 72 hours of data into 3 daily previews with averaged conditions
             forecast_days = []
             if forecast:
                 # Group hourly forecast by day (next 3 days)
@@ -80,18 +91,21 @@ def spot_list(request):
                     daily_forecast[date].append(hour_conditions)
 
                 # Calculate daily averages and scores for next 3 days
+                # Each day gets a single representative score for quick assessment
                 for date in sorted(daily_forecast.keys())[:3]:
                     day_hours = daily_forecast[date]
                     if day_hours:  # Ensure we have data for this day
-                        # Calculate average conditions for the day
+                        # Average all hourly conditions into single daily values
                         avg_conditions = (
                             recommendation_service._calculate_daily_average(day_hours)
                         )
+                        # Calculate score for averaged daily conditions
                         day_score = (
                             recommendation_service.weather_service.calculate_spot_score(
                                 avg_conditions
                             )
                         )
+                        # Apply user preferences to daily score
                         day_user_score = recommendation_service._apply_user_preferences(
                             spot, request.user, day_score
                         )
@@ -109,39 +123,45 @@ def spot_list(request):
                             }
                         )
 
+            # Build final spot data structure for template rendering
             spots_with_conditions.append(
                 {
                     "spot": spot,
                     "conditions": formatted_conditions,
                     "score": user_score,
-                    "indicator": recommendation_service._get_condition_indicator(
-                        user_score
-                    ),
+                    "indicator": "❓"
+                    if user_score is None
+                    else recommendation_service._get_condition_indicator(user_score),
                     "forecast_days": forecast_days,
-                    "user_sessions_count": SurfSession.objects.filter(
-                        user=request.user, surfspot=spot
-                    ).count(),
+                    # Efficiently count user sessions using prefetched data
+                    "user_sessions_count": len(
+                        [s for s in spot.sessions.all() if s.user_id == request.user.id]
+                    ),
+                    "has_conditions": current_conditions is not None,
                 }
             )
         except Exception:
-            # Fallback if conditions can't be retrieved
+            # Graceful degradation when surf condition data is unavailable
+            # Be honest about data retrieval failures
             spots_with_conditions.append(
                 {
                     "spot": spot,
-                    "conditions": recommendation_service._get_fallback_conditions(
-                        request.user
-                    ),
-                    "score": 5.0,
-                    "indicator": "🟡",
+                    "conditions": None,
+                    "score": None,
+                    "indicator": "⚠️",  # Warning indicator for data retrieval errors
                     "forecast_days": [],
-                    "user_sessions_count": SurfSession.objects.filter(
-                        user=request.user, surfspot=spot
-                    ).count(),
+                    # Efficiently count user sessions using prefetched data
+                    "user_sessions_count": len(
+                        [s for s in spot.sessions.all() if s.user_id == request.user.id]
+                    ),
+                    "has_conditions": False,
+                    "error": True,
                 }
             )
 
-    # Sort by score (best conditions first)
-    spots_with_conditions.sort(key=lambda x: x["score"], reverse=True)
+    # Sort spots by surf condition score - best conditions appear first
+    # Spots without data (None scores) appear at the end
+    spots_with_conditions.sort(key=lambda x: (x["score"] is None, -(x["score"] or 0)))
 
     context = {
         "spots_with_conditions": spots_with_conditions,
@@ -153,59 +173,71 @@ def spot_list(request):
 
 @login_required
 def spot_map(request):
-    """Display interactive map of all surf spots."""
-    # Get all spots with their conditions
-    spots = SurfSpot.objects.all()
+    """Display interactive map of all surf spots with nowcast condition indicators."""
+    # Get all spots for map display with optimized session count queries
+    spots = SurfSpot.objects.prefetch_related(
+        "sessions"  # Pre-fetch all sessions for all spots
+    ).all()
 
-    # Get condition data for each spot
+    # Prepare spot data with nowcast conditions for map markers
+    # Map view focuses on current conditions only (no forecast summaries needed)
     spots_with_conditions = []
     for spot in spots:
         try:
-            # Get current conditions from cache (database-first)
-            conditions = (
-                recommendation_service.weather_service.get_cached_current_conditions(
-                    spot
-                )
-            )
-            # Calculate score (handle case when conditions are not available)
-            if conditions:
-                score = recommendation_service.weather_service.calculate_spot_score(
-                    conditions
-                )
-            else:
-                score = None  # No score when weather data unavailable
-            user_score = recommendation_service._apply_user_preferences(
-                spot, request.user, score
+            # Fetch nowcast data (current surf conditions) for map marker display
+            # Map markers show real-time condition indicators for quick assessment
+            current_conditions = (
+                recommendation_service.weather_service.get_cached_nowcast(spot)
             )
 
+            # Calculate surf condition score for map marker color/indicator
+            if current_conditions:
+                base_score = (
+                    recommendation_service.weather_service.calculate_spot_score(
+                        current_conditions
+                    )
+                )
+            else:
+                base_score = None  # No score when surf condition data unavailable
+
+            # Apply user preferences to personalize map display
+            user_score = recommendation_service._apply_user_preferences(
+                spot, request.user, base_score
+            )
+
+            # Build spot data for map rendering with condition indicators
             spots_with_conditions.append(
                 {
                     "spot": spot,
                     "score": user_score,
-                    "indicator": recommendation_service._get_condition_indicator(
-                        user_score
+                    "indicator": "❓"
+                    if user_score is None
+                    else recommendation_service._get_condition_indicator(user_score),
+                    # Efficiently count user sessions using prefetched data
+                    "user_sessions_count": len(
+                        [s for s in spot.sessions.all() if s.user_id == request.user.id]
                     ),
-                    "user_sessions_count": SurfSession.objects.filter(
-                        user=request.user, surfspot=spot
-                    ).count(),
                     "conditions": recommendation_service._format_conditions_for_user(
-                        conditions, request.user
+                        current_conditions, request.user
                     ),
+                    "has_conditions": current_conditions is not None,
                 }
             )
         except Exception:
-            # Fallback if conditions can't be retrieved
+            # Graceful degradation when surf condition data is unavailable
+            # Be honest about data retrieval failures on map
             spots_with_conditions.append(
                 {
                     "spot": spot,
-                    "score": 5.0,
-                    "indicator": "🟡",
-                    "user_sessions_count": SurfSession.objects.filter(
-                        user=request.user, surfspot=spot
-                    ).count(),
-                    "conditions": recommendation_service._get_fallback_conditions(
-                        request.user
+                    "score": None,
+                    "indicator": "⚠️",  # Warning indicator for data retrieval errors
+                    # Efficiently count user sessions using prefetched data
+                    "user_sessions_count": len(
+                        [s for s in spot.sessions.all() if s.user_id == request.user.id]
                     ),
+                    "conditions": None,
+                    "has_conditions": False,
+                    "error": True,
                 }
             )
 
@@ -530,7 +562,22 @@ def spot_create(request):
             spot = form.save(commit=False)
             spot.created_by = request.user
             spot.save()
-            messages.success(request, f"Successfully created surf spot '{spot.name}'.")
+
+            # Trigger background task to fetch forecast data
+            if spot.latitude and spot.longitude:
+                from weather.tasks import fetch_forecast_for_spot
+
+                fetch_forecast_for_spot.delay(spot.id)
+                messages.success(
+                    request,
+                    f"Successfully created surf spot '{spot.name}'. Weather forecast is being fetched in the background.",
+                )
+            else:
+                messages.success(
+                    request, f"Successfully created surf spot '{spot.name}'."
+                )
+                messages.info(request, "Add coordinates to get weather forecasts.")
+
             return redirect("surf:spot_detail", spot_id=spot.id)
     else:
         form = SurfSpotCreateForm()
@@ -541,3 +588,16 @@ def spot_create(request):
         "user": request.user,
     }
     return render(request, "surf/spot_create.html", context)
+
+
+@login_required
+@require_http_methods(["POST"])
+def spot_delete(request, spot_id):
+    """Delete surf spot and all related weather data."""
+    spot = get_object_or_404(SurfSpot, id=spot_id)
+
+    spot_name = spot.name
+    spot.delete()  # This will cascade and delete all related WeatherData
+
+    messages.success(request, f"Surf spot '{spot_name}' deleted successfully.")
+    return redirect("surf:spot_list")
