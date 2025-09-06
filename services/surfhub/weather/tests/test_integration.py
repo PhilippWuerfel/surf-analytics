@@ -91,7 +91,7 @@ class TestOpenMeteoWeatherServiceIntegration(TestCase):
 
     def test_real_api_get_raw_forecast(self):
         """Test real combined API call for Barranco, Portugal."""
-        result = self.service.get_raw_forecast(
+        result = self.service.get_raw_data(
             self.test_spot.latitude, self.test_spot.longitude, hours=48
         )
 
@@ -198,7 +198,7 @@ class TestOpenMeteoWeatherServiceIntegration(TestCase):
     def test_real_api_database_integration(self):
         """Test real API data integration with database for Barranco, Portugal."""
         # Get real forecast data
-        raw_data = self.service.get_raw_forecast(
+        raw_data = self.service.get_raw_data(
             self.test_spot.latitude, self.test_spot.longitude, hours=12
         )
 
@@ -236,7 +236,7 @@ class TestOpenMeteoWeatherServiceIntegration(TestCase):
     def test_real_api_data_update_on_duplicate(self):
         """Test real API data update behavior for Barranco, Portugal."""
         # First API call
-        raw_data_1 = self.service.get_raw_forecast(
+        raw_data_1 = self.service.get_raw_data(
             self.test_spot.latitude, self.test_spot.longitude, hours=6
         )
 
@@ -249,7 +249,7 @@ class TestOpenMeteoWeatherServiceIntegration(TestCase):
         initial_count = WeatherData.objects.count()
 
         # Second API call (should get updated data)
-        raw_data_2 = self.service.get_raw_forecast(
+        raw_data_2 = self.service.get_raw_data(
             self.test_spot.latitude, self.test_spot.longitude, hours=6
         )
 

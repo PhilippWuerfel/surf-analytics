@@ -287,7 +287,7 @@ class TestOpenMeteoWeatherServiceUnit(TestCase):
         mock_marine.return_value = self.mock_marine_response
         mock_weather.return_value = self.mock_weather_response
 
-        result = self.service.get_raw_forecast(
+        result = self.service.get_raw_data(
             self.test_spot.latitude, self.test_spot.longitude, hours=24
         )
 
