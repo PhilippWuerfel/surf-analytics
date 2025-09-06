@@ -36,23 +36,19 @@
                                 </div>
                             </div>
 
-                            <!-- Persona-adaptive condition display -->
+                            <!-- Condition display -->
                             <div class="flex items-center space-x-6 text-sm">
                                 <div>
                                     <span class="text-gray-600">Wind:</span>
                                     <span class="font-medium">{{ spot_data.conditions.wind }}</span>
                                 </div>
 
-                                <div class="persona-basic">
-                                    <span class="text-gray-600">Swell:</span>
-                                    <span class="font-medium">{{ spot_data.conditions.wave_height }}</span>
-                                </div>
-                                <div class="persona-advanced hidden">
+                                <div>
                                     <span class="text-gray-600">Primary:</span>
                                     <span class="font-medium">{{ spot_data.conditions.wave_height }}{% if spot_data.conditions.wave_period %} @ {{ spot_data.conditions.wave_period }}{% endif %}</span>
                                 </div>
 
-                                <div class="persona-advanced hidden">
+                                <div>
                                     <span class="text-gray-600">Temp:</span>
                                     <span class="font-medium">{{ spot_data.conditions.temperature }}</span>
                                 </div>
@@ -64,8 +60,8 @@
                             </div>
                         </div>
 
-                        <!-- Advanced user additional info -->
-                        <div class="persona-advanced hidden mt-3 ml-10 text-sm text-gray-600">
+                        <!-- Additional condition info -->
+                        <div class="mt-3 ml-10 text-sm text-gray-600">
                             <div class="flex items-center space-x-6">
                                 <span>Secondary: {{ spot_data.conditions.secondary_wave }}{% if spot_data.conditions.secondary_wave_period %} @ {{ spot_data.conditions.secondary_wave_period }}{% endif %}</span>
                                 <span class="bg-green-100 text-green-800 px-2 py-1 rounded">Score: {{ spot_data.score|floatformat:1 }}/10</span>
@@ -116,25 +112,4 @@
     </div>
 </div>
 
-<style>
-    /* Show/hide elements based on persona */
-    .persona-basic .persona-advanced {
-        display: none !important;
-    }
-    .persona-advanced .persona-basic {
-        display: none !important;
-    }
-    .persona-advanced .persona-advanced {
-        display: block !important;
-    }
-</style>
-
-<script>
-    // Apply persona-specific styling
-    document.addEventListener('DOMContentLoaded', function() {
-        const persona = localStorage.getItem('persona') || '{{ user.experience_level }}';
-        document.body.classList.remove('persona-basic', 'persona-advanced');
-        document.body.classList.add(`persona-${persona}`);
-    });
-</script>
 {% endblock %}

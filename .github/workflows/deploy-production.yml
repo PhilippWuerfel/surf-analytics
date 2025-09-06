@@ -72,12 +72,12 @@ jobs:
     - name: Run database migrations
       run: |
         cd services/surfhub
-        uv run python manage.py migrate
+        DJANGO_SETTINGS_MODULE=surfhub.settings.development uv run python manage.py migrate
 
     - name: Run tests
       run: |
         cd services/surfhub
-        uv run pytest -m "not integration" --cov=. --cov-report=xml --cov-report=term
+        DJANGO_SETTINGS_MODULE=surfhub.settings.development uv run pytest -m "not integration" --cov=. --cov-report=xml --cov-report=term
 
     - name: Run code quality checks
       run: |

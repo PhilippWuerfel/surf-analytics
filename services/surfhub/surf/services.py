@@ -178,7 +178,7 @@ class SpotRecommendationService:
             # Get user's session history at this spot
             user_sessions = SurfSession.objects.filter(
                 user=user, surfspot=spot
-            ).order_by("-datetime")[:10]
+            ).order_by("-datetime")
 
             return {
                 "spot": spot,

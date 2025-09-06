@@ -24,10 +24,10 @@
 
     <!-- Form -->
     <div class="bg-white rounded-lg shadow-sm border">
-        <form method="post" class="p-6" x-data="{ persona: localStorage.getItem('persona') || 'basic' }">
+        <form method="post" class="p-6">
             {% csrf_token %}
 
-            <!-- Basic Information (All Users) -->
+            <!-- Basic Information -->
             <div class="mb-8">
                 <h2 class="text-xl font-semibold text-gray-900 mb-4">Basic Information</h2>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -57,7 +57,7 @@
                 </div>
             </div>
 
-            <!-- Location (All Users) -->
+            <!-- Location -->
             <div class="mb-8">
                 <h2 class="text-xl font-semibold text-gray-900 mb-4">Location</h2>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -115,22 +115,12 @@
                         {{ form.break_type }}
                     </div>
 
-                    <div>
-                        {{ form.best_tide.label_tag }}
-                        {{ form.best_tide }}
-                        <p class="mt-1 text-sm text-gray-500">For basic users - simple tide categories</p>
-                    </div>
                 </div>
             </div>
 
-            <!-- Advanced Conditions (Advanced Users Only) -->
-            <div x-show="persona === 'advanced'" class="mb-8">
-                <h2 class="text-xl font-semibold text-gray-900 mb-4">Advanced Conditions</h2>
-                <div class="bg-blue-50 p-4 rounded-lg mb-4">
-                    <p class="text-sm text-blue-800">
-                        ⚡ Advanced Mode: Detailed sea level and swell preferences
-                    </p>
-                </div>
+            <!-- Sea Level & Swell Preferences -->
+            <div class="mb-8">
+                <h2 class="text-xl font-semibold text-gray-900 mb-4">Sea Level & Swell Preferences</h2>
 
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div>
@@ -182,17 +172,12 @@
     </div>
 
     <!-- Help Section -->
-    <div class="mt-8 bg-gray-50 rounded-lg p-6" x-data="{ persona: localStorage.getItem('persona') || 'basic' }">
+    <div class="mt-8 bg-gray-50 rounded-lg p-6">
         <h3 class="text-lg font-semibold text-gray-900 mb-4">💡 Tips for Adding Spots</h3>
 
-        <div x-show="persona === 'basic'" class="space-y-2 text-sm text-gray-700">
-            <p><strong>Location:</strong> You can find coordinates using Google Maps - right-click on the location and copy the coordinates.</p>
-            <p><strong>Break Type:</strong> Beach breaks work over sand, point breaks wrap around rocks/headlands, reef breaks work over coral/rock.</p>
-            <p><strong>Best Tide:</strong> When does this spot work best? This helps with recommendations.</p>
-        </div>
-
-        <div x-show="persona === 'advanced'" class="space-y-2 text-sm text-gray-700">
+        <div class="space-y-2 text-sm text-gray-700">
             <p><strong>Location:</strong> Use precise decimal coordinates for accurate weather data retrieval.</p>
+            <p><strong>Break Type:</strong> Beach breaks work over sand, point breaks wrap around rocks/headlands, reef breaks work over coral/rock.</p>
             <p><strong>Sea Level:</strong> Specify the optimal sea level range in meters, or check "any sea level" if it works at all tides.</p>
             <p><strong>Swell Direction:</strong> Best swell direction in degrees (e.g., 270° for W, 225° for SW).</p>
             <p><strong>Swell Size:</strong> Optimal swell height range (e.g., "1-2m" or "3-5ft").</p>

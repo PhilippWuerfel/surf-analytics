@@ -62,6 +62,8 @@ exclude = [
 "**/models.py" = ["D401"]  # Django models can use descriptive mood ("Model representing...")
 "manage.py" = ["T20"]  # allow print in Django manage.py
 "settings.py" = ["S105", "S106"]  # Django settings: allow fallback secrets for development (env vars used in production)
+"**/settings/*.py" = ["F403", "F405", "S104"]  # Django settings modules: allow star imports, all interfaces binding for development
+"**/settings/testing.py" = ["F403", "F405", "S104", "D101"]  # Django test settings: allow star imports and missing docstrings
 
 [tool.ruff.lint.isort]
 known-first-party = ["surf", "users", "weather", "surfhub"]

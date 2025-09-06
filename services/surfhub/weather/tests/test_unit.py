@@ -309,7 +309,7 @@ class TestOpenMeteoWeatherServiceUnit(TestCase):
             self.mock_marine_response, self.mock_weather_response
         )
 
-        normalized = self.service.normalize_forecast_data(combined_data)
+        normalized = self.service.normalize_raw_data(combined_data)
 
         assert len(normalized) == 3
 

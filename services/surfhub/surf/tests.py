@@ -19,7 +19,7 @@ class SurfSpotModelTest(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(
-            email="test@example.com", password="testpass123", experience_level="basic"
+            email="test@example.com", password="testpass123"
         )
 
     def test_surf_spot_creation(self):
@@ -62,7 +62,7 @@ class SurfSessionModelTest(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(
-            email="test@example.com", password="testpass123", experience_level="basic"
+            email="test@example.com", password="testpass123"
         )
 
         self.spot = SurfSpot.objects.create(
@@ -127,7 +127,7 @@ class SurfViewsTest(TestCase):
     def setUp(self):
         self.client = Client()
         self.user = User.objects.create_user(
-            email="test@example.com", password="testpass123", experience_level="basic"
+            email="test@example.com", password="testpass123"
         )
 
         self.spot = SurfSpot.objects.create(
@@ -219,9 +219,7 @@ class SurfViewsTest(TestCase):
     def test_session_delete_unauthorized(self):
         """Test session delete by wrong user."""
         # Create another user
-        User.objects.create_user(
-            email="other@example.com", password="testpass123", experience_level="basic"
-        )
+        User.objects.create_user(email="other@example.com", password="testpass123")
 
         self.client.login(email="other@example.com", password="testpass123")
 
@@ -323,7 +321,7 @@ class SpotRecommendationServiceTest(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(
-            email="test@example.com", password="testpass123", experience_level="basic"
+            email="test@example.com", password="testpass123"
         )
 
         self.spot = SurfSpot.objects.create(
@@ -374,9 +372,9 @@ class SpotRecommendationServiceTest(TestCase):
 
         assert details["spot"] == self.spot
 
-    def test_apply_user_preferences_basic_user(self):
-        """Test user preference application for basic users."""
-        # Basic users should get simplified scoring
+    def test_apply_user_preferences(self):
+        """Test user preference application."""
+        # Users should get scoring
         score = self.service._apply_user_preferences(self.spot, self.user, 7.5)
         assert isinstance(score, float)
         assert score >= 0
@@ -389,7 +387,7 @@ class CSVUploadTest(TestCase):
     def setUp(self):
         self.client = Client()
         self.user = User.objects.create_user(
-            email="test@example.com", password="testpass123", experience_level="basic"
+            email="test@example.com", password="testpass123"
         )
 
     def test_csv_upload_view(self):

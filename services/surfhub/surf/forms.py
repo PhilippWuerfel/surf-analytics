@@ -137,7 +137,6 @@ class SurfSpotCreateForm(forms.ModelForm):
             "country_code",
             "description",
             "break_type",
-            "best_tide",
             "best_sea_level_min",
             "best_sea_level_max",
             "best_sea_level_any",
@@ -188,11 +187,6 @@ class SurfSpotCreateForm(forms.ModelForm):
                     "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
                 }
             ),
-            "best_tide": forms.Select(
-                attrs={
-                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
-                }
-            ),
             "best_sea_level_min": forms.NumberInput(
                 attrs={
                     "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
@@ -233,7 +227,6 @@ class SurfSpotCreateForm(forms.ModelForm):
             "country_code": "Country",
             "description": "Description",
             "break_type": "Break Type",
-            "best_tide": "Best Tide (Basic Users)",
             "best_sea_level_min": "Min Sea Level (meters)",
             "best_sea_level_max": "Max Sea Level (meters)",
             "best_sea_level_any": "Works at any sea level",

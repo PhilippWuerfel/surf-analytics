@@ -51,7 +51,7 @@ class BaseWeatherService(ABC):
         pass
 
     @abstractmethod
-    def normalize_forecast_data(self, raw_data: dict) -> list[dict]:
+    def normalize_raw_data(self, raw_data: dict) -> list[dict]:
         """Convert raw API data to normalized format."""
         pass
 
@@ -71,7 +71,7 @@ class BaseWeatherService(ABC):
         """Get forecast data for specified hours."""
         raw_data = self.get_raw_data(latitude, longitude, hours=hours)
         if raw_data:
-            return self.normalize_forecast_data(raw_data)
+            return self.normalize_raw_data(raw_data)
         return []
 
     def calculate_spot_score(self, conditions: dict) -> float:
@@ -300,7 +300,7 @@ class OpenMeteoWeatherService(BaseWeatherService):
         # Combine the data
         return self._combine_api_data(marine_data, weather_data)
 
-    def normalize_forecast_data(self, raw_data: dict) -> list[dict]:
+    def normalize_raw_data(self, raw_data: dict) -> list[dict]:
         """Convert combined Open-Meteo API data to normalized format."""
         if "hourly" not in raw_data:
             return []
@@ -480,7 +480,7 @@ class StormGlassService(BaseWeatherService):
                 f"StormGlass API request failed: {str(e)}"
             ) from e
 
-    def normalize_forecast_data(self, raw_data: dict) -> list[dict]:
+    def normalize_raw_data(self, raw_data: dict) -> list[dict]:
         """Convert StormGlass API data to normalized format."""
         if "hours" not in raw_data:
             return []
@@ -521,7 +521,7 @@ class StormGlassService(BaseWeatherService):
                 "secondary_swell_direction", 0
             )
             conditions["sea_surface_temperature"] = conditions.get(
-                "water_temperature", 18.0
+                "water_temperature", 0
             )
             conditions["sea_level_height_msl"] = conditions.get("sea_level", 0.0)
             conditions["swell_wave_height"] = conditions.get("swell_height", 0)
@@ -560,7 +560,6 @@ class WeatherServiceManager:
         """Get nowcast conditions (present + immediate future up to 6 hours).
 
         Uses OpenMeteo to get current surf conditions and immediate forecast.
-        Nowcast provides real-time conditions for immediate decision making.
         """
         try:
             return self.forecast_service.get_current_conditions(latitude, longitude)
@@ -577,7 +576,6 @@ class WeatherServiceManager:
         """Get forecast conditions (future predictions beyond nowcast window).
 
         Uses OpenMeteo to get surf condition forecasts up to 7 days ahead.
-        Forecast provides planned conditions for trip planning.
         """
         try:
             return self.forecast_service.get_forecast(latitude, longitude, hours=hours)
@@ -602,7 +600,7 @@ class WeatherServiceManager:
         )
 
         # Normalize StormGlass data to standard format
-        return self.historical_service.normalize_forecast_data(raw_data)
+        return self.historical_service.normalize_raw_data(raw_data)
 
     def get_cached_nowcast(self, surfspot, max_age_hours: int = 1) -> dict | None:
         """Get nowcast surf conditions from database cache or API if stale.
@@ -766,9 +764,7 @@ class WeatherServiceManager:
                 WeatherData.create_from_open_meteo(surfspot, raw_data)
 
                 # Convert to normalized forecast format
-                normalized_forecast = self.current_service.normalize_forecast_data(
-                    raw_data
-                )
+                normalized_forecast = self.current_service.normalize_raw_data(raw_data)
 
                 if hours == 1:
                     # Return single conditions dict for current conditions
@@ -802,7 +798,6 @@ class WeatherServiceManager:
             - Database null values → Default values (e.g., 0 for heights/speeds)
             - Database datetime → Both 'datetime' and 'timestamp' keys for compatibility
             - All numeric fields preserved with float/int types
-            - Temperature defaults: air=20°C, water=18°C
             - Pressure default: 1013 hPa (sea level standard)
 
         Consistency:
@@ -831,10 +826,10 @@ class WeatherServiceManager:
             "secondary_swell_wave_period": weather_data.secondary_swell_wave_period
             or 0,
             "sea_level_height_msl": weather_data.sea_level_height_msl or 0,
-            "sea_surface_temperature": weather_data.sea_surface_temperature or 18,
+            "sea_surface_temperature": weather_data.sea_surface_temperature or 0,
             "wind_speed": weather_data.wind_speed or 0,
             "wind_direction": weather_data.wind_direction or 0,
-            "air_temperature": weather_data.air_temperature or 20,
+            "air_temperature": weather_data.air_temperature or 0,
             "pressure": weather_data.pressure or 1013,
             "cloud_cover": weather_data.cloud_cover or 0,
         }

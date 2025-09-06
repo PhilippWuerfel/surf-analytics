@@ -214,22 +214,28 @@ def analyze_historical_data_gaps(self):
 
         logger.info("Starting historical data gap analysis for session days")
 
-        # Group sessions by surf spot to optimize API calls
+        # Step 1: Group sessions by surf spot to optimize API calls
+        # Result: {spot_id: {date1, date2, date3}} - set of unique session dates per spot
         sessions_by_spot = defaultdict(set)
 
         for session in SurfSession.objects.select_related("surfspot").all():
-            # Only consider sessions at spots with coordinates
+            # Only consider sessions at spots with coordinates (needed for weather API)
             if session.surfspot.latitude and session.surfspot.longitude:
+                # Use set to automatically deduplicate multiple sessions on same date
                 sessions_by_spot[session.surfspot.id].add(session.datetime.date())
 
-        # Analyze each spot for missing historical data
+        # Step 2: Analyze each spot for missing historical weather data
         spots_needing_data = {}
-        total_sessions_checked = 0
+        total_sessions_checked = (
+            0  # Counter for reporting: total unique session days analyzed
+        )
 
         for spot_id, session_dates in sessions_by_spot.items():
+            # Count unique session days across all spots (for final report)
             total_sessions_checked += len(session_dates)
-            missing_dates = []
+            missing_dates = []  # Will collect dates that need weather data fetching
 
+            # Get the SurfSpot object for this spot_id (any session will do)
             spot = (
                 SurfSession.objects.select_related("surfspot")
                 .filter(surfspot_id=spot_id)
@@ -237,53 +243,64 @@ def analyze_historical_data_gaps(self):
                 .surfspot
             )
 
+            # Step 3: Check each session date for existing weather data
             for session_date in session_dates:
-                # Check if we have any weather data for this date (any source)
+                # Check if we already have weather data for this spot on this date
+                # (from any source: Open-Meteo, StormGlass, etc.)
                 has_weather_data = WeatherData.objects.filter(
                     surfspot=spot, datetime__date=session_date
                 ).exists()
 
-                # If we don't have any weather data, mark as missing
+                # If we don't have weather data, we need to fetch it
                 if not has_weather_data:
                     missing_dates.append(session_date)
 
             if missing_dates:
-                # Smart batching: Use maximum API range (14 days) to minimize requests
+                # Step 4: Smart batching to minimize API calls
+                # StormGlass allows up to 14 days per request, so batch efficiently
+
+                # Remove duplicates and sort dates chronologically for optimal batching
+                missing_dates = sorted(set(missing_dates))
+
+                # Batch dates into ranges of up to 14 days each
+                batch_count = 0
+                batches = {}
+                for i, curr_missing_date in enumerate(missing_dates):
+                    # print(i, curr_missing_date)
+                    if i == 0:
+                        batches[batch_count] = {
+                            "start_date": curr_missing_date,
+                            "end_date": curr_missing_date,
+                        }
+                        continue  # Skip first date, nothing to compare yet
+
+                    # calculate time delta between consecutive missing dates and make sure they are < MAX_DAYS_PER_REQUEST
+                    delta_days = (curr_missing_date - missing_dates[i - 1]).days
+                    if delta_days <= MAX_DAYS_PER_REQUEST:
+                        # temp save current batch_end_date
+                        batches[batch_count]["end_date"] = curr_missing_date
+                        # Continue current batch
+                        continue
+                    else:
+                        # curr_missing_date is too far from previous date, start new batch
+                        batch_count += 1
+                        batches[batch_count] = {
+                            "start_date": curr_missing_date,
+                            "end_date": curr_missing_date,
+                        }
+
+                # Convert batches dict to list of (start_date, end_date) tuples
                 date_ranges = []
-
-                # Sort dates to ensure proper grouping
-                missing_dates.sort()
-
-                i = 0
-                while i < len(missing_dates):
-                    range_start = missing_dates[i]
-                    range_end = range_start
-
-                    # Extend range to include as many dates as possible within 14-day limit
-                    for j in range(i + 1, len(missing_dates)):
-                        potential_end = missing_dates[j]
-                        # Check if this date fits within our 14-day window
-                        if (potential_end - range_start).days < MAX_DAYS_PER_REQUEST:
-                            range_end = potential_end
-                        else:
-                            break
-
-                    date_ranges.append((range_start, range_end))
-
-                    # Move to next ungrouped date
-                    i = (
-                        j
-                        if "j" in locals() and j < len(missing_dates)
-                        else len(missing_dates)
-                    )
+                for batch in batches.values():
+                    date_ranges.append((batch["start_date"], batch["end_date"]))
 
                 spots_needing_data[spot_id] = {
                     "spot_name": spot.name,
                     "coordinates": (float(spot.latitude), float(spot.longitude)),
-                    "missing_dates": missing_dates,
-                    "date_ranges": date_ranges,
                     "session_count": len(session_dates),
                     "missing_count": len(missing_dates),
+                    "date_ranges": date_ranges,
+                    "missing_dates": missing_dates,
                 }
 
         # Create historical data fetch tasks for each date range
@@ -377,9 +394,27 @@ def fetch_historical_conditions_date_range(self, spot_id, start_date_str, end_da
 
         # Get historical weather data for the date range (let it fail where it actually fails)
         try:
-            historical_data = weather_service.get_historical(
-                float(spot.latitude), float(spot.longitude), start_date, end_date
+            raw_data = weather_service.historical_service.get_raw_data(
+                float(spot.latitude),
+                float(spot.longitude),
+                start_date=start_date,
+                end_date=end_date,
             )
+            from weather.models import WeatherData
+
+            # Save raw StormGlass data to database
+            WeatherData.create_from_stormglass(spot, raw_data)
+
+            logger.info(
+                f"Successfully fetched and saved {len(raw_data)} hours of historical data for {spot.name} ({date_range_str})"
+            )
+            return {
+                "status": "success",
+                "spot_id": spot_id,
+                "spot_name": spot.name,
+                "date_range": f"{start_date_str} to {end_date_str}",
+                "hours_fetched": len(raw_data),
+            }
         except Exception as e:
             # Import here to avoid circular imports
             from weather.services import (
@@ -415,42 +450,6 @@ def fetch_historical_conditions_date_range(self, spot_id, start_date_str, end_da
             else:
                 # Unknown error, let it bubble up
                 raise
-
-        if historical_data:
-            # Get raw data directly from StormGlass service and save to database
-            from weather.models import WeatherData
-
-            raw_data = weather_service.historical_service.get_raw_data(
-                float(spot.latitude),
-                float(spot.longitude),
-                start_date=start_date,
-                end_date=end_date,
-            )
-
-            # Save raw StormGlass data to database
-            WeatherData.create_from_stormglass(spot, raw_data)
-
-            logger.info(
-                f"Successfully fetched and saved {len(historical_data)} hours of historical data for {spot.name} ({date_range_str})"
-            )
-            return {
-                "status": "success",
-                "spot_id": spot_id,
-                "spot_name": spot.name,
-                "date_range": f"{start_date_str} to {end_date_str}",
-                "hours_fetched": len(historical_data),
-            }
-        else:
-            logger.warning(
-                f"No historical data available for {spot.name} ({date_range_str})"
-            )
-            return {
-                "status": "no_data",
-                "spot_id": spot_id,
-                "spot_name": spot.name,
-                "date_range": f"{start_date_str} to {end_date_str}",
-                "message": "No historical data available from StormGlass API",
-            }
 
     except SurfSpot.DoesNotExist:
         logger.error(f"SurfSpot {spot_id} not found for historical data fetch")
