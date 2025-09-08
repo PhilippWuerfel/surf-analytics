@@ -76,6 +76,7 @@ class BaseWeatherService(ABC):
 
     def calculate_spot_score(self, conditions: dict) -> float:
         """Calculate surf spot score based on conditions (0-10)."""
+        # TODO add proper recommendation logic
         # Wave height score (1-2m is ideal)
         wave_height = conditions.get("wave_height", 0)
         if 1.0 <= wave_height <= 2.0:
@@ -843,7 +844,7 @@ class WeatherServiceManager:
 weather_service_manager = WeatherServiceManager()
 
 
-def get_direction_display(direction_degrees: float, is_advanced: bool = False) -> str:
+def get_direction_display(direction_degrees: float) -> str:
     """Convert direction degrees to display string."""
     # Direction mapping
     directions = [
@@ -861,15 +862,10 @@ def get_direction_display(direction_degrees: float, is_advanced: bool = False) -
     normalized_dir = direction_degrees % 360
     closest_dir = min(directions, key=lambda x: abs(x[0] - normalized_dir))
 
-    if is_advanced:
-        return f"{int(normalized_dir)}° ({closest_dir[1]})"
-    else:
-        return closest_dir[1]
+    return closest_dir[1]
 
 
-def format_condition_for_display(
-    conditions: dict, is_advanced: bool = False, units: str = "metric"
-) -> dict:
+def format_condition_for_display(conditions: dict, units: str = "metric") -> dict:
     """Format condition data for display based on user preferences."""
     formatted = {}
 
@@ -890,28 +886,27 @@ def format_condition_for_display(
         temperature = f"{conditions.get('air_temperature', 20) * 9 / 5 + 32:.0f}°F"
 
     formatted["wind"] = (
-        f"{wind_speed} {get_direction_display(conditions.get('wind_direction', 0), is_advanced)}"
+        f"{wind_speed} {get_direction_display(conditions.get('wind_direction', 0))}"
     )
     formatted["wave_height"] = (
-        f"{wave_height} {get_direction_display(conditions.get('wave_direction', 0), is_advanced)}"
+        f"{wave_height} {get_direction_display(conditions.get('wave_direction', 0))}"
     )
     formatted["secondary_wave"] = (
-        f"{secondary_wave_height} {get_direction_display(conditions.get('secondary_swell_wave_direction', 0), is_advanced)}"
+        f"{secondary_wave_height} {get_direction_display(conditions.get('secondary_swell_wave_direction', 0))}"
     )
     formatted["temperature"] = temperature
 
-    # Advanced display includes period information
-    if is_advanced:
-        formatted["wave_period"] = f"{conditions.get('wave_period', 0):.0f}s"
-        formatted["secondary_wave_period"] = (
-            f"{conditions.get('secondary_swell_wave_period', 0):.0f}s"
-        )
-        formatted["sea_level"] = f"{conditions.get('sea_level_height_msl', 0):.1f}m"
-        formatted["water_temperature"] = (
-            f"{conditions.get('sea_surface_temperature', 18):.0f}°C"
-            if units == "metric"
-            else f"{conditions.get('sea_surface_temperature', 18) * 9 / 5 + 32:.0f}°F"
-        )
+    # Always show additional data (previously only for advanced users)
+    formatted["wave_period"] = f"{conditions.get('wave_period', 0):.0f}s"
+    formatted["secondary_wave_period"] = (
+        f"{conditions.get('secondary_swell_wave_period', 0):.0f}s"
+    )
+    formatted["sea_level"] = f"{conditions.get('sea_level_height_msl', 0):.1f}m"
+    formatted["water_temperature"] = (
+        f"{conditions.get('sea_surface_temperature', 18):.0f}°C"
+        if units == "metric"
+        else f"{conditions.get('sea_surface_temperature', 18) * 9 / 5 + 32:.0f}°F"
+    )
 
     return formatted
 

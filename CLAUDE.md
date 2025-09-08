@@ -94,7 +94,7 @@ The application follows a 3-section navigation structure:
 - **Surf Condition Integration**: Open-Meteo Marine API for wave data with database caching
 - **Weather Caching System**: 1-hour database-first caching for performance optimization
 - **Recommendation Engine**: Algorithm-based spot recommendations with personalization
-- **Persona System**: Adaptive UI for Basic vs Advanced users
+- **User Interface**: Streamlined UI design with consistent experience for all users
 - **Analytics Engine**: Session analysis and condition correlation
 
 ### Data Flow
@@ -112,8 +112,8 @@ The application follows a 3-section navigation structure:
 - Database migrations managed through Django ORM
 
 ### Key Models
-- **CustomUser**: Email-based auth with persona selection (Basic/Advanced) and units preference
-- **SurfSpot**: Enhanced with coordinates, persona-specific fields, and condition preferences
+- **CustomUser**: Email-based auth with units preference (metric/imperial)
+- **SurfSpot**: Enhanced with coordinates and condition preferences
 - **SurfSession**: Complete Garmin data integration with ratings and condition correlation
 - **WeatherData**: Open-Meteo Marine API compatibility for wave, swell data
 - **SpotRecommendation**: Algorithm-based daily recommendations with personalization
@@ -238,5 +238,5 @@ See `docs/` for detailed implementation plans:
 - **Timeline**: 8-10 weeks for complete MVP
 
 See `docs/` folder for detailed specifications:
-- `mvp-requirements.md`: Feature specifications with user personas
+- `mvp-requirements.md`: Feature specifications and requirements
 - `implementation-plan.md`: Detailed timeline and testing strategy

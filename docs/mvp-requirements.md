@@ -1,12 +1,12 @@
 # MVP Requirements - Surf Analytics Platform
 
 ## Overview
-Detailed requirements specification for the Minimum Viable Product (MVP) of the surf analytics platform, focusing on core functionality that serves both basic and advanced surfer personas.
+Detailed requirements specification for the Minimum Viable Product (MVP) of the surf analytics platform, focusing on core functionality for surf session tracking and condition forecasting.
 
 ## MVP Goals
 - **Primary Goal**: Enable surfers to track their sessions and view surf condition forecasts for their favorite spots
-- **Secondary Goal**: Provide different levels of detail based on user expertise
-- **Success Metric**: Users can register, add surf spots, view forecasts, and track sessions according to their skill level
+- **Secondary Goal**: Provide comprehensive surf condition data and session analytics
+- **Success Metric**: Users can register, add surf spots, view forecasts, and track sessions with detailed weather correlation
 
 ## User Flow Structure
 
@@ -605,13 +605,13 @@ class SurfSpot(models.Model):
 
 ## Conclusion
 
-This MVP serves both basic and advanced surfers by providing adaptive interfaces that match their skill level and needs. The system grows with the user - basic surfers can upgrade to advanced features as their interest and expertise develop.
+This MVP provides a comprehensive surf analytics platform with detailed weather data, session tracking, and forecasting capabilities. The unified interface shows all available information while maintaining usability and performance.
 
 **Key Success Factors:**
-1. **Adaptive Design**: Interface matches user expertise level
-2. **Progressive Disclosure**: Advanced features available but not overwhelming
-3. **Scalable Architecture**: Easy to add persona-specific features
-4. **User Choice**: Users can switch between modes
-5. **Performance**: Fast for basic users, comprehensive for advanced users
+1. **Unified Design**: Consistent interface for all users  
+2. **Comprehensive Data**: Full weather details and session metrics available
+3. **Scalable Architecture**: Easy to add new features and functionality
+4. **User Preferences**: Units and display preferences customizable
+5. **Performance**: Optimized for fast loading and comprehensive data display
 
-**Timeline**: 8-10 weeks for complete MVP with both persona adaptations.
+**Timeline**: 8-10 weeks for complete MVP implementation.

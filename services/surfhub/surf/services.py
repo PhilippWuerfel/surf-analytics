@@ -23,8 +23,8 @@ class SpotRecommendationService:
 
     def get_top_spots_for_user(self, user: User, limit: int = 5) -> list[dict]:
         """Get top recommended spots for a user."""
-        # Get all spots (in production, might filter by user's region)
-        spots = SurfSpot.objects.all()
+        # retrieve all spots created by the user
+        spots = SurfSpot.objects.filter(created_by=user)
 
         spot_scores = []
 
@@ -111,10 +111,9 @@ class SpotRecommendationService:
 
     def _format_conditions_for_user(self, conditions: dict, user: User) -> dict:
         """Format conditions based on user preferences."""
-        is_advanced = getattr(user, "is_advanced_user", False)
         units = getattr(user, "preferred_units", "metric")
 
-        return format_condition_for_display(conditions, is_advanced, units)
+        return format_condition_for_display(conditions, units=units)
 
     def _get_condition_indicator(self, score: float) -> str:
         """Get traffic light indicator for conditions."""

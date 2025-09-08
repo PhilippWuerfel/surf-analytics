@@ -177,7 +177,7 @@ Comprehensive implementation plan for building a surf analytics platform with MV
 - **Security**: Zero critical vulnerabilities
 
 ### Product Metrics
-- **User Registration**: Email-based authentication with persona selection
+- **User Registration**: Email-based authentication with user preferences
 - **Home Dashboard**: Daily top 5 spots recommendation system functional
 - **My Spots**: Comprehensive spot management with interactive maps
 - **My Sessions**: Session tracking with condition correlation analytics
