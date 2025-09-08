@@ -63,12 +63,6 @@ class Command(BaseCommand):
                 "description": "Clean up weather data older than 30 days (runs daily at 2 AM)",
             },
             {
-                "name": "Update Spot Recommendations",
-                "task": "surf.tasks.update_spot_recommendations",
-                "schedule": hourly_schedule,
-                "description": "Update recommendation scores for all surf spots every hour",
-            },
-            {
                 "name": "Clean Up Inactive Users",
                 "task": "users.tasks.cleanup_inactive_users",
                 "schedule": weekly_schedule,

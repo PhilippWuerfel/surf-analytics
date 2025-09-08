@@ -20,11 +20,5 @@ urlpatterns = [
     path(
         "sessions/bulk-delete/", views.session_bulk_delete, name="session_bulk_delete"
     ),
-    path("upload/", views.csv_upload, name="csv_upload"),
     path("spots/<int:spot_id>/upload/", views.spot_csv_upload, name="spot_csv_upload"),
-    path(
-        "api/spots/<int:spot_id>/weather/",
-        views.spot_weather_api,
-        name="spot_weather_api",
-    ),
 ]

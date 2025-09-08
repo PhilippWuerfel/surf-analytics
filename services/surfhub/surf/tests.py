@@ -1,15 +1,12 @@
 """Comprehensive test suite for surf app."""
 
 from datetime import datetime, timedelta
-from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase
 from django.urls import reverse
 
 from .models import SurfSession, SurfSpot
-from .services import SpotRecommendationService
 
 User = get_user_model()
 
@@ -314,108 +311,3 @@ class SurfViewsTest(TestCase):
         new_spot = SurfSpot.objects.get(name="New Spot")
         assert new_spot.country_code == "ES"
         assert new_spot.region == "Galicia"
-
-
-class SpotRecommendationServiceTest(TestCase):
-    """Test SpotRecommendationService functionality."""
-
-    def setUp(self):
-        self.user = User.objects.create_user(
-            email="test@example.com", password="testpass123"
-        )
-
-        self.spot = SurfSpot.objects.create(
-            name="Test Spot", country_code="PT", latitude=39.4158, longitude=-9.4161
-        )
-
-        self.service = SpotRecommendationService()
-
-    @patch("surf.services.weather_service_manager")
-    def test_get_top_spots_for_user(self, mock_weather_service):
-        """Test getting top recommended spots."""
-        # Mock weather service response
-        mock_weather_service.get_current_conditions.return_value = {
-            "wave_height": 1.5,
-            "wind_speed": 10,
-            "temperature": 20,
-        }
-        mock_weather_service.calculate_spot_score.return_value = 7.5
-
-        spots = self.service.get_top_spots_for_user(self.user, limit=5)
-
-        assert isinstance(spots, list)
-        if spots:  # If weather service returns data
-            assert "spot" in spots[0]
-            assert "score" in spots[0]
-
-    @patch("surf.services.weather_service_manager")
-    def test_get_spot_details(self, mock_weather_service):
-        """Test getting detailed spot information."""
-        # Mock weather service responses
-        mock_weather_service.get_current_conditions.return_value = {
-            "wave_height": 1.5,
-            "wind_speed": 10,
-            "temperature": 20,
-        }
-        mock_weather_service.get_forecast.return_value = []
-        mock_weather_service.calculate_spot_score.return_value = 7.5
-
-        details = self.service.get_spot_details(self.spot, self.user)
-
-        assert "spot" in details
-        assert "current_conditions" in details
-        assert "current_score" in details
-        assert "forecast" in details
-        assert "detailed_forecast" in details
-        assert "user_sessions" in details
-        assert "hourly_forecast" in details
-
-        assert details["spot"] == self.spot
-
-    def test_apply_user_preferences(self):
-        """Test user preference application."""
-        # Users should get scoring
-        score = self.service._apply_user_preferences(self.spot, self.user, 7.5)
-        assert isinstance(score, float)
-        assert score >= 0
-        assert score <= 10
-
-
-class CSVUploadTest(TestCase):
-    """Test CSV upload functionality."""
-
-    def setUp(self):
-        self.client = Client()
-        self.user = User.objects.create_user(
-            email="test@example.com", password="testpass123"
-        )
-
-    def test_csv_upload_view(self):
-        """Test CSV upload view is accessible."""
-        self.client.login(email="test@example.com", password="testpass123")
-        response = self.client.get(reverse("surf:csv_upload"))
-        assert response.status_code == 200
-        self.assertContains(response, "Upload")
-
-    def test_csv_upload_post_no_file(self):
-        """Test CSV upload without file."""
-        self.client.login(email="test@example.com", password="testpass123")
-        response = self.client.post(reverse("surf:csv_upload"), data={})
-        # Should show form error
-        assert response.status_code == 200
-
-    def test_csv_upload_post_invalid_file(self):
-        """Test CSV upload with invalid file."""
-        self.client.login(email="test@example.com", password="testpass123")
-
-        # Create invalid file
-        invalid_file = SimpleUploadedFile(
-            "test.txt", b"This is not a CSV file", content_type="text/plain"
-        )
-
-        response = self.client.post(
-            reverse("surf:csv_upload"), data={"csv_file": invalid_file}
-        )
-
-        # Should show form with error
-        assert response.status_code == 200

@@ -159,8 +159,6 @@ When adding a new Python service:
 - **Key Tasks**:
   - `fetch_weather_for_session`: Get historical weather for surf sessions
   - `update_spot_forecasts`: Refresh weather forecasts for all spots (hourly)
-  - `analyze_session_performance`: Correlate sessions with conditions
-  - `update_spot_recommendations`: Calculate spot recommendation scores (hourly)
   - `cleanup_old_weather_data`: Remove old weather data (daily at 2 AM)
   - `cleanup_inactive_users`: Weekly inactive user cleanup (Mondays at 3 AM)
 

@@ -72,7 +72,7 @@ def fetch_historical_forecast_for_session(session_id):
 
 
 @shared_task
-def fetch_forecast_for_spot(spot_id):
+def fetch_forecast_for_spot(spot_id, hours=168):
     """Fetch forecast data for a surf spot.
 
     This task fetches and caches 3-day forecast data for a specific surf spot.
@@ -80,6 +80,7 @@ def fetch_forecast_for_spot(spot_id):
 
     Args:
         spot_id (int): ID of the SurfSpot to fetch forecast for
+        hours (int): Number of hours of forecast to fetch (default 168 for 7 days)
 
     Returns:
         dict: Status and details of the forecast fetch operation
@@ -101,12 +102,11 @@ def fetch_forecast_for_spot(spot_id):
         # Use WeatherServiceManager to fetch and cache forecast
         weather_service = WeatherServiceManager()
 
-        # Get 3-day forecast (72 hours) and cache it
-        forecast_data = weather_service.get_cached_forecast(
-            spot,
-            hours=72,
-            max_age_hours=0,  # Force fresh fetch
-        )
+        # Fetch fresh 7-day forecast (168 hours) from API and save to database
+        weather_service.fetch_and_save_forecast(spot, hours=hours)
+
+        # Return database count for reporting
+        forecast_data = weather_service.get_forecast_from_db(spot, hours=hours)
 
         if forecast_data:
             logger.info(
@@ -159,11 +159,11 @@ def update_spot_forecasts():
 
         for spot in spots:
             try:
-                # Update 3-day forecast (72 hours) for each spot using cached method
-                # This will fetch fresh data if cache is stale (older than 1 hour)
-                weather_data = weather_service.get_cached_forecast(
-                    spot, hours=72, max_age_hours=1
-                )
+                # Fetch fresh 7-day forecast (168 hours) from API and save to database
+                weather_service.fetch_and_save_forecast(spot, hours=168)
+
+                # Check if data was saved successfully
+                weather_data = weather_service.get_forecast_from_db(spot, hours=168)
 
                 if weather_data:
                     updated_count += 1
