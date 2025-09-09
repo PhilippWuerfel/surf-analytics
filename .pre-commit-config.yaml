@@ -7,7 +7,7 @@ exclude: ^(prototypes/|archive/|docs/)
 
 repos:
 -   repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v5.0.0
+    rev: v6.0.0
     hooks:
     - id: check-ast
     - id: trailing-whitespace
@@ -25,13 +25,18 @@ repos:
 #    - id: dockerfilelint
 
 -   repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.8.0
+    rev: v0.12.12
     hooks:
-      - id: ruff
-        name: ruff (linter)
-        args: [--fix]
-      - id: ruff-format
-        name: ruff (formatter)
+      # - id: ruff
+      #   name: ruff (linter)
+      #   args: [--fix]
+      # - id: ruff-format
+      #   name: ruff (formatter)
+      # Run the linter.
+    - id: ruff-check
+      args: [ --fix ]
+    # Run the formatter.
+    - id: ruff-format
 
 # Temporarily disabled mypy during MVP development
 # -   repo: https://github.com/pre-commit/mirrors-mypy

@@ -69,9 +69,9 @@ class DuplicateDatetimeTest(TestCase):
         )
 
         # Verify created_at times are different
-        assert (
-            new_weather.created_at > old_weather.created_at
-        ), "New data should have later created_at"
+        assert new_weather.created_at > old_weather.created_at, (
+            "New data should have later created_at"
+        )
 
         # Test get_forecast_from_db
         forecast_data = self.weather_service_manager.get_forecast_from_db(
@@ -82,21 +82,21 @@ class DuplicateDatetimeTest(TestCase):
         matching_forecasts = [f for f in forecast_data if f.datetime == forecast_time]
 
         # Verify deduplication: should only get one entry per datetime
-        assert (
-            len(matching_forecasts) == 1
-        ), f"Expected 1 forecast for datetime (deduplication), got {len(matching_forecasts)}"
+        assert len(matching_forecasts) == 1, (
+            f"Expected 1 forecast for datetime (deduplication), got {len(matching_forecasts)}"
+        )
 
         # Verify newest data is returned
         matching_forecast = matching_forecasts[0]
-        assert (
-            matching_forecast.wave_height == 2.1
-        ), f"Should get newer wave height, got {matching_forecast['wave_height']}"
-        assert (
-            matching_forecast.wind_speed == 8.5
-        ), f"Should get newer wind speed, got {matching_forecast['wind_speed']}"
-        assert (
-            matching_forecast.air_temperature == 22.0
-        ), f"Should get newer air temperature, got {matching_forecast['air_temperature']}"
+        assert matching_forecast.wave_height == 2.1, (
+            f"Should get newer wave height, got {matching_forecast['wave_height']}"
+        )
+        assert matching_forecast.wind_speed == 8.5, (
+            f"Should get newer wind speed, got {matching_forecast['wind_speed']}"
+        )
+        assert matching_forecast.air_temperature == 22.0, (
+            f"Should get newer air temperature, got {matching_forecast['air_temperature']}"
+        )
 
     def test_get_forecast_from_db_with_duplicates_same_source_refetch(self):
         """Test get_forecast_from_db with corrected data from same source."""
@@ -145,15 +145,15 @@ class DuplicateDatetimeTest(TestCase):
 
         # Should get the updated data
         assert matching_forecast is not None, "Should find forecast for test datetime"
-        assert (
-            matching_forecast.wave_height == 1.8
-        ), f"Should get updated wave height, got {matching_forecast['wave_height']}"
-        assert (
-            matching_forecast.wind_speed == 12.0
-        ), f"Should get updated wind speed, got {matching_forecast['wind_speed']}"
-        assert (
-            matching_forecast.wave_direction == 225.0
-        ), f"Should get updated wave direction, got {matching_forecast['wave_direction']}"
+        assert matching_forecast.wave_height == 1.8, (
+            f"Should get updated wave height, got {matching_forecast['wave_height']}"
+        )
+        assert matching_forecast.wind_speed == 12.0, (
+            f"Should get updated wind speed, got {matching_forecast['wind_speed']}"
+        )
+        assert matching_forecast.wave_direction == 225.0, (
+            f"Should get updated wave direction, got {matching_forecast['wave_direction']}"
+        )
 
     def test_get_forecast_from_db_multiple_days_with_duplicates(self):
         """Test 3-day forecast with multiple entries per datetime."""
@@ -213,9 +213,9 @@ class DuplicateDatetimeTest(TestCase):
         ]
 
         # Verify we get correct number of unique forecasts
-        assert (
-            len(test_forecasts) == 9
-        ), f"Expected 9 unique forecasts, got {len(test_forecasts)}"
+        assert len(test_forecasts) == 9, (
+            f"Expected 9 unique forecasts, got {len(test_forecasts)}"
+        )
 
         # Verify each forecast has the newest data
         for expected in expected_forecasts:
@@ -225,15 +225,15 @@ class DuplicateDatetimeTest(TestCase):
                     matching_forecast = forecast
                     break
 
-            assert (
-                matching_forecast is not None
-            ), f"Should find forecast for {expected['datetime']}"
-            assert (
-                matching_forecast.wave_height == expected["wave_height"]
-            ), f"Wrong wave height for {expected['datetime']}: expected {expected['wave_height']}, got {matching_forecast['wave_height']}"
-            assert (
-                matching_forecast.wind_speed == expected["wind_speed"]
-            ), f"Wrong wind speed for {expected['datetime']}: expected {expected['wind_speed']}, got {matching_forecast['wind_speed']}"
+            assert matching_forecast is not None, (
+                f"Should find forecast for {expected['datetime']}"
+            )
+            assert matching_forecast.wave_height == expected["wave_height"], (
+                f"Wrong wave height for {expected['datetime']}: expected {expected['wave_height']}, got {matching_forecast['wave_height']}"
+            )
+            assert matching_forecast.wind_speed == expected["wind_speed"], (
+                f"Wrong wind speed for {expected['datetime']}: expected {expected['wind_speed']}, got {matching_forecast['wind_speed']}"
+            )
 
     def test_database_ordering_query_directly(self):
         """Test the actual database query ordering to verify our approach."""
@@ -262,9 +262,9 @@ class DuplicateDatetimeTest(TestCase):
         )
 
         # Verify created_at is different
-        assert (
-            new_data.created_at > old_data.created_at
-        ), "New data should have later created_at"
+        assert new_data.created_at > old_data.created_at, (
+            "New data should have later created_at"
+        )
 
         # Test the exact query used in get_forecast_from_db
         query_result = self.spot.weather_data.filter(
@@ -276,9 +276,9 @@ class DuplicateDatetimeTest(TestCase):
 
         # Should get newer data first
         first_result = query_result.first()
-        assert (
-            first_result.id == new_data.id
-        ), "Should get most recently created data first"
+        assert first_result.id == new_data.id, (
+            "Should get most recently created data first"
+        )
         assert first_result.wave_height == 2.0, "Should get newer wave height"
 
         # Verify we have both entries but in correct order
