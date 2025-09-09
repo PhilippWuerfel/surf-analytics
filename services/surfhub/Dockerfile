@@ -91,6 +91,9 @@ ENV LOG=0
 # Create static files directory (matching Django STATIC_ROOT)
 RUN mkdir -p /app/static
 
+# Set Django settings for collectstatic during build
+ENV DJANGO_SETTINGS_MODULE=surfhub.settings.production
+
 # Collect static files
 RUN uv run python manage.py collectstatic --noinput
 
