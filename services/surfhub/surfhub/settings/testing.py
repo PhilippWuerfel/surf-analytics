@@ -8,15 +8,11 @@ DEBUG = True
 # Test-specific allowed hosts
 ALLOWED_HOSTS = ["testserver", "localhost", "127.0.0.1"]
 
-# Add testing apps
-INSTALLED_APPS += [
-    "django_browser_reload",  # Live browser reload
-]
+# Testing apps (none currently needed)
+# INSTALLED_APPS += []
 
-# Add testing middleware
-MIDDLEWARE += [
-    "django_browser_reload.middleware.BrowserReloadMiddleware",
-]
+# Testing middleware (none currently needed)
+# MIDDLEWARE += []
 
 # Use in-memory database for faster tests
 DATABASES = {
@@ -82,9 +78,3 @@ PASSWORD_HASHERS = [
 # Disable CSRF for tests
 CSRF_COOKIE_SECURE = False
 SESSION_COOKIE_SECURE = False
-
-# Remove middleware that might interfere with tests
-MIDDLEWARE = [m for m in MIDDLEWARE if "django_browser_reload" not in m]
-
-# Remove apps that aren't needed for tests
-INSTALLED_APPS = [app for app in INSTALLED_APPS if "django_browser_reload" not in app]

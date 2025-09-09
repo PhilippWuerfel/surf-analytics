@@ -8,15 +8,11 @@ DEBUG = True
 # Development allowed hosts
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver", "0.0.0.0"]
 
-# Add development-only apps
-INSTALLED_APPS += [
-    "django_browser_reload",  # Live browser reload
-]
+# Add development-only apps (none currently needed)
+# INSTALLED_APPS += []
 
-# Add development-only middleware
-MIDDLEWARE += [
-    "django_browser_reload.middleware.BrowserReloadMiddleware",
-]
+# Add development-only middleware (none currently needed)
+# MIDDLEWARE += []
 
 # Extended internal IPs for development tools
 INTERNAL_IPS += [
