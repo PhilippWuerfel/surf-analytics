@@ -349,22 +349,6 @@ class TestOpenMeteoWeatherServiceUnit(TestCase):
             assert "wind_speed" in hour_data
             assert "wave_height" in hour_data
 
-    def test_calculate_spot_score(self):
-        """Test surf spot scoring."""
-        # Test perfect conditions
-        perfect_conditions = {
-            "wave_height": 1.5,
-            "wave_period": 12.0,
-            "wind_speed": 5.0,
-        }
-        score = self.service.calculate_spot_score(perfect_conditions)
-        assert score > 4.0  # Adjusted expectation based on actual scoring
-
-        # Test poor conditions
-        poor_conditions = {"wave_height": 0.2, "wave_period": 3.0, "wind_speed": 25.0}
-        score = self.service.calculate_spot_score(poor_conditions)
-        assert score < 3.0
-
     def test_database_integration(self):
         """Test integration with database models."""
         # Create combined mock data

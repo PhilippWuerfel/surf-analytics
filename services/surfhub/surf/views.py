@@ -1,8 +1,14 @@
+from datetime import timedelta
+
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods
+
+from weather.services import weather_service_manager
+from weather.tasks import fetch_forecast_for_spot
 
 from .forms import CSVUploadForm, SessionEditForm, SurfSpotCreateForm
 from .models import SurfSession, SurfSpot
@@ -66,13 +72,49 @@ def spot_map(request):
 def spot_detail(request, spot_id):
     """Display surf spot details with weather data."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
+    # Align to today's midnight so start hourly data at 00:00
+    forecast_start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    hours = 168
 
     spot_details = {}
-    spot_details["nowcast"] = {}  # TODO get forecast for today from dbs
-    spot_details["forecast"] = {}  # TODO get 7-day forecast from dbs
-    spot_details[
-        "sessions"
-    ] = {}  # TODO get related sessions from the user for this spot
+    # Get 7-day forecast from database starting at midnight (today 00:00 until next 168 hours)
+    forecast = weather_service_manager.get_forecast_from_db(
+        spot, forecast_start=forecast_start, hours=hours, start_midnight=False
+    )
+
+    # checking quality criteria (completeness, age)
+    # if not good quality: trigger fresh background fetch for this spot
+    data_age_limit = timezone.now() - timedelta(hours=2)
+    has_stale_data = forecast and any(
+        record.created_at < data_age_limit for record in forecast
+    )
+    if not forecast or len(forecast) < hours or has_stale_data:
+        messages.warning(
+            request,
+            "Weather forecast data is incomplete or missing. "
+            "A background task has been triggered to fetch the latest forecast. "
+            "Please check back later.",
+        )
+        # Trigger background fetch for this spot
+        if spot.latitude and spot.longitude:
+            fetch_forecast_for_spot.delay(spot.id, hours=hours)
+
+    # attach full 7-day forecast
+    spot_details["forecast"] = forecast
+
+    # attach today forcast (nowcast) based on response of previous dbs query for 7-day forecast
+    # if most_recent forecast is older than 2 hours trigger background fetch for this spot
+    now_cast_hours = []
+    for hour_data in forecast:
+        # Everything for today (00:00 to 23:00) goes into nowcast
+        if hour_data.datetime.date() == forecast_start.date():
+            now_cast_hours.append(hour_data)
+    spot_details["nowcast"] = now_cast_hours
+
+    # attach related sessions from the user for this spot
+    spot_details["sessions"] = spot.sessions.filter(user=request.user).order_by(
+        "datetime"
+    )
 
     context = {
         "spot": spot,
