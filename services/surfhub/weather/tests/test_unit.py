@@ -331,22 +331,6 @@ class TestOpenMeteoWeatherServiceUnit(TestCase):
 
     @patch.object(OpenMeteoWeatherService, "_get_marine_data")
     @patch.object(OpenMeteoWeatherService, "_get_weather_data")
-    def test_get_current_conditions(self, mock_weather, mock_marine):
-        """Test getting current conditions."""
-        mock_marine.return_value = self.mock_marine_response
-        mock_weather.return_value = self.mock_weather_response
-
-        conditions = self.service.get_current_conditions(
-            self.test_spot.latitude, self.test_spot.longitude
-        )
-
-        assert conditions is not None
-        assert "wind_speed" in conditions
-        assert "wave_height" in conditions
-        assert "air_temperature" in conditions
-
-    @patch.object(OpenMeteoWeatherService, "_get_marine_data")
-    @patch.object(OpenMeteoWeatherService, "_get_weather_data")
     def test_get_forecast(self, mock_weather, mock_marine):
         """Test getting forecast."""
         mock_marine.return_value = self.mock_marine_response

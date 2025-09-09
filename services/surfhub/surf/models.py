@@ -70,6 +70,18 @@ class SurfSpot(models.Model):
         default=False
     )  # True = works at all sea levels
 
+    best_tide = models.CharField(
+        choices=[
+            ("low", "Low Tide"),
+            ("mid", "Mid Tide"),
+            ("high", "High Tide"),
+            ("any", "Any Tide"),
+        ],
+        max_length=5,
+        null=True,
+        blank=True,
+    )
+
     best_swell_direction = models.CharField(max_length=10, blank=True)
     best_swell_size = models.CharField(max_length=20, blank=True)
 

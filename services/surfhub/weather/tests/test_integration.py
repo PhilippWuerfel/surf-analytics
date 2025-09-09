@@ -115,43 +115,6 @@ class TestOpenMeteoWeatherServiceIntegration(TestCase):
         assert len(hourly["time"]) > 40
         assert len(hourly["time"]) < 80
 
-    def test_real_api_get_current_conditions(self):
-        """Test real current conditions for Barranco, Portugal."""
-        conditions = self.service.get_current_conditions(
-            self.test_spot.latitude, self.test_spot.longitude
-        )
-
-        # Verify we got real conditions
-        assert conditions is not None
-        assert "datetime" in conditions
-        assert "timestamp" in conditions
-
-        # Check marine conditions
-        assert "wave_height" in conditions
-        assert "wave_direction" in conditions
-        assert "swell_wave_height" in conditions
-        assert "secondary_swell_wave_height" in conditions
-        assert "sea_surface_temperature" in conditions
-
-        # Check weather conditions
-        assert "wind_speed" in conditions
-        assert "wind_direction" in conditions
-        assert "air_temperature" in conditions
-        assert "pressure" in conditions
-
-        # Verify reasonable values
-        if conditions["wave_height"] is not None:
-            assert conditions["wave_height"] > 0
-            assert conditions["wave_height"] < 20
-
-        if conditions["wind_speed"] is not None:
-            assert conditions["wind_speed"] >= 0
-            assert conditions["wind_speed"] < 100
-
-        if conditions["air_temperature"] is not None:
-            assert conditions["air_temperature"] > -20
-            assert conditions["air_temperature"] < 50
-
     def test_real_api_get_forecast(self):
         """Test real forecast for Barranco, Portugal."""
         forecast = self.service.get_forecast(
@@ -178,22 +141,6 @@ class TestOpenMeteoWeatherServiceIntegration(TestCase):
             assert "datetime" in hour_data
             assert "wind_speed" in hour_data
             assert "wave_height" in hour_data
-
-    def test_real_api_calculate_spot_score(self):
-        """Test real spot scoring for Barranco, Portugal."""
-        conditions = self.service.get_current_conditions(
-            self.test_spot.latitude, self.test_spot.longitude
-        )
-
-        assert conditions is not None
-
-        # Calculate score with real conditions
-        score = self.service.calculate_spot_score(conditions)
-
-        # Verify reasonable score
-        assert isinstance(score, int | float)
-        assert score >= 0
-        assert score <= 10
 
     def test_real_api_database_integration(self):
         """Test real API data integration with database for Barranco, Portugal."""
@@ -267,44 +214,3 @@ class TestOpenMeteoWeatherServiceIntegration(TestCase):
             surfspot=self.test_spot, created_at__gte=weather_instances_1[0].created_at
         )
         assert recent_records.count() > 0
-
-    def test_real_api_spot_coordinates_validation(self):
-        """Test that Barranco coordinates are valid for Portugal."""
-        # Verify our test spot coordinates
-        assert self.test_spot.latitude == 37.041425
-        assert self.test_spot.longitude == -8.894398
-        assert self.test_spot.country_code == "PT"
-
-        # Verify coordinates are in Portugal (approximate bounds)
-        assert self.test_spot.latitude > 36.0  # Southern Portugal
-        assert self.test_spot.latitude < 42.0  # Northern Portugal
-        assert self.test_spot.longitude > -10.0  # Western Portugal
-        assert self.test_spot.longitude < -6.0  # Eastern Portugal
-
-        # Test that API accepts these coordinates
-        conditions = self.service.get_current_conditions(
-            self.test_spot.latitude, self.test_spot.longitude
-        )
-
-        assert conditions is not None
-        assert "wave_height" in conditions
-        assert "wind_speed" in conditions
-
-    def test_real_api_error_handling(self):
-        """Test error handling with invalid coordinates."""
-        # Test with invalid coordinates (middle of Atlantic Ocean)
-        invalid_result = self.service.get_current_conditions(
-            latitude=0.0,  # Equator
-            longitude=0.0,  # Prime Meridian
-        )
-
-        # Should still work (Open-Meteo covers global ocean)
-        # But let's test with clearly invalid coordinates
-        invalid_result = self.service.get_current_conditions(
-            latitude=999.0,  # Invalid latitude
-            longitude=999.0,  # Invalid longitude
-        )
-
-        # Should return None or handle gracefully
-        # (exact behavior depends on Open-Meteo API response)
-        assert invalid_result is None

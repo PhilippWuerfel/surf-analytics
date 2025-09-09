@@ -140,6 +140,7 @@ class SurfSpotCreateForm(forms.ModelForm):
             "best_sea_level_min",
             "best_sea_level_max",
             "best_sea_level_any",
+            "best_tide",
             "best_swell_direction",
             "best_swell_size",
         ]
@@ -206,6 +207,11 @@ class SurfSpotCreateForm(forms.ModelForm):
                     "class": "rounded border-gray-300 text-blue-600 shadow-sm focus:border-blue-500 focus:ring-blue-500"
                 }
             ),
+            "best_tide": forms.Select(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                }
+            ),
             "best_swell_direction": forms.TextInput(
                 attrs={
                     "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
@@ -230,6 +236,7 @@ class SurfSpotCreateForm(forms.ModelForm):
             "best_sea_level_min": "Min Sea Level (meters)",
             "best_sea_level_max": "Max Sea Level (meters)",
             "best_sea_level_any": "Works at any sea level",
+            "best_tide": "Best Tide Conditions",
             "best_swell_direction": "Best Swell Direction",
             "best_swell_size": "Best Swell Size",
         }

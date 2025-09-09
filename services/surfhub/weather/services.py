@@ -432,6 +432,7 @@ class StormGlassService(BaseWeatherService):
                 "lat": latitude,
                 "lng": longitude,
                 "params": ",".join(params),
+                "source": "sg",
                 "start": int(start_datetime.timestamp()),
                 "end": int(end_datetime.timestamp()),
             }
@@ -443,6 +444,7 @@ class StormGlassService(BaseWeatherService):
                 "lat": latitude,
                 "lng": longitude,
                 "params": ",".join(params),
+                "source": "sg",
                 "end": end_time.isoformat(),
             }
 

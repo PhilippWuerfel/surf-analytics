@@ -1,10 +1,11 @@
 """Comprehensive test suite for surf app."""
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from .models import SurfSession, SurfSpot
 
@@ -63,12 +64,16 @@ class SurfSessionModelTest(TestCase):
         )
 
         self.spot = SurfSpot.objects.create(
-            name="Test Spot", country_code="PT", latitude=39.4158, longitude=-9.4161
+            name="Test Spot",
+            country_code="PT",
+            latitude=39.4158,
+            longitude=-9.4161,
+            created_by=self.user,
         )
 
     def test_surf_session_creation(self):
         """Test creating a surf session."""
-        session_time = datetime.now()
+        session_time = timezone.now()
 
         session = SurfSession.objects.create(
             user=self.user,
@@ -94,7 +99,7 @@ class SurfSessionModelTest(TestCase):
 
     def test_surf_session_str_representation(self):
         """Test string representation includes user, spot and date."""
-        session_time = datetime.now()
+        session_time = timezone.now()
 
         session = SurfSession.objects.create(
             user=self.user,
@@ -108,7 +113,7 @@ class SurfSessionModelTest(TestCase):
 
     def test_surf_session_without_title(self):
         """Test session string representation without title."""
-        session_time = datetime.now()
+        session_time = timezone.now()
 
         session = SurfSession.objects.create(
             user=self.user, surfspot=self.spot, datetime=session_time
@@ -128,13 +133,17 @@ class SurfViewsTest(TestCase):
         )
 
         self.spot = SurfSpot.objects.create(
-            name="Test Spot", country_code="PT", latitude=39.4158, longitude=-9.4161
+            name="Test Spot",
+            country_code="PT",
+            latitude=39.4158,
+            longitude=-9.4161,
+            created_by=self.user,
         )
 
         self.session = SurfSession.objects.create(
             user=self.user,
             surfspot=self.spot,
-            datetime=datetime.now(),
+            datetime=timezone.now(),
             title="Test Session",
         )
 
@@ -237,13 +246,13 @@ class SurfViewsTest(TestCase):
         session2 = SurfSession.objects.create(
             user=self.user,
             surfspot=self.spot,
-            datetime=datetime.now(),
+            datetime=timezone.now(),
             title="Test Session 2",
         )
         session3 = SurfSession.objects.create(
             user=self.user,
             surfspot=self.spot,
-            datetime=datetime.now(),
+            datetime=timezone.now(),
             title="Test Session 3",
         )
 

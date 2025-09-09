@@ -8,6 +8,16 @@ DEBUG = True
 # Test-specific allowed hosts
 ALLOWED_HOSTS = ["testserver", "localhost", "127.0.0.1"]
 
+# Add testing apps
+INSTALLED_APPS += [
+    "django_browser_reload",  # Live browser reload
+]
+
+# Add testing middleware
+MIDDLEWARE += [
+    "django_browser_reload.middleware.BrowserReloadMiddleware",
+]
+
 # Use in-memory database for faster tests
 DATABASES = {
     "default": {
