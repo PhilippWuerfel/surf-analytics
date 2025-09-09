@@ -99,6 +99,7 @@ github-actions ALL=(root) NOPASSWD: /opt/deployment-scripts/deploy-production.sh
 
 **Environment File Ownership:**
 ```bash
+la -l
 # Shared deployment configs (github-actions owns)
 -rw-rw-r-- github-actions:github-actions .compose
 -rw-rw-r-- github-actions:github-actions .postgres

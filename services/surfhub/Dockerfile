@@ -91,8 +91,8 @@ ENV LOG=0
 # Create static files directory (matching Django STATIC_ROOT)
 RUN mkdir -p /app/static
 
-# Collect static files (will be overridden by management command in production)
-RUN uv run python manage.py collectstatic --noinput --settings=surfhub.settings || true
+# Collect static files
+RUN uv run python manage.py collectstatic --noinput
 
 # Create a non-root app user with proper home directory and switch to it
 RUN addgroup --system app && adduser --system --group app --home /app
