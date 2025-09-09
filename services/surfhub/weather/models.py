@@ -120,15 +120,15 @@ class WeatherData(models.Model):
         return f"{self.surfspot.name} - {self.datetime} ({self.source.name})"
 
     @classmethod
-    def create_from_open_meteo(cls, surfspot, forecast_data):
+    def create_from_open_meteo(cls, surfspot, raw_data):
         """Create WeatherData instances from combined Open-Meteo API response."""
         # Get or create Open-Meteo source
         source, created = Source.objects.get_or_create(name="open-meteo")
 
         weather_instances = []
-        hourly = forecast_data.get("hourly", {})
+        hours_data = raw_data.get("hourly", {})
 
-        for i, time_str in enumerate(hourly.get("time", [])):
+        for hour_data, time_str in enumerate(hours_data.get("time", [])):
             # Parse time string to datetime
             dt = datetime.fromisoformat(time_str.replace("Z", "+00:00"))
             # Convert to Django timezone-aware datetime
@@ -136,9 +136,9 @@ class WeatherData(models.Model):
 
             # Helper function to safely get value from hourly data
             def safe_get(key, index):
-                if key not in hourly:
+                if key not in hours_data:
                     return None
-                values = hourly[key]
+                values = hours_data[key]
                 if not isinstance(values, list) or index >= len(values):
                     return None
                 value = values[index]
@@ -150,35 +150,39 @@ class WeatherData(models.Model):
                 source=source,
                 datetime=dt,
                 # Core wave data
-                wave_height=safe_get("wave_height", i),
-                wave_direction=safe_get("wave_direction", i),
-                wave_period=safe_get("wave_period", i),
+                wave_height=safe_get("wave_height", hour_data),
+                wave_direction=safe_get("wave_direction", hour_data),
+                wave_period=safe_get("wave_period", hour_data),
                 # Wind wave data
-                wind_wave_height=safe_get("wind_wave_height", i),
-                wind_wave_direction=safe_get("wind_wave_direction", i),
-                wind_wave_period=safe_get("wind_wave_period", i),
-                wind_wave_peak_period=safe_get("wind_wave_peak_period", i),
+                wind_wave_height=safe_get("wind_wave_height", hour_data),
+                wind_wave_direction=safe_get("wind_wave_direction", hour_data),
+                wind_wave_period=safe_get("wind_wave_period", hour_data),
+                wind_wave_peak_period=safe_get("wind_wave_peak_period", hour_data),
                 # Primary swell data (NOT secondary_wave_height!)
-                swell_wave_height=safe_get("swell_wave_height", i),
-                swell_wave_direction=safe_get("swell_wave_direction", i),
-                swell_wave_period=safe_get("swell_wave_period", i),
-                swell_wave_peak_period=safe_get("swell_wave_peak_period", i),
+                swell_wave_height=safe_get("swell_wave_height", hour_data),
+                swell_wave_direction=safe_get("swell_wave_direction", hour_data),
+                swell_wave_period=safe_get("swell_wave_period", hour_data),
+                swell_wave_peak_period=safe_get("swell_wave_peak_period", hour_data),
                 # Secondary swell data (Open-Meteo specific)
-                secondary_swell_wave_height=safe_get("secondary_swell_wave_height", i),
-                secondary_swell_wave_direction=safe_get(
-                    "secondary_swell_wave_direction", i
+                secondary_swell_wave_height=safe_get(
+                    "secondary_swell_wave_height", hour_data
                 ),
-                secondary_swell_wave_period=safe_get("secondary_swell_wave_period", i),
+                secondary_swell_wave_direction=safe_get(
+                    "secondary_swell_wave_direction", hour_data
+                ),
+                secondary_swell_wave_period=safe_get(
+                    "secondary_swell_wave_period", hour_data
+                ),
                 # Environmental data
-                sea_level_height_msl=safe_get("sea_level_height_msl", i),
-                sea_surface_temperature=safe_get("sea_surface_temperature", i),
+                sea_level_height_msl=safe_get("sea_level_height_msl", hour_data),
+                sea_surface_temperature=safe_get("sea_surface_temperature", hour_data),
                 # Weather data from combined API
-                wind_speed=safe_get("wind_speed_10m", i),
-                wind_direction=safe_get("wind_direction_10m", i),
-                gust=safe_get("wind_gusts_10m", i),
-                air_temperature=safe_get("temperature_2m", i),
-                pressure=safe_get("surface_pressure", i),
-                cloud_cover=safe_get("cloud_cover", i),
+                wind_speed=safe_get("wind_speed_10m", hour_data),
+                wind_direction=safe_get("wind_direction_10m", hour_data),
+                gust=safe_get("wind_gusts_10m", hour_data),
+                air_temperature=safe_get("temperature_2m", hour_data),
+                pressure=safe_get("surface_pressure", hour_data),
+                cloud_cover=safe_get("cloud_cover", hour_data),
             )
             weather_instances.append(weather_data)
 
@@ -211,6 +215,127 @@ class WeatherData(models.Model):
                 "air_temperature",
                 "pressure",
                 "cloud_cover",
+            ],
+        )
+
+        return weather_instances
+
+    @classmethod
+    def create_from_stormglass(cls, surfspot, raw_data):
+        """Create WeatherData instances from StormGlass API response."""
+        # Get or create StormGlass source
+        source, created = Source.objects.get_or_create(name="stormglass")
+
+        weather_instances = []
+        hours_data = raw_data.get("hours", [])
+
+        for hour_data in hours_data:
+            # Parse time string to datetime
+            dt = datetime.fromisoformat(hour_data["time"].replace("Z", "+00:00"))
+            # Convert to Django timezone-aware datetime
+            dt = timezone.make_aware(dt.replace(tzinfo=None))
+
+            # Helper function to safely get value from StormGlass multi-source data
+            def safe_get_stormglass(key, data):
+                if key not in data:
+                    return None
+                value = data[key]
+                if isinstance(value, dict):
+                    # StormGlass provides multiple sources, prioritize "sg" (Storm Glass AI)
+                    # which automatically chooses the best weather source by location
+                    if "sg" in value and value["sg"] is not None:
+                        return float(value["sg"])
+
+                    # Fallback to first available source if sg not available
+                    for source_value in value.values():
+                        if source_value is not None:
+                            return float(source_value)
+                    return None
+                else:
+                    return float(value) if value is not None else None
+
+            # Create weather data instance with StormGlass field mappings
+            weather_data = cls(
+                surfspot=surfspot,
+                source=source,
+                datetime=dt,
+                # Core wave data
+                wave_height=safe_get_stormglass("waveHeight", hour_data),
+                wave_direction=safe_get_stormglass("waveDirection", hour_data),
+                wave_period=safe_get_stormglass("wavePeriod", hour_data),
+                # Wind wave data
+                wind_wave_height=safe_get_stormglass("windWaveHeight", hour_data),
+                wind_wave_direction=safe_get_stormglass("windWaveDirection", hour_data),
+                wind_wave_period=safe_get_stormglass("windWavePeriod", hour_data),
+                # Primary swell data
+                swell_wave_height=safe_get_stormglass("swellHeight", hour_data),
+                swell_wave_direction=safe_get_stormglass("swellDirection", hour_data),
+                swell_wave_period=safe_get_stormglass("swellPeriod", hour_data),
+                # Secondary swell data
+                secondary_swell_wave_height=safe_get_stormglass(
+                    "secondarySwellHeight", hour_data
+                ),
+                secondary_swell_wave_direction=safe_get_stormglass(
+                    "secondarySwellDirection", hour_data
+                ),
+                secondary_swell_wave_period=safe_get_stormglass(
+                    "secondarySwellPeriod", hour_data
+                ),
+                # Environmental data
+                sea_level=safe_get_stormglass("seaLevel", hour_data),
+                sea_level_height_msl=safe_get_stormglass("seaLevel", hour_data),
+                water_temperature=safe_get_stormglass("waterTemperature", hour_data),
+                air_temperature=safe_get_stormglass("airTemperature", hour_data),
+                wind_speed=safe_get_stormglass("windSpeed", hour_data),
+                wind_direction=safe_get_stormglass("windDirection", hour_data),
+                gust=safe_get_stormglass("gust", hour_data),
+                pressure=safe_get_stormglass("pressure", hour_data),
+                cloud_cover=safe_get_stormglass("cloudCover", hour_data),
+                humidity=safe_get_stormglass("humidity", hour_data),
+                precipitation=safe_get_stormglass("precipitation", hour_data),
+                visibility=safe_get_stormglass("visibility", hour_data),
+                current_speed=safe_get_stormglass("currentSpeed", hour_data),
+                current_direction=safe_get_stormglass("currentDirection", hour_data),
+                ice_cover=safe_get_stormglass("iceCover", hour_data),
+                snow_depth=safe_get_stormglass("snowDepth", hour_data),
+            )
+            weather_instances.append(weather_data)
+
+        # Bulk create to improve performance
+        # Use update_conflicts to ensure fresh data overwrites old data
+        cls.objects.bulk_create(
+            weather_instances,
+            update_conflicts=True,
+            unique_fields=["surfspot", "source", "datetime"],
+            update_fields=[
+                "wave_height",
+                "wave_direction",
+                "wave_period",
+                "wind_wave_height",
+                "wind_wave_direction",
+                "wind_wave_period",
+                "swell_wave_height",
+                "swell_wave_direction",
+                "swell_wave_period",
+                "secondary_swell_wave_height",
+                "secondary_swell_wave_direction",
+                "secondary_swell_wave_period",
+                "sea_level",
+                "sea_level_height_msl",
+                "water_temperature",
+                "air_temperature",
+                "wind_speed",
+                "wind_direction",
+                "gust",
+                "pressure",
+                "cloud_cover",
+                "humidity",
+                "precipitation",
+                "visibility",
+                "current_speed",
+                "current_direction",
+                "ice_cover",
+                "snow_depth",
             ],
         )
 

@@ -30,7 +30,7 @@ class SurfSpot(models.Model):
         # Add more as needed
     ]
 
-    # Basic fields (all users)
+    # Core fields
     name = models.CharField(max_length=200, unique=True)
     latitude = models.DecimalField(
         max_digits=9, decimal_places=6, null=True, blank=True
@@ -48,7 +48,7 @@ class SurfSpot(models.Model):
         choices=COUNTRY_CODE_CHOICES, max_length=2, null=True, blank=True
     )
 
-    # Advanced fields (advanced users only)
+    # Surf characteristics
     break_type = models.CharField(
         max_length=20,
         choices=[
@@ -59,20 +59,7 @@ class SurfSpot(models.Model):
         blank=True,
     )
 
-    # Tide/Sea Level preferences
-    # For basic users - simple tide categories
-    best_tide = models.CharField(
-        max_length=20,
-        choices=[
-            ("low", "Low Tide"),
-            ("mid", "Mid Tide"),
-            ("high", "High Tide"),
-            ("all", "All Tides"),
-        ],
-        blank=True,
-    )
-
-    # For advanced users - precise sea level ranges (meters)
+    # Sea level preferences (precise ranges in meters)
     best_sea_level_min = models.DecimalField(
         max_digits=5, decimal_places=2, null=True, blank=True
     )
@@ -82,6 +69,18 @@ class SurfSpot(models.Model):
     best_sea_level_any = models.BooleanField(
         default=False
     )  # True = works at all sea levels
+
+    best_tide = models.CharField(
+        choices=[
+            ("low", "Low Tide"),
+            ("mid", "Mid Tide"),
+            ("high", "High Tide"),
+            ("any", "Any Tide"),
+        ],
+        max_length=5,
+        null=True,
+        blank=True,
+    )
 
     best_swell_direction = models.CharField(max_length=10, blank=True)
     best_swell_size = models.CharField(max_length=20, blank=True)

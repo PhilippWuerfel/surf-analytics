@@ -1,14 +1,19 @@
+from datetime import timedelta
+
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods
+
+from weather.services import weather_service_manager
+from weather.tasks import fetch_forecast_for_spot
 
 from .forms import CSVUploadForm, SessionEditForm, SurfSpotCreateForm
 from .models import SurfSession, SurfSpot
 from .services import recommendation_service
-from .utils import process_garmin_csv_upload, process_garmin_csv_upload_for_spot
+from .utils import process_garmin_csv_upload_for_spot
 
 User = get_user_model()
 
@@ -28,124 +33,18 @@ def home(request):
 
 @login_required
 def spot_list(request):
-    """Display surf spots with persona-adaptive UI and live conditions."""
-    # Get all spots with live conditions
-    spots = SurfSpot.objects.all().order_by("name")
+    """Display surf spots with persona-adaptive UI and live surf conditions."""
+    # Get all spots with optimized session count queries
+    # Prefetch user sessions to avoid N+1 queries when counting sessions per spot
+    # spots = SurfSpot.objects.filter(created_by=request.user).prefetch_related(
+    #     "sessions"  # Pre-fetch all sessions for all spots
+    # ).order_by("name")
 
-    # Get condition data for each spot
-    spots_with_conditions = []
-    for spot in spots:
-        try:
-            # Get current conditions from cache (database-first)
-            conditions = (
-                recommendation_service.weather_service.get_cached_current_conditions(
-                    spot, max_age_hours=1
-                )
-            )
-
-            # Get 3-day forecast from cache (database-first)
-            forecast = recommendation_service.weather_service.get_cached_forecast(
-                spot, hours=72, max_age_hours=1
-            )
-
-            # Calculate score from current conditions
-            if conditions:
-                score = recommendation_service.weather_service.calculate_spot_score(
-                    conditions
-                )
-                user_score = recommendation_service._apply_user_preferences(
-                    spot, request.user, score
-                )
-                formatted_conditions = (
-                    recommendation_service._format_conditions_for_user(
-                        conditions, request.user
-                    )
-                )
-            else:
-                score = 5.0
-                user_score = 5.0
-                formatted_conditions = recommendation_service._get_fallback_conditions(
-                    request.user
-                )
-
-            # Process forecast into daily summaries
-            forecast_days = []
-            if forecast:
-                # Group hourly forecast by day (next 3 days)
-                daily_forecast = {}
-                for hour_conditions in forecast:
-                    date = hour_conditions["datetime"].date()
-                    if date not in daily_forecast:
-                        daily_forecast[date] = []
-                    daily_forecast[date].append(hour_conditions)
-
-                # Calculate daily averages and scores for next 3 days
-                for date in sorted(daily_forecast.keys())[:3]:
-                    day_hours = daily_forecast[date]
-                    if day_hours:  # Ensure we have data for this day
-                        # Calculate average conditions for the day
-                        avg_conditions = (
-                            recommendation_service._calculate_daily_average(day_hours)
-                        )
-                        day_score = (
-                            recommendation_service.weather_service.calculate_spot_score(
-                                avg_conditions
-                            )
-                        )
-                        day_user_score = recommendation_service._apply_user_preferences(
-                            spot, request.user, day_score
-                        )
-
-                        forecast_days.append(
-                            {
-                                "date": date,
-                                "score": day_user_score,
-                                "indicator": recommendation_service._get_condition_indicator(
-                                    day_user_score
-                                ),
-                                "conditions": recommendation_service._format_conditions_for_user(
-                                    avg_conditions, request.user
-                                ),
-                            }
-                        )
-
-            spots_with_conditions.append(
-                {
-                    "spot": spot,
-                    "conditions": formatted_conditions,
-                    "score": user_score,
-                    "indicator": recommendation_service._get_condition_indicator(
-                        user_score
-                    ),
-                    "forecast_days": forecast_days,
-                    "user_sessions_count": SurfSession.objects.filter(
-                        user=request.user, surfspot=spot
-                    ).count(),
-                }
-            )
-        except Exception:
-            # Fallback if conditions can't be retrieved
-            spots_with_conditions.append(
-                {
-                    "spot": spot,
-                    "conditions": recommendation_service._get_fallback_conditions(
-                        request.user
-                    ),
-                    "score": 5.0,
-                    "indicator": "🟡",
-                    "forecast_days": [],
-                    "user_sessions_count": SurfSession.objects.filter(
-                        user=request.user, surfspot=spot
-                    ).count(),
-                }
-            )
-
-    # Sort by score (best conditions first)
-    spots_with_conditions.sort(key=lambda x: x["score"], reverse=True)
+    spots = SurfSpot.objects.filter(created_by=request.user)
 
     context = {
-        "spots_with_conditions": spots_with_conditions,
-        "total_spots": len(spots_with_conditions),
+        "spots": spots,
+        "total_spots": len(spots),
         "user": request.user,
     }
     return render(request, "surf/spot_list.html", context)
@@ -153,64 +52,17 @@ def spot_list(request):
 
 @login_required
 def spot_map(request):
-    """Display interactive map of all surf spots."""
-    # Get all spots with their conditions
-    spots = SurfSpot.objects.all()
+    """Display interactive map of all surf spots with nowcast condition indicators."""
+    # Get all spots for map display with optimized session count queries
+    # spots = SurfSpot.objects.prefetch_related(
+    #     "sessions"  # Pre-fetch all sessions for all spots
+    # ).all()
 
-    # Get condition data for each spot
-    spots_with_conditions = []
-    for spot in spots:
-        try:
-            # Get current conditions from cache (database-first)
-            conditions = (
-                recommendation_service.weather_service.get_cached_current_conditions(
-                    spot
-                )
-            )
-            # Calculate score (handle case when conditions are not available)
-            if conditions:
-                score = recommendation_service.weather_service.calculate_spot_score(
-                    conditions
-                )
-            else:
-                score = None  # No score when weather data unavailable
-            user_score = recommendation_service._apply_user_preferences(
-                spot, request.user, score
-            )
-
-            spots_with_conditions.append(
-                {
-                    "spot": spot,
-                    "score": user_score,
-                    "indicator": recommendation_service._get_condition_indicator(
-                        user_score
-                    ),
-                    "user_sessions_count": SurfSession.objects.filter(
-                        user=request.user, surfspot=spot
-                    ).count(),
-                    "conditions": recommendation_service._format_conditions_for_user(
-                        conditions, request.user
-                    ),
-                }
-            )
-        except Exception:
-            # Fallback if conditions can't be retrieved
-            spots_with_conditions.append(
-                {
-                    "spot": spot,
-                    "score": 5.0,
-                    "indicator": "🟡",
-                    "user_sessions_count": SurfSession.objects.filter(
-                        user=request.user, surfspot=spot
-                    ).count(),
-                    "conditions": recommendation_service._get_fallback_conditions(
-                        request.user
-                    ),
-                }
-            )
+    spots = SurfSpot.objects.filter(created_by=request.user)
 
     context = {
-        "spots_with_conditions": spots_with_conditions,
+        "spots": spots,
+        "total_spots": len(spots),
         "user": request.user,
     }
     return render(request, "surf/spot_map.html", context)
@@ -220,9 +72,49 @@ def spot_map(request):
 def spot_detail(request, spot_id):
     """Display surf spot details with weather data."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
+    # Align to today's midnight so start hourly data at 00:00
+    forecast_start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    hours = 168
 
-    # Get detailed spot information with conditions and forecast
-    spot_details = recommendation_service.get_spot_details(spot, request.user)
+    spot_details = {}
+    # Get 7-day forecast from database starting at midnight (today 00:00 until next 168 hours)
+    forecast = weather_service_manager.get_forecast_from_db(
+        spot, forecast_start=forecast_start, hours=hours, start_midnight=False
+    )
+
+    # checking quality criteria (completeness, age)
+    # if not good quality: trigger fresh background fetch for this spot
+    data_age_limit = timezone.now() - timedelta(hours=2)
+    has_stale_data = forecast and any(
+        record.created_at < data_age_limit for record in forecast
+    )
+    if not forecast or len(forecast) < hours or has_stale_data:
+        messages.warning(
+            request,
+            "Weather forecast data is incomplete or missing. "
+            "A background task has been triggered to fetch the latest forecast. "
+            "Please check back later.",
+        )
+        # Trigger background fetch for this spot
+        if spot.latitude and spot.longitude:
+            fetch_forecast_for_spot.delay(spot.id, hours=hours)
+
+    # attach full 7-day forecast
+    spot_details["forecast"] = forecast
+
+    # attach today forcast (nowcast) based on response of previous dbs query for 7-day forecast
+    # if most_recent forecast is older than 2 hours trigger background fetch for this spot
+    now_cast_hours = []
+    for hour_data in forecast:
+        # Everything for today (00:00 to 23:00) goes into nowcast
+        if hour_data.datetime.date() == forecast_start.date():
+            now_cast_hours.append(hour_data)
+    spot_details["nowcast"] = now_cast_hours
+
+    # attach related sessions from the user for this spot
+    spot_details["sessions"] = spot.sessions.filter(user=request.user).order_by(
+        "datetime"
+    )
 
     context = {
         "spot": spot,
@@ -300,44 +192,43 @@ def session_detail(request, session_id):
     """Display surf session details."""
     session = get_object_or_404(SurfSession, id=session_id, user=request.user)
 
-    # Get weather conditions for the session time
+    # Get hourly weather conditions around the session time
     session_weather = None
+    hourly_weather = []
     if session.surfspot.latitude and session.surfspot.longitude:
         try:
-            # Query WeatherData for conditions closest to session time
             from datetime import timedelta
 
             from weather.models import WeatherData
 
-            # Look for weather data within 6 hours of the session (more flexible)
-            start_time = session.datetime - timedelta(hours=6)
-            end_time = session.datetime + timedelta(hours=6)
+            # TODO consider change to normal daily forecast
+            # Get session duration but limit total hours to prevent endless displays
+            if hasattr(session, "session_time") and session.session_time:
+                # Parse session time (format like "2:30:00" for 2 hours 30 minutes)
+                time_parts = str(session.session_time).split(":")
+                session_duration_hours = int(time_parts[0]) + int(time_parts[1]) / 60
+            else:
+                # Default session duration assumption
+                session_duration_hours = 2
 
-            weather_data = (
-                WeatherData.objects.filter(
-                    surfspot=session.surfspot, datetime__range=(start_time, end_time)
-                )
-                .order_by("datetime")
-                .first()
-            )
+            # Get hourly data: 1 hour before + session duration + 1 hour after
+            # But limit total to 5 hours maximum (1 before + 3 session + 1 after)
+            total_hours = 1 + session_duration_hours + 1  # before + session + after
+            if total_hours > 5:
+                # Cap at 5 hours total: 1 before + 3 session + 1 after
+                session_duration_hours = 3
 
-            # If no data in 6-hour window, look for closest data within 24 hours
-            if not weather_data:
-                start_time_wide = session.datetime - timedelta(hours=24)
-                end_time_wide = session.datetime + timedelta(hours=24)
+            start_time = session.datetime - timedelta(hours=1)
+            end_time = session.datetime + timedelta(hours=session_duration_hours + 1)
 
-                weather_data = (
-                    WeatherData.objects.filter(
-                        surfspot=session.surfspot,
-                        datetime__range=(start_time_wide, end_time_wide),
-                    )
-                    .order_by("datetime")
-                    .first()
-                )
+            weather_data_queryset = WeatherData.objects.filter(
+                surfspot=session.surfspot, datetime__range=(start_time, end_time)
+            ).order_by("datetime")
 
-            if weather_data:
-                # Format weather data for display
-                session_weather = {
+            # TODO simplify!
+            # Convert to list of formatted weather data
+            for weather_data in weather_data_queryset:
+                weather_point = {
                     "datetime": weather_data.datetime,
                     "primary_swell": {
                         "height": weather_data.swell_wave_height or 0,
@@ -355,73 +246,32 @@ def session_detail(request, session_id):
                     },
                     "sea_level": weather_data.sea_level_height_msl or 0,
                     "temperature": weather_data.air_temperature,
+                    "is_session_time": (
+                        session.datetime
+                        <= weather_data.datetime
+                        <= session.datetime + timedelta(hours=session_duration_hours)
+                    ),
                 }
+                hourly_weather.append(weather_point)
+
+            # Keep the single weather point for backward compatibility
+            if hourly_weather:
+                # Find weather data closest to session start time
+                session_weather = min(
+                    hourly_weather,
+                    key=lambda x: abs(
+                        (x["datetime"] - session.datetime).total_seconds()
+                    ),
+                )
         except Exception:
             pass
 
     context = {
         "session": session,
         "session_weather": session_weather,
+        "hourly_weather": hourly_weather,
     }
     return render(request, "surf/session_detail.html", context)
-
-
-@require_http_methods(["GET"])
-def spot_weather_api(request, spot_id):
-    """Provide weather data API endpoint for HTMX requests."""
-    spot = get_object_or_404(SurfSpot, id=spot_id)
-    weather_data = spot.weather_data.all()[:24]  # Last 24 hours
-
-    return JsonResponse(
-        {
-            "weather_data": [
-                {
-                    "datetime": w.datetime.isoformat(),
-                    "wave_height": w.wave_height,
-                    "wind_speed": w.wind_speed,
-                    "wind_direction": w.wind_direction,
-                    "swell_height": w.swell_height,
-                    "swell_direction": w.swell_direction,
-                    "sea_level": w.sea_level,
-                }
-                for w in weather_data
-            ]
-        }
-    )
-
-
-@login_required
-def csv_upload(request):
-    """Handle CSV file upload for Garmin data."""
-    if request.method == "POST":
-        form = CSVUploadForm(request.POST, request.FILES)
-        if form.is_valid():
-            csv_file = form.cleaned_data["csv_file"]
-            # Read file content
-            csv_content = csv_file.read().decode("utf-8")
-
-            # Process the CSV
-            results = process_garmin_csv_upload(request.user, csv_content)
-
-            if results["success"]:
-                messages.success(
-                    request,
-                    f"Successfully imported {results['sessions_created']} session(s).",
-                )
-                return redirect("surf:session_list")
-            else:
-                # Show errors
-                for error in results["errors"]:
-                    messages.error(request, error)
-
-                # Show warnings
-                for warning in results["warnings"]:
-                    messages.warning(request, warning)
-    else:
-        form = CSVUploadForm()
-
-    context = {"form": form, "title": "Upload Garmin CSV Data"}
-    return render(request, "surf/csv_upload.html", context)
 
 
 @login_required
@@ -530,7 +380,22 @@ def spot_create(request):
             spot = form.save(commit=False)
             spot.created_by = request.user
             spot.save()
-            messages.success(request, f"Successfully created surf spot '{spot.name}'.")
+
+            # Trigger background task to fetch forecast data
+            if spot.latitude and spot.longitude:
+                from weather.tasks import fetch_forecast_for_spot
+
+                fetch_forecast_for_spot.delay(spot.id)
+                messages.success(
+                    request,
+                    f"Successfully created surf spot '{spot.name}'. Weather forecast is being fetched in the background.",
+                )
+            else:
+                messages.success(
+                    request, f"Successfully created surf spot '{spot.name}'."
+                )
+                messages.info(request, "Add coordinates to get weather forecasts.")
+
             return redirect("surf:spot_detail", spot_id=spot.id)
     else:
         form = SurfSpotCreateForm()
@@ -541,3 +406,21 @@ def spot_create(request):
         "user": request.user,
     }
     return render(request, "surf/spot_create.html", context)
+
+
+@login_required
+@require_http_methods(["POST"])
+def spot_delete(request, spot_id):
+    """Delete surf spot and all related weather data."""
+    spot = get_object_or_404(SurfSpot, id=spot_id)
+
+    # check if request.user is the creator of the spot
+    if spot.created_by != request.user:
+        messages.error(request, "You do not have permission to delete this spot.")
+        return redirect("surf:spot_detail", spot_id=spot.id)
+
+    spot_name = spot.name
+    spot.delete()  # This will cascade and delete all related WeatherData
+
+    messages.success(request, f"Surf spot '{spot_name}' deleted successfully.")
+    return redirect("surf:spot_list")

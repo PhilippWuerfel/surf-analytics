@@ -1,11 +1,34 @@
 """Refactored weather service with proper base class and API-specific implementations."""
 
-import random
 from abc import ABC, abstractmethod
 from datetime import datetime, timedelta
 
 import requests
 from django.utils import timezone
+
+
+class WeatherServiceError(Exception):
+    """Base exception for weather service errors."""
+
+    pass
+
+
+class RateLimitExceededError(WeatherServiceError):
+    """Raised when API rate limit is exceeded."""
+
+    pass
+
+
+class QuotaExceededError(WeatherServiceError):
+    """Raised when API quota/payment limit is exceeded."""
+
+    pass
+
+
+class APIRequestFailedError(WeatherServiceError):
+    """Raised when API request fails (network, authentication, etc.)."""
+
+    pass
 
 
 class BaseWeatherService(ABC):
@@ -15,14 +38,20 @@ class BaseWeatherService(ABC):
         self.session = requests.Session()
 
     @abstractmethod
-    def get_raw_forecast(
-        self, latitude: float, longitude: float, **kwargs
+    def get_raw_data(
+        self,
+        latitude: float,
+        longitude: float,
+        start_date=None,
+        end_date=None,
+        hours: int = 168,
+        **kwargs,
     ) -> dict | None:
-        """Get raw forecast data from the API."""
+        """Get raw data from the API (unified method for forecast and historical)."""
         pass
 
     @abstractmethod
-    def normalize_forecast_data(self, raw_data: dict) -> list[dict]:
+    def normalize_raw_data(self, raw_data: dict) -> list[dict]:
         """Convert raw API data to normalized format."""
         pass
 
@@ -31,43 +60,14 @@ class BaseWeatherService(ABC):
         """Get mapping from API fields to our standard fields."""
         pass
 
-    def get_current_conditions(self, latitude: float, longitude: float) -> dict | None:
-        """Get current conditions (first hour of forecast)."""
-        forecast = self.get_forecast(latitude, longitude, hours=1)
-        return forecast[0] if forecast else None
-
     def get_forecast(
         self, latitude: float, longitude: float, hours: int = 168
     ) -> list[dict]:
         """Get forecast data for specified hours."""
-        raw_data = self.get_raw_forecast(latitude, longitude, hours=hours)
+        raw_data = self.get_raw_data(latitude, longitude, hours=hours)
         if raw_data:
-            return self.normalize_forecast_data(raw_data)
+            return self.normalize_raw_data(raw_data)
         return []
-
-    def calculate_spot_score(self, conditions: dict) -> float:
-        """Calculate surf spot score based on conditions (0-10)."""
-        # Wave height score (1-2m is ideal)
-        wave_height = conditions.get("wave_height", 0)
-        if 1.0 <= wave_height <= 2.0:
-            height_score = 5.0
-        elif 0.5 <= wave_height <= 3.0:
-            height_score = 3.0
-        else:
-            height_score = max(0, 5 - abs(wave_height - 1.5))
-
-        # Wave period score (longer periods are better)
-        wave_period = conditions.get("wave_period", 0)
-        period_score = min(5.0, wave_period / 2.5)
-
-        # Wind speed score (less wind is better for most spots)
-        wind_speed = conditions.get("wind_speed", 0)
-        wind_score = max(0, 5 - (wind_speed / 10))
-
-        # Combine scores
-        final_score = height_score * 0.4 + period_score * 0.3 + wind_score * 0.3
-
-        return min(10.0, max(0.0, final_score))
 
 
 class OpenMeteoWeatherService(BaseWeatherService):
@@ -241,18 +241,37 @@ class OpenMeteoWeatherService(BaseWeatherService):
 
         return combined
 
-    def get_raw_forecast(
-        self, latitude: float, longitude: float, **kwargs
+    def get_raw_data(
+        self,
+        latitude: float,
+        longitude: float,
+        start_date=None,
+        end_date=None,
+        hours: int = 168,
+        **kwargs,
     ) -> dict | None:
-        """Get combined forecast data from both Marine and Weather APIs."""
-        # Fetch from both APIs
-        marine_data = self._get_marine_data(latitude, longitude, **kwargs)
-        weather_data = self._get_weather_data(latitude, longitude, **kwargs)
+        """Get combined data from both Marine and Weather APIs.
+
+        Note: OpenMeteo only supports forecast data, not historical.
+        Historical requests (start_date provided) will return None.
+        """
+        if start_date is not None:
+            # OpenMeteo doesn't support historical data - fail clearly
+            raise APIRequestFailedError(
+                "OpenMeteo service does not support historical data. "
+                "Use StormGlass service for historical weather data."
+            )
+
+        # Fetch from both APIs for forecast data
+        marine_data = self._get_marine_data(latitude, longitude, hours=hours, **kwargs)
+        weather_data = self._get_weather_data(
+            latitude, longitude, hours=hours, **kwargs
+        )
 
         # Combine the data
         return self._combine_api_data(marine_data, weather_data)
 
-    def normalize_forecast_data(self, raw_data: dict) -> list[dict]:
+    def normalize_raw_data(self, raw_data: dict) -> list[dict]:
         """Convert combined Open-Meteo API data to normalized format."""
         if "hourly" not in raw_data:
             return []
@@ -284,7 +303,7 @@ class OpenMeteoWeatherService(BaseWeatherService):
             if conditions.get("wind_direction") is None:
                 conditions["wind_direction"] = 0
             if conditions.get("air_temperature") is None:
-                conditions["air_temperature"] = 20.0
+                conditions["air_temperature"] = 20.0  # TODO DON'T INVENT DATA
 
             normalized_data.append(conditions)
 
@@ -298,6 +317,8 @@ class StormGlassService(BaseWeatherService):
 
     def __init__(self, api_key: str):
         super().__init__()
+        if not api_key or not api_key.strip():
+            raise ValueError("StormGlass API key cannot be empty")
         self.api_key = api_key
         self.session.headers.update({"Authorization": api_key})
 
@@ -350,30 +371,89 @@ class StormGlassService(BaseWeatherService):
             "windDirection",
         ]
 
-    def get_raw_forecast(
-        self, latitude: float, longitude: float, **kwargs
-    ) -> dict | None:
-        """Get raw forecast data from StormGlass API."""
+    def get_raw_data(self, latitude: float, longitude: float, **kwargs) -> dict | None:
+        """Unified method to get raw data from StormGlass API.
+
+        Auto-detects whether to use historical or forecast endpoint based on parameters:
+        - If start_date/end_date provided: Uses historical endpoint for past data
+        - If hours provided or no dates: Uses forecast endpoint for future data
+        """
+        from datetime import datetime, time
+
         params = kwargs.get("params", self.get_default_parameters())
+        start_date = kwargs.get("start_date")
+        end_date = kwargs.get("end_date")
         hours = kwargs.get("hours", 168)  # 7 days default
 
-        end_time = datetime.now() + timedelta(hours=hours)
+        # Auto-detect: Historical vs Forecast
+        if start_date is not None:
+            # Historical data request
+            # Convert dates to datetime with timezone
+            if isinstance(start_date, str):
+                start_date = datetime.fromisoformat(start_date).date()
+            if isinstance(end_date, str):
+                end_date = datetime.fromisoformat(end_date).date()
 
-        query_params = {
-            "lat": latitude,
-            "lng": longitude,
-            "params": ",".join(params),
-            "end": end_time.isoformat(),
-        }
+            # If no end_date provided, use same as start_date
+            if end_date is None:
+                end_date = start_date
+
+            # Convert date objects (e.g., 2023-09-28) to datetime timestamps
+            # StormGlass API needs datetime timestamps (e.g., 2023-09-28 00:00:00 to 2023-09-28 23:59:59)
+            start_datetime = datetime.combine(start_date, time.min)  # 00:00:00
+            end_datetime = datetime.combine(end_date, time.max)  # 23:59:59
+
+            query_params = {
+                "lat": latitude,
+                "lng": longitude,
+                "params": ",".join(params),
+                "source": "sg",
+                "start": int(start_datetime.timestamp()),
+                "end": int(end_datetime.timestamp()),
+            }
+        else:
+            # Forecast data request
+            end_time = datetime.now() + timedelta(hours=hours)
+
+            query_params = {
+                "lat": latitude,
+                "lng": longitude,
+                "params": ",".join(params),
+                "source": "sg",
+                "end": end_time.isoformat(),
+            }
 
         try:
             response = self.session.get(self.BASE_URL, params=query_params)
+
+            # Handle different API limits
+            if response.status_code == 429:
+                import logging
+
+                logger = logging.getLogger(__name__)
+                logger.warning("StormGlass rate limit exceeded (daily limit)")
+                raise RateLimitExceededError("StormGlass daily rate limit exceeded")
+            elif response.status_code == 402:
+                import logging
+
+                logger = logging.getLogger(__name__)
+                logger.warning("StormGlass quota exceeded (payment required)")
+                raise QuotaExceededError(
+                    "StormGlass API quota exceeded - upgrade plan or wait for billing cycle reset"
+                )
+
             response.raise_for_status()
             return response.json()
-        except requests.exceptions.RequestException:
-            return None
+        except requests.exceptions.RequestException as e:
+            import logging
 
-    def normalize_forecast_data(self, raw_data: dict) -> list[dict]:
+            logger = logging.getLogger(__name__)
+            logger.error(f"StormGlass API request failed: {str(e)}")
+            raise APIRequestFailedError(
+                f"StormGlass API request failed: {str(e)}"
+            ) from e
+
+    def normalize_raw_data(self, raw_data: dict) -> list[dict]:
         """Convert StormGlass API data to normalized format."""
         if "hours" not in raw_data:
             return []
@@ -396,7 +476,7 @@ class StormGlassService(BaseWeatherService):
                     value = hour_data[api_field]
                     if isinstance(value, dict):
                         # Get first available source value
-                        for _source_key, source_value in value.items():
+                        for source_value in value.values():
                             if source_value is not None:
                                 conditions[standard_field] = source_value
                                 break
@@ -414,7 +494,7 @@ class StormGlassService(BaseWeatherService):
                 "secondary_swell_direction", 0
             )
             conditions["sea_surface_temperature"] = conditions.get(
-                "water_temperature", 18.0
+                "water_temperature", 0
             )
             conditions["sea_level_height_msl"] = conditions.get("sea_level", 0.0)
             conditions["swell_wave_height"] = conditions.get("swell_height", 0)
@@ -426,310 +506,146 @@ class StormGlassService(BaseWeatherService):
         return normalized_data
 
 
-class MockWeatherService(BaseWeatherService):
-    """Mock weather service for testing and fallback."""
-
-    def __init__(self):
-        super().__init__()
-        self.base_conditions = {
-            "default": {
-                "wave_height": 1.2,
-                "wave_direction": 270,
-                "wave_period": 10.0,
-                "wind_wave_height": 0.8,
-                "wind_wave_direction": 280,
-                "wind_wave_period": 8.0,
-                "swell_wave_height": 0.6,
-                "swell_wave_direction": 225,
-                "swell_wave_period": 12.0,
-                "secondary_swell_wave_height": 0.4,
-                "secondary_swell_wave_direction": 200,
-                "secondary_swell_wave_period": 8.0,
-                "sea_level_height_msl": 1.0,
-                "sea_surface_temperature": 18.0,
-                "wind_speed": 15.0,
-                "wind_direction": 225,
-                "air_temperature": 22.0,
-            }
-        }
-
-    def get_api_field_mapping(self) -> dict[str, str]:
-        """Mock service uses direct field mapping."""
-        return {field: field for field in self.base_conditions["default"].keys()}
-
-    def get_raw_forecast(
-        self, latitude: float, longitude: float, **kwargs
-    ) -> dict | None:
-        """Generate mock forecast data."""
-        hours = kwargs.get("hours", 168)
-
-        # Generate hourly data
-        hourly_data = {}
-        base = self.base_conditions["default"]
-
-        for field in base.keys():
-            hourly_data[field] = []
-            for _hour in range(hours):
-                # Add realistic variation
-                variation = random.uniform(0.8, 1.2)
-                if field.endswith("_direction"):
-                    value = (base[field] + random.randint(-30, 30)) % 360
-                else:
-                    value = base[field] * variation
-                hourly_data[field].append(value)
-
-        # Generate time data
-        time_data = []
-        for hour in range(hours):
-            dt = datetime.now() + timedelta(hours=hour)
-            time_data.append(dt.isoformat())
-
-        return {"hourly": {"time": time_data, **hourly_data}}
-
-    def normalize_forecast_data(self, raw_data: dict) -> list[dict]:
-        """Normalize mock data."""
-        if "hourly" not in raw_data:
-            return []
-
-        hourly = raw_data["hourly"]
-        time_data = hourly.get("time", [])
-
-        normalized_data = []
-        for i, time_str in enumerate(time_data):
-            dt = datetime.fromisoformat(time_str)
-
-            conditions = {
-                "datetime": dt,
-                "timestamp": timezone.make_aware(dt.replace(tzinfo=None)),
-            }
-
-            # Map all fields
-            for field in self.base_conditions["default"].keys():
-                if field in hourly:
-                    conditions[field] = hourly[field][i]
-
-            # Add Open-Meteo field names for consistency
-            conditions["secondary_swell_wave_height"] = conditions.get(
-                "secondary_swell_wave_height", 0
-            )
-            conditions["secondary_swell_wave_period"] = conditions.get(
-                "secondary_swell_wave_period", 0
-            )
-            conditions["secondary_swell_wave_direction"] = conditions.get(
-                "secondary_swell_wave_direction", 0
-            )
-            conditions["swell_wave_height"] = conditions.get("swell_wave_height", 0)
-            conditions["swell_wave_period"] = conditions.get("swell_wave_period", 0)
-            conditions["swell_wave_direction"] = conditions.get(
-                "swell_wave_direction", 0
-            )
-
-            normalized_data.append(conditions)
-
-        return normalized_data
-
-
 class WeatherServiceManager:
-    """Manager class to handle multiple weather services with fallback."""
+    """Manager class to handle multiple weather services."""
 
     def __init__(self):
-        self.services = []
-        self.current_service = None
         self._setup_services()
 
     def _setup_services(self):
-        """Set up weather services in order of preference."""
-        # Primary: Combined Open-Meteo (Marine + Weather, free, no API key required)
-        self.services.append(OpenMeteoWeatherService())
+        """Set up weather services for specific use cases."""
+        # For current conditions and future forecasts: Open-Meteo (free, reliable)
+        self.forecast_service = OpenMeteoWeatherService()
 
-        # Secondary: StormGlass (requires API key)
-        # TODO: Add StormGlass service if API key is available
+        # For historical data: StormGlass (when API key available)
+        import os
 
-        # Fallback: Mock service
-        self.services.append(MockWeatherService())
+        stormglass_api_key = os.getenv("STORMGLASS_API_KEY")
+        if stormglass_api_key:
+            self.historical_service = StormGlassService(stormglass_api_key)
+        else:
+            self.historical_service = None
 
-        self.current_service = self.services[0]
+        # Set primary service for current operations
+        self.current_service = self.forecast_service
 
-    def get_current_conditions(self, latitude: float, longitude: float) -> dict | None:
-        """Get current conditions with fallback."""
-        for service in self.services:
-            try:
-                conditions = service.get_current_conditions(latitude, longitude)
-                if conditions:
-                    return conditions
-            except Exception:
-                continue
+    def get_nowcast(self, latitude: float, longitude: float) -> dict | None:
+        """Get nowcast conditions (present + immediate future up to 6 hours).
 
-        return None
+        Uses OpenMeteo to get current surf conditions and immediate forecast.
+        """
+        try:
+            return self.forecast_service.get_current_conditions(latitude, longitude)
+        except Exception as e:
+            import logging
+
+            logger = logging.getLogger(__name__)
+            logger.error(f"Failed to get nowcast: {e}")
+            return None
 
     def get_forecast(
         self, latitude: float, longitude: float, hours: int = 168
     ) -> list[dict]:
-        """Get forecast with fallback."""
-        for service in self.services:
-            try:
-                forecast = service.get_forecast(latitude, longitude, hours=hours)
-                if forecast:
-                    return forecast
-            except Exception:
-                continue
+        """Get forecast conditions (future predictions beyond nowcast window).
 
-        return []
-
-    def get_cached_current_conditions(
-        self, surfspot, max_age_hours: int = 1
-    ) -> dict | None:
-        """Get current surf conditions from database cache or API if stale.
-
-        This method implements a database-first caching strategy for current conditions.
-        It looks for recent weather data around the current time and only calls external
-        APIs if no suitable cached data exists.
-
-        Args:
-            surfspot: SurfSpot model instance with coordinates
-            max_age_hours: Maximum age of cached data before considered stale (default: 1)
-
-        Returns:
-            dict: Single conditions dictionary with current weather data, or None if unavailable.
-                 Contains fields like wave_height, wind_speed, air_temperature, etc.
-
-        Time Range:
-            - Searches for data within 30 minutes before to 1 hour after current time
-            - This window captures "current conditions" rather than historical data
-
-        Caching Logic:
-            1. Check database for recent data (created within max_age_hours)
-            2. If found, convert to conditions dict and return
-            3. If not found, fetch from API and cache to database
-            4. Return fresh API data or None on failure
-
-        Use Cases:
-            - Current spot scoring and condition indicators
-            - "What's it like right now?" displays
-            - Real-time condition checks
-
+        Uses OpenMeteo to get surf condition forecasts up to 7 days ahead.
         """
-        from datetime import timedelta
+        try:
+            return self.forecast_service.get_forecast(latitude, longitude, hours=hours)
+        except Exception as e:
+            import logging
 
-        from django.utils import timezone
+            logger = logging.getLogger(__name__)
+            logger.error(f"Failed to get forecast: {e}")
+            return []
 
-        # Check if we have recent cached data
-        cutoff_time = timezone.now() - timedelta(hours=max_age_hours)
-        cached_data = surfspot.weather_data.filter(
-            created_at__gte=cutoff_time,
-            datetime__gte=timezone.now()
-            - timedelta(minutes=30),  # Current conditions (within 30min)
-            datetime__lte=timezone.now() + timedelta(hours=1),  # Not too far in future
-        ).first()
-
-        if cached_data:
-            # Convert database record to conditions dict
-            return self._weather_data_to_conditions_dict(cached_data)
-
-        # No recent data, fetch from API and cache
-        if surfspot.latitude and surfspot.longitude:
-            return self._fetch_and_cache_forecast(surfspot, hours=1)
-
-        return None
-
-    def get_cached_forecast(
-        self, surfspot, hours: int = 72, max_age_hours: int = 1
+    def get_historical(
+        self, latitude: float, longitude: float, start_date, end_date=None
     ) -> list[dict]:
-        """Get future surf forecast from database cache or API if stale.
+        """Get historical surf conditions for past sessions and analysis.
 
-        This method implements a database-first caching strategy for forecast data.
-        It retrieves multiple time points of weather data covering the requested
-        future time range, only calling external APIs when insufficient cached data exists.
+        Uses StormGlass Historical API to retrieve past surf conditions.
+        Historical data enables session analysis and condition correlation.
+        """
+        # Get raw historical data from StormGlass API
+        raw_data = self.historical_service.get_raw_data(
+            latitude, longitude, start_date=start_date, end_date=end_date
+        )
+
+        # Normalize StormGlass data to standard format
+        return self.historical_service.normalize_raw_data(raw_data)
+
+    def get_forecast_from_db(
+        self,
+        surfspot,
+        forecast_start: datetime = None,
+        hours: int = 72,
+        start_midnight: bool = False,
+    ) -> list[dict]:
+        """Get forecast data from database.
+
+        Views should use this method to get forecast data that was already fetched by Celery tasks.
+        If no data exists, Celery tasks should be triggered to fetch fresh data.
 
         Args:
-            surfspot: SurfSpot model instance with coordinates
+            surfspot: SurfSpot model instance
+            forecast_start: Starting datetime for forecast retrieval (default: now)
             hours: Number of hours of forecast data to retrieve (default: 72 = 3 days)
-            max_age_hours: Maximum age of cached data before considered stale (default: 1)
+            start_midnight: If True, start from today's midnight instead of current hour of start_datetime
 
         Returns:
-            list[dict]: List of conditions dictionaries ordered by time, each containing
-                       weather data for a specific hour. Empty list if no data available.
-                       Each dict has fields like wave_height, wind_speed, datetime, etc.
-
-        Time Range:
-            - Searches for data from current time to X hours in the future
-            - Does not include historical data (datetime >= now)
-            - Default 72 hours provides 3-day forecast coverage
-
-        Caching Logic:
-            1. Check database for recent forecast data (created within max_age_hours)
-            2. If sufficient data exists (≥50% of requested hours), return cached data
-            3. If insufficient data, fetch fresh forecast from API and cache
-            4. Return fresh API data or empty list on failure
-
-        Use Cases:
-            - 3-day forecast displays on spot pages
-            - Surf trip planning and condition analysis
-            - Daily condition summaries and averages
-            - Future condition scoring and recommendations
+            list[dict]: List of conditions dictionaries ordered by datetime
 
         """
         from datetime import timedelta
 
-        from django.utils import timezone
+        if forecast_start is None:
+            forecast_start = timezone.now()
 
-        # Check if we have recent cached data
-        cutoff_time = timezone.now() - timedelta(hours=max_age_hours)
-        cached_data = surfspot.weather_data.filter(
-            created_at__gte=cutoff_time,
-            datetime__gte=timezone.now(),  # Future data only
-            datetime__lte=timezone.now() + timedelta(hours=hours),
-        ).order_by("datetime")
+        # Get forecast data from database
+        if start_midnight:
+            # Align to today's midnight so start hourly data at 00:00
+            forecast_start = forecast_start.replace(
+                hour=0, minute=0, second=0, microsecond=0
+            )
+        forecast_end = forecast_start + timedelta(hours=hours)
 
-        # Check if we have enough recent data
-        if cached_data.count() >= hours // 2:  # At least half the requested hours
-            # Convert database records to forecast list
-            return [self._weather_data_to_conditions_dict(data) for data in cached_data]
+        forecast_data = surfspot.weather_data.filter(
+            datetime__range=(forecast_start, forecast_end)
+        ).order_by("datetime", "-created_at")
 
-        # No sufficient recent data, fetch from API and cache
-        if surfspot.latitude and surfspot.longitude:
-            return self._fetch_and_cache_forecast(surfspot, hours=hours)
+        # Deduplicate by datetime, keeping only the most recent created_at for each datetime
+        datetime_to_record = {}
 
-        return []
+        for data in forecast_data:
+            if data.datetime not in datetime_to_record:
+                datetime_to_record[data.datetime] = data
+            else:
+                # Keep the record with the more recent created_at
+                if data.created_at > datetime_to_record[data.datetime].created_at:
+                    datetime_to_record[data.datetime] = data
 
-    def _fetch_and_cache_forecast(
-        self, surfspot, hours: int = 72
-    ) -> list[dict] | dict | None:
-        """Fetch forecast from external API and save to database cache.
+        # Sort by datetime to maintain chronological order
+        unique_forecast_data = sorted(
+            datetime_to_record.values(), key=lambda x: x.datetime
+        )
 
-        This method handles the API call and database caching when no suitable
-        cached data exists. It fetches raw data, saves it to the database using
-        the existing bulk creation method, and returns normalized data.
+        return unique_forecast_data
+
+    def fetch_and_save_forecast(self, surfspot, hours: int = 72) -> None:
+        """Fetch forecast from external API and save to database.
+
+        This method is designed for Celery tasks - it only fetches from APIs and saves to database.
+        It does not return data for immediate use by views.
 
         Args:
             surfspot: SurfSpot model instance with coordinates
             hours: Number of hours of forecast data to fetch (default: 72)
 
-        Returns:
-            - dict: Single conditions dict if hours=1 (current conditions)
-            - list[dict]: Multiple conditions dicts if hours>1 (forecast)
-            - None/[]: None for single conditions or empty list for forecast on failure
-
-        Process:
-            1. Call current weather service API with spot coordinates
-            2. Save raw API response to database using WeatherData.create_from_open_meteo()
-            3. Normalize API data to standard conditions format
-            4. Return appropriate format based on hours parameter
-
-        Error Handling:
-            - Logs errors but doesn't raise exceptions
-            - Returns None/empty list to allow graceful fallbacks
-            - Preserves existing cached data if API fails
-
-        Database Impact:
-            - Uses bulk_create with update_conflicts for efficient storage
-            - Overwrites existing data for same spot/source/datetime
-            - Automatically sets created_at timestamp for cache aging
-
         """
         try:
             # Get raw forecast data from API
-            raw_data = self.current_service.get_raw_forecast(
+            raw_data = self.current_service.get_raw_data(
                 float(surfspot.latitude), float(surfspot.longitude), hours=hours
             )
 
@@ -737,92 +653,22 @@ class WeatherServiceManager:
                 # Save to database using existing method
                 from weather.models import WeatherData
 
+                # TODO save to database should depend on the current_service, here we just expect to use open_meteo
                 WeatherData.create_from_open_meteo(surfspot, raw_data)
 
-                # Convert to normalized forecast format
-                normalized_forecast = self.current_service.normalize_forecast_data(
-                    raw_data
-                )
+        except Exception as e:
+            import logging
 
-                if hours == 1:
-                    # Return single conditions dict for current conditions
-                    return normalized_forecast[0] if normalized_forecast else None
-                else:
-                    # Return full forecast list
-                    return normalized_forecast
-
-        except Exception:
-            pass
-
-        return [] if hours > 1 else None
-
-    def _weather_data_to_conditions_dict(self, weather_data) -> dict:
-        """Convert WeatherData database model to standard conditions dictionary.
-
-        This method transforms a database record into the same format returned by
-        external weather APIs, ensuring consistency throughout the application.
-        All consuming code can work with the same data structure regardless of
-        whether data comes from cache or fresh API calls.
-
-        Args:
-            weather_data: WeatherData model instance from database
-
-        Returns:
-            dict: Standardized conditions dictionary with all weather fields.
-                 Contains wave data, wind data, temperatures, and timestamps.
-                 Null database values are converted to sensible defaults.
-
-        Field Mapping:
-            - Database null values → Default values (e.g., 0 for heights/speeds)
-            - Database datetime → Both 'datetime' and 'timestamp' keys for compatibility
-            - All numeric fields preserved with float/int types
-            - Temperature defaults: air=20°C, water=18°C
-            - Pressure default: 1013 hPa (sea level standard)
-
-        Consistency:
-            - Maintains exact same field names as external API responses
-            - Compatible with existing recommendation and scoring algorithms
-            - Works seamlessly with persona-based formatting functions
-            - Preserves timezone information from database
-
-        """
-        return {
-            "datetime": weather_data.datetime,
-            "timestamp": weather_data.datetime,
-            "wave_height": weather_data.wave_height or 0,
-            "wave_direction": weather_data.wave_direction or 0,
-            "wave_period": weather_data.wave_period or 0,
-            "wind_wave_height": weather_data.wind_wave_height or 0,
-            "wind_wave_direction": weather_data.wind_wave_direction or 0,
-            "wind_wave_period": weather_data.wind_wave_period or 0,
-            "swell_wave_height": weather_data.swell_wave_height or 0,
-            "swell_wave_direction": weather_data.swell_wave_direction or 0,
-            "swell_wave_period": weather_data.swell_wave_period or 0,
-            "secondary_swell_wave_height": weather_data.secondary_swell_wave_height
-            or 0,
-            "secondary_swell_wave_direction": weather_data.secondary_swell_wave_direction
-            or 0,
-            "secondary_swell_wave_period": weather_data.secondary_swell_wave_period
-            or 0,
-            "sea_level_height_msl": weather_data.sea_level_height_msl or 0,
-            "sea_surface_temperature": weather_data.sea_surface_temperature or 18,
-            "wind_speed": weather_data.wind_speed or 0,
-            "wind_direction": weather_data.wind_direction or 0,
-            "air_temperature": weather_data.air_temperature or 20,
-            "pressure": weather_data.pressure or 1013,
-            "cloud_cover": weather_data.cloud_cover or 0,
-        }
-
-    def calculate_spot_score(self, conditions: dict) -> float:
-        """Calculate spot score using current service."""
-        return self.current_service.calculate_spot_score(conditions)
+            logger = logging.getLogger(__name__)
+            logger.error(f"Failed to fetch and save forecast for {surfspot.name}: {e}")
 
 
 # Initialize global service manager
 weather_service_manager = WeatherServiceManager()
 
 
-def get_direction_display(direction_degrees: float, is_advanced: bool = False) -> str:
+# TODO maybe not needed
+def get_direction_display(direction_degrees: float) -> str:
     """Convert direction degrees to display string."""
     # Direction mapping
     directions = [
@@ -840,15 +686,11 @@ def get_direction_display(direction_degrees: float, is_advanced: bool = False) -
     normalized_dir = direction_degrees % 360
     closest_dir = min(directions, key=lambda x: abs(x[0] - normalized_dir))
 
-    if is_advanced:
-        return f"{int(normalized_dir)}° ({closest_dir[1]})"
-    else:
-        return closest_dir[1]
+    return closest_dir[1]
 
 
-def format_condition_for_display(
-    conditions: dict, is_advanced: bool = False, units: str = "metric"
-) -> dict:
+# TODO maybe not needed
+def format_condition_for_display(conditions: dict, units: str = "metric") -> dict:
     """Format condition data for display based on user preferences."""
     formatted = {}
 
@@ -869,39 +711,26 @@ def format_condition_for_display(
         temperature = f"{conditions.get('air_temperature', 20) * 9 / 5 + 32:.0f}°F"
 
     formatted["wind"] = (
-        f"{wind_speed} {get_direction_display(conditions.get('wind_direction', 0), is_advanced)}"
+        f"{wind_speed} {get_direction_display(conditions.get('wind_direction', 0))}"
     )
     formatted["wave_height"] = (
-        f"{wave_height} {get_direction_display(conditions.get('wave_direction', 0), is_advanced)}"
+        f"{wave_height} {get_direction_display(conditions.get('wave_direction', 0))}"
     )
     formatted["secondary_wave"] = (
-        f"{secondary_wave_height} {get_direction_display(conditions.get('secondary_swell_wave_direction', 0), is_advanced)}"
+        f"{secondary_wave_height} {get_direction_display(conditions.get('secondary_swell_wave_direction', 0))}"
     )
     formatted["temperature"] = temperature
 
-    # Advanced display includes period information
-    if is_advanced:
-        formatted["wave_period"] = f"{conditions.get('wave_period', 0):.0f}s"
-        formatted["secondary_wave_period"] = (
-            f"{conditions.get('secondary_swell_wave_period', 0):.0f}s"
-        )
-        formatted["sea_level"] = f"{conditions.get('sea_level_height_msl', 0):.1f}m"
-        formatted["water_temperature"] = (
-            f"{conditions.get('sea_surface_temperature', 18):.0f}°C"
-            if units == "metric"
-            else f"{conditions.get('sea_surface_temperature', 18) * 9 / 5 + 32:.0f}°F"
-        )
+    # show additional data
+    formatted["wave_period"] = f"{conditions.get('wave_period', 0):.0f}s"
+    formatted["secondary_wave_period"] = (
+        f"{conditions.get('secondary_swell_wave_period', 0):.0f}s"
+    )
+    formatted["sea_level"] = f"{conditions.get('sea_level_height_msl', 0):.1f}m"
+    formatted["water_temperature"] = (
+        f"{conditions.get('sea_surface_temperature', 18):.0f}°C"
+        if units == "metric"
+        else f"{conditions.get('sea_surface_temperature', 18) * 9 / 5 + 32:.0f}°F"
+    )
 
     return formatted
-
-
-def get_condition_indicator(score: float | None) -> str:
-    """Get traffic light indicator for conditions."""
-    if score is None:
-        return "⚪"  # Unknown/No data
-    elif score >= 7:
-        return "🟢"  # Good
-    elif score >= 4:
-        return "🟡"  # Okay
-    else:
-        return "🔴"  # Poor

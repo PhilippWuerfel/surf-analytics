@@ -21,6 +21,13 @@ class Command(BaseCommand):
         if created:
             self.stdout.write(f"Created hourly schedule: {hourly_schedule}")
 
+        twelve_hour_schedule, created = IntervalSchedule.objects.get_or_create(
+            every=12,
+            period=IntervalSchedule.HOURS,
+        )
+        if created:
+            self.stdout.write(f"Created 12-hour schedule: {twelve_hour_schedule}")
+
         daily_2am_schedule, created = CrontabSchedule.objects.get_or_create(
             minute=0,
             hour=2,
@@ -56,16 +63,10 @@ class Command(BaseCommand):
                 "description": "Clean up weather data older than 30 days (runs daily at 2 AM)",
             },
             {
-                "name": "Update Spot Recommendations",
-                "task": "surf.tasks.update_spot_recommendations",
-                "schedule": hourly_schedule,
-                "description": "Update recommendation scores for all surf spots every hour",
-            },
-            {
-                "name": "Clean Up Inactive Users",
-                "task": "users.tasks.cleanup_inactive_users",
-                "schedule": weekly_schedule,
-                "description": "Weekly cleanup of inactive user data (runs Mondays at 3 AM)",
+                "name": "Analyze Historical Data Gaps",
+                "task": "weather.tasks.analyze_historical_data_gaps",
+                "schedule": twelve_hour_schedule,
+                "description": "Analyze surf sessions to identify and queue missing historical data (every 12 hours)",
             },
         ]
 

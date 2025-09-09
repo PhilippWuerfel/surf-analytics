@@ -63,23 +63,6 @@
                     </div>
                 </div>
 
-                <!-- Experience Level -->
-                <div>
-                    <label for="{{ signup_form.experience_level.id_for_label }}" class="block text-sm font-medium text-gray-700">
-                        Experience Level
-                    </label>
-                    <div class="mt-1">
-                        {{ signup_form.experience_level }}
-                        {% if signup_form.experience_level.errors %}
-                            <div class="text-red-600 text-sm mt-1">
-                                {{ signup_form.experience_level.errors.0 }}
-                            </div>
-                        {% endif %}
-                    </div>
-                    <p class="text-xs text-gray-500 mt-1">
-                        This determines your interface complexity. You can change this later.
-                    </p>
-                </div>
 
                 <!-- Units Preference -->
                 <div>

@@ -8,7 +8,7 @@ Main Django web application for surf analytics platform.
 - Surf session tracking with GPS coordinates
 - Weather/forecast data integration
 - Garmin CSV activity import
-- Adaptive UI with persona system (Basic vs Advanced users)
+- Streamlined user interface design
 - Real-time weather updates via HTMX
 
 ## Setup

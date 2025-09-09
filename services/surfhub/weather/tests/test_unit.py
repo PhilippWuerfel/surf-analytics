@@ -287,7 +287,7 @@ class TestOpenMeteoWeatherServiceUnit(TestCase):
         mock_marine.return_value = self.mock_marine_response
         mock_weather.return_value = self.mock_weather_response
 
-        result = self.service.get_raw_forecast(
+        result = self.service.get_raw_data(
             self.test_spot.latitude, self.test_spot.longitude, hours=24
         )
 
@@ -309,7 +309,7 @@ class TestOpenMeteoWeatherServiceUnit(TestCase):
             self.mock_marine_response, self.mock_weather_response
         )
 
-        normalized = self.service.normalize_forecast_data(combined_data)
+        normalized = self.service.normalize_raw_data(combined_data)
 
         assert len(normalized) == 3
 
@@ -331,22 +331,6 @@ class TestOpenMeteoWeatherServiceUnit(TestCase):
 
     @patch.object(OpenMeteoWeatherService, "_get_marine_data")
     @patch.object(OpenMeteoWeatherService, "_get_weather_data")
-    def test_get_current_conditions(self, mock_weather, mock_marine):
-        """Test getting current conditions."""
-        mock_marine.return_value = self.mock_marine_response
-        mock_weather.return_value = self.mock_weather_response
-
-        conditions = self.service.get_current_conditions(
-            self.test_spot.latitude, self.test_spot.longitude
-        )
-
-        assert conditions is not None
-        assert "wind_speed" in conditions
-        assert "wave_height" in conditions
-        assert "air_temperature" in conditions
-
-    @patch.object(OpenMeteoWeatherService, "_get_marine_data")
-    @patch.object(OpenMeteoWeatherService, "_get_weather_data")
     def test_get_forecast(self, mock_weather, mock_marine):
         """Test getting forecast."""
         mock_marine.return_value = self.mock_marine_response
@@ -364,22 +348,6 @@ class TestOpenMeteoWeatherServiceUnit(TestCase):
             assert "datetime" in hour_data
             assert "wind_speed" in hour_data
             assert "wave_height" in hour_data
-
-    def test_calculate_spot_score(self):
-        """Test surf spot scoring."""
-        # Test perfect conditions
-        perfect_conditions = {
-            "wave_height": 1.5,
-            "wave_period": 12.0,
-            "wind_speed": 5.0,
-        }
-        score = self.service.calculate_spot_score(perfect_conditions)
-        assert score > 4.0  # Adjusted expectation based on actual scoring
-
-        # Test poor conditions
-        poor_conditions = {"wave_height": 0.2, "wave_period": 3.0, "wind_speed": 25.0}
-        score = self.service.calculate_spot_score(poor_conditions)
-        assert score < 3.0
 
     def test_database_integration(self):
         """Test integration with database models."""

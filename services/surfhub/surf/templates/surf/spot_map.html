@@ -6,32 +6,20 @@
 <div class="px-4 py-8">
     <!-- Header -->
     <div class="mb-8">
-        <h1 class="text-3xl font-bold text-gray-900 mb-2">
+        <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-8">
+                <h1 class="text-3xl font-bold text-gray-900 mb-2">
             🗺️ Surf Spots Map
         </h1>
-        <p class="text-lg text-gray-600">
-            Interactive map of all your surf spots with live conditions
-        </p>
-    </div>
-
-    <!-- Controls -->
-    <div class="bg-white rounded-lg shadow-sm border p-4 mb-6">
-        <div class="flex items-center justify-between">
+            </div>
+            <!-- Controls -->
             <div class="flex items-center space-x-4">
-                <a href="{% url 'surf:spot_list' %}" class="text-blue-600 hover:text-blue-800">
-                    📋 List View
-                </a>
                 <a href="{% url 'surf:spot_create' %}" class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors">
                     + Add New Spot
                 </a>
-            </div>
-            <div class="flex items-center space-x-4">
-                <div class="text-sm text-gray-600">
-                    <span class="mr-2">🟢 Good</span>
-                    <span class="mr-2">🟡 Okay</span>
-                    <span class="mr-2">🔴 Poor</span>
-                    <span class="mr-2">⚪ No data</span>
-                </div>
+                <a href="{% url 'surf:spot_list' %}" class="text-blue-600 hover:text-blue-800">
+                    📋 List View
+                </a>
             </div>
         </div>
     </div>
@@ -41,35 +29,6 @@
         <div id="map" class="h-96 md:h-[600px] w-full rounded-lg"></div>
     </div>
 
-    <!-- Spot Details Modal -->
-    <div id="spotModal" class="fixed inset-0 z-50 hidden overflow-y-auto">
-        <div class="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-            <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" onclick="closeSpotModal()"></div>
-
-            <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
-                <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
-                    <div class="sm:flex sm:items-start">
-                        <div class="w-full">
-                            <h3 class="text-lg leading-6 font-medium text-gray-900 mb-4" id="modalTitle">
-                                Spot Details
-                            </h3>
-                            <div id="modalContent">
-                                <!-- Content will be populated by JavaScript -->
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
-                    <button type="button" class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:ml-3 sm:w-auto sm:text-sm" onclick="viewSpotDetails()">
-                        View Details
-                    </button>
-                    <button type="button" class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm" onclick="closeSpotModal()">
-                        Close
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
 </div>
 
 <script>
@@ -84,47 +43,25 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Spot data from Django
     const spots = [
-        {% for spot_data in spots_with_conditions %}
+        {% for spot in spots %}
         {
-            spot: {
-                id: {{ spot_data.spot.id }},
-                name: "{{ spot_data.spot.name|escapejs }}",
-                country_code: "{{ spot_data.spot.country_code|escapejs }}",
-                latitude: {{ spot_data.spot.latitude|default:"null" }},
-                longitude: {{ spot_data.spot.longitude|default:"null" }}
-            },
-            indicator: "{{ spot_data.indicator|escapejs }}",
-            score: {{ spot_data.score|default:"null" }},
-            user_sessions_count: {{ spot_data.user_sessions_count }},
-            conditions: {
-                wind: "{{ spot_data.conditions.wind|escapejs }}",
-                wave_height: "{{ spot_data.conditions.wave_height|escapejs }}",
-                secondary_wave: "{{ spot_data.conditions.secondary_wave|escapejs }}",
-                temperature: "{{ spot_data.conditions.temperature|escapejs }}"
-            }
+            id: {{ spot.id }},
+            name: "{{ spot.name|escapejs }}",
+            latitude: {{ spot.latitude|default:"null" }},
+            longitude: {{ spot.longitude|default:"null" }}
         }{% if not forloop.last %},{% endif %}
         {% endfor %}
     ];
     let currentSpotId = null;
 
     // Add markers for each spot
-    spots.forEach(function(spotData) {
-        const spot = spotData.spot;
+    spots.forEach(function(spot) {
         const lat = parseFloat(spot.latitude);
         const lng = parseFloat(spot.longitude);
 
         if (lat && lng) {
-            // Choose marker color based on condition
-            let markerColor;
-            if (spotData.indicator === '🟢') {
-                markerColor = '#10b981'; // green
-            } else if (spotData.indicator === '🟡') {
-                markerColor = '#f59e0b'; // yellow
-            } else if (spotData.indicator === '⚪') {
-                markerColor = '#9ca3af'; // gray (no data)
-            } else {
-                markerColor = '#ef4444'; // red
-            }
+            // Use a default marker color for all spots
+            const markerColor = '#3b82f6'; // blue
 
             // Create custom marker
             const marker = L.circleMarker([lat, lng], {
@@ -136,20 +73,13 @@ document.addEventListener('DOMContentLoaded', function() {
                 fillOpacity: 0.8
             }).addTo(map);
 
-            // Add popup with spot info
+            // Add simple popup with spot info
             const popupContent = `
                 <div class="p-2">
                     <h4 class="font-semibold text-gray-900">${spot.name}</h4>
-                    <p class="text-sm text-gray-600 mb-2">${spot.country_code}</p>
-                    <div class="text-sm space-y-1">
-                        <div><span class="text-gray-500">Condition:</span> ${spotData.indicator}</div>
-                        <div><span class="text-gray-500">Wind:</span> ${spotData.conditions.wind}</div>
-                        <div><span class="text-gray-500">Swell:</span> ${spotData.conditions.wave_height}</div>
-                        <div><span class="text-gray-500">Sessions:</span> ${spotData.user_sessions_count}</div>
-                    </div>
-                    <button onclick="openSpotModal(${spot.id})" class="mt-2 text-blue-600 hover:text-blue-800 text-sm">
+                    <a href="/spots/${spot.id}/" class="mt-2 text-blue-600 hover:text-blue-800 text-sm">
                         View Details →
-                    </button>
+                    </a>
                 </div>
             `;
 
@@ -159,7 +89,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Auto-fit map to show all spots
     if (spots.length > 0) {
-        const validSpots = spots.filter(s => s.spot.latitude && s.spot.longitude);
+        const validSpots = spots.filter(s => s.latitude && s.longitude);
         if (validSpots.length > 0) {
             const group = new L.featureGroup(map._layers);
             if (Object.keys(group._layers).length > 0) {
@@ -168,79 +98,6 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    // Global functions for modal
-    window.openSpotModal = function(spotId) {
-        currentSpotId = spotId;
-        const spotData = spots.find(s => s.spot.id === spotId);
-        if (spotData) {
-            document.getElementById('modalTitle').textContent = spotData.spot.name;
-
-            const persona = localStorage.getItem('persona') || 'basic';
-            let content = `
-                <div class="space-y-4">
-                    <div class="flex items-center space-x-2">
-                        <span class="text-2xl">${spotData.indicator}</span>
-                        <span class="text-sm text-gray-600">Current conditions</span>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-4 text-sm">
-                        <div>
-                            <span class="text-gray-500">Wind:</span>
-                            <span class="ml-2 font-medium">${spotData.conditions.wind}</span>
-                        </div>
-                        <div>
-                            <span class="text-gray-500">Swell:</span>
-                            <span class="ml-2 font-medium">${spotData.conditions.wave_height}</span>
-                        </div>
-            `;
-
-            if (persona === 'advanced') {
-                content += `
-                        <div>
-                            <span class="text-gray-500">Score:</span>
-                            <span class="ml-2 font-medium">${spotData.score !== null ? spotData.score.toFixed(1) + '/10' : 'No data'}</span>
-                        </div>
-                        <div>
-                            <span class="text-gray-500">Secondary:</span>
-                            <span class="ml-2 font-medium">${spotData.conditions.secondary_wave}</span>
-                        </div>
-                        <div>
-                            <span class="text-gray-500">Temperature:</span>
-                            <span class="ml-2 font-medium">${spotData.conditions.temperature}</span>
-                        </div>
-                        <div>
-                            <span class="text-gray-500">Coordinates:</span>
-                            <span class="ml-2 font-mono text-xs">${spotData.spot.latitude}, ${spotData.spot.longitude}</span>
-                        </div>
-                `;
-            }
-
-            content += `
-                    </div>
-
-                    <div class="pt-2 border-t">
-                        <div class="text-sm text-gray-600">
-                            <span class="font-medium">Your Sessions:</span> ${spotData.user_sessions_count}
-                        </div>
-                    </div>
-                </div>
-            `;
-
-            document.getElementById('modalContent').innerHTML = content;
-            document.getElementById('spotModal').classList.remove('hidden');
-        }
-    };
-
-    window.closeSpotModal = function() {
-        document.getElementById('spotModal').classList.add('hidden');
-        currentSpotId = null;
-    };
-
-    window.viewSpotDetails = function() {
-        if (currentSpotId) {
-            window.location.href = `/spots/${currentSpotId}/`;
-        }
-    };
 
 });
 </script>

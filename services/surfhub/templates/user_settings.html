@@ -11,7 +11,7 @@
                 ⚙️ Account Settings
             </h1>
             <p class="text-lg text-gray-600">
-                Manage your account preferences and experience level
+                Manage your account preferences
             </p>
         </div>
 
@@ -60,22 +60,6 @@
                         </p>
                     </div>
 
-                    <!-- Experience Level -->
-                    <div>
-                        <label for="{{ form.experience_level.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
-                            Experience Level
-                        </label>
-                        {{ form.experience_level }}
-                        {% if form.experience_level.errors %}
-                            <div class="text-red-600 text-sm mt-1">
-                                {{ form.experience_level.errors.0 }}
-                            </div>
-                        {% endif %}
-                        <p class="text-xs text-gray-500 mt-1">
-                            <strong>Basic:</strong> Simple interface with essential surf condition data<br>
-                            <strong>Advanced:</strong> Detailed metrics with precise measurements and analytics
-                        </p>
-                    </div>
 
                     <!-- Units Preference -->
                     <div>

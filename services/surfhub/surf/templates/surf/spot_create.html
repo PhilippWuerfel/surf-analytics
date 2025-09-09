@@ -17,17 +17,17 @@
     <!-- Back Button -->
     <div class="mb-6">
         <a href="{% url 'surf:spot_list' %}"
-           class="inline-flex items-center px-4 py-2 bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200 transition-colors">
+            class="inline-flex items-center px-4 py-2 bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200 transition-colors">
             ← Back to My Spots
         </a>
     </div>
 
     <!-- Form -->
     <div class="bg-white rounded-lg shadow-sm border">
-        <form method="post" class="p-6" x-data="{ persona: localStorage.getItem('persona') || 'basic' }">
+        <form method="post" class="p-6">
             {% csrf_token %}
 
-            <!-- Basic Information (All Users) -->
+            <!-- Basic Information -->
             <div class="mb-8">
                 <h2 class="text-xl font-semibold text-gray-900 mb-4">Basic Information</h2>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -35,10 +35,10 @@
                         {{ form.name.label_tag }}
                         {{ form.name }}
                         {% if form.name.help_text %}
-                            <p class="mt-1 text-sm text-gray-500">{{ form.name.help_text }}</p>
+                        <p class="mt-1 text-sm text-gray-500">{{ form.name.help_text }}</p>
                         {% endif %}
                         {% if form.name.errors %}
-                            <p class="mt-1 text-sm text-red-600">{{ form.name.errors.0 }}</p>
+                        <p class="mt-1 text-sm text-red-600">{{ form.name.errors.0 }}</p>
                         {% endif %}
                     </div>
 
@@ -46,7 +46,7 @@
                         {{ form.region.label_tag }}
                         {{ form.region }}
                         {% if form.region.help_text %}
-                            <p class="mt-1 text-sm text-gray-500">{{ form.region.help_text }}</p>
+                        <p class="mt-1 text-sm text-gray-500">{{ form.region.help_text }}</p>
                         {% endif %}
                     </div>
 
@@ -57,7 +57,7 @@
                 </div>
             </div>
 
-            <!-- Location (All Users) -->
+            <!-- Location -->
             <div class="mb-8">
                 <h2 class="text-xl font-semibold text-gray-900 mb-4">Location</h2>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -66,7 +66,7 @@
                         {{ form.latitude }}
                         <p class="mt-1 text-sm text-gray-500">Decimal degrees (e.g., 43.123456)</p>
                         {% if form.latitude.errors %}
-                            <p class="mt-1 text-sm text-red-600">{{ form.latitude.errors.0 }}</p>
+                        <p class="mt-1 text-sm text-red-600">{{ form.latitude.errors.0 }}</p>
                         {% endif %}
                     </div>
 
@@ -75,23 +75,58 @@
                         {{ form.longitude }}
                         <p class="mt-1 text-sm text-gray-500">Decimal degrees (e.g., -1.123456)</p>
                         {% if form.longitude.errors %}
-                            <p class="mt-1 text-sm text-red-600">{{ form.longitude.errors.0 }}</p>
+                        <p class="mt-1 text-sm text-red-600">{{ form.longitude.errors.0 }}</p>
                         {% endif %}
                     </div>
                 </div>
 
-                <div class="mt-4">
+                <!-- Interactive Map for GPS Selection -->
+                <div class="mt-6">
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">📍 Select Location on Map</h3>
+                    <p class="text-sm text-gray-600 mb-4">Click on the map to set coordinates, or enter them manually
+                        above</p>
+
+                    <!-- Map Container -->
+                    <div class="bg-white rounded-lg border shadow-sm">
+                        <div id="locationMap"
+                            class="h-96 w-full rounded-lg bg-gray-100 flex items-center justify-center"
+                            style="min-height: 400px;">
+                            <div class="text-gray-500 text-sm">Loading map...</div>
+                        </div>
+                    </div>
+
+                    <div class="mt-2 text-sm text-gray-500">
+                        💡 Tip: Click anywhere on the map to set the surf spot coordinates
+                    </div>
+                </div>
+
+                <div class="mt-6">
                     {{ form.description.label_tag }}
                     {{ form.description }}
                     {% if form.description.help_text %}
-                        <p class="mt-1 text-sm text-gray-500">{{ form.description.help_text }}</p>
+                    <p class="mt-1 text-sm text-gray-500">{{ form.description.help_text }}</p>
                     {% endif %}
                 </div>
             </div>
 
-            <!-- Basic Surf Conditions (All Users) -->
-            <div class="mb-8">
+            <!-- Surf Conditions -->
+             <div class="mb-8">
                 <h2 class="text-xl font-semibold text-gray-900 mb-4">Surf Conditions</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Swell preferences -->
+                    <div>
+                        {{ form.best_swell_direction.label_tag }}
+                        {{ form.best_swell_direction }}
+                    </div>
+
+                    <div>
+                        {{ form.best_swell_size.label_tag }}
+                        {{ form.best_swell_size }}
+                    </div>
+                </div>
+            </div>
+            <div class="mb-8">
+                <!-- Break Type and Tide Preferences -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
                         {{ form.break_type.label_tag }}
@@ -101,20 +136,11 @@
                     <div>
                         {{ form.best_tide.label_tag }}
                         {{ form.best_tide }}
-                        <p class="mt-1 text-sm text-gray-500">For basic users - simple tide categories</p>
                     </div>
                 </div>
             </div>
-
-            <!-- Advanced Conditions (Advanced Users Only) -->
-            <div x-show="persona === 'advanced'" class="mb-8">
-                <h2 class="text-xl font-semibold text-gray-900 mb-4">Advanced Conditions</h2>
-                <div class="bg-blue-50 p-4 rounded-lg mb-4">
-                    <p class="text-sm text-blue-800">
-                        ⚡ Advanced Mode: Detailed sea level and swell preferences
-                    </p>
-                </div>
-
+            <div class="mb-8">
+                <!-- Sea Level Preferences -->
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div>
                         {{ form.best_sea_level_any.label_tag }}
@@ -137,49 +163,114 @@
                         {{ form.best_sea_level_max }}
                         <p class="mt-1 text-sm text-gray-500">Maximum sea level (meters)</p>
                     </div>
-
-                    <div>
-                        {{ form.best_swell_direction.label_tag }}
-                        {{ form.best_swell_direction }}
-                    </div>
-
-                    <div>
-                        {{ form.best_swell_size.label_tag }}
-                        {{ form.best_swell_size }}
-                    </div>
                 </div>
-            </div>
-
-            <!-- Form Actions -->
-            <div class="flex items-center justify-between pt-6 border-t border-gray-200">
-                <a href="{% url 'surf:spot_list' %}"
-                   class="px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
-                    Cancel
-                </a>
-                <button type="submit"
-                        class="px-6 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
-                    Create Surf Spot
-                </button>
             </div>
         </form>
     </div>
-
-    <!-- Help Section -->
-    <div class="mt-8 bg-gray-50 rounded-lg p-6" x-data="{ persona: localStorage.getItem('persona') || 'basic' }">
-        <h3 class="text-lg font-semibold text-gray-900 mb-4">💡 Tips for Adding Spots</h3>
-
-        <div x-show="persona === 'basic'" class="space-y-2 text-sm text-gray-700">
-            <p><strong>Location:</strong> You can find coordinates using Google Maps - right-click on the location and copy the coordinates.</p>
-            <p><strong>Break Type:</strong> Beach breaks work over sand, point breaks wrap around rocks/headlands, reef breaks work over coral/rock.</p>
-            <p><strong>Best Tide:</strong> When does this spot work best? This helps with recommendations.</p>
-        </div>
-
-        <div x-show="persona === 'advanced'" class="space-y-2 text-sm text-gray-700">
-            <p><strong>Location:</strong> Use precise decimal coordinates for accurate weather data retrieval.</p>
-            <p><strong>Sea Level:</strong> Specify the optimal sea level range in meters, or check "any sea level" if it works at all tides.</p>
-            <p><strong>Swell Direction:</strong> Best swell direction in degrees (e.g., 270° for W, 225° for SW).</p>
-            <p><strong>Swell Size:</strong> Optimal swell height range (e.g., "1-2m" or "3-5ft").</p>
-        </div>
-    </div>
 </div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        // Check if Leaflet is available
+        if (typeof L === 'undefined') {
+            console.error('Leaflet library is not loaded');
+            document.getElementById('locationMap').innerHTML = '<div class="p-4 text-center text-red-600">Map library failed to load</div>';
+            return;
+        }
+
+        // Check if map container exists
+        const mapContainer = document.getElementById('locationMap');
+        if (!mapContainer) {
+            console.error('Map container not found');
+            return;
+        }
+
+        console.log('Initializing map...');
+
+        // Initialize interactive map for GPS selection
+        const map = L.map('locationMap').setView([46.2276, 2.2137], 6); // Center on France initially
+
+        // Add OpenStreetMap tiles
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        // Get form input fields
+        const latInput = document.getElementById('id_latitude');
+        const lngInput = document.getElementById('id_longitude');
+
+        let marker = null;
+
+        // Function to add/update marker
+        function addMarker(lat, lng) {
+            // Remove existing marker
+            if (marker) {
+                map.removeLayer(marker);
+            }
+
+            // Add new marker
+            marker = L.marker([lat, lng], {
+                draggable: true
+            }).addTo(map);
+
+            // Update form fields
+            latInput.value = lat.toFixed(6);
+            lngInput.value = lng.toFixed(6);
+
+            // Handle marker drag
+            marker.on('dragend', function (e) {
+                const position = e.target.getLatLng();
+                latInput.value = position.lat.toFixed(6);
+                lngInput.value = position.lng.toFixed(6);
+            });
+
+            // Add popup
+            marker.bindPopup(`
+            <div class="text-sm">
+                <strong>Selected Location</strong><br>
+                Lat: ${lat.toFixed(6)}<br>
+                Lng: ${lng.toFixed(6)}<br>
+                <em>Drag marker to adjust</em>
+            </div>
+        `).openPopup();
+        }
+
+        // Handle map clicks
+        map.on('click', function (e) {
+            const lat = e.latlng.lat;
+            const lng = e.latlng.lng;
+            addMarker(lat, lng);
+        });
+
+        // Handle manual coordinate input
+        function updateMapFromInputs() {
+            const lat = parseFloat(latInput.value);
+            const lng = parseFloat(lngInput.value);
+
+            if (!isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+                addMarker(lat, lng);
+                map.setView([lat, lng], 12); // Zoom to location
+            }
+        }
+
+        // Listen for input changes
+        latInput.addEventListener('input', updateMapFromInputs);
+        lngInput.addEventListener('input', updateMapFromInputs);
+
+        // Initialize marker if coordinates already exist
+        updateMapFromInputs();
+
+        // Try to get user's location (optional)
+        if (navigator.geolocation && !latInput.value && !lngInput.value) {
+            navigator.geolocation.getCurrentPosition(function (position) {
+                const lat = position.coords.latitude;
+                const lng = position.coords.longitude;
+                map.setView([lat, lng], 10);
+            }, function (error) {
+                // Geolocation failed, keep default view
+                console.log('Geolocation not available or denied');
+            });
+        }
+    });
+</script>
 {% endblock %}

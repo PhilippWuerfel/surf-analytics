@@ -6,34 +6,11 @@
 <div class="px-4 py-8">
     <!-- Header -->
     <div class="mb-8">
-        <h1 class="text-3xl font-bold text-gray-900 mb-2">
-            📍 My Surf Spots
-        </h1>
-        <p class="text-lg text-gray-600">
-            Manage your surf spots and check live conditions
-        </p>
-    </div>
-
-    <!-- Stats Bar -->
-    <div class="bg-white rounded-lg shadow-sm border p-6 mb-6">
         <div class="flex items-center justify-between">
             <div class="flex items-center space-x-8">
-                <div>
-                    <div class="text-2xl font-bold text-gray-900">{{ total_spots }}</div>
-                    <div class="text-sm text-gray-600">Total Spots</div>
-                </div>
-                <div>
-                    <div class="text-2xl font-bold text-green-600">
-                        {% for spot_data in spots_with_conditions %}{% if spot_data.indicator == '🟢' %}{{ forloop.counter0|add:1 }}{% endif %}{% endfor %}
-                    </div>
-                    <div class="text-sm text-gray-600">Good Conditions</div>
-                </div>
-                <div>
-                    <div class="text-2xl font-bold text-blue-600">
-                        {% for spot_data in spots_with_conditions %}{% if spot_data.user_sessions_count > 0 %}{{ forloop.counter0|add:1 }}{% endif %}{% endfor %}
-                    </div>
-                    <div class="text-sm text-gray-600">Spots Surfed</div>
-                </div>
+                <h1 class="text-3xl font-bold text-gray-900 mb-2">
+            📍 Surf Spots
+        </h1>
             </div>
             <div class="flex items-center space-x-4">
                 <a href="{% url 'surf:spot_create' %}" class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors">
@@ -45,185 +22,33 @@
             </div>
         </div>
     </div>
-
     <!-- Spots List -->
     <div class="space-y-4">
-        {% for spot_data in spots_with_conditions %}
-            <div class="bg-white rounded-lg shadow-sm border hover:shadow-md transition-shadow"
-                 x-data="{ persona: localStorage.getItem('persona') || 'basic' }">
-
-                <!-- Basic Mode Card -->
-                <div x-show="persona === 'basic'" class="p-6">
+        {% for spot in spots %}
+            <div class="bg-white rounded-lg shadow-sm border p-6 mb-6">
                     <div class="flex items-center justify-between mb-4">
                         <div class="flex items-center space-x-3">
-                            <div class="text-2xl">{{ spot_data.indicator }}</div>
                             <div>
                                 <h3 class="text-lg font-semibold text-gray-900">
-                                    <a href="{% url 'surf:spot_detail' spot_data.spot.id %}" class="hover:text-blue-600">
-                                        {{ spot_data.spot.name }}
+                                    <a href="{% url 'surf:spot_detail' spot.id %}" class="hover:text-blue-600">
+                                        {{ spot.name }}
                                     </a>
                                 </h3>
                                 <p class="text-sm text-gray-500">
-                                    {% if spot_data.spot.region %}{{ spot_data.spot.region }}, {% endif %}{{ spot_data.spot.country_code }}
+                                    {% if spot.region %}{{ spot.region }}, {% endif %}
+                                    {% if spot.country_code %}{{ spot.country_code }}, {% endif %}
                                 </p>
+                                <p class="text-xs text-gray-400 font-mono">{{ spot.latitude }}, {{ spot.longitude }}</p>
                             </div>
-                        </div>
-                        <div class="text-right">
-                            <div class="text-sm text-gray-500">{{ spot_data.user_sessions_count }} sessions</div>
                         </div>
                     </div>
-
-                    <div class="grid grid-cols-2 gap-4 text-sm">
-                        <div class="space-y-1">
-                            <div class="flex justify-between">
-                                <span class="text-gray-500">Wind:</span>
-                                <span class="font-medium">{{ spot_data.conditions.wind }}</span>
-                            </div>
-                            <div class="flex justify-between">
-                                <span class="text-gray-500">Swell:</span>
-                                <span class="font-medium">{{ spot_data.conditions.wave_height }}</span>
-                            </div>
-                        </div>
-                        <div class="space-y-1">
-                            {% if spot_data.spot.break_type %}
-                                <div class="flex justify-between">
-                                    <span class="text-gray-500">Break:</span>
-                                    <span class="capitalize">{{ spot_data.spot.get_break_type_display }}</span>
-                                </div>
-                            {% endif %}
-                            {% if spot_data.spot.best_tide %}
-                                <div class="flex justify-between">
-                                    <span class="text-gray-500">Best:</span>
-                                    <span class="capitalize">{{ spot_data.spot.get_best_tide_display }}</span>
-                                </div>
-                            {% endif %}
-                        </div>
-                    </div>
-
-                    <!-- 3-Day Forecast -->
-                    {% if spot_data.forecast_days %}
-                        <div class="mt-4 pt-4 border-t border-gray-200">
-                            <div class="text-xs text-gray-500 mb-2">Next 3 Days</div>
-                            <div class="flex space-x-4">
-                                {% for day in spot_data.forecast_days %}
-                                    <div class="text-center flex-1">
-                                        <div class="text-xs text-gray-500">{{ day.date|date:"M d" }}</div>
-                                        <div class="text-sm">{{ day.indicator }}</div>
-                                        <div class="text-xs text-gray-600">{{ day.score|floatformat:1 }}/10</div>
-                                    </div>
-                                {% endfor %}
-                            </div>
-                        </div>
-                    {% endif %}
-                </div>
-
-                <!-- Advanced Mode Card -->
-                <div x-show="persona === 'advanced'" class="p-6">
-                    <div class="flex items-center justify-between mb-4">
-                        <div class="flex items-center space-x-3">
-                            <div class="text-2xl">{{ spot_data.indicator }}</div>
-                            <div>
-                                <h3 class="text-lg font-semibold text-gray-900">
-                                    <a href="{% url 'surf:spot_detail' spot_data.spot.id %}" class="hover:text-blue-600">
-                                        {{ spot_data.spot.name }}
-                                    </a>
-                                </h3>
-                                <p class="text-sm text-gray-500">
-                                    {% if spot_data.spot.region %}{{ spot_data.spot.region }}, {% endif %}{{ spot_data.spot.country_code }}
-                                </p>
-                                <p class="text-xs text-gray-400 font-mono">{{ spot_data.spot.latitude }}, {{ spot_data.spot.longitude }}</p>
-                            </div>
-                        </div>
-                        <div class="text-right">
-                            <div class="text-sm bg-blue-100 text-blue-800 px-2 py-1 rounded mb-1">
-                                Score: {{ spot_data.score|floatformat:1 }}/10
-                            </div>
-                            <div class="text-sm text-gray-500">{{ spot_data.user_sessions_count }} sessions</div>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-3 gap-4 text-sm">
-                        <div class="space-y-1">
-                            <div class="flex justify-between">
-                                <span class="text-gray-500">Wind:</span>
-                                <span class="font-medium">{{ spot_data.conditions.wind }}</span>
-                            </div>
-                            <div class="flex justify-between">
-                                <span class="text-gray-500">Primary:</span>
-                                <span class="font-medium">{{ spot_data.conditions.wave_height }}</span>
-                            </div>
-                            <div class="flex justify-between">
-                                <span class="text-gray-500">Secondary:</span>
-                                <span class="font-medium">{{ spot_data.conditions.secondary_wave }}</span>
-                            </div>
-                        </div>
-                        <div class="space-y-1">
-                            <div class="flex justify-between">
-                                <span class="text-gray-500">Temperature:</span>
-                                <span class="font-medium">{{ spot_data.conditions.temperature }}</span>
-                            </div>
-                            {% if spot_data.spot.break_type %}
-                                <div class="flex justify-between">
-                                    <span class="text-gray-500">Break:</span>
-                                    <span class="capitalize">{{ spot_data.spot.get_break_type_display }}</span>
-                                </div>
-                            {% endif %}
-                            {% if spot_data.spot.best_tide %}
-                                <div class="flex justify-between">
-                                    <span class="text-gray-500">Best Tide:</span>
-                                    <span class="capitalize">{{ spot_data.spot.get_best_tide_display }}</span>
-                                </div>
-                            {% endif %}
-                        </div>
-                        <div class="space-y-1">
-                            {% if spot_data.spot.best_sea_level_any %}
-                                <div class="flex justify-between">
-                                    <span class="text-gray-500">Sea Level:</span>
-                                    <span>Any tide</span>
-                                </div>
-                            {% elif spot_data.spot.best_sea_level_min and spot_data.spot.best_sea_level_max %}
-                                <div class="flex justify-between">
-                                    <span class="text-gray-500">Sea Level:</span>
-                                    <span>{{ spot_data.spot.best_sea_level_min }}m - {{ spot_data.spot.best_sea_level_max }}m</span>
-                                </div>
-                            {% endif %}
-                            {% if spot_data.spot.best_swell_direction %}
-                                <div class="flex justify-between">
-                                    <span class="text-gray-500">Swell Dir:</span>
-                                    <span>{{ spot_data.spot.best_swell_direction }}° {{ spot_data.spot.best_swell_size }}</span>
-                                </div>
-                            {% endif %}
-                        </div>
-                    </div>
-
-                    <!-- 3-Day Forecast -->
-                    {% if spot_data.forecast_days %}
-                        <div class="mt-4 pt-4 border-t border-gray-200">
-                            <div class="text-xs text-gray-500 mb-2">Next 3 Days Forecast</div>
-                            <div class="grid grid-cols-3 gap-3">
-                                {% for day in spot_data.forecast_days %}
-                                    <div class="text-center">
-                                        <div class="text-xs text-gray-500 mb-1">{{ day.date|date:"M d" }}</div>
-                                        <div class="text-lg mb-1">{{ day.indicator }}</div>
-                                        <div class="text-xs bg-blue-100 text-blue-800 px-1 py-0.5 rounded">
-                                            {{ day.score|floatformat:1 }}/10
-                                        </div>
-                                        <div class="text-xs text-gray-600 mt-1">
-                                            {{ day.conditions.wave_height }}
-                                        </div>
-                                    </div>
-                                {% endfor %}
-                            </div>
-                        </div>
-                    {% endif %}
-                </div>
             </div>
         {% empty %}
             <div class="col-span-full text-center py-12">
                 <div class="text-gray-500">
                     <p class="text-xl mb-2">🏄‍♂️</p>
                     <p>No surf spots yet.</p>
-                    <p class="text-sm mt-2">Add some spots through the admin interface.</p>
+                    <p class="text-sm mt-2">Add some spots.</p>
                 </div>
             </div>
         {% endfor %}

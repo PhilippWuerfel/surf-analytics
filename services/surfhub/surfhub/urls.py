@@ -16,7 +16,6 @@ Including another URLconf
 
 """
 
-from django.conf import settings
 from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import include, path
@@ -38,8 +37,6 @@ urlpatterns = [
     path("", include("surf.urls")),
 ]
 
-# Development only - browser reload
-if settings.DEBUG:
-    urlpatterns += [
-        path("__reload__/", include("django_browser_reload.urls")),
-    ]
+# Development only URLs (none currently needed)
+# if settings.DEBUG:
+#     urlpatterns += []

@@ -68,7 +68,7 @@ docker exec -it surfhub sh
 - ✅ **Advanced Session List**: Scrollable list with comprehensive filters (spot, title, favorite), sorting options, and multi-selection deletion
 - ✅ **7-Day Forecast Enhancement**: Clickable days with detailed hourly forecasts and dual view modes (6-hour periods vs hourly)
 - ✅ **Comprehensive Testing**: 25 passing tests covering models, views, services, and user workflows
-- ✅ **Authentication System**: Complete email-based auth with persona selection, user registration, and settings
+- ✅ **Authentication System**: Complete email-based auth with user registration and settings
 - ✅ **Interactive Maps Base**: Leaflet.js integration with map display (GPS registration pending)
 - ✅ **Region Fields**: Complete implementation in models, forms, and UI
 - ✅ **Error Handling**: Robust CSV upload validation with comprehensive user feedback
