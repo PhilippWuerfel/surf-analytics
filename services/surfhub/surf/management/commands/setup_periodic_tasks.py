@@ -63,12 +63,6 @@ class Command(BaseCommand):
                 "description": "Clean up weather data older than 30 days (runs daily at 2 AM)",
             },
             {
-                "name": "Clean Up Inactive Users",
-                "task": "users.tasks.cleanup_inactive_users",
-                "schedule": weekly_schedule,
-                "description": "Weekly cleanup of inactive user data (runs Mondays at 3 AM)",
-            },
-            {
                 "name": "Analyze Historical Data Gaps",
                 "task": "weather.tasks.analyze_historical_data_gaps",
                 "schedule": twelve_hour_schedule,

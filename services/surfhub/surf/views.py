@@ -372,6 +372,11 @@ def spot_delete(request, spot_id):
     """Delete surf spot and all related weather data."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
 
+    # check if request.user is the creator of the spot
+    if spot.created_by != request.user:
+        messages.error(request, "You do not have permission to delete this spot.")
+        return redirect("surf:spot_detail", spot_id=spot.id)
+
     spot_name = spot.name
     spot.delete()  # This will cascade and delete all related WeatherData
 

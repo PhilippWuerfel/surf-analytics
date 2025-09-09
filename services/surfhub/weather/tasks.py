@@ -1,7 +1,6 @@
 """Background tasks for weather data processing."""
 
 import logging
-from datetime import timedelta
 
 from celery import shared_task
 from django.utils import timezone
@@ -466,26 +465,21 @@ def fetch_historical_conditions_date_range(self, spot_id, start_date_str, end_da
 def cleanup_old_weather_data():
     """Clean up old weather data to prevent database bloat.
 
-    Removes weather data older than 30 days, keeping only recent
-    data for performance and storage optimization.
+    Deletes redundant weather data objects for same WeatherData.datetime WeatherData.source,
+    keeping only recent data for performance and storage optimization.
 
     Returns:
         dict: Summary of the cleanup operation
 
     """
     try:
-        from weather.models import WeatherData
-
-        # Delete weather data older than 30 days
-        cutoff_date = timezone.now() - timedelta(days=30)
-        deleted_count, _ = WeatherData.objects.filter(datetime__lt=cutoff_date).delete()
-
-        logger.info(f"Cleaned up {deleted_count} old weather records")
+        # Delete redundant weather data objects for same WeatherData.datetime and WeatherData.source
+        # TODO
+        deleted_count = 0
 
         return {
             "status": "success",
             "deleted_count": deleted_count,
-            "cutoff_date": cutoff_date.isoformat(),
         }
 
     except Exception as e:

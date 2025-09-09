@@ -13,17 +13,12 @@ pre-commit install
 # Surfhub service setup (each service has its own .venv)
 cd services/surfhub
 uv sync --extra test
-uv run python manage.py migrate
-uv run python manage.py runserver
-
-# Manual virtual environment activation (if needed)
-cd services/surfhub && source .venv/bin/activate  # Service-specific venv
 ```
 
 ### Docker Operations
 ```bash
 # Start full stack (includes observability and task monitoring)
-docker compose --env-file .envs/.compose up -d --build
+docker compose up -d --build
 
 # Run tests in container
 docker compose exec surfhub pytest .
@@ -56,8 +51,7 @@ docker compose exec surfhub uv run python manage.py setup_periodic_tasks
 
 ### Code Quality
 ```bash
-# Format and lint code (from services/surfhub directory)
-cd services/surfhub
+# Format and lint code
 uv run ruff format .
 uv run ruff check .
 uv run ruff check --fix .  # Auto-fix issues
@@ -85,25 +79,25 @@ This is a surf analytics platform built with Django and containerized microservi
 ### User Flow Structure
 The application follows a 3-section navigation structure:
 
-1. **🏠 Home Dashboard**: Daily top 5 surf spots with condition recommendations
-2. **📍 My Spots**: Surf spot management, forecasting, and historical analysis
-3. **📊 My Sessions**: Session tracking, CSV import/export, and analytics
+1. **🏠 Home**: Daily top 5 surf spots with condition recommendations
+2. **📍 Spots**: Surf spot management, forecasting, and historical analysis
+3. **📊 Sessions**: Session tracking, CSV import/export, and analytics
 
 ### Key Components
 - **Data Processing**: Garmin activity CSV parsing and surf session analysis
-- **Surf Condition Integration**: Open-Meteo Marine API for wave data with database caching
-- **Weather Caching System**: 1-hour database-first caching for performance optimization
+- **Surf Forecast Integration**: Combined Open-Meteo Marine API and Weather API for wave data
+- **Surf Historical Forecast Integration**: StormGlass API for historical surf forecasts
 - **Recommendation Engine**: Algorithm-based spot recommendations with personalization
 - **User Interface**: Streamlined UI design with consistent experience for all users
 - **Analytics Engine**: Session analysis and condition correlation
 
 ### Data Flow
-1. Users check daily top 5 surf spots on Home dashboard
-2. Surf condition data served from database cache (1-hour refresh from Open-Meteo Marine API)
-3. Users navigate to My Spots for detailed spot analysis and 3-day forecasting
-4. Session data imported via CSV upload or manual entry in My Sessions
-5. Analytics correlate session performance with cached surf conditions
-6. Recommendation engine personalizes spot suggestions based on user history and real-time conditions
+1. Users check daily top surf spots on Home dashboard
+2. Surf forecast data served from database (1-hour refresh from Open-Meteo API's through background celery tasks)
+3. Users navigate to Spots for detailed spot analysis and 7-day forecasting
+4. Session data imported via CSV upload or manual entry in Sessions Tab
+5. Analytics correlate session performance with surf forecast data
+6. Recommendation engine personalizes spot suggestions based on user history & sessions and surf forecast
 
 ### Database
 - **PostgreSQL**: Production-ready database with django_prometheus monitoring
@@ -116,7 +110,7 @@ The application follows a 3-section navigation structure:
 - **SurfSpot**: Enhanced with coordinates and condition preferences
 - **SurfSession**: Complete Garmin data integration with ratings and condition correlation
 - **WeatherData**: Open-Meteo Marine API compatibility for wave, swell data
-- **SpotRecommendation**: Algorithm-based daily recommendations with personalization
+- **SpotRecommendation**: Algorithm-based daily recommendations with personalization (planned)
 
 ## Multi-Service Architecture
 
@@ -147,6 +141,7 @@ When adding a new Python service:
 - `.envs/.compose`: Docker Compose environment variables
 - `.envs/.postgres`: PostgreSQL database configuration
 - `.envs/.surfhub`: Surfhub service configuration
+- `.envs/.env`: Untracked local environment variables
 
 ### Background Task System
 - **Celery + Redis**: Async task processing for data-intensive operations
@@ -157,10 +152,10 @@ When adding a new Python service:
   - `surf.tasks`: Session analysis and recommendation scoring
   - `users.tasks`: User analytics and notifications
 - **Key Tasks**:
-  - `fetch_weather_for_session`: Get historical weather for surf sessions
+  - `fetch_historical_forecast_for_session`: Get historical weather for surf sessions
+  - `fetch_forecast_for_spot`: Get forecast for surfspot
   - `update_spot_forecasts`: Refresh weather forecasts for all spots (hourly)
   - `cleanup_old_weather_data`: Remove old weather data (daily at 2 AM)
-  - `cleanup_inactive_users`: Weekly inactive user cleanup (Mondays at 3 AM)
 
 ### Periodic Task Management
 - **Django Admin**: `/admin/django_celery_beat/periodictask/` for task management
@@ -178,46 +173,29 @@ When adding a new Python service:
 - Session analysis and documentation
 - Surf condition tracking and recommendations
 - Surf alerts and monitoring
-- Machine learning lifecycle with MLFlow integration
+- Machine learning for surf recommendation
 
 
-## Development Status
+## Next Development Steps
 
-The platform is in **production-ready MVP state** with full Docker containerization, PostgreSQL database, Celery background tasks, and deployed on VPS with HTTPS.
-
-### Current Status Summary
-- **Core Features**: ✅ Complete - User auth, CSV imports, weather caching, session tracking
-- **Infrastructure**: ✅ Complete - Docker + PostgreSQL + Redis + Celery + production deployment
-- **Testing**: ✅ Complete - 26 passing tests with 95% coverage
-
-### Next Development Priorities
-See `docs/` for detailed implementation plans:
-
-1. **Interactive Map GPS Registration** - Click-to-place functionality for new surf spots
-2. **Historical Weather Queue System** - Background weather data fetching for existing sessions with StormGlass Historical API endpoint
-3. **Session Analytics Dashboard** - Chart.js integration with performance correlation
-
-### Phase 4: Testing & Quality
-**Reference**: `docs/implementation-plan.md`
-
-9. **Comprehensive Testing**
-   - Unit tests with pytest for all models and views
-   - Integration tests for user workflows
-   - 90% code coverage target
-   - Performance testing and optimization
-
-### Post-MVP Enhancements
-
-10. **Email System** (Future)
-    - Email verification during user registration
-    - Password reset email notifications
-    - Surf alerts and condition notifications
-
-11. **Advanced Features** (Future)
-    - TimescaleDB for time-series optimization
-    - ML recommendation system
-    - Session rating system
-    - Mobile API development
+- **Historical Weather Queue System** (under development)
+  - Background weather data fetching for existing sessions with StormGlass Historical API endpoint
+- **Data Flow Hardening and Testing** (under development)
+  - production ready queries for views
+  - production ready data retrieval through celery background tasks (forecast data, historical data, etc.)
+- **Comprehensive Testing** (Future)
+  - Unit tests with pytest for all models and views
+  - Integration tests for user workflows
+  - 90% code coverage target
+  - Performance testing and optimization
+- **Email System** (Future)
+  - Email verification during user registration
+  - Password reset email notifications
+  - Surf alerts and condition notifications
+- **Advanced Features** (Future)
+  - TimescaleDB for time-series optimization
+  - ML recommendation system
+  - Session rating system
 
 ### Tech Stack Summary
 - **Backend**: Django 5.2 + PostgreSQL (production-ready)
@@ -225,16 +203,6 @@ See `docs/` for detailed implementation plans:
 - **Background Tasks**: Celery + Redis for async processing
 - **Database**: PostgreSQL with persistent Docker volumes
 - **Maps**: Leaflet.js + OpenStreetMap
-- **Charts**: Chart.js for session analytics
-- **Surf Conditions**: Open-Meteo Marine API (wave, swell) + StormGlass fallback
+- **Surf Conditions**: Combined Open-Meteo Marine API & Weather API (nowcast and forecast) + StormGlass (historical forecast))
 - **Units**: Metric system default, Imperial option
 - **Future**: TimescaleDB for time-series optimization
-
-### Team Capacity
-- **Backend Developer**: 1 Python developer (full-time)
-- **Frontend Developer**: 1 junior developer (1-2 days/week)
-- **Timeline**: 8-10 weeks for complete MVP
-
-See `docs/` folder for detailed specifications:
-- `mvp-requirements.md`: Feature specifications and requirements
-- `implementation-plan.md`: Detailed timeline and testing strategy
