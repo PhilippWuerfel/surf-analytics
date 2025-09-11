@@ -28,14 +28,13 @@
     <div class="space-y-4">
         {% for spot in spots %}
         <a href="{% url 'surf:spot_detail' spot.id %}" class="block">
-            <div class="bg-white rounded-lg shadow-sm border p-4 mb-4 hover:border-blue-300 transition-colors cursor-pointer">
-            <!-- <div class="border rounded-lg p-4 hover:bg-gray-50 hover:border-blue-300 transition-colors cursor-pointer"> -->
+            <div class="border rounded-lg p-4 hover:bg-blue-50 hover:border-blue-500 hover:shadow-md transition-all duration-200 cursor-pointer">
                 <div class="flex items-center justify-between mb-4">
                     <div class="flex items-center space-x-3">
                         <div>
                             <h3 class="text-lg font-semibold text-gray-900">
                                 <!-- <a href="{% url 'surf:spot_detail' spot.id %}" class="hover:text-blue-600"> -->
-                                    {{ spot.name }}
+                                {{ spot.name }}
                                 <!-- </a> -->
                             </h3>
                             <p class="text-sm text-gray-500">
