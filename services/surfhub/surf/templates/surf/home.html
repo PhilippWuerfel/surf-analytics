@@ -23,41 +23,37 @@
         {% if top_spots %}
             <div class="space-y-4">
                 {% for spot_data in top_spots %}
-                    <div class="border rounded-lg p-4 hover:bg-gray-50 transition-colors">
-                        <div class="flex items-center justify-between">
-                            <div class="flex items-center space-x-4">
-                                <div class="flex items-center">
-                                    <span class="text-2xl font-bold text-gray-500 mr-3">{{ forloop.counter }}</span>
-                                    <h3 class="text-lg font-semibold text-gray-900">{{ spot_data.spot.name }}</h3>
+                    <a href="{% url 'surf:spot_detail' spot_data.spot.id %}" class="block">
+                        <div class="border rounded-lg p-4 hover:bg-gray-50 hover:border-blue-300 transition-colors cursor-pointer">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center space-x-4">
+                                    <div class="flex items-center">
+                                        <h3 class="text-lg font-semibold text-gray-900">{{ spot_data.spot.name }}</h3>
+                                    </div>
+                                    <div class="text-sm text-gray-600">
+                                        {{ spot_data.spot.country }}
+                                    </div>
                                 </div>
-                                <div class="text-sm text-gray-600">
-                                    {{ spot_data.spot.country }}
-                                </div>
-                            </div>
 
-                            <!-- Spot info -->
-                            <div class="flex items-center space-x-6 text-sm">
-                                {% if spot_data.spot.break_type %}
-                                <div>
-                                    <span class="text-gray-600">Break:</span>
-                                    <span class="font-medium capitalize">{{ spot_data.spot.get_break_type_display }}</span>
-                                </div>
-                                {% endif %}
+                                <!-- Spot info -->
+                                <div class="flex items-center space-x-6 text-sm">
+                                    {% if spot_data.spot.break_type %}
+                                    <div>
+                                        <span class="text-gray-600">Break:</span>
+                                        <span class="font-medium capitalize">{{ spot_data.spot.get_break_type_display }}</span>
+                                    </div>
+                                    {% endif %}
 
-                                {% if spot_data.spot.best_tide %}
-                                <div>
-                                    <span class="text-gray-600">Best Tide:</span>
-                                    <span class="font-medium capitalize">{{ spot_data.spot.get_best_tide_display }}</span>
+                                    {% if spot_data.spot.best_tide %}
+                                    <div>
+                                        <span class="text-gray-600">Best Tide:</span>
+                                        <span class="font-medium capitalize">{{ spot_data.spot.get_best_tide_display }}</span>
+                                    </div>
+                                    {% endif %}
                                 </div>
-                                {% endif %}
-
-                                <a href="{% url 'surf:spot_detail' spot_data.spot.id %}"
-                                   class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors">
-                                    View Details
-                                </a>
                             </div>
                         </div>
-                    </div>
+                    </a>
                 {% endfor %}
             </div>
         {% else %}
