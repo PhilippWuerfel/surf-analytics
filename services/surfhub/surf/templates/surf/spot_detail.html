@@ -131,15 +131,15 @@
                                                 <div class="flex items-center space-x-4">
                                                     <span class="font-semibold text-gray-900">{{ hour_forecast.datetime|date:"H:i" }}</span>
                                                     <!-- Quick preview -->
-                                                    <div class="flex items-center space-x-4 text-sm text-gray-600">
+                                                    <div class="flex flex-wrap items-center gap-2 text-sm text-gray-600">
                                                         {% if hour_forecast.swell_wave_height and hour_forecast.swell_wave_direction and hour_forecast.swell_wave_period %}
                                                             <span>🌊 {{ hour_forecast.swell_wave_height|floatformat:1 }}m</span>
-                                                            <span>➡️ {{ hour_forecast.swell_wave_direction|floatformat:0 }}° {% if hour_forecast.swell_wave_direction_display %}{{ hour_forecast.swell_wave_direction_display }}{% endif %}</span>
+                                                            <span>➡️ {{ hour_forecast.swell_wave_direction|floatformat:0 }}°{% if hour_forecast.swell_wave_direction_display %} {{ hour_forecast.swell_wave_direction_display }}{% endif %}</span>
                                                             <span>⏱️ {{ hour_forecast.swell_wave_period|floatformat:0 }}s</span>
                                                         {% endif %}
                                                         {% if hour_forecast.wind_speed and hour_forecast.wind_direction %}
                                                             <span>💨 {{ hour_forecast.wind_speed|floatformat:0 }}km/h</span>
-                                                            <span>➡️ {{ hour_forecast.wind_direction|floatformat:0 }}° {% if hour_forecast.wind_direction_display %}{{ hour_forecast.wind_direction_display }}{% endif %}</span>
+                                                            <span>➡️ {{ hour_forecast.wind_direction|floatformat:0 }}°{% if hour_forecast.wind_direction_display %} {{ hour_forecast.wind_direction_display }}{% endif %}</span>
                                                         {% endif %}
                                                         {% if hour_forecast.sea_level_height_msl %}
                                                             <span>〰️ {{ hour_forecast.sea_level_height_msl|floatformat:2 }}m</span>
@@ -381,15 +381,15 @@
                                                             <div class="flex items-center space-x-4">
                                                                 <span class="font-semibold text-gray-900">{{ hour_forecast.datetime|date:"H:i" }}</span>
                                                                 <!-- Quick preview -->
-                                                                <div class="flex items-center space-x-4 text-sm text-gray-600">
+                                                                <div class="flex flex-wrap items-center gap-2 text-sm text-gray-600">
                                                                     {% if hour_forecast.swell_wave_height and hour_forecast.swell_wave_direction and hour_forecast.swell_wave_period %}
                                                                         <span>🌊 {{ hour_forecast.swell_wave_height|floatformat:1 }}m</span>
-                                                                        <span>➡️ {{ hour_forecast.swell_wave_direction|floatformat:0 }}° {{hour_forecast.swell_wave_direction_display}}</span>
+                                                                        <span>➡️ {{ hour_forecast.swell_wave_direction|floatformat:0 }}°{% if hour_forecast.swell_wave_direction_display %} {{ hour_forecast.swell_wave_direction_display }}{% endif %}</span>
                                                                         <span>⏱️ {{ hour_forecast.swell_wave_period|floatformat:0 }}s</span>
                                                                     {% endif %}
                                                                     {% if hour_forecast.wind_speed and hour_forecast.wind_direction %}
                                                                         <span>💨 {{ hour_forecast.wind_speed|floatformat:0 }}km/h</span>
-                                                                        <span>➡️ {{ hour_forecast.wind_direction|floatformat:0 }}°  {{hour_forecast.wind_direction_display}}</span>
+                                                                        <span>➡️ {{ hour_forecast.wind_direction|floatformat:0 }}°{% if hour_forecast.wind_direction_display %} {{ hour_forecast.wind_direction_display }}{% endif %}</span>
                                                                     {% endif %}
                                                                     {% if hour_forecast.sea_level_height_msl %}
                                                                         <span>〰️ {{ hour_forecast.sea_level_height_msl|floatformat:2 }}m</span>
