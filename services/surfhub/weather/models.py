@@ -149,6 +149,7 @@ class WeatherData(models.Model):
                 surfspot=surfspot,
                 source=source,
                 datetime=dt,
+                created_at=timezone.now(),  # make sure to update created_at as it is used to determine last update
                 # Core wave data
                 wave_height=safe_get("wave_height", hour_data),
                 wave_direction=safe_get("wave_direction", hour_data),
@@ -193,6 +194,7 @@ class WeatherData(models.Model):
             update_conflicts=True,
             unique_fields=["surfspot", "source", "datetime"],
             update_fields=[
+                "created_at",
                 "wave_height",
                 "wave_direction",
                 "wave_period",
@@ -259,6 +261,7 @@ class WeatherData(models.Model):
                 surfspot=surfspot,
                 source=source,
                 datetime=dt,
+                created_at=timezone.now(),  # make sure to update created_at as it is used to determine last update
                 # Core wave data
                 wave_height=safe_get_stormglass("waveHeight", hour_data),
                 wave_direction=safe_get_stormglass("waveDirection", hour_data),
@@ -308,6 +311,7 @@ class WeatherData(models.Model):
             update_conflicts=True,
             unique_fields=["surfspot", "source", "datetime"],
             update_fields=[
+                "created_at",
                 "wave_height",
                 "wave_direction",
                 "wave_period",
