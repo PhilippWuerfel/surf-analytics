@@ -221,6 +221,7 @@ def session_detail(request, session_id):
             start_time = session.datetime - timedelta(hours=1)
             end_time = session.datetime + timedelta(hours=session_duration_hours + 1)
 
+            # TODO consider using get_forecast_from_db from WeatherServiceManager
             weather_data_queryset = WeatherData.objects.filter(
                 surfspot=session.surfspot, datetime__range=(start_time, end_time)
             ).order_by("datetime")

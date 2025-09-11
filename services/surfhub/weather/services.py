@@ -630,6 +630,30 @@ class WeatherServiceManager:
             datetime_to_record.values(), key=lambda x: x.datetime
         )
 
+        # Add direction display strings for better UX
+        for data in unique_forecast_data:
+            # Add display strings for wind direction
+            if hasattr(data, "wind_direction") and data.wind_direction is not None:
+                data.wind_direction_display = get_direction_display(data.wind_direction)
+
+            # Add display strings for swell wave direction
+            if (
+                hasattr(data, "swell_wave_direction")
+                and data.swell_wave_direction is not None
+            ):
+                data.swell_wave_direction_display = get_direction_display(
+                    data.swell_wave_direction
+                )
+
+            # Add display strings for secondary swell wave direction
+            if (
+                hasattr(data, "secondary_swell_wave_direction")
+                and data.secondary_swell_wave_direction is not None
+            ):
+                data.secondary_swell_wave_direction_display = get_direction_display(
+                    data.secondary_swell_wave_direction
+                )
+
         return unique_forecast_data
 
     def fetch_and_save_forecast(self, surfspot, hours: int = 72) -> None:
@@ -667,7 +691,6 @@ class WeatherServiceManager:
 weather_service_manager = WeatherServiceManager()
 
 
-# TODO maybe not needed
 def get_direction_display(direction_degrees: float) -> str:
     """Convert direction degrees to display string."""
     # Direction mapping
