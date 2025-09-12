@@ -141,8 +141,14 @@ class SurfSpotCreateForm(forms.ModelForm):
             "best_sea_level_max",
             "best_sea_level_any",
             "best_tide",
-            "best_swell_direction",
-            "best_swell_size",
+            "best_swell_direction_min",
+            "best_swell_direction_max",
+            "best_swell_size_min",
+            "best_swell_size_max",
+            "best_wind_direction_min",
+            "best_wind_direction_max",
+            "best_wind_speed_min",
+            "best_wind_speed_max",
         ]
         widgets = {
             "name": forms.TextInput(
@@ -212,16 +218,72 @@ class SurfSpotCreateForm(forms.ModelForm):
                     "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
                 }
             ),
-            "best_swell_direction": forms.TextInput(
+            "best_swell_direction_min": forms.NumberInput(
                 attrs={
                     "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
-                    "placeholder": "270 (W), 225 (SW)",
+                    "placeholder": "270",
+                    "min": "0",
+                    "max": "360",
+                    "step": "1",
                 }
             ),
-            "best_swell_size": forms.TextInput(
+            "best_swell_direction_max": forms.NumberInput(
                 attrs={
                     "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
-                    "placeholder": "1-2m, 3-5ft",
+                    "placeholder": "315",
+                    "min": "0",
+                    "max": "360",
+                    "step": "1",
+                }
+            ),
+            "best_swell_size_min": forms.NumberInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "1.0",
+                    "min": "0",
+                    "step": "0.1",
+                }
+            ),
+            "best_swell_size_max": forms.NumberInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "2.5",
+                    "min": "0",
+                    "step": "0.1",
+                }
+            ),
+            "best_wind_direction_min": forms.NumberInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "180",
+                    "min": "0",
+                    "max": "360",
+                    "step": "1",
+                }
+            ),
+            "best_wind_direction_max": forms.NumberInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "225",
+                    "min": "0",
+                    "max": "360",
+                    "step": "1",
+                }
+            ),
+            "best_wind_speed_min": forms.NumberInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "0",
+                    "min": "0",
+                    "step": "1",
+                }
+            ),
+            "best_wind_speed_max": forms.NumberInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "15",
+                    "min": "0",
+                    "step": "1",
                 }
             ),
         }
@@ -237,6 +299,12 @@ class SurfSpotCreateForm(forms.ModelForm):
             "best_sea_level_max": "Max Sea Level (meters)",
             "best_sea_level_any": "Works at any sea level",
             "best_tide": "Best Tide Conditions",
-            "best_swell_direction": "Best Swell Direction",
-            "best_swell_size": "Best Swell Size",
+            "best_swell_direction_min": "Min Swell Direction (degrees)",
+            "best_swell_direction_max": "Max Swell Direction (degrees)",
+            "best_swell_size_min": "Min Swell Size (meters)",
+            "best_swell_size_max": "Max Swell Size (meters)",
+            "best_wind_direction_min": "Min Wind Direction (degrees)",
+            "best_wind_direction_max": "Max Wind Direction (degrees)",
+            "best_wind_speed_min": "Min Wind Speed (km/h)",
+            "best_wind_speed_max": "Max Wind Speed (km/h)",
         }

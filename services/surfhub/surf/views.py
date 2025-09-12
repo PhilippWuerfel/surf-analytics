@@ -79,7 +79,11 @@ def spot_detail(request, spot_id):
     spot_details = {}
     # Get 7-day forecast from database starting at midnight (today 00:00 until next 168 hours)
     forecast = weather_service_manager.get_forecast_from_db(
-        spot, forecast_start=forecast_start, hours=hours, start_midnight=False
+        spot,
+        forecast_start=forecast_start,
+        hours=hours,
+        start_midnight=False,
+        units=request.user.preferred_units,
     )
 
     # checking quality criteria (completeness, age)
@@ -425,3 +429,31 @@ def spot_delete(request, spot_id):
 
     messages.success(request, f"Surf spot '{spot_name}' deleted successfully.")
     return redirect("surf:spot_list")
+
+
+@login_required
+def spot_edit(request, spot_id):
+    """Edit surf spot details."""
+    spot = get_object_or_404(SurfSpot, id=spot_id)
+
+    # Check if request.user is the creator of the spot
+    if spot.created_by != request.user:
+        messages.error(request, "You do not have permission to edit this spot.")
+        return redirect("surf:spot_detail", spot_id=spot.id)
+
+    if request.method == "POST":
+        form = SurfSpotCreateForm(request.POST, instance=spot)
+        if form.is_valid():
+            form.save()
+            messages.success(request, f"Surf spot '{spot.name}' updated successfully.")
+            return redirect("surf:spot_detail", spot_id=spot.id)
+    else:
+        form = SurfSpotCreateForm(instance=spot)
+
+    context = {
+        "form": form,
+        "spot": spot,
+        "title": f"Edit {spot.name}",
+        "is_edit": True,
+    }
+    return render(request, "surf/spot_edit.html", context)

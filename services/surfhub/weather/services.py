@@ -297,13 +297,8 @@ class OpenMeteoWeatherService(BaseWeatherService):
                     value = hourly[api_field][i] if i < len(hourly[api_field]) else None
                     conditions[standard_field] = value
 
-            # Set defaults if data is missing (for resilience)
-            if conditions.get("wind_speed") is None:
-                conditions["wind_speed"] = 0.0
-            if conditions.get("wind_direction") is None:
-                conditions["wind_direction"] = 0
-            if conditions.get("air_temperature") is None:
-                conditions["air_temperature"] = 20.0  # TODO DON'T INVENT DATA
+            # Keep None values for missing data to maintain transparency
+            # Templates and display functions should handle None values appropriately
 
             normalized_data.append(conditions)
 
@@ -484,22 +479,21 @@ class StormGlassService(BaseWeatherService):
                         conditions[standard_field] = value
 
             # Map StormGlass legacy fields to Open-Meteo field names for consistency
+            # Use None to preserve transparency about missing data
             conditions["secondary_swell_wave_height"] = conditions.get(
-                "secondary_swell_height", 0
+                "secondary_swell_height"
             )
             conditions["secondary_swell_wave_period"] = conditions.get(
-                "secondary_swell_period", 0
+                "secondary_swell_period"
             )
             conditions["secondary_swell_wave_direction"] = conditions.get(
-                "secondary_swell_direction", 0
+                "secondary_swell_direction"
             )
-            conditions["sea_surface_temperature"] = conditions.get(
-                "water_temperature", 0
-            )
-            conditions["sea_level_height_msl"] = conditions.get("sea_level", 0.0)
-            conditions["swell_wave_height"] = conditions.get("swell_height", 0)
-            conditions["swell_wave_period"] = conditions.get("swell_period", 0)
-            conditions["swell_wave_direction"] = conditions.get("swell_direction", 0)
+            conditions["sea_surface_temperature"] = conditions.get("water_temperature")
+            conditions["sea_level_height_msl"] = conditions.get("sea_level")
+            conditions["swell_wave_height"] = conditions.get("swell_height")
+            conditions["swell_wave_period"] = conditions.get("swell_period")
+            conditions["swell_wave_direction"] = conditions.get("swell_direction")
 
             normalized_data.append(conditions)
 
@@ -581,6 +575,7 @@ class WeatherServiceManager:
         forecast_start: datetime = None,
         hours: int = 72,
         start_midnight: bool = False,
+        units: str = "metric",
     ) -> list[dict]:
         """Get forecast data from database.
 
@@ -592,6 +587,7 @@ class WeatherServiceManager:
             forecast_start: Starting datetime for forecast retrieval (default: now)
             hours: Number of hours of forecast data to retrieve (default: 72 = 3 days)
             start_midnight: If True, start from today's midnight instead of current hour of start_datetime
+            units: "metric" or "imperial" for unit conversion (default: "metric")
 
         Returns:
             list[dict]: List of conditions dictionaries ordered by datetime
@@ -654,7 +650,23 @@ class WeatherServiceManager:
                     data.secondary_swell_wave_direction
                 )
 
+        # Convert to imperial units if requested
+        if units == "imperial":
+            unique_forecast_data = self.convert_to_imperial_units(unique_forecast_data)
+
         return unique_forecast_data
+
+    def convert_to_imperial_units(self, forecast_data):
+        """Convert forecast data to imperial units."""
+        for data in forecast_data:
+            if hasattr(data, "get_as_imperial"):
+                # Get imperial values
+                imperial_data = data.get_as_imperial()
+                # Update the object with imperial values
+                for field_name, imperial_value in imperial_data.items():
+                    if imperial_value is not None:
+                        setattr(data, field_name, imperial_value)
+        return forecast_data
 
     def fetch_and_save_forecast(self, surfspot, hours: int = 72) -> None:
         """Fetch forecast from external API and save to database.
@@ -713,47 +725,47 @@ def get_direction_display(direction_degrees: float) -> str:
 
 
 # TODO maybe not needed
-def format_condition_for_display(conditions: dict, units: str = "metric") -> dict:
-    """Format condition data for display based on user preferences."""
-    formatted = {}
+# def format_condition_for_display(conditions: dict, units: str = "metric") -> dict:
+#     """Format condition data for display based on user preferences."""
+#     formatted = {}
 
-    # Wind
-    if units == "metric":
-        wind_speed = f"{conditions.get('wind_speed', 0):.0f}km/h"
-        wave_height = f"{conditions.get('wave_height', 0):.1f}m"
-        secondary_wave_height = (
-            f"{conditions.get('secondary_swell_wave_height', 0):.1f}m"
-        )
-        temperature = f"{conditions.get('air_temperature', 20):.0f}°C"
-    else:  # imperial
-        wind_speed = f"{conditions.get('wind_speed', 0) * 0.621371:.0f}mph"
-        wave_height = f"{conditions.get('wave_height', 0) * 3.28084:.1f}ft"
-        secondary_wave_height = (
-            f"{conditions.get('secondary_swell_wave_height', 0) * 3.28084:.1f}ft"
-        )
-        temperature = f"{conditions.get('air_temperature', 20) * 9 / 5 + 32:.0f}°F"
+#     # Wind
+#     if units == "metric":
+#         wind_speed = f"{conditions.get('wind_speed', 0):.0f}km/h"
+#         wave_height = f"{conditions.get('wave_height', 0):.1f}m"
+#         secondary_wave_height = (
+#             f"{conditions.get('secondary_swell_wave_height', 0):.1f}m"
+#         )
+#         temperature = f"{conditions.get('air_temperature', 20):.0f}°C"
+#     else:  # imperial
+#         wind_speed = f"{conditions.get('wind_speed', 0) * 0.621371:.0f}mph"
+#         wave_height = f"{conditions.get('wave_height', 0) * 3.28084:.1f}ft"
+#         secondary_wave_height = (
+#             f"{conditions.get('secondary_swell_wave_height', 0) * 3.28084:.1f}ft"
+#         )
+#         temperature = f"{conditions.get('air_temperature', 20) * 9 / 5 + 32:.0f}°F"
 
-    formatted["wind"] = (
-        f"{wind_speed} {get_direction_display(conditions.get('wind_direction', 0))}"
-    )
-    formatted["wave_height"] = (
-        f"{wave_height} {get_direction_display(conditions.get('wave_direction', 0))}"
-    )
-    formatted["secondary_wave"] = (
-        f"{secondary_wave_height} {get_direction_display(conditions.get('secondary_swell_wave_direction', 0))}"
-    )
-    formatted["temperature"] = temperature
+#     formatted["wind"] = (
+#         f"{wind_speed} {get_direction_display(conditions.get('wind_direction', 0))}"
+#     )
+#     formatted["wave_height"] = (
+#         f"{wave_height} {get_direction_display(conditions.get('wave_direction', 0))}"
+#     )
+#     formatted["secondary_wave"] = (
+#         f"{secondary_wave_height} {get_direction_display(conditions.get('secondary_swell_wave_direction', 0))}"
+#     )
+#     formatted["temperature"] = temperature
 
-    # show additional data
-    formatted["wave_period"] = f"{conditions.get('wave_period', 0):.0f}s"
-    formatted["secondary_wave_period"] = (
-        f"{conditions.get('secondary_swell_wave_period', 0):.0f}s"
-    )
-    formatted["sea_level"] = f"{conditions.get('sea_level_height_msl', 0):.1f}m"
-    formatted["water_temperature"] = (
-        f"{conditions.get('sea_surface_temperature', 18):.0f}°C"
-        if units == "metric"
-        else f"{conditions.get('sea_surface_temperature', 18) * 9 / 5 + 32:.0f}°F"
-    )
+#     # show additional data
+#     formatted["wave_period"] = f"{conditions.get('wave_period', 0):.0f}s"
+#     formatted["secondary_wave_period"] = (
+#         f"{conditions.get('secondary_swell_wave_period', 0):.0f}s"
+#     )
+#     formatted["sea_level"] = f"{conditions.get('sea_level_height_msl', 0):.1f}m"
+#     formatted["water_temperature"] = (
+#         f"{conditions.get('sea_surface_temperature', 18):.0f}°C"
+#         if units == "metric"
+#         else f"{conditions.get('sea_surface_temperature', 18) * 9 / 5 + 32:.0f}°F"
+#     )
 
-    return formatted
+#     return formatted

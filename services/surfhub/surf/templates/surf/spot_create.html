@@ -110,18 +110,66 @@
             </div>
 
             <!-- Surf Conditions -->
-             <div class="mb-8">
+            <div class="mb-8">
                 <h2 class="text-xl font-semibold text-gray-900 mb-4">Surf Conditions</h2>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <!-- Swell preferences -->
-                    <div>
-                        {{ form.best_swell_direction.label_tag }}
-                        {{ form.best_swell_direction }}
-                    </div>
 
-                    <div>
-                        {{ form.best_swell_size.label_tag }}
-                        {{ form.best_swell_size }}
+                <!-- Swell Direction Range -->
+                <div class="mb-6">
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">Swell Direction</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            {{ form.best_swell_direction_min.label_tag }}
+                            {{ form.best_swell_direction_min }}
+                        </div>
+                        <div>
+                            {{ form.best_swell_direction_max.label_tag }}
+                            {{ form.best_swell_direction_max }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Swell Size Range -->
+                <div class="mb-6">
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">Swell Size</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            {{ form.best_swell_size_min.label_tag }}
+                            {{ form.best_swell_size_min }}
+                        </div>
+                        <div>
+                            {{ form.best_swell_size_max.label_tag }}
+                            {{ form.best_swell_size_max }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Wind Direction Range -->
+                <div class="mb-6">
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">Wind Direction</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            {{ form.best_wind_direction_min.label_tag }}
+                            {{ form.best_wind_direction_min }}
+                        </div>
+                        <div>
+                            {{ form.best_wind_direction_max.label_tag }}
+                            {{ form.best_wind_direction_max }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Wind Speed Range -->
+                <div class="mb-6">
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">Wind Speed</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            {{ form.best_wind_speed_min.label_tag }}
+                            {{ form.best_wind_speed_min }}
+                        </div>
+                        <div>
+                            {{ form.best_wind_speed_max.label_tag }}
+                            {{ form.best_wind_speed_max }}
+                        </div>
                     </div>
                 </div>
             </div>
@@ -164,6 +212,18 @@
                         <p class="mt-1 text-sm text-gray-500">Maximum sea level (meters)</p>
                     </div>
                 </div>
+            </div>
+
+            <!-- Submit Button -->
+            <div class="flex justify-end space-x-4">
+                <a href="{% url 'surf:spot_list' %}"
+                   class="px-6 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 transition-colors">
+                    Cancel
+                </a>
+                <button type="submit"
+                        class="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors">
+                    Create Surf Spot
+                </button>
             </div>
         </form>
     </div>
