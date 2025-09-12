@@ -12,62 +12,6 @@ logger = logging.getLogger(__name__)
 MAX_DAYS_PER_REQUEST = 14  # StormGlass allows up to 14 days per request
 
 
-# @shared_task
-# def fetch_historical_forecast_for_session(session_id):
-#     """Fetch historical weather data for a specific surf session.
-
-#     This task retrieves weather conditions for sessions that occurred in the past
-#     and don't have weather context. It uses historical weather APIs (like StormGlass)
-#     to provide surf condition information for completed sessions.
-
-#     Args:
-#         session_id (int): ID of the SurfSession to fetch historical weather for
-
-#     Returns:
-#         dict: Status and details of the historical weather fetch operation
-
-#     """
-#     try:
-#         session = SurfSession.objects.get(id=session_id)
-#         logger.info(f"Fetching weather data for session {session_id}")
-
-#         # Use WeatherServiceManager to fetch historical data
-#         weather_service = WeatherServiceManager()
-
-#         # Get historical weather data for the session date and location
-#         weather_data = weather_service.get_historical(
-#             latitude=session.surfspot.latitude,
-#             longitude=session.surfspot.longitude,
-#             start_date=session.date,
-#         )
-
-#         if weather_data:
-#             logger.info(f"Successfully fetched weather data for session {session_id}")
-#             return {
-#                 "status": "success",
-#                 "session_id": session_id,
-#                 "weather_data_count": len(weather_data),
-#             }
-#         else:
-#             logger.warning(f"No weather data found for session {session_id}")
-#             return {
-#                 "status": "no_data",
-#                 "session_id": session_id,
-#                 "message": "No weather data available for this session",
-#             }
-
-#     except SurfSession.DoesNotExist:
-#         logger.error(f"Session {session_id} does not exist")
-#         return {
-#             "status": "error",
-#             "session_id": session_id,
-#             "message": "Session not found",
-#         }
-#     except Exception as e:
-#         logger.error(f"Error fetching weather for session {session_id}: {str(e)}")
-#         return {"status": "error", "session_id": session_id, "message": str(e)}
-
-
 @shared_task
 def fetch_forecast_for_spot(spot_id, hours=168):
     """Fetch forecast data for a surf spot.
