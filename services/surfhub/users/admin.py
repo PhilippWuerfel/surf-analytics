@@ -64,6 +64,7 @@ class CustomUserAdmin(UserAdmin):
     )
     search_fields = ("email",)
     ordering = ("email",)
+    readonly_fields = ("created_at", "updated_at")
 
 
 admin.site.register(CustomUser, CustomUserAdmin)
