@@ -20,7 +20,7 @@ from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import include, path
 
-from surf.views import impressum
+from surf.views import impressum, privacy
 
 
 def health_check(request):
@@ -37,6 +37,7 @@ urlpatterns = [
     path("", include("django_prometheus.urls")),
     path("accounts/", include("users.urls")),
     path("impressum/", impressum, name="impressum"),
+    path("privacy/", privacy, name="privacy"),
     path("", include("surf.urls")),
 ]
 

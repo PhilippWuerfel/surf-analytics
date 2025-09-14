@@ -462,3 +462,8 @@ def spot_edit(request, spot_id):
 def impressum(request):
     """Display impressum page."""
     return render(request, "impressum.html")
+
+
+def privacy(request):
+    """Display privacy policy page."""
+    return render(request, "privacy.html")

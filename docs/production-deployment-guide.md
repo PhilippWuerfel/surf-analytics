@@ -118,7 +118,7 @@ ssh as surf user to server and make it readable by github-actions group
 ```bash
 ssh surf@vps
 mv ~/temp/.production /opt/git/surf-analytics/.envs/.production
-sudo chgrp github-actions /opt/git/surf-analytics/.envs/.production
+chgrp github-actions /opt/git/surf-analytics/.envs/.production
 chmod 640 /opt/git/surf-analytics/.envs/.production
 ```
 

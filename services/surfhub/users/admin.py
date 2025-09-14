@@ -11,19 +11,34 @@ class CustomUserAdmin(UserAdmin):
     model = CustomUser
     list_display = (
         "email",
+        "email_verified",
         "is_staff",
         "is_active",
+        "created_at",
     )
     list_filter = (
-        "email",
+        "email_verified",
         "is_staff",
         "is_active",
+        "created_at",
     )
     fieldsets = (
         (None, {"fields": ("email", "password")}),
         (
+            "Personal info",
+            {"fields": ("first_name", "last_name", "preferred_units")},
+        ),
+        (
+            "Email Verification",
+            {"fields": ("email_verified", "email_verification_token")},
+        ),
+        (
             "Permissions",
             {"fields": ("is_staff", "is_active", "groups", "user_permissions")},
+        ),
+        (
+            "Important dates",
+            {"fields": ("last_login", "date_joined", "created_at", "updated_at")},
         ),
     )
     add_fieldsets = (
@@ -35,6 +50,10 @@ class CustomUserAdmin(UserAdmin):
                     "email",
                     "password1",
                     "password2",
+                    "first_name",
+                    "last_name",
+                    "preferred_units",
+                    "email_verified",
                     "is_staff",
                     "is_active",
                     "groups",
