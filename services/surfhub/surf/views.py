@@ -457,3 +457,8 @@ def spot_edit(request, spot_id):
         "is_edit": True,
     }
     return render(request, "surf/spot_edit.html", context)
+
+
+def impressum(request):
+    """Display impressum page."""
+    return render(request, "impressum.html")

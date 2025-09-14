@@ -20,6 +20,8 @@ from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import include, path
 
+from surf.views import impressum
+
 
 def health_check(request):
     """Perform simple health check endpoint for production monitoring.
@@ -34,6 +36,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("", include("django_prometheus.urls")),
     path("accounts/", include("users.urls")),
+    path("impressum/", impressum, name="impressum"),
     path("", include("surf.urls")),
 ]
 
