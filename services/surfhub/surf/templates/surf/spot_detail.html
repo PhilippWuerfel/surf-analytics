@@ -127,6 +127,13 @@
                             </div>
                         </div>
                     </div>
+
+                    <!-- Spot Location Map -->
+                    <div class="bg-white rounded-lg shadow-sm border p-6">
+                        <div id="spotLocationMap" class="h-96 w-full rounded-lg bg-gray-100 flex items-center justify-center">
+                            <div class="text-gray-500 text-sm">Loading map...</div>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Today's Hourly Forecast -->
@@ -695,5 +702,85 @@
         </div>
     </div>
 </div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        // Initialize map for Today's Forecast tab only when tab is active
+        const todayTab = document.querySelector('[x-show="activeTab === \'today\'"]');
+
+        // Function to initialize the spot location map
+        function initSpotLocationMap() {
+            // Check if Leaflet is available
+            if (typeof L === 'undefined') {
+                console.error('Leaflet library is not loaded');
+                document.getElementById('spotLocationMap').innerHTML = '<div class="p-4 text-center text-red-600">Map library failed to load</div>';
+                return;
+            }
+
+            // Check if map container exists and is visible
+            const mapContainer = document.getElementById('spotLocationMap');
+            if (!mapContainer || mapContainer.offsetWidth === 0) {
+                return;
+            }
+
+            // Prevent multiple initialization
+            if (mapContainer.hasAttribute('data-map-initialized')) {
+                return;
+            }
+
+            console.log('Initializing spot location map...');
+
+            // Get coordinates from the spot data
+            const spotLat = {{ spot.latitude|default:"46.2276" }};
+            const spotLng = {{ spot.longitude|default:"2.2137" }};
+
+            // Initialize map centered on spot location
+            const map = L.map('spotLocationMap', {
+                dragging: true,
+                zoomControl: true,
+                scrollWheelZoom: true,
+                doubleClickZoom: true,
+                touchZoom: true
+            }).setView([spotLat, spotLng], 14);
+
+            // Add OpenStreetMap tiles
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+
+            // Add marker for the spot location
+            const marker = L.marker([spotLat, spotLng], {
+                draggable: false
+            }).addTo(map);
+
+            // Mark as initialized
+            mapContainer.setAttribute('data-map-initialized', 'true');
+        }
+
+        // Initialize map when Today tab becomes active
+        const observer = new MutationObserver(function(mutations) {
+            mutations.forEach(function(mutation) {
+                if (mutation.type === 'attributes' && mutation.attributeName === 'style') {
+                    const target = mutation.target;
+                    if (target.getAttribute('x-show') === 'activeTab === "today"' &&
+                        target.style.display !== 'none') {
+                        // Small delay to ensure the container is fully visible
+                        setTimeout(initSpotLocationMap, 100);
+                    }
+                }
+            });
+        });
+
+        // Start observing the Today tab
+        if (todayTab) {
+            observer.observe(todayTab, { attributes: true, attributeFilter: ['style'] });
+
+            // Try to initialize immediately if Today tab is already active
+            if (todayTab.style.display !== 'none') {
+                setTimeout(initSpotLocationMap, 100);
+            }
+        }
+    });
+</script>
 
 {% endblock %}
