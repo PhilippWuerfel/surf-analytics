@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+
+{% block title %}About{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4">
+    <div class="bg-white shadow-sm rounded-lg" style="padding: 1rem 2rem;">
+        <h1 class="text-3xl font-bold text-gray-900 mb-8">About</h1>
+
+        <div class="text-gray-700 space-y-6 text-lg leading-relaxed">
+            <p>
+                Hi, I'm Philipp — a passionate surfer and software engineer from Germany. Over the past 10 years, I've spent a lot of time exploring the Atlantic coast of Europe, searching for waves and learning about the ocean.
+            </p>
+
+            <p>
+                This project is a personal experiment I've had in mind for quite some time. It's my attempt to address some of the challenges I see in surfing today, while building the kind of tools I wish existed in my own search for good waves.
+            </p>
+
+            <p>
+                Surfing has always required dedication, patience, and a deep respect — for nature, for local communities, and for each other in the lineup and beyond. Yet today, with every surf spot mapped out, forecasts reduced to simple traffic lights, and social media amplifying the crowds, some of the magic is fading. I believe this can harm the lineup, fuel frustration in the water, and ultimately weaken the joy and connection to nature that surfing should bring.
+            </p>
+
+            <p>
+                <strong>That's why this app takes a different approach:</strong>
+            </p>
+
+            <ul class="list-disc list-inside ml-4 space-y-2">
+                <li>It won't hand out surf spots on a map.</li>
+                <li>It won't reduce forecasts to green-yellow-red.</li>
+            </ul>
+
+            <p>
+                Instead, it's designed to encourage you to make your own observations, analyze swell, wind, and coastal patterns, and discover your own spots that match your vibe and your conditions.
+            </p>
+
+            <div class="mt-12">
+                <h2 class="text-2xl font-semibold text-gray-900 mb-6">Current Features</h2>
+                <ul class="list-disc list-inside ml-4 space-y-2">
+                    <li>Retrieve surf forecasts from public data providers based on coordinates.</li>
+                </ul>
+            </div>
+
+            <div class="mt-12">
+                <h2 class="text-2xl font-semibold text-gray-900 mb-6">In Development</h2>
+                <ul class="list-disc list-inside ml-4 space-y-2">
+                    <li>Upload tracked Garmin surf activities (CSV) to view historical conditions.</li>
+                    <li>Core functionality and app architecture (user system, authentication, forecast retrieval, security).</li>
+                    <li>Tide calculation for historical forecasts (bug fix in progress).</li>
+                </ul>
+            </div>
+
+            <div class="mt-12">
+                <h2 class="text-2xl font-semibold text-gray-900 mb-6">Planned Features</h2>
+                <ul class="list-disc list-inside ml-4 space-y-2">
+                    <li>Email notifications based on your preferred conditions.</li>
+                    <li>Support for uploading surf sessions tracked with Apple Watch.</li>
+                    <li>A recommendation system using basic ML to analyze your personal surf history, find patterns, and support your own observations.</li>
+                </ul>
+            </div>
+
+            <div class="mt-12 p-6 bg-blue-50 rounded-lg border border-blue-100">
+                <p class="text-blue-800 font-medium text-center">
+                    I'd love to hear your feedback and ideas — they're a big part of shaping this journey.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

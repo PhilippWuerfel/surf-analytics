@@ -478,3 +478,8 @@ def imprint(request):
 def privacy(request):
     """Display privacy policy page."""
     return render(request, "privacy.html")
+
+
+def about(request):
+    """Display about page."""
+    return render(request, "about.html")
