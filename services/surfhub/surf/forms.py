@@ -86,9 +86,9 @@ class SurfSessionForm(forms.ModelForm):
                 attrs={
                     "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
                     "type": "datetime-local",
-                    # "step": "60",
+                    "step": "60",
                 },
-                # format="%Y-%m-%dT%H:%M"
+                format="%Y-%m-%dT%H:%M",
             ),
             "surf_condition_rating": forms.Select(
                 attrs={
