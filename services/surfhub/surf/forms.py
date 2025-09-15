@@ -124,6 +124,174 @@ class SessionEditForm(forms.ModelForm):
         }
 
 
+class SurfSpotEditForm(forms.ModelForm):
+    """Form for editing existing surf spots (excludes latitude and longitude)."""
+
+    class Meta:
+        model = SurfSpot
+        fields = [
+            "name",
+            "region",
+            "country_code",
+            "description",
+            "break_type",
+            "best_sea_level_min",
+            "best_sea_level_max",
+            "best_sea_level_any",
+            "best_tide",
+            "best_swell_direction_min",
+            "best_swell_direction_max",
+            "best_swell_size_min",
+            "best_swell_size_max",
+            "best_wind_direction_min",
+            "best_wind_direction_max",
+            "best_wind_speed_min",
+            "best_wind_speed_max",
+        ]
+        widgets = {
+            "name": forms.TextInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "Enter spot name (e.g., Biscarrosse, Pipeline)",
+                }
+            ),
+            "region": forms.TextInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "e.g., Landes, Cantabria, Basque Country",
+                }
+            ),
+            "country_code": forms.Select(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                }
+            ),
+            "description": forms.Textarea(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "rows": 3,
+                    "placeholder": "Describe the surf spot, access, hazards, best conditions...",
+                }
+            ),
+            "break_type": forms.Select(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                }
+            ),
+            "best_sea_level_min": forms.NumberInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "0.5",
+                    "step": "0.1",
+                }
+            ),
+            "best_sea_level_max": forms.NumberInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "2.0",
+                    "step": "0.1",
+                }
+            ),
+            "best_sea_level_any": forms.CheckboxInput(
+                attrs={
+                    "class": "rounded border-gray-300 text-blue-600 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                }
+            ),
+            "best_tide": forms.Select(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                }
+            ),
+            "best_swell_direction_min": forms.NumberInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "270",
+                    "min": "0",
+                    "max": "360",
+                    "step": "1",
+                }
+            ),
+            "best_swell_direction_max": forms.NumberInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "315",
+                    "min": "0",
+                    "max": "360",
+                    "step": "1",
+                }
+            ),
+            "best_swell_size_min": forms.NumberInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "1.0",
+                    "min": "0",
+                    "step": "0.1",
+                }
+            ),
+            "best_swell_size_max": forms.NumberInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "2.5",
+                    "min": "0",
+                    "step": "0.1",
+                }
+            ),
+            "best_wind_direction_min": forms.NumberInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "180",
+                    "min": "0",
+                    "max": "360",
+                    "step": "1",
+                }
+            ),
+            "best_wind_direction_max": forms.NumberInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "225",
+                    "min": "0",
+                    "max": "360",
+                    "step": "1",
+                }
+            ),
+            "best_wind_speed_min": forms.NumberInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "0",
+                    "min": "0",
+                    "step": "1",
+                }
+            ),
+            "best_wind_speed_max": forms.NumberInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "15",
+                    "min": "0",
+                    "step": "1",
+                }
+            ),
+        }
+        labels = {
+            "name": "Spot Name",
+            "region": "Region/Province",
+            "country_code": "Country",
+            "description": "Description",
+            "break_type": "Break Type",
+            "best_sea_level_min": "Min Sea Level (meters)",
+            "best_sea_level_max": "Max Sea Level (meters)",
+            "best_sea_level_any": "Works at any sea level",
+            "best_tide": "Best Tide Conditions",
+            "best_swell_direction_min": "Min Swell Direction (degrees)",
+            "best_swell_direction_max": "Max Swell Direction (degrees)",
+            "best_swell_size_min": "Min Swell Size (meters)",
+            "best_swell_size_max": "Max Swell Size (meters)",
+            "best_wind_direction_min": "Min Wind Direction (degrees)",
+            "best_wind_direction_max": "Max Wind Direction (degrees)",
+            "best_wind_speed_min": "Min Wind Speed (km/h)",
+            "best_wind_speed_max": "Max Wind Speed (km/h)",
+        }
+
+
 class SurfSpotCreateForm(forms.ModelForm):
     """Form for creating new surf spots."""
 

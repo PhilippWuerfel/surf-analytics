@@ -8,7 +8,7 @@ class SurfSpotAdmin(admin.ModelAdmin):
     list_display = ["name", "country_code", "latitude", "longitude", "created_at"]
     list_filter = ["country_code", "break_type"]
     search_fields = ["name", "description"]
-    readonly_fields = ["created_at", "updated_at"]
+    readonly_fields = ["latitude", "longitude", "created_at", "updated_at"]
 
 
 @admin.register(SurfSession)

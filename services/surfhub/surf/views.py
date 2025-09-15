@@ -10,7 +10,7 @@ from django.views.decorators.http import require_http_methods
 from weather.services import weather_service_manager
 from weather.tasks import fetch_forecast_for_spot
 
-from .forms import CSVUploadForm, SessionEditForm, SurfSpotCreateForm
+from .forms import CSVUploadForm, SessionEditForm, SurfSpotCreateForm, SurfSpotEditForm
 from .models import SurfSession, SurfSpot
 from .services import recommendation_service
 from .utils import process_garmin_csv_upload_for_spot
@@ -442,13 +442,13 @@ def spot_edit(request, spot_id):
         return redirect("surf:spot_detail", spot_id=spot.id)
 
     if request.method == "POST":
-        form = SurfSpotCreateForm(request.POST, instance=spot)
+        form = SurfSpotEditForm(request.POST, instance=spot)
         if form.is_valid():
             form.save()
             messages.success(request, f"Surf spot '{spot.name}' updated successfully.")
             return redirect("surf:spot_detail", spot_id=spot.id)
     else:
-        form = SurfSpotCreateForm(instance=spot)
+        form = SurfSpotEditForm(instance=spot)
 
     context = {
         "form": form,
