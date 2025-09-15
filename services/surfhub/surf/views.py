@@ -20,12 +20,12 @@ User = get_user_model()
 
 @login_required
 def home(request):
-    """Home dashboard with daily top 5 surf spots."""
-    # Get top recommended spots for the user
-    top_spots = recommendation_service.get_top_spots_for_user(request.user, limit=5)
+    """Home dashboard with recommended surf spots."""
+    # Get recommended spots for the user
+    spots = recommendation_service.get_recommended_spots_for_user(request.user, limit=5)
 
     context = {
-        "top_spots": top_spots,
+        "spots": spots,
         "user": request.user,
     }
     return render(request, "surf/home.html", context)
