@@ -132,7 +132,7 @@ class SurfSpotEditForm(forms.ModelForm):
         fields = [
             "name",
             "region",
-            "country_code",
+            "country",
             "description",
             "break_type",
             "best_sea_level_min",
@@ -159,11 +159,6 @@ class SurfSpotEditForm(forms.ModelForm):
                 attrs={
                     "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
                     "placeholder": "e.g., Landes, Cantabria, Basque Country",
-                }
-            ),
-            "country_code": forms.Select(
-                attrs={
-                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
                 }
             ),
             "description": forms.Textarea(
@@ -274,7 +269,7 @@ class SurfSpotEditForm(forms.ModelForm):
         labels = {
             "name": "Spot Name",
             "region": "Region/Province",
-            "country_code": "Country",
+            "country": "Country",
             "description": "Description",
             "break_type": "Break Type",
             "best_sea_level_min": "Min Sea Level (meters)",
@@ -302,7 +297,7 @@ class SurfSpotCreateForm(forms.ModelForm):
             "latitude",
             "longitude",
             "region",
-            "country_code",
+            "country",
             "description",
             "break_type",
             "best_sea_level_min",
@@ -343,11 +338,6 @@ class SurfSpotCreateForm(forms.ModelForm):
                 attrs={
                     "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
                     "placeholder": "e.g., Landes, Cantabria, Basque Country",
-                }
-            ),
-            "country_code": forms.Select(
-                attrs={
-                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
                 }
             ),
             "description": forms.Textarea(
@@ -460,7 +450,7 @@ class SurfSpotCreateForm(forms.ModelForm):
             "latitude": "Latitude",
             "longitude": "Longitude",
             "region": "Region/Province",
-            "country_code": "Country",
+            "country": "Country",
             "description": "Description",
             "break_type": "Break Type",
             "best_sea_level_min": "Min Sea Level (meters)",

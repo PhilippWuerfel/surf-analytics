@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.db import models
+from django_countries.fields import CountryField
 
 User = get_user_model()
 
@@ -15,21 +16,6 @@ STAR_RATING_CHOICES = [
 class SurfSpot(models.Model):
     """Model to describe surf spots."""
 
-    COUNTRY_CODE_CHOICES = [
-        # ISO 3166-1 alpha-2 code
-        ("ES", "Spain"),
-        ("FR", "France"),
-        ("PT", "Portugal"),
-        ("US", "United States"),
-        ("AU", "Australia"),
-        ("BR", "Brazil"),
-        ("CR", "Costa Rica"),
-        ("ID", "Indonesia"),
-        ("MX", "Mexico"),
-        ("PE", "Peru"),
-        # Add more as needed
-    ]
-
     # Core fields
     name = models.CharField(max_length=200, unique=True)
     latitude = models.DecimalField(
@@ -44,9 +30,7 @@ class SurfSpot(models.Model):
         blank=True,
         help_text="Region or province (e.g., Landes, Cantabria, Basque Country)",
     )
-    country_code = models.CharField(
-        choices=COUNTRY_CODE_CHOICES, max_length=2, null=True, blank=True
-    )
+    country = CountryField(null=True, blank=True)
 
     # Surf characteristics
     break_type = models.CharField(
@@ -129,7 +113,7 @@ class SurfSpot(models.Model):
         unique_together = ["latitude", "longitude"]
 
     def __str__(self):
-        return f"{self.name} ({self.get_country_code_display() or 'Unknown'})"
+        return f"{self.name} ({self.country.name if self.country else 'N/A'})"
 
     @classmethod
     def get_units(cls, unit_system: str = "metric") -> dict:

@@ -72,6 +72,7 @@ DJANGO_APPS = [
 
 THIRD_PARTY_APPS = [
     "django_prometheus",
+    "django_countries",  # Country selection with autocomplete
     "tailwind",
     "theme",
     "django_celery_beat",  # Periodic task scheduling

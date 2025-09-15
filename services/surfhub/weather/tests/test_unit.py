@@ -19,7 +19,7 @@ class TestOpenMeteoWeatherServiceUnit(TestCase):
             name="Barranco",
             latitude=37.041425,
             longitude=-8.894398,
-            country_code="PT",
+            country="PT",
             description="Test surf spot in Portugal",
         )
 

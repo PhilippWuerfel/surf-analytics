@@ -21,7 +21,7 @@ class TestOpenMeteoWeatherServiceIntegration(TestCase):
             name="Barranco",
             latitude=37.041425,
             longitude=-8.894398,
-            country_code="PT",
+            country="PT",
             description="Real surf spot in Sagres, Portugal",
         )
 

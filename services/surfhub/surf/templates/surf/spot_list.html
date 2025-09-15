@@ -38,8 +38,8 @@
                                 <!-- </a> -->
                             </h3>
                             <p class="text-sm text-gray-500">
-                                {% if spot.region %}{{ spot.region }}, {% endif %}
-                                {% if spot.country_code %}{{ spot.country_code }}, {% endif %}
+                                {% if spot.country %}{{ spot.country.name }}, {% endif %}
+                                {% if spot.region %}{{ spot.region }}{% endif %}
                             </p>
                             <p class="text-xs text-gray-400 font-mono">{{ spot.latitude }}, {{ spot.longitude }}</p>
                         </div>
