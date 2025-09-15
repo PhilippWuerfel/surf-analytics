@@ -309,6 +309,7 @@ class SurfSession(models.Model):
 
     class Meta:
         ordering = ["-datetime"]
+        unique_together = ["surfspot", "datetime", "user"]
 
     def __str__(self):
         return f"{self.user.email} - {self.surfspot.name} ({self.datetime.date()})"

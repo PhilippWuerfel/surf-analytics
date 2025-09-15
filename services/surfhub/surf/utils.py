@@ -3,6 +3,7 @@ import io
 from datetime import datetime, timedelta
 
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError
 from django.utils import timezone
 
 from .models import SurfSession, SurfSpot
@@ -294,6 +295,8 @@ def process_garmin_csv_upload_for_spot(
     results = {
         "success": True,
         "sessions_created": 0,
+        "sessions_skipped": 0,
+        "duplicate_info": [],
         "errors": [],
         "warnings": [],
     }
@@ -306,10 +309,28 @@ def process_garmin_csv_upload_for_spot(
             try:
                 create_session_from_activity_for_spot(user, activity_data, spot)
                 results["sessions_created"] += 1
+            except IntegrityError:
+                # Duplicate session (violates unique_together constraint)
+                results["sessions_skipped"] += 1
+                session_title = activity_data.get("title", "Unknown")
+                session_date = activity_data.get("datetime")
+                date_str = (
+                    session_date.strftime("%Y-%m-%d %H:%M")
+                    if session_date
+                    else "Unknown date"
+                )
+                results["duplicate_info"].append(f"'{session_title}' on {date_str}")
             except Exception as e:
                 results["errors"].append(
                     f"Error creating session for '{activity_data.get('title', 'Unknown')}': {str(e)}"
                 )
+
+        # Add summary of duplicates to warnings
+        if results["sessions_skipped"] > 0:
+            duplicate_list = ", ".join(results["duplicate_info"])
+            results["warnings"].append(
+                f"Skipped {results['sessions_skipped']} duplicate session(s): {duplicate_list}"
+            )
 
         # Add parser errors
         results["errors"].extend(parser.errors)

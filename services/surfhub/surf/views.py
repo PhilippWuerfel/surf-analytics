@@ -297,11 +297,22 @@ def spot_csv_upload(request, spot_id):
             )
 
             if results["success"]:
-                messages.success(
-                    request,
-                    f"Successfully imported {results['sessions_created']} session(s) "
-                    f"for {spot.name}.",
+                sessions_created = results["sessions_created"]
+                sessions_skipped = results.get("sessions_skipped", 0)
+
+                duplicate_info = (
+                    f" (skipped {sessions_skipped} duplicate(s))"
+                    if sessions_skipped > 0
+                    else ""
                 )
+                success_msg = f"Successfully imported {sessions_created} session(s) for {spot.name}{duplicate_info}."
+
+                messages.success(request, success_msg)
+
+                # Show warnings even on successful uploads (e.g., duplicate info)
+                for warning in results.get("warnings", []):
+                    messages.warning(request, warning)
+
                 return redirect("surf:spot_detail", spot_id=spot.id)
             else:
                 # Show errors
