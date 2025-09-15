@@ -1,278 +1,239 @@
 {% extends 'base.html' %}
 
-{% block title %}Datenschutzerklärung - Surfpulse{% endblock %}
+{% block title %}Datenschutzerklärung / Privacy Policy - Surfpulse{% endblock %}
 
 {% block content %}
-<div class="max-w-4xl mx-auto px-4">
+<div class="max-w-6xl mx-auto px-4">
     <div class="bg-white shadow-sm rounded-lg p-6">
-        <h1 class="text-3xl font-bold text-gray-900 mb-6">Datenschutzerklärung</h1>
+        <div class="grid lg:grid-cols-2 gap-8">
+            <!-- German Version -->
+            <div class="space-y-8">
+                <h1 class="text-3xl font-bold text-gray-900 mb-6">Datenschutzerklärung</h1>
+                <div class="space-y-8 text-gray-700">
+                    <div>
+                        <h2 class="text-xl font-semibold mb-4">1. Verantwortlicher</h2>
+                        <p class="mb-4">
+                            Verantwortlich für die Datenverarbeitung auf dieser Website ist:
+                        </p>
+                        <p>
+                            Philipp Würfel<br>
+                            Allerstraße 7<br>
+                            12049 Berlin<br>
+                            Deutschland<br>
+                            E-Mail: PhilippWuerfel@live.de<br>
+                            Telefon: +49 176 61335913
+                        </p>
+                    </div>
 
-        <div class="space-y-8 text-gray-700">
+                    <div>
+                        <h2 class="text-xl font-semibold mb-4">2. Überblick der Verarbeitungen</h2>
+                        <p class="mb-4">
+                            Surfpulse ist eine private Plattform zur Verfolgung von Surf-Sessions und Analyse von Surf-Bedingungen.
+                            Diese Datenschutzerklärung informiert über die Verarbeitung personenbezogener Daten bei der Nutzung unserer Website.
+                        </p>
 
-            <div>
-                <h2 class="text-xl font-semibold mb-4">1. Verantwortlicher</h2>
-                <p class="mb-4">
-                    Verantwortlich für die Datenverarbeitung auf dieser Website ist:
-                </p>
-                <p>
-                    Philipp Würfel<br>
-                    Allerstraße 7<br>
-                    12049 Berlin<br>
-                    Deutschland<br>
-                    E-Mail: PhilippWuerfel@live.de<br>
-                    Telefon: +49 176 61335913
-                </p>
+                        <h3 class="text-lg font-medium mb-2">Arten der verarbeiteten Daten:</h3>
+                        <ul class="list-disc list-inside mb-4 space-y-1">
+                            <li>Bestandsdaten (E-Mail-Adresse, Name)</li>
+                            <li>Kontaktdaten (E-Mail-Adresse)</li>
+                            <li>Inhaltsdaten (Surf-Sessions, Spot-Bewertungen, hochgeladene CSV-Dateien)</li>
+                            <li>Nutzungsdaten (besuchte Seiten, Verweildauer)</li>
+                            <li>Meta-/Kommunikationsdaten (IP-Adressen, Zeitstempel)</li>
+                            <li>Standortdaten (GPS-Koordinaten von Surf-Spots)</li>
+                        </ul>
+
+                        <h3 class="text-lg font-medium mb-2">Kategorien betroffener Personen:</h3>
+                        <p>Nutzer der Surfpulse-Plattform</p>
+                    </div>
+
+                    <div>
+                        <h2 class="text-xl font-semibold mb-4">3. Rechtsgrundlagen der Verarbeitung</h2>
+                        <p class="mb-4">
+                            Die Verarbeitung personenbezogener Daten erfolgt auf Grundlage der EU-Datenschutz-Grundverordnung (DSGVO):
+                        </p>
+                        <ul class="list-disc list-inside space-y-2">
+                            <li><strong>Art. 6 Abs. 1 lit. b DSGVO:</strong> Vertragserfüllung und vorvertragliche Maßnahmen (Bereitstellung der Plattform)</li>
+                            <li><strong>Art. 6 Abs. 1 lit. f DSGVO:</strong> Berechtigte Interessen (Bereitstellung und Verbesserung der Dienste, Sicherheit)</li>
+                            <li><strong>Art. 6 Abs. 1 lit. a DSGVO:</strong> Einwilligung (falls zusätzliche Services genutzt werden)</li>
+                        </ul>
+                    </div>
+
+                    <div>
+                        <h2 class="text-xl font-semibold mb-4">4. Datenerfassung und -verwendung</h2>
+
+                        <h3 class="text-lg font-medium mb-3">4.1 Benutzerkonto und Registrierung</h3>
+                        <p class="mb-4">
+                            Zur Nutzung der Plattform ist eine Registrierung erforderlich. Dabei werden folgende Daten erhoben:
+                        </p>
+                        <ul class="list-disc list-inside mb-4">
+                            <li>E-Mail-Adresse (als Benutzername)</li>
+                            <li>Passwort (verschlüsselt gespeichert)</li>
+                            <li>Optionale Angaben: Vor- und Nachname</li>
+                            <li>Einheitenpräferenzen (Metrisch/Imperial)</li>
+                            <li>E-Mail-Verifizierungsstatus</li>
+                            <li>Temporärer Verifizierungstoken (wird nach Verifizierung gelöscht)</li>
+                        </ul>
+                        <p class="mb-4">
+                            <strong>E-Mail-Verifizierung:</strong> Bei der Registrierung wird eine E-Mail-Verifizierung durchgeführt.
+                            Das Konto ist bis zur Verifizierung inaktiv. Der Verifizierungslink enthält einen einmalig verwendbaren Token.
+                        </p>
+                        <p class="mb-4">
+                            <strong>Zweck:</strong> Bereitstellung der Plattform, Authentifizierung, personalisierte Nutzererfahrung,
+                            Verifizierung der E-Mail-Adresse zur Sicherheit<br>
+                            <strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. b DSGVO
+                        </p>
+
+                        <h3 class="text-lg font-medium mb-3">4.2 Surf-Sessions und Aktivitätsdaten</h3>
+                        <p class="mb-4">
+                            Nutzer können Surf-Sessions manuell eingeben oder CSV-Dateien (z.B. von Garmin-Geräten) hochladen:
+                        </p>
+                        <ul class="list-disc list-inside mb-4">
+                            <li>Datum und Uhrzeit der Surf-Session</li>
+                            <li>GPS-Koordinaten des Surf-Spots</li>
+                            <li>Session-Dauer und -Details</li>
+                            <li>Persönliche Bewertungen und Notizen</li>
+                            <li>Hochgeladene CSV-Aktivitätsdateien (temporär verarbeitet, nicht dauerhaft gespeichert)</li>
+                        </ul>
+                        <p class="mb-4">
+                            <strong>Zweck:</strong> Surf-Tracking, Analyse der Surf-Bedingungen, personalisierte Empfehlungen<br>
+                            <strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. b DSGVO
+                        </p>
+
+                        <h3 class="text-lg font-medium mb-3">4.3 Surf-Spots</h3>
+                        <p class="mb-4">
+                            Nutzer können Surf-Spots erstellen und verwalten:
+                        </p>
+                        <ul class="list-disc list-inside mb-4">
+                            <li>Name und Beschreibung des Spots</li>
+                            <li>GPS-Koordinaten</li>
+                            <li>Präferenzen für Wind- und Swell-Richtungen</li>
+                        </ul>
+                        <p class="mb-4">
+                            <strong>Zweck:</strong> Spot-Verwaltung, Wettervorhersagen, Empfehlungen<br>
+                            <strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. b DSGVO
+                        </p>
+                    </div>
+
+                    <div class="text-sm text-gray-500 pt-6 border-t">
+                        <p><strong>Stand:</strong> September 2025</p>
+                        <p>Diese Datenschutzerklärung gilt für die Surfpulse-Plattform von Philipp Würfel.</p>
+                    </div>
+                </div>
             </div>
 
-            <div>
-                <h2 class="text-xl font-semibold mb-4">2. Überblick der Verarbeitungen</h2>
-                <p class="mb-4">
-                    Surfpulse ist eine private Plattform zur Verfolgung von Surf-Sessions und Analyse von Surf-Bedingungen.
-                    Diese Datenschutzerklärung informiert über die Verarbeitung personenbezogener Daten bei der Nutzung unserer Website.
-                </p>
+            <!-- English Version -->
+            <div class="space-y-8">
+                <h1 class="text-3xl font-bold text-gray-900 mb-6">Privacy Policy</h1>
+                <div class="space-y-8 text-gray-700">
+                    <div>
+                        <h2 class="text-xl font-semibold mb-4">1. Data Controller</h2>
+                        <p class="mb-4">
+                            The responsible party for data processing on this website is:
+                        </p>
+                        <p>
+                            Philipp Würfel<br>
+                            Allerstraße 7<br>
+                            12049 Berlin<br>
+                            Germany<br>
+                            Email: PhilippWuerfel@live.de<br>
+                            Phone: +49 176 61335913
+                        </p>
+                    </div>
 
-                <h3 class="text-lg font-medium mb-2">Arten der verarbeiteten Daten:</h3>
-                <ul class="list-disc list-inside mb-4 space-y-1">
-                    <li>Bestandsdaten (E-Mail-Adresse, Name)</li>
-                    <li>Kontaktdaten (E-Mail-Adresse)</li>
-                    <li>Inhaltsdaten (Surf-Sessions, Spot-Bewertungen, hochgeladene CSV-Dateien)</li>
-                    <li>Nutzungsdaten (besuchte Seiten, Verweildauer)</li>
-                    <li>Meta-/Kommunikationsdaten (IP-Adressen, Zeitstempel)</li>
-                    <li>Standortdaten (GPS-Koordinaten von Surf-Spots)</li>
-                </ul>
+                    <div>
+                        <h2 class="text-xl font-semibold mb-4">2. Processing Overview</h2>
+                        <p class="mb-4">
+                            Surfpulse is a private platform for tracking surf sessions and analyzing surf conditions.
+                            This privacy policy informs about the processing of personal data when using our website.
+                        </p>
 
-                <h3 class="text-lg font-medium mb-2">Kategorien betroffener Personen:</h3>
-                <p>Nutzer der Surfpulse-Plattform</p>
-            </div>
+                        <h3 class="text-lg font-medium mb-2">Types of processed data:</h3>
+                        <ul class="list-disc list-inside mb-4 space-y-1">
+                            <li>Account data (email address, name)</li>
+                            <li>Contact data (email address)</li>
+                            <li>Content data (surf sessions, spot ratings, uploaded CSV files)</li>
+                            <li>Usage data (visited pages, time spent)</li>
+                            <li>Meta/communication data (IP addresses, timestamps)</li>
+                            <li>Location data (GPS coordinates of surf spots)</li>
+                        </ul>
 
-            <div>
-                <h2 class="text-xl font-semibold mb-4">3. Rechtsgrundlagen der Verarbeitung</h2>
-                <p class="mb-4">
-                    Die Verarbeitung personenbezogener Daten erfolgt auf Grundlage der EU-Datenschutz-Grundverordnung (DSGVO):
-                </p>
-                <ul class="list-disc list-inside space-y-2">
-                    <li><strong>Art. 6 Abs. 1 lit. b DSGVO:</strong> Vertragserfüllung und vorvertragliche Maßnahmen (Bereitstellung der Plattform)</li>
-                    <li><strong>Art. 6 Abs. 1 lit. f DSGVO:</strong> Berechtigte Interessen (Bereitstellung und Verbesserung der Dienste, Sicherheit)</li>
-                    <li><strong>Art. 6 Abs. 1 lit. a DSGVO:</strong> Einwilligung (falls zusätzliche Services genutzt werden)</li>
-                </ul>
-            </div>
+                        <h3 class="text-lg font-medium mb-2">Categories of affected persons:</h3>
+                        <p>Users of the Surfpulse platform</p>
+                    </div>
 
-            <div>
-                <h2 class="text-xl font-semibold mb-4">4. Datenerfassung und -verwendung</h2>
+                    <div>
+                        <h2 class="text-xl font-semibold mb-4">3. Legal Basis for Processing</h2>
+                        <p class="mb-4">
+                            Personal data processing is based on the EU General Data Protection Regulation (GDPR):
+                        </p>
+                        <ul class="list-disc list-inside space-y-2">
+                            <li><strong>Art. 6 (1) lit. b GDPR:</strong> Contract performance and pre-contractual measures (platform provision)</li>
+                            <li><strong>Art. 6 (1) lit. f GDPR:</strong> Legitimate interests (service provision and improvement, security)</li>
+                            <li><strong>Art. 6 (1) lit. a GDPR:</strong> Consent (if additional services are used)</li>
+                        </ul>
+                    </div>
 
-                <h3 class="text-lg font-medium mb-3">4.1 Benutzerkonto und Registrierung</h3>
-                <p class="mb-4">
-                    Zur Nutzung der Plattform ist eine Registrierung erforderlich. Dabei werden folgende Daten erhoben:
-                </p>
-                <ul class="list-disc list-inside mb-4">
-                    <li>E-Mail-Adresse (als Benutzername)</li>
-                    <li>Passwort (verschlüsselt gespeichert)</li>
-                    <li>Optionale Angaben: Vor- und Nachname</li>
-                    <li>Einheitenpräferenzen (Metrisch/Imperial)</li>
-                    <li>E-Mail-Verifizierungsstatus</li>
-                    <li>Temporärer Verifizierungstoken (wird nach Verifizierung gelöscht)</li>
-                </ul>
-                <p class="mb-4">
-                    <strong>E-Mail-Verifizierung:</strong> Bei der Registrierung wird eine E-Mail-Verifizierung durchgeführt.
-                    Das Konto ist bis zur Verifizierung inaktiv. Der Verifizierungslink enthält einen einmalig verwendbaren Token.
-                </p>
-                <p class="mb-4">
-                    <strong>Zweck:</strong> Bereitstellung der Plattform, Authentifizierung, personalisierte Nutzererfahrung,
-                    Verifizierung der E-Mail-Adresse zur Sicherheit<br>
-                    <strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. b DSGVO
-                </p>
+                    <div>
+                        <h2 class="text-xl font-semibold mb-4">4. Data Collection and Use</h2>
 
-                <h3 class="text-lg font-medium mb-3">4.2 Surf-Sessions und Aktivitätsdaten</h3>
-                <p class="mb-4">
-                    Nutzer können Surf-Sessions manuell eingeben oder CSV-Dateien (z.B. von Garmin-Geräten) hochladen:
-                </p>
-                <ul class="list-disc list-inside mb-4">
-                    <li>Datum und Uhrzeit der Surf-Session</li>
-                    <li>GPS-Koordinaten des Surf-Spots</li>
-                    <li>Session-Dauer und -Details</li>
-                    <li>Persönliche Bewertungen und Notizen</li>
-                    <li>Hochgeladene CSV-Aktivitätsdateien (temporär verarbeitet, nicht dauerhaft gespeichert)</li>
-                </ul>
-                <p class="mb-4">
-                    <strong>Zweck:</strong> Surf-Tracking, Analyse der Surf-Bedingungen, personalisierte Empfehlungen<br>
-                    <strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. b DSGVO
-                </p>
+                        <h3 class="text-lg font-medium mb-3">4.1 User Account and Registration</h3>
+                        <p class="mb-4">
+                            Registration is required to use the platform. The following data is collected:
+                        </p>
+                        <ul class="list-disc list-inside mb-4">
+                            <li>Email address (as username)</li>
+                            <li>Password (encrypted storage)</li>
+                            <li>Optional: first and last name</li>
+                            <li>Unit preferences (metric/imperial)</li>
+                            <li>Email verification status</li>
+                            <li>Temporary verification token (deleted after verification)</li>
+                        </ul>
+                        <p class="mb-4">
+                            <strong>Email verification:</strong> Email verification is performed during registration.
+                            The account remains inactive until verification. The verification link contains a single-use token.
+                        </p>
+                        <p class="mb-4">
+                            <strong>Purpose:</strong> Platform provision, authentication, personalized user experience,
+                            email address verification for security<br>
+                            <strong>Legal basis:</strong> Art. 6 (1) lit. b GDPR
+                        </p>
 
-                <h3 class="text-lg font-medium mb-3">4.3 Surf-Spots</h3>
-                <p class="mb-4">
-                    Nutzer können Surf-Spots erstellen und verwalten:
-                </p>
-                <ul class="list-disc list-inside mb-4">
-                    <li>Name und Beschreibung des Spots</li>
-                    <li>GPS-Koordinaten</li>
-                    <li>Präferenzen für Wind- und Swell-Richtungen</li>
-                </ul>
-                <p class="mb-4">
-                    <strong>Zweck:</strong> Spot-Verwaltung, Wettervorhersagen, Empfehlungen<br>
-                    <strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. b DSGVO
-                </p>
-            </div>
+                        <h3 class="text-lg font-medium mb-3">4.2 Surf Sessions and Activity Data</h3>
+                        <p class="mb-4">
+                            Users can manually enter surf sessions or upload CSV files (e.g., from Garmin devices):
+                        </p>
+                        <ul class="list-disc list-inside mb-4">
+                            <li>Date and time of surf session</li>
+                            <li>GPS coordinates of surf spot</li>
+                            <li>Session duration and details</li>
+                            <li>Personal ratings and notes</li>
+                            <li>Uploaded CSV activity files (temporarily processed, not permanently stored)</li>
+                        </ul>
+                        <p class="mb-4">
+                            <strong>Purpose:</strong> Surf tracking, surf condition analysis, personalized recommendations<br>
+                            <strong>Legal basis:</strong> Art. 6 (1) lit. b GDPR
+                        </p>
 
-            <div>
-                <h2 class="text-xl font-semibold mb-4">5. Externe Dienste und APIs</h2>
+                        <h3 class="text-lg font-medium mb-3">4.3 Surf Spots</h3>
+                        <p class="mb-4">
+                            Users can create and manage surf spots:
+                        </p>
+                        <ul class="list-disc list-inside mb-4">
+                            <li>Spot name and description</li>
+                            <li>GPS coordinates</li>
+                            <li>Wind and swell direction preferences</li>
+                        </ul>
+                        <p class="mb-4">
+                            <strong>Purpose:</strong> Spot management, weather forecasts, recommendations<br>
+                            <strong>Legal basis:</strong> Art. 6 (1) lit. b GDPR
+                        </p>
+                    </div>
 
-                <h3 class="text-lg font-medium mb-3">5.1 Open-Meteo APIs</h3>
-                <p class="mb-4">
-                    Für Wettervorhersagen nutzen wir die Open-Meteo Marine- und Weather-APIs:
-                </p>
-                <ul class="list-disc list-inside mb-4">
-                    <li><strong>Anbieter:</strong> Open-Meteo (marine-api.open-meteo.com, api.open-meteo.com)</li>
-                    <li><strong>Übertragene Daten:</strong> GPS-Koordinaten der Surf-Spots, Server-IP-Adresse</li>
-                    <li><strong>Zweck:</strong> Abruf aktueller Wetter- und Surf-Vorhersagen</li>
-                    <li><strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse)</li>
-                    <li><strong>Datenschutz:</strong> <a href="https://open-meteo.com/en/docs" class="text-blue-600 underline" target="_blank">Open-Meteo Docs</a></li>
-                </ul>
-
-                <h3 class="text-lg font-medium mb-3">5.2 StormGlass API</h3>
-                <p class="mb-4">
-                    Für historische Surf-Daten nutzen wir die StormGlass API:
-                </p>
-                <ul class="list-disc list-inside mb-4">
-                    <li><strong>Anbieter:</strong> StormGlass ApS (stormglass.io)</li>
-                    <li><strong>Übertragene Daten:</strong> GPS-Koordinaten, Zeiträume, API-Key</li>
-                    <li><strong>Zweck:</strong> Abruf historischer Wetter- und Surf-Daten</li>
-                    <li><strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse)</li>
-                    <li><strong>Datenschutz:</strong> <a href="https://docs.stormglass.io/" class="text-blue-600 underline" target="_blank">StormGlass Privacy</a></li>
-                </ul>
-
-                <h3 class="text-lg font-medium mb-3">5.3 Leaflet.js Karten</h3>
-                <p class="mb-4">
-                    Für interaktive Karten verwenden wir Leaflet.js mit OpenStreetMap:
-                </p>
-                <ul class="list-disc list-inside mb-4">
-                    <li><strong>CDN-Anbieter:</strong> unpkg.com</li>
-                    <li><strong>Kartenmaterial:</strong> OpenStreetMap</li>
-                    <li><strong>Übertragene Daten:</strong> IP-Adresse beim Laden der Karten-Tiles</li>
-                    <li><strong>Zweck:</strong> Darstellung interaktiver Karten</li>
-                    <li><strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse)</li>
-                </ul>
-
-                <h3 class="text-lg font-medium mb-3">5.4 JavaScript-Bibliotheken (CDN)</h3>
-                <p class="mb-4">
-                    Wir verwenden externe JavaScript-Bibliotheken über CDNs:
-                </p>
-                <ul class="list-disc list-inside mb-4">
-                    <li><strong>HTMX:</strong> unpkg.com/htmx.org</li>
-                    <li><strong>Alpine.js:</strong> unpkg.com/alpinejs</li>
-                    <li><strong>Übertragene Daten:</strong> IP-Adresse beim Laden der Bibliotheken</li>
-                    <li><strong>Zweck:</strong> Interaktive Website-Funktionen</li>
-                    <li><strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse)</li>
-                </ul>
-            </div>
-
-            <div>
-                <h2 class="text-xl font-semibold mb-4">6. Cookies und lokale Speicherung</h2>
-                <p class="mb-4">
-                    Unsere Website verwendet minimal notwendige Cookies und lokale Speicherung:
-                </p>
-                <ul class="list-disc list-inside mb-4">
-                    <li><strong>Session-Cookies:</strong> Für die Benutzeranmeldung (technisch erforderlich)</li>
-                    <li><strong>CSRF-Token:</strong> Schutz vor Cross-Site-Request-Forgery-Angriffen</li>
-                    <li><strong>Local Storage:</strong> Speicherung von UI-Präferenzen (optional)</li>
-                </ul>
-                <p class="mb-4">
-                    <strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse für technisch erforderliche Cookies)
-                </p>
-            </div>
-
-            <div>
-                <h2 class="text-xl font-semibold mb-4">7. Datenspeicherung und -löschung</h2>
-                <p class="mb-4">
-                    <strong>Speicherdauer:</strong>
-                </p>
-                <ul class="list-disc list-inside mb-4">
-                    <li>Benutzerdaten: Bis zur Löschung des Accounts</li>
-                    <li>E-Mail-Verifizierungstoken: Werden nach erfolgreicher Verifizierung gelöscht</li>
-                    <li>Surf-Sessions und -Spots: Bis zur manuellen Löschung durch den Nutzer</li>
-                    <li>Wetterdaten: Automatische Löschung alter Daten (täglich um 2 Uhr)</li>
-                    <li>Server-Logs: Maximal 30 Tage</li>
-                    <li>Hochgeladene CSV-Dateien: Werden nach der Verarbeitung nicht dauerhaft gespeichert</li>
-                    <li>E-Mail-Kommunikation: Verifizierungs-E-Mails werden nicht gespeichert</li>
-                </ul>
-
-                <p class="mb-4">
-                    <strong>Löschung:</strong> Bei Account-Löschung werden alle personenbezogenen Daten gelöscht.
-                </p>
-            </div>
-
-            <div>
-                <h2 class="text-xl font-semibold mb-4">8. Ihre Rechte</h2>
-                <p class="mb-4">Sie haben folgende Rechte bezüglich Ihrer personenbezogenen Daten:</p>
-                <ul class="list-disc list-inside mb-4 space-y-1">
-                    <li><strong>Auskunft (Art. 15 DSGVO):</strong> Recht auf Auskunft über verarbeitete Daten</li>
-                    <li><strong>Berichtigung (Art. 16 DSGVO):</strong> Recht auf Korrektur falscher Daten</li>
-                    <li><strong>Löschung (Art. 17 DSGVO):</strong> Recht auf Löschung Ihrer Daten</li>
-                    <li><strong>Einschränkung (Art. 18 DSGVO):</strong> Recht auf Einschränkung der Verarbeitung</li>
-                    <li><strong>Datenübertragbarkeit (Art. 20 DSGVO):</strong> Recht auf Herausgabe Ihrer Daten</li>
-                    <li><strong>Widerspruch (Art. 21 DSGVO):</strong> Recht auf Widerspruch gegen die Verarbeitung</li>
-                </ul>
-                <p class="mb-4">
-                    Zur Ausübung Ihrer Rechte wenden Sie sich an: <strong>PhilippWuerfel@live.de</strong>
-                </p>
-            </div>
-
-            <div>
-                <h2 class="text-xl font-semibold mb-4">9. Datensicherheit</h2>
-                <p class="mb-4">
-                    Wir setzen technische und organisatorische Maßnahmen zum Schutz Ihrer Daten ein:
-                </p>
-                <ul class="list-disc list-inside mb-4">
-                    <li>SSL-Verschlüsselung für die Datenübertragung</li>
-                    <li>Sichere Passwort-Speicherung (Django-Hash-Algorithmen)</li>
-                    <li>Zugriffsbeschränkungen auf Server und Datenbank</li>
-                    <li>Regelmäßige Sicherheitsupdates</li>
-                    <li>Containerisierte Anwendung mit isolierten Diensten</li>
-                </ul>
-            </div>
-
-            <div>
-                <h2 class="text-xl font-semibold mb-4">10. Internationale Datenübertragung</h2>
-                <p class="mb-4">
-                    Eine Übertragung Ihrer personenbezogenen Daten in Drittländer findet nur statt bei:
-                </p>
-                <ul class="list-disc list-inside mb-4">
-                    <li>Open-Meteo APIs (möglicherweise Server außerhalb der EU)</li>
-                    <li>CDN-Services (unpkg.com - möglicherweise Server außerhalb der EU)</li>
-                </ul>
-                <p class="mb-4">
-                    Diese Übertragungen erfolgen zur Erfüllung des Vertrags bzw. aufgrund berechtigter Interessen
-                    und unter Beachtung angemessener Garantien.
-                </p>
-            </div>
-
-            <div>
-                <h2 class="text-xl font-semibold mb-4">11. Beschwerde bei Aufsichtsbehörde</h2>
-                <p class="mb-4">
-                    Sie haben das Recht, sich bei der zuständigen Aufsichtsbehörde zu beschweren:
-                </p>
-                <p class="mb-4">
-                    <strong>Berliner Beauftragte für Datenschutz und Informationsfreiheit</strong><br>
-                    Friedrichstr. 219<br>
-                    10969 Berlin<br>
-                    Telefon: +49 30 13889-0<br>
-                    E-Mail: mailbox@datenschutz-berlin.de
-                </p>
-            </div>
-
-            <div>
-                <h2 class="text-xl font-semibold mb-4">12. Änderungen der Datenschutzerklärung</h2>
-                <p class="mb-4">
-                    Diese Datenschutzerklärung kann bei Änderungen der Website oder bei Änderungen
-                    der rechtlichen Anforderungen angepasst werden. Die aktuelle Version ist
-                    immer auf dieser Seite verfügbar.
-                </p>
-                <p class="mb-4">
-                    <strong>Stand:</strong> September 2025
-                </p>
-            </div>
-
-            <div class="text-sm text-gray-500 pt-6 border-t">
-                <p>Diese Datenschutzerklärung gilt für die Surfpulse-Plattform von Philipp Würfel.</p>
+                    <div class="text-sm text-gray-500 pt-6 border-t">
+                        <p><strong>Last updated:</strong> September 2025</p>
+                        <p>This privacy policy applies to the Surfpulse platform by Philipp Würfel.</p>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
