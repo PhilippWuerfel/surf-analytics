@@ -13,20 +13,33 @@
         </div>
         <div class="flex items-center space-x-4">
             {% if spot.created_by == request.user %}
-                <a href="{% url 'surf:spot_edit' spot.id %}" class="text-blue-600 hover:text-blue-800 text-sm">
-                    ✏️ Edit
+            <!-- EDIT     -->
+            <a href="{% url 'surf:spot_edit' spot.id %}" class="text-blue-600 hover:text-blue-800 text-lg">
+                    ✏️
                 </a>
-                <form method="post" action="{% url 'surf:spot_delete' spot.id %}"
-                      onsubmit="return confirm('Are you sure you want to delete {{ spot.name }}? This will also remove all weather data for this spot.');">
-                    {% csrf_token %}
-                    <button type="submit" class="text-red-600 hover:text-red-800 text-sm">
-                        🗑️ Delete
-                    </button>
-                </form>
+                <!-- DELETE -->
+                <div x-data="{ showDelete: false }">
+                    <button @click="showDelete = true" class="text-red-600 hover:text-red-800 text-lg">🗑️</button>
+
+                    <!-- Simple Modal -->
+                    <div x-show="showDelete" x-cloak class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4" style="z-index: 9999;">
+                        <div @click.away="showDelete = false" class="bg-white rounded-lg p-6 max-w-md w-full border-2 border-black">
+                            <div class="flex items-center mb-4">
+                                <div class="text-lg">🗑️ </div>
+                                <h3 class="text-lg font-semibold text-gray-900">Delete {{ spot.name }}?</h3>
+                            </div>
+                            <p class="text-gray-600 mb-6">This will permanently remove all weather data and sessions. This action cannot be undone.</p>
+                            <div class="flex justify-end space-x-3">
+                                <button @click="showDelete = false" class="px-4 py-2 text-gray-700 bg-gray-200 rounded hover:bg-gray-300">Cancel</button>
+                                <form method="post" action="{% url 'surf:spot_delete' spot.id %}" class="inline">
+                                    {% csrf_token %}
+                                    <button type="submit" class="px-4 py-2 text-white bg-red-600 rounded hover:bg-red-700">Delete</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             {% endif %}
-            <a href="{% url 'surf:spot_list' %}" class="text-blue-600 hover:text-blue-800">
-                ← Back to spots
-            </a>
         </div>
     </div>
 

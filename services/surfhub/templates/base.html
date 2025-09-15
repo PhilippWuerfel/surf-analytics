@@ -6,6 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Surfpulse{% endblock %}</title>
     <link rel="stylesheet" href="{% static 'css/dist/styles.css' %}">
+    <style>
+        [x-cloak] { display: none !important; }
+    </style>
     <script src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
 
@@ -45,6 +48,7 @@
 
                             <!-- Dropdown menu -->
                             <div x-show="accountOpen"
+                                 x-cloak
                                  x-on:click.away="accountOpen = false"
                                  x-transition:enter="transition ease-out duration-200"
                                  x-transition:enter-start="transform opacity-0 scale-95"

@@ -4,24 +4,6 @@
 
 {% block content %}
 <div class="px-4 py-8 max-w-4xl mx-auto">
-    <!-- Header -->
-    <div class="mb-8">
-        <h1 class="text-3xl font-bold text-gray-900 mb-2">
-            ✏️ Edit Surf Spot
-        </h1>
-        <p class="text-lg text-gray-600">
-            Update {{ spot.name }} location and condition details
-        </p>
-    </div>
-
-    <!-- Back Button -->
-    <div class="mb-6">
-        <a href="{% url 'surf:spot_detail' spot.id %}"
-            class="inline-flex items-center px-4 py-2 bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200 transition-colors">
-            ← Back to {{ spot.name }}
-        </a>
-    </div>
-
     <!-- Form -->
     <div class="bg-white rounded-lg shadow-sm border">
         <form method="post" class="p-6">
