@@ -2,6 +2,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 
 from .models import SurfSession, SurfSpot
+from .widgets import SearchableCountryWidget
 
 
 class CSVUploadForm(forms.Form):
@@ -161,6 +162,7 @@ class SurfSpotEditForm(forms.ModelForm):
                     "placeholder": "e.g., Landes, Cantabria, Basque Country",
                 }
             ),
+            "country": SearchableCountryWidget(),
             "description": forms.Textarea(
                 attrs={
                     "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
@@ -340,6 +342,7 @@ class SurfSpotCreateForm(forms.ModelForm):
                     "placeholder": "e.g., Landes, Cantabria, Basque Country",
                 }
             ),
+            "country": SearchableCountryWidget(),
             "description": forms.Textarea(
                 attrs={
                     "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
