@@ -470,9 +470,9 @@ def spot_edit(request, spot_id):
     return render(request, "surf/spot_edit.html", context)
 
 
-def impressum(request):
-    """Display impressum page."""
-    return render(request, "impressum.html")
+def imprint(request):
+    """Display imprint page."""
+    return render(request, "imprint.html")
 
 
 def privacy(request):
