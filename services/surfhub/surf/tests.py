@@ -187,7 +187,7 @@ class SurfViewsTest(TestCase):
         self.client.login(email="test@example.com", password="testpass123")
         response = self.client.get(reverse("surf:home"))
         assert response.status_code == 200
-        self.assertContains(response, "Today's Top Surf Spots")
+        self.assertContains(response, "Welcome back")
 
     def test_spot_list_view(self):
         """Test spot list view."""
