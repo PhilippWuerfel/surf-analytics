@@ -258,13 +258,7 @@ class SurfSession(models.Model):
     distance = models.FloatField(
         null=True, blank=True, help_text="Total distance in meters"
     )
-    calories = models.IntegerField(null=True, blank=True)
     session_time = models.DurationField(null=True, blank=True)
-    avg_hr = models.IntegerField(null=True, blank=True, help_text="Average heart rate")
-    max_hr = models.IntegerField(null=True, blank=True, help_text="Maximum heart rate")
-    aerobic_te = models.FloatField(
-        null=True, blank=True, help_text="Aerobic Training Effect"
-    )
     avg_speed = models.FloatField(
         null=True, blank=True, help_text="Average speed in m/s"
     )

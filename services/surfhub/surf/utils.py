@@ -48,9 +48,8 @@ class GarminCSVParser:
         activity_data["datetime"] = self._parse_datetime(row.get("Date"))
         activity_data["favorite"] = row.get("Favorite", "").lower() == "true"
 
-        # Distance and calories
+        # Distance
         activity_data["distance"] = self._parse_float(row.get("Distance"))
-        activity_data["calories"] = self._parse_int(row.get("Calories"))
 
         # Time data
         activity_data["session_time"] = self._parse_duration(
@@ -58,11 +57,6 @@ class GarminCSVParser:
         )
         activity_data["moving_time"] = self._parse_duration(row.get("Moving Time"))
         activity_data["elapsed_time"] = self._parse_duration(row.get("Elapsed Time"))
-
-        # Heart rate
-        activity_data["avg_hr"] = self._parse_int(row.get("Avg HR"))
-        activity_data["max_hr"] = self._parse_int(row.get("Max HR"))
-        activity_data["aerobic_te"] = self._parse_float(row.get("Aerobic TE"))
 
         # Speed data
         activity_data["avg_speed"] = self._parse_float(row.get("Avg Speed"))
@@ -237,11 +231,7 @@ def create_session_from_activity(user: User, activity_data: dict) -> SurfSession
         title=activity_data.get("title"),
         favorite=activity_data.get("favorite", False),
         distance=activity_data.get("distance"),
-        calories=activity_data.get("calories"),
         session_time=activity_data.get("session_time"),
-        avg_hr=activity_data.get("avg_hr"),
-        max_hr=activity_data.get("max_hr"),
-        aerobic_te=activity_data.get("aerobic_te"),
         avg_speed=activity_data.get("avg_speed"),
         max_speed=activity_data.get("max_speed"),
         total_waves=activity_data.get("total_waves"),
@@ -268,11 +258,7 @@ def create_session_from_activity_for_spot(
         title=activity_data.get("title"),  # Keep original title without extraction
         favorite=activity_data.get("favorite", False),
         distance=activity_data.get("distance"),
-        calories=activity_data.get("calories"),
         session_time=activity_data.get("session_time"),
-        avg_hr=activity_data.get("avg_hr"),
-        max_hr=activity_data.get("max_hr"),
-        aerobic_te=activity_data.get("aerobic_te"),
         avg_speed=activity_data.get("avg_speed"),
         max_speed=activity_data.get("max_speed"),
         total_waves=activity_data.get("total_waves"),

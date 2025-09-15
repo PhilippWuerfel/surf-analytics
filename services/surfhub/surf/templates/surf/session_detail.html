@@ -141,41 +141,6 @@
                     </div>
                 </div>
             </div>
-
-            <!-- Health Metrics -->
-            <div class="space-y-4">
-                <h3 class="font-semibold text-gray-900">Health Metrics</h3>
-                <div class="grid grid-cols-2 gap-8">
-                    <div class="space-y-3">
-                        {% if session.avg_hr %}
-                            <div class="flex justify-between">
-                                <span class="text-gray-600">Average Heart Rate:</span>
-                                <span class="font-medium">{{ session.avg_hr }} bpm</span>
-                            </div>
-                        {% endif %}
-                        {% if session.max_hr %}
-                            <div class="flex justify-between">
-                                <span class="text-gray-600">Max Heart Rate:</span>
-                                <span class="font-medium">{{ session.max_hr }} bpm</span>
-                            </div>
-                        {% endif %}
-                    </div>
-                    <div class="space-y-3">
-                        {% if session.aerobic_te %}
-                            <div class="flex justify-between">
-                                <span class="text-gray-600">Aerobic Training Effect:</span>
-                                <span class="font-medium">{{ session.aerobic_te }}</span>
-                            </div>
-                        {% endif %}
-                        {% if session.calories %}
-                            <div class="flex justify-between">
-                                <span class="text-gray-600">Calories Burned:</span>
-                                <span class="font-medium">{{ session.calories }}</span>
-                            </div>
-                        {% endif %}
-                    </div>
-                </div>
-            </div>
         </div>
     </div>
 
