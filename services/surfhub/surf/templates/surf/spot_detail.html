@@ -367,7 +367,7 @@
                                          @click="openDays['day{{ forloop.counter }}'] = !openDays['day{{ forloop.counter }}']">
                                         <div class="flex justify-between items-center">
                                             <h3 class="text-lg font-semibold text-gray-900">
-                                                {{ day.grouper|date:"l, F j" }}
+                                                {{ day.grouper|date:"D - d.m" }}
                                                 {% if day.grouper == today %}(Today){% endif %}
                                             </h3>
                                             <div class="flex items-center space-x-4">
@@ -624,7 +624,7 @@
                         <div class="flex justify-between items-center mb-4">
                             <h2 class="text-xl font-semibold">Your Sessions at {{ spot.name }}</h2>
                             <a href="{% url 'surf:session_create' spot.id %}" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
-                                + Add Session
+                                +
                             </a>
                         </div>
 
