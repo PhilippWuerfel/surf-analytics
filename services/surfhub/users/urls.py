@@ -13,4 +13,11 @@ urlpatterns = [
     path("signup/", views.signup, name="signup"),
     # user functions urls
     path("settings/", views.user_settings, name="settings"),
+    # Email verification URLs
+    path("verify-email/<str:token>/", views.verify_email, name="verify_email"),
+    path(
+        "resend-verification/",
+        views.resend_verification_email,
+        name="resend_verification",
+    ),
 ]

@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 
+import pytest
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from django.urls import reverse
@@ -24,7 +25,7 @@ class SurfSpotModelTest(TestCase):
         """Test creating a surf spot."""
         spot = SurfSpot.objects.create(
             name="Test Spot",
-            country_code="PT",
+            country="PT",  # Test with 2-letter code
             region="Ericeira",
             latitude=39.4158,
             longitude=-9.4161,
@@ -33,26 +34,55 @@ class SurfSpotModelTest(TestCase):
         )
 
         assert spot.name == "Test Spot"
-        assert spot.country_code == "PT"
+        assert str(spot.country) == "PT"  # CountryField stores as 2-letter code
+        assert spot.country.name == "Portugal"  # But .name gives full name
         assert spot.region == "Ericeira"
         assert float(spot.latitude) == 39.4158
         assert float(spot.longitude) == -9.4161
         assert spot.break_type == "beach"
         assert spot.best_tide == "mid"
 
-    def test_surf_spot_str_representation(self):
-        """Test string representation of surf spot."""
-        spot = SurfSpot.objects.create(name="Test Spot", country_code="PT")
-        assert str(spot) == "Test Spot (Portugal)"
-
     def test_surf_spot_optional_fields(self):
         """Test surf spot with minimal required fields."""
-        spot = SurfSpot.objects.create(name="Minimal Spot", country_code="FR")
+        spot = SurfSpot.objects.create(name="Minimal Spot", country="FR")
 
         assert spot.latitude is None
         assert spot.longitude is None
         assert spot.region == ""  # CharField defaults to empty string
         assert spot.description == ""  # TextField defaults to empty string
+
+
+@pytest.mark.parametrize(
+    ("country_input", "country_expected"),
+    [
+        ("FR", "France"),
+        ("DE", "Germany"),
+        ("ES", "Spain"),
+        ("PT", "Portugal"),
+    ],
+)
+@pytest.mark.django_db
+def test_surf_spot_country_formats(country_input, country_expected):
+    """Test surf spot creation with different country input formats."""
+    spot = SurfSpot.objects.create(name="Test Spot", country=country_input)
+
+    assert spot.country.name == country_expected
+    assert str(spot.country) == country_input  # Stores the input ISO code
+
+
+@pytest.mark.parametrize(
+    ("spot_name", "country_input", "expected_str"),
+    [
+        ("Sagres", "PT", "Sagres (Portugal)"),
+        ("La Gravière", "FR", "La Gravière (France)"),
+        ("Mundaka", "ES", "Mundaka (Spain)"),
+    ],
+)
+@pytest.mark.django_db
+def test_surf_spot_str_representation(spot_name, country_input, expected_str):
+    """Test string representation of surf spot with different countries."""
+    spot = SurfSpot.objects.create(name=spot_name, country=country_input)
+    assert str(spot) == expected_str
 
 
 class SurfSessionModelTest(TestCase):
@@ -65,7 +95,7 @@ class SurfSessionModelTest(TestCase):
 
         self.spot = SurfSpot.objects.create(
             name="Test Spot",
-            country_code="PT",
+            country="PT",
             latitude=39.4158,
             longitude=-9.4161,
             created_by=self.user,
@@ -134,7 +164,7 @@ class SurfViewsTest(TestCase):
 
         self.spot = SurfSpot.objects.create(
             name="Test Spot",
-            country_code="PT",
+            country="PT",
             latitude=39.4158,
             longitude=-9.4161,
             created_by=self.user,
@@ -157,7 +187,7 @@ class SurfViewsTest(TestCase):
         self.client.login(email="test@example.com", password="testpass123")
         response = self.client.get(reverse("surf:home"))
         assert response.status_code == 200
-        self.assertContains(response, "Today's Top Surf Spots")
+        self.assertContains(response, "Welcome back")
 
     def test_spot_list_view(self):
         """Test spot list view."""
@@ -303,7 +333,7 @@ class SurfViewsTest(TestCase):
 
         form_data = {
             "name": "New Spot",
-            "country_code": "ES",
+            "country": "ES",
             "region": "Galicia",
             "latitude": 43.3623,
             "longitude": -8.4115,
@@ -318,5 +348,49 @@ class SurfViewsTest(TestCase):
 
         # Verify spot was created
         new_spot = SurfSpot.objects.get(name="New Spot")
-        assert new_spot.country_code == "ES"
+        assert str(new_spot.country) == "ES"
         assert new_spot.region == "Galicia"
+
+
+@pytest.mark.parametrize(
+    ("spot_name", "country_code", "region", "expected_country_name"),
+    [
+        ("Ericeira", "PT", "Lisboa", "Portugal"),
+        ("Hossegor", "FR", "Landes", "France"),
+        ("San Sebastian", "ES", "Basque Country", "Spain"),
+    ],
+)
+@pytest.mark.django_db
+def test_spot_creation_different_countries(
+    spot_name, country_code, region, expected_country_name
+):
+    """Test creating surf spots from different countries via form submission."""
+    from django.contrib.auth import get_user_model
+    from django.test import Client
+    from django.urls import reverse
+
+    user = get_user_model()
+    client = Client()
+    _ = user.objects.create_user(email="test@example.com", password="testpass123")
+    client.login(email="test@example.com", password="testpass123")
+
+    form_data = {
+        "name": spot_name,
+        "country": country_code,
+        "region": region,
+        "latitude": 40.0,
+        "longitude": -8.0,
+        "break_type": "beach",
+        "best_tide": "mid",
+    }
+
+    response = client.post(reverse("surf:spot_create"), data=form_data)
+
+    # Should redirect successfully
+    assert response.status_code == 302
+
+    # Verify spot was created with correct country
+    new_spot = SurfSpot.objects.get(name=spot_name)
+    assert str(new_spot.country) == country_code
+    assert new_spot.country.name == expected_country_name
+    assert new_spot.region == region

@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Home - Surf Analytics{% endblock %}
+{% block title %}Home{% endblock %}
 
 {% block content %}
 <div class="px-4 py-8">
@@ -10,95 +10,45 @@
             Welcome back{% if user.first_name %}, {{ user.first_name }}{% endif %}!
         </h1>
         <p class="text-lg text-gray-600">
-            Check out today's top surf spots and plan your next session
+            Check out your surf spots and plan your next session based on your preferences and observations.
+        </p>
+        <p class="text-sm text-gray-400 mt-1">
+            (This is an early version. Actual implementation under development)
         </p>
     </div>
 
-    <!-- Today's Top 5 Spots -->
-    <div class="bg-white rounded-lg shadow-sm border p-6 mb-8">
-        <h2 class="text-2xl font-bold text-gray-900 mb-6">
-            🏆 Today's Top Surf Spots
-        </h2>
-
-        {% if top_spots %}
-            <div class="space-y-4">
-                {% for spot_data in top_spots %}
-                    <div class="border rounded-lg p-4 hover:bg-gray-50 transition-colors">
-                        <div class="flex items-center justify-between">
-                            <div class="flex items-center space-x-4">
-                                <div class="flex items-center">
-                                    <span class="text-2xl font-bold text-gray-500 mr-3">{{ forloop.counter }}</span>
-                                    <h3 class="text-lg font-semibold text-gray-900">{{ spot_data.spot.name }}</h3>
-                                </div>
-                                <div class="text-sm text-gray-600">
-                                    {{ spot_data.spot.country }}
-                                </div>
-                            </div>
-
-                            <!-- Spot info -->
-                            <div class="flex items-center space-x-6 text-sm">
-                                {% if spot_data.spot.break_type %}
-                                <div>
-                                    <span class="text-gray-600">Break:</span>
-                                    <span class="font-medium capitalize">{{ spot_data.spot.get_break_type_display }}</span>
-                                </div>
-                                {% endif %}
-
-                                {% if spot_data.spot.best_tide %}
-                                <div>
-                                    <span class="text-gray-600">Best Tide:</span>
-                                    <span class="font-medium capitalize">{{ spot_data.spot.get_best_tide_display }}</span>
-                                </div>
-                                {% endif %}
-
-                                <a href="{% url 'surf:spot_detail' spot_data.spot.id %}"
-                                   class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors">
-                                    View Details
-                                </a>
-                            </div>
+    <!-- Surf Summary -->
+     <div class="space-y-4">
+        {% for spot in spots %}
+        <a href="{% url 'surf:spot_detail' spot.id %}" class="block">
+            <div class="border rounded-lg p-4 hover:bg-blue-50 hover:border-blue-500 hover:shadow-md transition-all duration-200 cursor-pointer">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center space-x-3">
+                        <div>
+                            <h3 class="text-lg font-semibold text-gray-900">
+                                <!-- <a href="{% url 'surf:spot_detail' spot.id %}" class="hover:text-blue-600"> -->
+                                {{ spot.name }}
+                                <!-- </a> -->
+                            </h3>
+                            <p class="text-sm text-gray-500">
+                                {% if spot.country %}{{ spot.country.name }}, {% endif %}
+                                {% if spot.region %}{{ spot.region }}{% endif %}
+                            </p>
+                            <p class="text-xs text-gray-400 font-mono">{{ spot.latitude }}, {{ spot.longitude }}</p>
                         </div>
                     </div>
-                {% endfor %}
+                </div>
             </div>
-        {% else %}
-            <div class="text-center py-8 text-gray-500">
-                <p class="text-lg">No surf spots found.</p>
-                <p class="mt-2">
-                    <a href="{% url 'surf:spot_list' %}" class="text-blue-600 hover:text-blue-700">
-                        Add your first surf spot
-                    </a>
-                </p>
+        </a>
+        {% empty %}
+        <div class="col-span-full text-center py-12">
+            <div class="text-gray-500">
+                <p class="text-xl mb-2">🏄‍♂️</p>
+                <p>No surf spots yet.</p>
+                <p class="text-sm mt-2">Add some spots.</p>
             </div>
-        {% endif %}
-    </div>
-
-    <!-- Quick Actions -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div class="bg-white rounded-lg shadow-sm border p-6">
-            <h3 class="text-lg font-semibold text-gray-900 mb-3">
-                📍 Manage Your Spots
-            </h3>
-            <p class="text-gray-600 mb-4">
-                View all your surf spots, add new ones, and analyze historical conditions
-            </p>
-            <a href="{% url 'surf:spot_list' %}"
-               class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors">
-                View All My Spots
-            </a>
         </div>
-
-        <div class="bg-white rounded-lg shadow-sm border p-6">
-            <h3 class="text-lg font-semibold text-gray-900 mb-3">
-                📊 Track Your Sessions
-            </h3>
-            <p class="text-gray-600 mb-4">
-                Log new surf sessions, analyze your performance, and track progress
-            </p>
-            <a href="{% url 'surf:session_list' %}"
-               class="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700 transition-colors">
-                Check My Sessions
-            </a>
-        </div>
+        {% endfor %}
     </div>
 </div>
 

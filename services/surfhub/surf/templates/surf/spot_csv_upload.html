@@ -148,8 +148,8 @@
             <h2 class="text-lg font-semibold text-gray-900 mb-2">Spot Information</h2>
             <div class="text-sm text-gray-700 space-y-1">
                 <p><strong>Location:</strong> {{ spot.name }}</p>
-                {% if spot.country_code %}
-                    <p><strong>Country:</strong> {{ spot.get_country_code_display }}</p>
+                {% if spot.country %}
+                    <p><strong>Country:</strong> {{ spot.country.name }}</p>
                 {% endif %}
                 {% if spot.latitude and spot.longitude %}
                     <p><strong>Coordinates:</strong> {{ spot.latitude }}, {{ spot.longitude }}</p>

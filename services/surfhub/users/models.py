@@ -23,6 +23,18 @@ class CustomUser(AbstractUser):
         help_text=_("Preferred units for measurements"),
     )
 
+    # Email verification
+    email_verified = models.BooleanField(
+        default=False,
+        help_text=_("Designates whether this user has verified their email address."),
+    )
+    email_verification_token = models.CharField(
+        max_length=64,
+        blank=True,
+        null=True,
+        help_text=_("Token for email verification"),
+    )
+
     created_at = models.DateTimeField(auto_now_add=True, null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)
 
@@ -33,3 +45,14 @@ class CustomUser(AbstractUser):
 
     def __str__(self):
         return self.email
+
+    def generate_email_verification_token(self):
+        """Generate a new email verification token."""
+        import secrets
+
+        self.email_verification_token = secrets.token_urlsafe(32)
+        return self.email_verification_token
+
+    def is_email_verified(self):
+        """Check if user's email is verified."""
+        return self.email_verified

@@ -141,46 +141,11 @@
                     </div>
                 </div>
             </div>
-
-            <!-- Health Metrics -->
-            <div class="space-y-4">
-                <h3 class="font-semibold text-gray-900">Health Metrics</h3>
-                <div class="grid grid-cols-2 gap-8">
-                    <div class="space-y-3">
-                        {% if session.avg_hr %}
-                            <div class="flex justify-between">
-                                <span class="text-gray-600">Average Heart Rate:</span>
-                                <span class="font-medium">{{ session.avg_hr }} bpm</span>
-                            </div>
-                        {% endif %}
-                        {% if session.max_hr %}
-                            <div class="flex justify-between">
-                                <span class="text-gray-600">Max Heart Rate:</span>
-                                <span class="font-medium">{{ session.max_hr }} bpm</span>
-                            </div>
-                        {% endif %}
-                    </div>
-                    <div class="space-y-3">
-                        {% if session.aerobic_te %}
-                            <div class="flex justify-between">
-                                <span class="text-gray-600">Aerobic Training Effect:</span>
-                                <span class="font-medium">{{ session.aerobic_te }}</span>
-                            </div>
-                        {% endif %}
-                        {% if session.calories %}
-                            <div class="flex justify-between">
-                                <span class="text-gray-600">Calories Burned:</span>
-                                <span class="font-medium">{{ session.calories }}</span>
-                            </div>
-                        {% endif %}
-                    </div>
-                </div>
-            </div>
         </div>
     </div>
 
 
-    <!-- Hourly Weather Timeline -->
+    <!-- Hourly Conditions Timeline -->
     {% if hourly_weather %}
     <div class="bg-white rounded-lg shadow-sm border p-6 mb-8"
          x-data="{ persona: localStorage.getItem('persona') || 'basic' }">
@@ -283,10 +248,10 @@
             <div class="bg-blue-50 p-4 rounded-lg text-left">
                 <h4 class="font-medium text-blue-900 mb-2">💡 About Weather Data</h4>
                 <p class="text-sm text-blue-800">
-                    Our weather database contains recent forecast data. Historical sessions from before our weather tracking began won't have condition data available.
+                    Weather data for historical sessions with missing datapoints will be fetched in background with limited quota. Thanks for your patience.
                 </p>
                 <p class="text-sm text-blue-800 mt-2">
-                    <strong>Future sessions</strong> will automatically include weather conditions when they occur during our active forecast period.
+                    Sessions will automatically include weather conditions when they occured during our active forecast period.
                 </p>
             </div>
         </div>

@@ -9,15 +9,17 @@
         <div class="flex items-center justify-between">
             <div class="flex items-center space-x-8">
                 <h1 class="text-3xl font-bold text-gray-900 mb-2">
-            📍 Surf Spots
-        </h1>
+                    📍 Spots
+                </h1>
             </div>
             <div class="flex items-center space-x-4">
-                <a href="{% url 'surf:spot_create' %}" class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors">
-                    + Add New Spot
+                <a href="{% url 'surf:spot_create' %}"
+                    class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors">
+                    +
                 </a>
-                <a href="{% url 'surf:spot_map' %}" class="bg-gray-100 text-gray-700 px-4 py-2 rounded-md hover:bg-gray-200 transition-colors">
-                    🗺️ Map View
+                <a href="{% url 'surf:spot_map' %}"
+                    class="bg-gray-100 text-gray-700 px-4 py-2 rounded-md hover:bg-gray-200 transition-colors">
+                    🗺️ Map
                 </a>
             </div>
         </div>
@@ -25,32 +27,32 @@
     <!-- Spots List -->
     <div class="space-y-4">
         {% for spot in spots %}
-            <div class="bg-white rounded-lg shadow-sm border p-6 mb-6">
-                    <div class="flex items-center justify-between mb-4">
-                        <div class="flex items-center space-x-3">
-                            <div>
-                                <h3 class="text-lg font-semibold text-gray-900">
-                                    <a href="{% url 'surf:spot_detail' spot.id %}" class="hover:text-blue-600">
-                                        {{ spot.name }}
-                                    </a>
-                                </h3>
-                                <p class="text-sm text-gray-500">
-                                    {% if spot.region %}{{ spot.region }}, {% endif %}
-                                    {% if spot.country_code %}{{ spot.country_code }}, {% endif %}
-                                </p>
-                                <p class="text-xs text-gray-400 font-mono">{{ spot.latitude }}, {{ spot.longitude }}</p>
-                            </div>
+        <a href="{% url 'surf:spot_detail' spot.id %}" class="block">
+            <div class="border rounded-lg p-4 hover:bg-blue-50 hover:border-blue-500 hover:shadow-md transition-all duration-200 cursor-pointer">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center space-x-3">
+                        <div>
+                            <h3 class="text-lg font-semibold text-gray-900">
+                                {{ spot.name }}
+                            </h3>
+                            <p class="text-sm text-gray-500">
+                                {% if spot.country %}{{ spot.country.name }}, {% endif %}
+                                {% if spot.region %}{{ spot.region }}{% endif %}
+                            </p>
+                            <p class="text-xs text-gray-400 font-mono">{{ spot.latitude }}, {{ spot.longitude }}</p>
                         </div>
                     </div>
-            </div>
-        {% empty %}
-            <div class="col-span-full text-center py-12">
-                <div class="text-gray-500">
-                    <p class="text-xl mb-2">🏄‍♂️</p>
-                    <p>No surf spots yet.</p>
-                    <p class="text-sm mt-2">Add some spots.</p>
                 </div>
             </div>
+        </a>
+        {% empty %}
+        <div class="col-span-full text-center py-12">
+            <div class="text-gray-500">
+                <p class="text-xl mb-2">🏄‍♂️</p>
+                <p>No surf spots yet.</p>
+                <p class="text-sm mt-2">Add some spots.</p>
+            </div>
+        </div>
         {% endfor %}
     </div>
 </div>

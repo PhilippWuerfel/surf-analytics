@@ -25,7 +25,7 @@ class DuplicateDatetimeTest(TestCase):
 
         self.spot = SurfSpot.objects.create(
             name="Test Spot",
-            country_code="PT",
+            country="PT",
             latitude=39.4158,
             longitude=-9.4161,
             created_by=self.user,

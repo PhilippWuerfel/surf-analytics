@@ -1,0 +1,262 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ title }} - {{ block.super }}{% endblock %}
+
+{% block content %}
+<div class="px-4 py-8 max-w-4xl mx-auto">
+    <!-- Form -->
+    <div class="bg-white rounded-lg shadow-sm border">
+        <form method="post" class="p-6">
+            {% csrf_token %}
+
+            <!-- Basic Information -->
+            <div class="mb-8">
+                <h2 class="text-xl font-semibold text-gray-900 mb-4">Basic Information</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        {{ form.name.label_tag }}
+                        {{ form.name }}
+                        {% if form.name.help_text %}
+                        <p class="mt-1 text-sm text-gray-500">{{ form.name.help_text }}</p>
+                        {% endif %}
+                        {% if form.name.errors %}
+                        <p class="mt-1 text-sm text-red-600">{{ form.name.errors.0 }}</p>
+                        {% endif %}
+                    </div>
+
+                    <div>
+                        {{ form.region.label_tag }}
+                        {{ form.region }}
+                        {% if form.region.help_text %}
+                        <p class="mt-1 text-sm text-gray-500">{{ form.region.help_text }}</p>
+                        {% endif %}
+                    </div>
+
+                    <div>
+                        {{ form.country.label_tag }}
+                        {{ form.country }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Location (Read-only) -->
+            <div class="mb-8">
+                <h2 class="text-xl font-semibold text-gray-900 mb-4">Location</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Latitude</label>
+                        <div class="block w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-md text-gray-600">
+                            {{ spot.latitude|default:"Not set" }}
+                        </div>
+                        <p class="mt-1 text-sm text-gray-500">Coordinates cannot be changed after creation</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Longitude</label>
+                        <div class="block w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-md text-gray-600">
+                            {{ spot.longitude|default:"Not set" }}
+                        </div>
+                        <p class="mt-1 text-sm text-gray-500">Coordinates cannot be changed after creation</p>
+                    </div>
+                </div>
+
+                <!-- Map Display (Read-only) -->
+                <div class="mt-6">
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">📍 Current Location</h3>
+                    <p class="text-sm text-gray-600 mb-4">Current surf spot location (coordinates cannot be modified)</p>
+
+                    <!-- Map Container -->
+                    <div class="bg-white rounded-lg border shadow-sm">
+                        <div id="locationMap"
+                            class="h-96 w-full rounded-lg bg-gray-100 flex items-center justify-center"
+                            style="min-height: 400px;">
+                            <div class="text-gray-500 text-sm">Loading map...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-6">
+                    {{ form.description.label_tag }}
+                    {{ form.description }}
+                    {% if form.description.help_text %}
+                    <p class="mt-1 text-sm text-gray-500">{{ form.description.help_text }}</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Surf Conditions -->
+            <div class="mb-8">
+                <h2 class="text-xl font-semibold text-gray-900 mb-4">Surf Conditions</h2>
+
+                <!-- Swell Direction Range -->
+                <div class="mb-6">
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">Swell Direction</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            {{ form.best_swell_direction_min.label_tag }}
+                            {{ form.best_swell_direction_min }}
+                        </div>
+                        <div>
+                            {{ form.best_swell_direction_max.label_tag }}
+                            {{ form.best_swell_direction_max }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Swell Size Range -->
+                <div class="mb-6">
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">Swell Size</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            {{ form.best_swell_size_min.label_tag }}
+                            {{ form.best_swell_size_min }}
+                        </div>
+                        <div>
+                            {{ form.best_swell_size_max.label_tag }}
+                            {{ form.best_swell_size_max }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Wind Direction Range -->
+                <div class="mb-6">
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">Wind Direction</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            {{ form.best_wind_direction_min.label_tag }}
+                            {{ form.best_wind_direction_min }}
+                        </div>
+                        <div>
+                            {{ form.best_wind_direction_max.label_tag }}
+                            {{ form.best_wind_direction_max }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Wind Speed Range -->
+                <div class="mb-6">
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">Wind Speed</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            {{ form.best_wind_speed_min.label_tag }}
+                            {{ form.best_wind_speed_min }}
+                        </div>
+                        <div>
+                            {{ form.best_wind_speed_max.label_tag }}
+                            {{ form.best_wind_speed_max }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Break Type and Tide Preferences -->
+            <div class="mb-8">
+                <h2 class="text-xl font-semibold text-gray-900 mb-4">Break & Tide</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        {{ form.break_type.label_tag }}
+                        {{ form.break_type }}
+                    </div>
+
+                    <div>
+                        {{ form.best_tide.label_tag }}
+                        {{ form.best_tide }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sea Level Preferences -->
+            <div class="mb-8">
+                <h2 class="text-xl font-semibold text-gray-900 mb-4">Sea Level</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div>
+                        {{ form.best_sea_level_any.label_tag }}
+                        <div class="mt-1">
+                            {{ form.best_sea_level_any }}
+                            <label for="{{ form.best_sea_level_any.id_for_label }}" class="ml-2 text-sm text-gray-700">
+                                Works at any sea level
+                            </label>
+                        </div>
+                    </div>
+
+                    <div>
+                        {{ form.best_sea_level_min.label_tag }}
+                        {{ form.best_sea_level_min }}
+                        <p class="mt-1 text-sm text-gray-500">Minimum sea level (meters)</p>
+                    </div>
+
+                    <div>
+                        {{ form.best_sea_level_max.label_tag }}
+                        {{ form.best_sea_level_max }}
+                        <p class="mt-1 text-sm text-gray-500">Maximum sea level (meters)</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Submit Button -->
+            <div class="flex justify-end space-x-4">
+                <a href="{% url 'surf:spot_detail' spot.id %}"
+                   class="px-6 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 transition-colors">
+                    Cancel
+                </a>
+                <button type="submit"
+                        class="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors">
+                    Update Surf Spot
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        // Check if Leaflet is available
+        if (typeof L === 'undefined') {
+            console.error('Leaflet library is not loaded');
+            document.getElementById('locationMap').innerHTML = '<div class="p-4 text-center text-red-600">Map library failed to load</div>';
+            return;
+        }
+
+        // Check if map container exists
+        const mapContainer = document.getElementById('locationMap');
+        if (!mapContainer) {
+            console.error('Map container not found');
+            return;
+        }
+
+        console.log('Initializing read-only map...');
+
+        // Get current coordinates from the spot data
+        const currentLat = {{ spot.latitude|default:"46.2276" }};
+        const currentLng = {{ spot.longitude|default:"2.2137" }};
+
+        // Initialize read-only map centered on current location
+        const map = L.map('locationMap', {
+            dragging: true,
+            zoomControl: true,
+            scrollWheelZoom: true,
+            doubleClickZoom: true,
+            touchZoom: true
+        }).setView([currentLat, currentLng], 12);
+
+        // Add OpenStreetMap tiles
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        // Add a fixed marker for the current location
+        const marker = L.marker([currentLat, currentLng], {
+            draggable: false
+        }).addTo(map);
+
+        // Add popup with location info
+        marker.bindPopup(`
+            <div class="text-sm">
+                <strong>{{ spot.name }}</strong><br>
+                Lat: ${currentLat.toFixed(6)}<br>
+                Lng: ${currentLng.toFixed(6)}<br>
+            </div>
+        `).openPopup();
+    });
+</script>
+{% endblock %}

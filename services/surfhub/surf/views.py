@@ -10,7 +10,7 @@ from django.views.decorators.http import require_http_methods
 from weather.services import weather_service_manager
 from weather.tasks import fetch_forecast_for_spot
 
-from .forms import CSVUploadForm, SessionEditForm, SurfSpotCreateForm
+from .forms import CSVUploadForm, SurfSessionForm, SurfSpotCreateForm, SurfSpotEditForm
 from .models import SurfSession, SurfSpot
 from .services import recommendation_service
 from .utils import process_garmin_csv_upload_for_spot
@@ -20,12 +20,12 @@ User = get_user_model()
 
 @login_required
 def home(request):
-    """Home dashboard with daily top 5 surf spots."""
-    # Get top recommended spots for the user
-    top_spots = recommendation_service.get_top_spots_for_user(request.user, limit=5)
+    """Home dashboard with recommended surf spots."""
+    # Get recommended spots for the user
+    spots = recommendation_service.get_recommended_spots_for_user(request.user, limit=5)
 
     context = {
-        "top_spots": top_spots,
+        "spots": spots,
         "user": request.user,
     }
     return render(request, "surf/home.html", context)
@@ -79,7 +79,11 @@ def spot_detail(request, spot_id):
     spot_details = {}
     # Get 7-day forecast from database starting at midnight (today 00:00 until next 168 hours)
     forecast = weather_service_manager.get_forecast_from_db(
-        spot, forecast_start=forecast_start, hours=hours, start_midnight=False
+        spot,
+        forecast_start=forecast_start,
+        hours=hours,
+        start_midnight=False,
+        units=request.user.preferred_units,
     )
 
     # checking quality criteria (completeness, age)
@@ -221,6 +225,7 @@ def session_detail(request, session_id):
             start_time = session.datetime - timedelta(hours=1)
             end_time = session.datetime + timedelta(hours=session_duration_hours + 1)
 
+            # TODO consider using get_forecast_from_db from WeatherServiceManager
             weather_data_queryset = WeatherData.objects.filter(
                 surfspot=session.surfspot, datetime__range=(start_time, end_time)
             ).order_by("datetime")
@@ -292,11 +297,22 @@ def spot_csv_upload(request, spot_id):
             )
 
             if results["success"]:
-                messages.success(
-                    request,
-                    f"Successfully imported {results['sessions_created']} session(s) "
-                    f"for {spot.name}.",
+                sessions_created = results["sessions_created"]
+                sessions_skipped = results.get("sessions_skipped", 0)
+
+                duplicate_info = (
+                    f" (skipped {sessions_skipped} duplicate(s))"
+                    if sessions_skipped > 0
+                    else ""
                 )
+                success_msg = f"Successfully imported {sessions_created} session(s) for {spot.name}{duplicate_info}."
+
+                messages.success(request, success_msg)
+
+                # Show warnings even on successful uploads (e.g., duplicate info)
+                for warning in results.get("warnings", []):
+                    messages.warning(request, warning)
+
                 return redirect("surf:spot_detail", spot_id=spot.id)
             else:
                 # Show errors
@@ -314,18 +330,43 @@ def spot_csv_upload(request, spot_id):
 
 
 @login_required
+def session_create(request, spot_id):
+    """Create a new surf session for a specific spot."""
+    spot = get_object_or_404(SurfSpot, id=spot_id, created_by=request.user)
+
+    if request.method == "POST":
+        form = SurfSessionForm(request.POST)
+        if form.is_valid():
+            session = form.save(commit=False)
+            session.surfspot = spot  # Assign the spot from URL
+            session.user = request.user  # Assign current user
+            session.save()
+            messages.success(request, f"Session added to {spot.name} successfully.")
+            return redirect("surf:spot_detail", spot_id=spot.id)
+    else:
+        form = SurfSessionForm()
+
+    context = {
+        "form": form,
+        "spot": spot,
+        "title": f"Add Session to {spot.name}",
+    }
+    return render(request, "surf/session_create.html", context)
+
+
+@login_required
 def session_edit(request, session_id):
     """Edit surf session details."""
     session = get_object_or_404(SurfSession, id=session_id, user=request.user)
 
     if request.method == "POST":
-        form = SessionEditForm(request.POST, instance=session)
+        form = SurfSessionForm(request.POST, instance=session)
         if form.is_valid():
             form.save()
             messages.success(request, "Session updated successfully.")
             return redirect("surf:session_detail", session_id=session.id)
     else:
-        form = SessionEditForm(instance=session)
+        form = SurfSessionForm(instance=session)
 
     context = {
         "form": form,
@@ -424,3 +465,46 @@ def spot_delete(request, spot_id):
 
     messages.success(request, f"Surf spot '{spot_name}' deleted successfully.")
     return redirect("surf:spot_list")
+
+
+@login_required
+def spot_edit(request, spot_id):
+    """Edit surf spot details."""
+    spot = get_object_or_404(SurfSpot, id=spot_id)
+
+    # Check if request.user is the creator of the spot
+    if spot.created_by != request.user:
+        messages.error(request, "You do not have permission to edit this spot.")
+        return redirect("surf:spot_detail", spot_id=spot.id)
+
+    if request.method == "POST":
+        form = SurfSpotEditForm(request.POST, instance=spot)
+        if form.is_valid():
+            form.save()
+            messages.success(request, f"Surf spot '{spot.name}' updated successfully.")
+            return redirect("surf:spot_detail", spot_id=spot.id)
+    else:
+        form = SurfSpotEditForm(instance=spot)
+
+    context = {
+        "form": form,
+        "spot": spot,
+        "title": f"Edit {spot.name}",
+        "is_edit": True,
+    }
+    return render(request, "surf/spot_edit.html", context)
+
+
+def imprint(request):
+    """Display imprint page."""
+    return render(request, "imprint.html")
+
+
+def privacy(request):
+    """Display privacy policy page."""
+    return render(request, "privacy.html")
+
+
+def about(request):
+    """Display about page."""
+    return render(request, "about.html")

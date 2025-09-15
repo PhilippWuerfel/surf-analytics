@@ -1,0 +1,88 @@
+<!--
+Searchable Country Select Widget
+- Vanilla JavaScript implementation (no Alpine.js)
+- Shows max 5 results to keep dropdown manageable on mobile
+- Real-time filtering by country name or code
+- Click to select, hidden input for form submission
+-->
+<div class="relative">
+    <!-- Hidden input for form submission -->
+    <input type="hidden" name="{{ widget.name }}" value="{{ widget.value }}" id="hidden-{{ widget.name }}">
+
+    <!-- Search input -->
+    <input
+        type="text"
+        value="{{ widget.selected_name }}"
+        placeholder="Select or search for a country..."
+        class="{{ widget.attrs.class }}"
+        id="search-{{ widget.name }}"
+        autocomplete="off"
+        onclick="toggleDropdown('{{ widget.name }}')"
+        onkeyup="filterCountries('{{ widget.name }}', this.value)"
+    >
+
+    <!-- Dropdown -->
+    <div id="dropdown-{{ widget.name }}" class="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none" style="display: none;">
+        {% for country in widget.countries %}
+            <div
+                class="cursor-pointer select-none py-2 px-3 hover:bg-blue-50 text-gray-900 country-option"
+                data-code="{{ country.code }}"
+                data-name="{{ country.name }}"
+                onclick="selectCountry('{{ widget.name }}', '{{ country.code }}', '{{ country.name }}')"
+            >
+                {{ country.name }} ({{ country.code }})
+            </div>
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+// Searchable Country Widget - Vanilla JavaScript Implementation
+// Provides mobile-friendly dropdown with search and 5-result limit
+
+function toggleDropdown(fieldName) {
+    const dropdown = document.getElementById('dropdown-' + fieldName);
+    dropdown.style.display = dropdown.style.display === 'none' ? 'block' : 'none';
+}
+
+function filterCountries(fieldName, searchTerm) {
+    const dropdown = document.getElementById('dropdown-' + fieldName);
+    const options = dropdown.querySelectorAll('.country-option');
+
+    dropdown.style.display = 'block';
+
+    let visibleCount = 0;
+    const maxVisible = 5; // Limit to 5 results for mobile-friendly UX
+
+    options.forEach(option => {
+        const name = option.dataset.name.toLowerCase();
+        const code = option.dataset.code.toLowerCase();
+        const term = searchTerm.toLowerCase();
+
+        // Show if matches name/code AND we haven't hit the 5-result limit
+        if ((name.includes(term) || code.includes(term)) && visibleCount < maxVisible) {
+            option.style.display = 'block';
+            visibleCount++;
+        } else {
+            option.style.display = 'none';
+        }
+    });
+}
+
+function selectCountry(fieldName, code, name) {
+    // Update hidden input for form submission and visible input for user
+    document.getElementById('hidden-' + fieldName).value = code;
+    document.getElementById('search-' + fieldName).value = name;
+    document.getElementById('dropdown-' + fieldName).style.display = 'none';
+}
+
+// Close dropdown when clicking outside
+document.addEventListener('click', function(event) {
+    const dropdowns = document.querySelectorAll('[id^="dropdown-"]');
+    dropdowns.forEach(dropdown => {
+        if (!dropdown.contains(event.target) && !dropdown.previousElementSibling.contains(event.target)) {
+            dropdown.style.display = 'none';
+        }
+    });
+});
+</script>

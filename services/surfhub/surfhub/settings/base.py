@@ -72,6 +72,7 @@ DJANGO_APPS = [
 
 THIRD_PARTY_APPS = [
     "django_prometheus",
+    "django_countries",  # Country selection with autocomplete
     "tailwind",
     "theme",
     "django_celery_beat",  # Periodic task scheduling
@@ -110,6 +111,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "weather.context_processors.units",
             ],
         },
     },
