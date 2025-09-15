@@ -61,8 +61,8 @@ class CSVUploadForm(forms.Form):
         return file
 
 
-class SessionEditForm(forms.ModelForm):
-    """Form for editing surf session details."""
+class SurfSessionForm(forms.ModelForm):
+    """Form for creating and editing surf session details."""
 
     class Meta:
         model = SurfSession
@@ -86,7 +86,9 @@ class SessionEditForm(forms.ModelForm):
                 attrs={
                     "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
                     "type": "datetime-local",
-                }
+                    # "step": "60",
+                },
+                # format="%Y-%m-%dT%H:%M"
             ),
             "surf_condition_rating": forms.Select(
                 attrs={
@@ -117,9 +119,9 @@ class SessionEditForm(forms.ModelForm):
             ),
         }
         labels = {
-            "surf_condition_rating": "How were the surf conditions?",
-            "personal_rating": "How was your personal session?",
-            "crowd_rating": "How crowded was it?",
+            "surf_condition_rating": "How were the conditions?",
+            "personal_rating": "How was your surf?",
+            "crowd_rating": "How was the crowd?",
             "comment": "Session notes",
             "favorite": "Mark as favorite session",
         }

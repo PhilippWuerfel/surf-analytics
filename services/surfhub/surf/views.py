@@ -10,7 +10,7 @@ from django.views.decorators.http import require_http_methods
 from weather.services import weather_service_manager
 from weather.tasks import fetch_forecast_for_spot
 
-from .forms import CSVUploadForm, SessionEditForm, SurfSpotCreateForm, SurfSpotEditForm
+from .forms import CSVUploadForm, SurfSessionForm, SurfSpotCreateForm, SurfSpotEditForm
 from .models import SurfSession, SurfSpot
 from .services import recommendation_service
 from .utils import process_garmin_csv_upload_for_spot
@@ -330,18 +330,43 @@ def spot_csv_upload(request, spot_id):
 
 
 @login_required
+def session_create(request, spot_id):
+    """Create a new surf session for a specific spot."""
+    spot = get_object_or_404(SurfSpot, id=spot_id, created_by=request.user)
+
+    if request.method == "POST":
+        form = SurfSessionForm(request.POST)
+        if form.is_valid():
+            session = form.save(commit=False)
+            session.surfspot = spot  # Assign the spot from URL
+            session.user = request.user  # Assign current user
+            session.save()
+            messages.success(request, f"Session added to {spot.name} successfully.")
+            return redirect("surf:spot_detail", spot_id=spot.id)
+    else:
+        form = SurfSessionForm()
+
+    context = {
+        "form": form,
+        "spot": spot,
+        "title": f"Add Session to {spot.name}",
+    }
+    return render(request, "surf/session_create.html", context)
+
+
+@login_required
 def session_edit(request, session_id):
     """Edit surf session details."""
     session = get_object_or_404(SurfSession, id=session_id, user=request.user)
 
     if request.method == "POST":
-        form = SessionEditForm(request.POST, instance=session)
+        form = SurfSessionForm(request.POST, instance=session)
         if form.is_valid():
             form.save()
             messages.success(request, "Session updated successfully.")
             return redirect("surf:session_detail", session_id=session.id)
     else:
-        form = SessionEditForm(instance=session)
+        form = SurfSessionForm(instance=session)
 
     context = {
         "form": form,
