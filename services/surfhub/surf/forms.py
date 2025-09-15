@@ -69,6 +69,8 @@ class SurfSessionForm(forms.ModelForm):
         fields = [
             "title",
             "datetime",
+            "session_time",
+            "total_waves",
             "surf_condition_rating",
             "personal_rating",
             "crowd_rating",
@@ -89,6 +91,22 @@ class SurfSessionForm(forms.ModelForm):
                     "step": "60",
                 },
                 format="%Y-%m-%dT%H:%M",
+            ),
+            "session_time": forms.TextInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "2:30:00 (HH:MM:SS)",
+                    "pattern": r"\d{1,2}:\d{2}:\d{2}",
+                    "title": "Format: HH:MM:SS (e.g., 2:30:00 for 2 hours 30 minutes)",
+                }
+            ),
+            "total_waves": forms.NumberInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "Number of waves",
+                    "min": "0",
+                    "step": "1",
+                }
             ),
             "surf_condition_rating": forms.Select(
                 attrs={
@@ -119,6 +137,8 @@ class SurfSessionForm(forms.ModelForm):
             ),
         }
         labels = {
+            "session_time": "Session duration",
+            "total_waves": "Total waves caught",
             "surf_condition_rating": "How were the conditions?",
             "personal_rating": "How was your surf?",
             "crowd_rating": "How was the crowd?",

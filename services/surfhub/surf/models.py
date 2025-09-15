@@ -258,7 +258,9 @@ class SurfSession(models.Model):
     distance = models.FloatField(
         null=True, blank=True, help_text="Total distance in meters"
     )
-    session_time = models.DurationField(null=True, blank=True)
+    session_time = models.DurationField(
+        null=True, blank=True, help_text="Total duration of the session"
+    )
     avg_speed = models.FloatField(
         null=True, blank=True, help_text="Average speed in m/s"
     )
