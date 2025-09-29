@@ -104,8 +104,8 @@ services:
     env_file:
       - ./.envs/.production
     command: uv run celery -A surfhub flower --port=5555
-    ports:
-      - "5555:5555"
+    expose:
+      - "5555"
     networks:
       - app-network
     restart: unless-stopped
