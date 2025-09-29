@@ -5,14 +5,33 @@ volumes:
   redis_data:
 
 services:
+  nginx:
+    container_name: nginx_prod
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/prod:/etc/nginx/conf.d
+      - /var/log/nginx:/var/log/nginx
+    networks:
+      - app-network
+    restart: unless-stopped
+    depends_on:
+      - surfhub
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
   surfhub:
     container_name: surfhub_prod
     build:
       context: ./services/surfhub
       dockerfile: Dockerfile
       target: prod
-    ports:
-      - "8000:8000"
+    expose:
+      - "8000"
     env_file:
       - ./.envs/.production
     command: uv run gunicorn surfhub.wsgi:application --bind 0.0.0.0:8000 --workers 2
