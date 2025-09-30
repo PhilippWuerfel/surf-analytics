@@ -17,7 +17,7 @@ class SurfSpot(models.Model):
     """Model to describe surf spots."""
 
     # Core fields
-    name = models.CharField(max_length=200, unique=True)
+    name = models.CharField(max_length=200)
     latitude = models.DecimalField(
         max_digits=9, decimal_places=6, null=True, blank=True
     )
@@ -110,7 +110,15 @@ class SurfSpot(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        unique_together = ["latitude", "longitude"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["name", "created_by"], name="unique_spot_name_per_user"
+            ),
+            models.UniqueConstraint(
+                fields=["latitude", "longitude", "created_by"],
+                name="unique_coordinates_per_user",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.name} ({self.country.name if self.country else 'N/A'})"

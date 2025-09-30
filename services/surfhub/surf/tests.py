@@ -4,6 +4,7 @@ from datetime import timedelta
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError
 from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -394,3 +395,241 @@ def test_spot_creation_different_countries(
     assert str(new_spot.country) == country_code
     assert new_spot.country.name == expected_country_name
     assert new_spot.region == region
+
+
+# Pytest fixtures for UniqueConstraint tests
+@pytest.fixture
+def user1():
+    """Create and return first test user."""
+    return User.objects.create_user(email="user1@example.com", password="testpass123")
+
+
+@pytest.fixture
+def user2():
+    """Create and return second test user."""
+    return User.objects.create_user(email="user2@example.com", password="testpass123")
+
+
+@pytest.fixture
+def base_spot_data():
+    """Return base data for creating surf spots."""
+    return {
+        "name": "Test Beach",
+        "country": "PT",
+        "region": "Ericeira",
+        "latitude": 39.4158,
+        "longitude": -9.4161,
+        "break_type": "beach",
+        "best_tide": "mid",
+    }
+
+
+# UniqueConstraint tests using pytest parametrize
+@pytest.mark.django_db
+class TestSurfSpotUniqueConstraint:
+    """Test UniqueConstraint for name and created_by fields."""
+
+    def test_same_user_cannot_create_duplicate_spot_names(self, user1, base_spot_data):
+        """Test that the same user cannot create two spots with the same name."""
+        # Create first spot
+        spot1 = SurfSpot.objects.create(**base_spot_data, created_by=user1)
+        assert spot1.name == "Test Beach"
+        assert spot1.created_by == user1
+
+        # Try to create second spot with same name for same user
+        with pytest.raises(IntegrityError):
+            SurfSpot.objects.create(**base_spot_data, created_by=user1)
+
+    def test_different_users_can_create_same_spot_names(
+        self, user1, user2, base_spot_data
+    ):
+        """Test that different users can create spots with the same name."""
+        # Create spot for user1
+        spot1 = SurfSpot.objects.create(**base_spot_data, created_by=user1)
+        assert spot1.name == "Test Beach"
+        assert spot1.created_by == user1
+
+        # Create spot with same name for user2 - should work (same coordinates allowed for different users)
+        spot2 = SurfSpot.objects.create(**base_spot_data, created_by=user2)
+        assert spot2.name == "Test Beach"
+        assert spot2.created_by == user2
+        assert spot1.id != spot2.id
+
+    def test_user_can_create_different_spot_names(self, user1, base_spot_data):
+        """Test that the same user can create spots with different names."""
+        # Create first spot
+        spot1 = SurfSpot.objects.create(**base_spot_data, created_by=user1)
+
+        # Create second spot with different name for same user
+        different_spot_data = base_spot_data.copy()
+        different_spot_data["name"] = "Different Beach"
+        different_spot_data["latitude"] = (
+            40.0000  # Different coordinates to avoid lat/lng constraint
+        )
+        different_spot_data["longitude"] = -8.0000
+
+        spot2 = SurfSpot.objects.create(**different_spot_data, created_by=user1)
+
+        assert spot1.name == "Test Beach"
+        assert spot2.name == "Different Beach"
+        assert spot1.created_by == spot2.created_by == user1
+        assert spot1.id != spot2.id
+
+    @pytest.mark.parametrize(
+        ("user1_spot_name", "user2_spot_name", "should_succeed"),
+        [
+            ("Ericeira", "Ericeira", True),  # Same name, different users - OK
+            ("Sagres", "Sagres", True),  # Same name, different users - OK
+            ("Nazaré", "Nazaré", True),  # Same name, different users - OK
+        ],
+    )
+    def test_multiple_spot_names_different_users(
+        self,
+        user1,
+        user2,
+        base_spot_data,
+        user1_spot_name,
+        user2_spot_name,
+        should_succeed,
+    ):
+        """Test various combinations of spot names for different users."""
+        # Create spot for user1
+        user1_data = base_spot_data.copy()
+        user1_data["name"] = user1_spot_name
+        spot1 = SurfSpot.objects.create(**user1_data, created_by=user1)
+
+        # Create spot for user2 with potentially same name
+        user2_data = base_spot_data.copy()
+        user2_data["name"] = user2_spot_name
+        user2_data["latitude"] = (
+            40.0000  # Different coordinates to avoid lat/lng constraint
+        )
+        user2_data["longitude"] = -8.0000
+
+        if should_succeed:
+            spot2 = SurfSpot.objects.create(**user2_data, created_by=user2)
+            assert spot1.name == user1_spot_name
+            assert spot2.name == user2_spot_name
+            assert spot1.created_by == user1
+            assert spot2.created_by == user2
+        else:
+            with pytest.raises(IntegrityError):
+                SurfSpot.objects.create(**user2_data, created_by=user2)
+
+    @pytest.mark.parametrize(
+        ("first_name", "second_name", "should_fail"),
+        [
+            ("Ericeira", "Ericeira", True),  # Same name, same user - FAIL
+            ("Sagres", "Sagres", True),  # Same name, same user - FAIL
+            ("Nazaré", "Praia da Nazaré", False),  # Different names, same user - OK
+            ("Hossegor", "La Gravière", False),  # Different names, same user - OK
+        ],
+    )
+    def test_multiple_spot_names_same_user(
+        self, user1, base_spot_data, first_name, second_name, should_fail
+    ):
+        """Test various combinations of spot names for the same user."""
+        # Create first spot
+        first_data = base_spot_data.copy()
+        first_data["name"] = first_name
+        spot1 = SurfSpot.objects.create(**first_data, created_by=user1)
+
+        # Try to create second spot
+        second_data = base_spot_data.copy()
+        second_data["name"] = second_name
+        second_data["latitude"] = (
+            40.0000  # Different coordinates to avoid lat/lng constraint
+        )
+        second_data["longitude"] = -8.0000
+
+        if should_fail:
+            with pytest.raises(IntegrityError):
+                SurfSpot.objects.create(**second_data, created_by=user1)
+        else:
+            spot2 = SurfSpot.objects.create(**second_data, created_by=user1)
+            assert spot1.name == first_name
+            assert spot2.name == second_name
+            assert spot1.created_by == spot2.created_by == user1
+            assert spot1.id != spot2.id
+
+    def test_spot_without_created_by_field(self, base_spot_data):
+        """Test creating spots without created_by (should still work for backwards compatibility)."""
+        # Create spots without created_by
+        spot1 = SurfSpot.objects.create(**base_spot_data)  # created_by=None
+        assert spot1.created_by is None
+
+        # Should be able to create another spot with same name if created_by is None
+        different_coords_data = base_spot_data.copy()
+        different_coords_data["latitude"] = 40.0000
+        different_coords_data["longitude"] = -8.0000
+
+        spot2 = SurfSpot.objects.create(**different_coords_data)  # created_by=None
+        assert spot2.created_by is None
+        assert spot1.name == spot2.name == "Test Beach"
+
+    def test_same_user_cannot_create_duplicate_coordinates(self, user1, base_spot_data):
+        """Test that the same user cannot create two spots with the same coordinates."""
+        # Create first spot
+        spot1 = SurfSpot.objects.create(**base_spot_data, created_by=user1)
+        assert spot1.latitude == base_spot_data["latitude"]
+        assert spot1.longitude == base_spot_data["longitude"]
+        assert spot1.created_by == user1
+
+        # Try to create second spot with same coordinates for same user
+        duplicate_coords_data = base_spot_data.copy()
+        duplicate_coords_data["name"] = (
+            "Different Name"  # Different name, same coordinates
+        )
+        with pytest.raises(IntegrityError):
+            SurfSpot.objects.create(**duplicate_coords_data, created_by=user1)
+
+    def test_different_users_can_create_same_coordinates(
+        self, user1, user2, base_spot_data
+    ):
+        """Test that different users can create spots with the same coordinates."""
+        # Create spot for user1
+        spot1 = SurfSpot.objects.create(**base_spot_data, created_by=user1)
+        assert spot1.created_by == user1
+
+        # Create spot with same coordinates for user2 - should work
+        user2_data = base_spot_data.copy()
+        user2_data["name"] = "User2 Spot"  # Different name to avoid name constraint
+        spot2 = SurfSpot.objects.create(**user2_data, created_by=user2)
+        assert spot2.latitude == spot1.latitude
+        assert spot2.longitude == spot1.longitude
+        assert spot2.created_by == user2
+        assert spot1.id != spot2.id
+
+    @pytest.mark.parametrize(
+        ("lat1", "lng1", "lat2", "lng2", "should_fail"),
+        [
+            (39.4158, -9.4161, 39.4158, -9.4161, True),  # Same coordinates - FAIL
+            (39.4158, -9.4161, 40.0000, -8.0000, False),  # Different coordinates - OK
+            (39.4158, -9.4161, 39.4158, -8.0000, False),  # Same lat, different lng - OK
+            (39.4158, -9.4161, 40.0000, -9.4161, False),  # Different lat, same lng - OK
+        ],
+    )
+    def test_coordinate_constraint_variations(
+        self, user1, base_spot_data, lat1, lng1, lat2, lng2, should_fail
+    ):
+        """Test various coordinate combinations for the same user."""
+        # Create first spot
+        first_data = base_spot_data.copy()
+        first_data["name"] = "First Spot"
+        first_data["latitude"] = lat1
+        first_data["longitude"] = lng1
+        spot1 = SurfSpot.objects.create(**first_data, created_by=user1)
+
+        # Try to create second spot
+        second_data = base_spot_data.copy()
+        second_data["name"] = "Second Spot"
+        second_data["latitude"] = lat2
+        second_data["longitude"] = lng2
+
+        if should_fail:
+            with pytest.raises(IntegrityError):
+                SurfSpot.objects.create(**second_data, created_by=user1)
+        else:
+            spot2 = SurfSpot.objects.create(**second_data, created_by=user1)
+            assert spot1.created_by == spot2.created_by == user1
+            assert spot1.id != spot2.id
