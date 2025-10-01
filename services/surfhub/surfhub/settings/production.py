@@ -60,16 +60,15 @@ SECURE_BROWSER_XSS_FILTER = True
 SESSION_COOKIE_SECURE = int(os.environ.get("SESSION_COOKIE_SECURE", default=1))
 CSRF_COOKIE_SECURE = int(os.environ.get("CSRF_COOKIE_SECURE", default=1))
 
-# Production email backend for IONOS/Plesk - surfpulse.eu
-EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-EMAIL_HOST = os.environ.get("EMAIL_HOST", "surfpulse.eu")
-EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "465"))  # SSL port for IONOS/Plesk
-EMAIL_USE_TLS = bool(int(os.environ.get("EMAIL_USE_TLS", "0")))  # False for SSL
-EMAIL_USE_SSL = bool(int(os.environ.get("EMAIL_USE_SSL", "1")))  # True for port 465
-EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "noreply@surfpulse.eu")
-EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
-EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT", "60"))
-DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "noreply@surfpulse.eu")
+# Production email backend settings
+EMAIL_BACKEND = os.environ.get("EMAIL_BACKEND")
+EMAIL_HOST = os.environ.get("EMAIL_HOST")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT"))
+EMAIL_USE_TLS = bool(int(os.environ.get("EMAIL_USE_TLS")))
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD")
+EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT"))
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL")
 
 # Production cache configuration
 # CACHES = {

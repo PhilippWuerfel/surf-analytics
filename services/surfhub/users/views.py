@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.sites.shortcuts import get_current_site
@@ -105,7 +106,7 @@ def send_verification_email(request, user):
     send_mail(
         subject=subject,
         message=plain_message,
-        from_email="noreply@surfpulse.eu",
+        from_email=settings.DEFAULT_FROM_EMAIL,
         recipient_list=[user.email],
         html_message=html_message,
         fail_silently=False,
