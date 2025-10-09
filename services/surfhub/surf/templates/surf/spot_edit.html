@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load static %}
 
 {% block title %}{{ title }} - {{ block.super }}{% endblock %}
 
@@ -60,19 +61,48 @@
                     </div>
                 </div>
 
-                <!-- Map Display (Read-only) -->
+                <!-- Map Display with Angle Pickers -->
                 <div class="mt-6">
-                    <h3 class="text-lg font-medium text-gray-900 mb-2">📍 Current Location</h3>
-                    <p class="text-sm text-gray-600 mb-4">Current surf spot location (coordinates cannot be modified)</p>
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">📍 Location & Direction Windows</h3>
+                    <p class="text-sm text-gray-600 mb-4">View your surf spot and set optimal swell/wind direction windows on the map</p>
+
+                    <!-- Map Controls -->
+                    <div class="mb-4 flex items-center justify-between">
+                        <div class="flex gap-2" x-data="{ mode: 'swell' }">
+                            <button type="button"
+                                    @click="mode = 'swell'; window.setAnglePickerMode('swell')"
+                                    :class="mode === 'swell' ? 'bg-red-600 text-white' : 'bg-gray-200 text-gray-700'"
+                                    class="px-4 py-2 rounded-lg font-medium transition-colors">
+                                🌊 Swell Window
+                            </button>
+                            <button type="button"
+                                    @click="mode = 'wind'; window.setAnglePickerMode('wind')"
+                                    :class="mode === 'wind' ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'"
+                                    class="px-4 py-2 rounded-lg font-medium transition-colors">
+                                💨 Wind Window
+                            </button>
+                            <button type="button"
+                                    @click="mode = 'both'; window.setAnglePickerMode('both')"
+                                    :class="mode === 'both' ? 'bg-green-600 text-white' : 'bg-gray-200 text-gray-700'"
+                                    class="px-4 py-2 rounded-lg font-medium transition-colors">
+                                👁️ Both
+                            </button>
+                        </div>
+                        <div class="text-sm text-gray-600">
+                            <span id="mapAngleDisplay">Select a mode to edit</span>
+                        </div>
+                    </div>
 
                     <!-- Map Container -->
-                    <div class="bg-white rounded-lg border shadow-sm">
+                    <div class="bg-white rounded-lg border shadow-sm relative">
                         <div id="locationMap"
                             class="h-96 w-full rounded-lg bg-gray-100 flex items-center justify-center"
-                            style="min-height: 400px;">
+                            style="min-height: 500px;">
                             <div class="text-gray-500 text-sm">Loading map...</div>
                         </div>
                     </div>
+
+                    <p class="mt-2 text-xs text-gray-500">💡 Tip: Drag the handles on the map to adjust the direction windows. The colored wedge shows the optimal direction range for your spot.</p>
                 </div>
 
                 <div class="mt-6">
@@ -90,7 +120,9 @@
 
                 <!-- Swell Direction Range -->
                 <div class="mb-6">
-                    <h3 class="text-lg font-medium text-gray-900 mb-2">Swell Direction</h3>
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">Swell Direction Window</h3>
+                    <p class="text-sm text-gray-600 mb-4">Use the interactive map above or enter values manually</p>
+
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
                             {{ form.best_swell_direction_min.label_tag }}
@@ -120,7 +152,9 @@
 
                 <!-- Wind Direction Range -->
                 <div class="mb-6">
-                    <h3 class="text-lg font-medium text-gray-900 mb-2">Wind Direction</h3>
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">Wind Direction Window</h3>
+                    <p class="text-sm text-gray-600 mb-4">Use the interactive map above or enter values manually</p>
+
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
                             {{ form.best_wind_direction_min.label_tag }}
@@ -208,7 +242,33 @@
     </div>
 </div>
 
+<script src="{% static 'js/angle-picker.js' %}"></script>
 <script>
+    let anglePicker = null;
+    let currentMode = 'swell';
+
+    // Mode switcher function
+    window.setAnglePickerMode = function(mode) {
+        currentMode = mode;
+        if (anglePicker) {
+            anglePicker.setMode(mode);
+            updateDisplay();
+        }
+    };
+
+    function updateDisplay() {
+        const display = document.getElementById('mapAngleDisplay');
+        if (!display || !anglePicker) return;
+
+        if (currentMode === 'swell') {
+            display.textContent = `Swell: ${anglePicker.getAngleRangeString('swell')}`;
+        } else if (currentMode === 'wind') {
+            display.textContent = `Wind: ${anglePicker.getAngleRangeString('wind')}`;
+        } else {
+            display.textContent = `Viewing both windows`;
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         // Check if Leaflet is available
         if (typeof L === 'undefined') {
@@ -224,39 +284,88 @@
             return;
         }
 
-        console.log('Initializing read-only map...');
+        console.log('Initializing map with angle picker...');
 
         // Get current coordinates from the spot data
         const currentLat = {{ spot.latitude|default:"46.2276" }};
         const currentLng = {{ spot.longitude|default:"2.2137" }};
 
-        // Initialize read-only map centered on current location
+        // Initialize map centered on current location
         const map = L.map('locationMap', {
             dragging: true,
             zoomControl: true,
             scrollWheelZoom: true,
             doubleClickZoom: true,
             touchZoom: true
-        }).setView([currentLat, currentLng], 12);
+        }).setView([currentLat, currentLng], 13);
 
         // Add OpenStreetMap tiles
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             attribution: '© OpenStreetMap contributors'
         }).addTo(map);
 
-        // Add a fixed marker for the current location
+        // Add a marker for the spot location
         const marker = L.marker([currentLat, currentLng], {
             draggable: false
         }).addTo(map);
 
-        // Add popup with location info
         marker.bindPopup(`
             <div class="text-sm">
                 <strong>{{ spot.name }}</strong><br>
                 Lat: ${currentLat.toFixed(6)}<br>
-                Lng: ${currentLng.toFixed(6)}<br>
+                Lng: ${currentLng.toFixed(6)}
             </div>
-        `).openPopup();
+        `);
+
+        // Initialize angle picker in editable mode
+        anglePicker = new LeafletAnglePicker(map, [currentLat, currentLng], {
+            mode: 'editable',
+            onUpdate: (type, min, max) => {
+                // Update form fields when handles are dragged
+                document.getElementById(`id_best_${type}_direction_min`).value = min;
+                document.getElementById(`id_best_${type}_direction_max`).value = max;
+                updateDisplay();
+            }
+        });
+
+        // Get initial values from form
+        const swellMin = parseFloat(document.getElementById('id_best_swell_direction_min').value) || 0;
+        const swellMax = parseFloat(document.getElementById('id_best_swell_direction_max').value) || 90;
+        const windMin = parseFloat(document.getElementById('id_best_wind_direction_min').value) || 0;
+        const windMax = parseFloat(document.getElementById('id_best_wind_direction_max').value) || 90;
+
+        // Add windows
+        anglePicker.addSwellWindow(swellMin, swellMax);
+        anglePicker.addWindWindow(windMin, windMax);
+        anglePicker.setMode('swell');
+
+        // Listen for manual input changes
+        document.getElementById('id_best_swell_direction_min').addEventListener('input', () => {
+            const min = parseFloat(document.getElementById('id_best_swell_direction_min').value) || 0;
+            const max = parseFloat(document.getElementById('id_best_swell_direction_max').value) || 0;
+            anglePicker.updateAngles('swell', min, max);
+            updateDisplay();
+        });
+        document.getElementById('id_best_swell_direction_max').addEventListener('input', () => {
+            const min = parseFloat(document.getElementById('id_best_swell_direction_min').value) || 0;
+            const max = parseFloat(document.getElementById('id_best_swell_direction_max').value) || 0;
+            anglePicker.updateAngles('swell', min, max);
+            updateDisplay();
+        });
+        document.getElementById('id_best_wind_direction_min').addEventListener('input', () => {
+            const min = parseFloat(document.getElementById('id_best_wind_direction_min').value) || 0;
+            const max = parseFloat(document.getElementById('id_best_wind_direction_max').value) || 0;
+            anglePicker.updateAngles('wind', min, max);
+            updateDisplay();
+        });
+        document.getElementById('id_best_wind_direction_max').addEventListener('input', () => {
+            const min = parseFloat(document.getElementById('id_best_wind_direction_min').value) || 0;
+            const max = parseFloat(document.getElementById('id_best_wind_direction_max').value) || 0;
+            anglePicker.updateAngles('wind', min, max);
+            updateDisplay();
+        });
+
+        updateDisplay();
     });
 </script>
 {% endblock %}

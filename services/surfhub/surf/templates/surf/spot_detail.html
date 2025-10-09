@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load static %}
 
 {% block title %}{{ spot.name }} - {{ block.super }}{% endblock %}
 
@@ -716,6 +717,7 @@
     </div>
 </div>
 
+<script src="{% static 'js/angle-picker.js' %}"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function () {
         // Initialize map for Today's Forecast tab only when tab is active
@@ -741,7 +743,7 @@
                 return;
             }
 
-            console.log('Initializing spot location map...');
+            console.log('Initializing spot location map with angle windows...');
 
             // Get coordinates from the spot data
             const spotLat = {{ spot.latitude|default:"46.2276" }};
@@ -754,7 +756,7 @@
                 scrollWheelZoom: true,
                 doubleClickZoom: true,
                 touchZoom: true
-            }).setView([spotLat, spotLng], 14);
+            }).setView([spotLat, spotLng], 13);
 
             // Add OpenStreetMap tiles
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -765,6 +767,37 @@
             const marker = L.marker([spotLat, spotLng], {
                 draggable: false
             }).addTo(map);
+
+            marker.bindPopup(`
+                <div class="text-sm">
+                    <strong>{{ spot.name }}</strong><br>
+                    Lat: ${spotLat.toFixed(6)}<br>
+                    Lng: ${spotLng.toFixed(6)}
+                </div>
+            `);
+
+            // Add angle picker in readonly mode if direction windows are configured
+            const swellMin = {{ spot.best_swell_direction_min|default:"null" }};
+            const swellMax = {{ spot.best_swell_direction_max|default:"null" }};
+            const windMin = {{ spot.best_wind_direction_min|default:"null" }};
+            const windMax = {{ spot.best_wind_direction_max|default:"null" }};
+
+            if ((swellMin !== null && swellMax !== null) || (windMin !== null && windMax !== null)) {
+                const anglePicker = new LeafletAnglePicker(map, [spotLat, spotLng], {
+                    mode: 'readonly'
+                });
+
+                if (swellMin !== null && swellMax !== null) {
+                    anglePicker.addSwellWindow(swellMin, swellMax);
+                }
+
+                if (windMin !== null && windMax !== null) {
+                    anglePicker.addWindWindow(windMin, windMax);
+                }
+
+                // Show both windows by default
+                anglePicker.setMode('both');
+            }
 
             // Mark as initialized
             mapContainer.setAttribute('data-map-initialized', 'true');
