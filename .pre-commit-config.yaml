@@ -2,8 +2,8 @@
 # See https://pre-commit.com/hooks.html for more hooks
 fail_fast: true
 
-# Global exclusions for prototypes, archive, and docs folders
-exclude: ^(prototypes/|archive/|docs/)
+# Global exclusions for prototypes, archive, docs folders, and migration files
+exclude: ^(prototypes/|archive/|docs/|.*/migrations/)
 
 repos:
 -   repo: https://github.com/pre-commit/pre-commit-hooks

@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load static %}
 
 {% block title %}{{ spot.name }} - {{ block.super }}{% endblock %}
 
@@ -114,6 +115,29 @@
                                 <h3 class="font-medium text-gray-900">Coordinates</h3>
                                 <p class="text-gray-600 font-mono">{{ spot.latitude }}, {{ spot.longitude }}</p>
                             </div>
+
+                            {% if spot.session_swell_direction_min_avg or spot.session_swell_size_min_avg or spot.session_wind_direction_min_avg or spot.session_wind_speed_min_avg %}
+                            <div>
+                                <h3 class="font-medium text-gray-900">Session Conditions Average</h3>
+                                <div class="text-gray-600 space-y-1 text-sm">
+                                    {% if spot.session_swell_direction_min_avg and spot.session_swell_direction_max_avg %}
+                                        <p>Swell Direction: {{ spot.session_swell_direction_min_avg|floatformat:0 }}° - {{ spot.session_swell_direction_max_avg|floatformat:0 }}°</p>
+                                    {% endif %}
+                                    {% if spot.session_swell_size_min_avg and spot.session_swell_size_max_avg %}
+                                        <p>Swell Size: {{ spot.session_swell_size_min_avg|floatformat:1 }}{{ surf_spot_units.session_swell_size_min_avg }} - {{ spot.session_swell_size_max_avg|floatformat:1 }}{{ surf_spot_units.session_swell_size_max_avg }}</p>
+                                    {% endif %}
+                                    {% if spot.session_swell_wave_period_min_avg and spot.session_swell_wave_period_max_avg %}
+                                        <p>Swell Period: {{ spot.session_swell_wave_period_min_avg|floatformat:1 }}{{ surf_spot_units.session_swell_wave_period_min_avg }} - {{ spot.session_swell_wave_period_max_avg|floatformat:1 }}{{ surf_spot_units.session_swell_wave_period_max_avg }}</p>
+                                    {% endif %}
+                                    {% if spot.session_wind_direction_min_avg and spot.session_wind_direction_max_avg %}
+                                        <p>Wind Direction: {{ spot.session_wind_direction_min_avg|floatformat:0 }}° - {{ spot.session_wind_direction_max_avg|floatformat:0 }}°</p>
+                                    {% endif %}
+                                    {% if spot.session_wind_speed_min_avg and spot.session_wind_speed_max_avg %}
+                                        <p>Wind Speed: {{ spot.session_wind_speed_min_avg|floatformat:1 }}{{ surf_spot_units.session_wind_speed_min_avg }} - {{ spot.session_wind_speed_max_avg|floatformat:1 }}{{ surf_spot_units.session_wind_speed_max_avg }}</p>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% endif %}
 
                             <div>
                                 <h3 class="font-medium text-gray-900">Optimal Conditions</h3>
@@ -716,6 +740,7 @@
     </div>
 </div>
 
+<script src="{% static 'js/angle-picker.js' %}"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function () {
         // Initialize map for Today's Forecast tab only when tab is active
@@ -741,7 +766,7 @@
                 return;
             }
 
-            console.log('Initializing spot location map...');
+            console.log('Initializing spot location map with angle windows...');
 
             // Get coordinates from the spot data
             const spotLat = {{ spot.latitude|default:"46.2276" }};
@@ -754,7 +779,7 @@
                 scrollWheelZoom: true,
                 doubleClickZoom: true,
                 touchZoom: true
-            }).setView([spotLat, spotLng], 14);
+            }).setView([spotLat, spotLng], 13);
 
             // Add OpenStreetMap tiles
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -765,6 +790,37 @@
             const marker = L.marker([spotLat, spotLng], {
                 draggable: false
             }).addTo(map);
+
+            marker.bindPopup(`
+                <div class="text-sm">
+                    <strong>{{ spot.name }}</strong><br>
+                    Lat: ${spotLat.toFixed(6)}<br>
+                    Lng: ${spotLng.toFixed(6)}
+                </div>
+            `);
+
+            // Add angle picker in readonly mode if direction windows are configured
+            const swellMin = {{ spot.best_swell_direction_min|default:"null" }};
+            const swellMax = {{ spot.best_swell_direction_max|default:"null" }};
+            const windMin = {{ spot.best_wind_direction_min|default:"null" }};
+            const windMax = {{ spot.best_wind_direction_max|default:"null" }};
+
+            if ((swellMin !== null && swellMax !== null) || (windMin !== null && windMax !== null)) {
+                const anglePicker = new LeafletAnglePicker(map, [spotLat, spotLng], {
+                    mode: 'readonly'
+                });
+
+                if (swellMin !== null && swellMax !== null) {
+                    anglePicker.addSwellWindow(swellMin, swellMax);
+                }
+
+                if (windMin !== null && windMax !== null) {
+                    anglePicker.addWindWindow(windMin, windMax);
+                }
+
+                // Show both windows by default
+                anglePicker.setMode('both');
+            }
 
             // Mark as initialized
             mapContainer.setAttribute('data-map-initialized', 'true');
