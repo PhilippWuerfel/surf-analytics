@@ -67,29 +67,39 @@
                     <p class="text-sm text-gray-600 mb-4">View your surf spot and set optimal swell/wind direction windows on the map</p>
 
                     <!-- Map Controls -->
-                    <div class="mb-4 flex items-center justify-between">
-                        <div class="flex gap-2" x-data="{ mode: 'swell' }">
-                            <button type="button"
-                                    @click="mode = 'swell'; window.setAnglePickerMode('swell')"
-                                    :class="mode === 'swell' ? 'bg-red-600 text-white' : 'bg-gray-200 text-gray-700'"
-                                    class="px-4 py-2 rounded-lg font-medium transition-colors">
-                                🌊 Swell Window
-                            </button>
-                            <button type="button"
-                                    @click="mode = 'wind'; window.setAnglePickerMode('wind')"
-                                    :class="mode === 'wind' ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'"
-                                    class="px-4 py-2 rounded-lg font-medium transition-colors">
-                                💨 Wind Window
-                            </button>
-                            <button type="button"
-                                    @click="mode = 'both'; window.setAnglePickerMode('both')"
-                                    :class="mode === 'both' ? 'bg-green-600 text-white' : 'bg-gray-200 text-gray-700'"
-                                    class="px-4 py-2 rounded-lg font-medium transition-colors">
-                                👁️ Both
-                            </button>
-                        </div>
-                        <div class="text-sm text-gray-600">
-                            <span id="mapAngleDisplay">Select a mode to edit</span>
+                    <div class="mb-4" x-data="{ mode: 'swell', showPicker: true }">
+                        <div class="flex items-center justify-between mb-2">
+                            <div class="flex gap-2">
+                                <button type="button"
+                                        @click="mode = 'swell'; window.setAnglePickerMode('swell')"
+                                        :class="mode === 'swell' ? 'bg-red-600 text-white' : 'bg-gray-200 text-gray-700'"
+                                        class="px-4 py-2 rounded-lg font-medium transition-colors"
+                                        x-show="showPicker">
+                                    🌊 Swell
+                                </button>
+                                <button type="button"
+                                        @click="mode = 'wind'; window.setAnglePickerMode('wind')"
+                                        :class="mode === 'wind' ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'"
+                                        class="px-4 py-2 rounded-lg font-medium transition-colors"
+                                        x-show="showPicker">
+                                    💨 Wind
+                                </button>
+                                <button type="button"
+                                        @click="mode = 'both'; window.setAnglePickerMode('both')"
+                                        :class="mode === 'both' ? 'bg-green-600 text-white' : 'bg-gray-200 text-gray-700'"
+                                        class="px-4 py-2 rounded-lg font-medium transition-colors"
+                                        x-show="showPicker">
+                                    👁️ Both
+                                </button>
+                            </div>
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox"
+                                       x-model="showPicker"
+                                       @change="window.toggleAnglePicker(showPicker)"
+                                       class="w-4 h-4 text-blue-600 rounded focus:ring-2 focus:ring-blue-500"
+                                       checked>
+                                <span class="text-sm text-gray-700">Show Direction Windows</span>
+                            </label>
                         </div>
                     </div>
 
@@ -246,28 +256,51 @@
 <script>
     let anglePicker = null;
     let currentMode = 'swell';
+    let pickerEnabled = true;
 
     // Mode switcher function
     window.setAnglePickerMode = function(mode) {
         currentMode = mode;
-        if (anglePicker) {
+        if (anglePicker && pickerEnabled) {
             anglePicker.setMode(mode);
-            updateDisplay();
         }
     };
 
-    function updateDisplay() {
-        const display = document.getElementById('mapAngleDisplay');
-        if (!display || !anglePicker) return;
+    // Toggle angle picker visibility
+    window.toggleAnglePicker = function(enabled) {
+        pickerEnabled = enabled;
+        if (anglePicker) {
+            if (enabled) {
+                // Show overlays
+                anglePicker.setMode(currentMode);
+            } else {
+                // Hide all overlays by temporarily setting mode to none
+                const swellOverlay = anglePicker.swellOverlay;
+                const windOverlay = anglePicker.windOverlay;
+                const swellHandles = anglePicker.swellHandles;
+                const windHandles = anglePicker.windHandles;
 
-        if (currentMode === 'swell') {
-            display.textContent = `Swell: ${anglePicker.getAngleRangeString('swell')}`;
-        } else if (currentMode === 'wind') {
-            display.textContent = `Wind: ${anglePicker.getAngleRangeString('wind')}`;
-        } else {
-            display.textContent = `Viewing both windows`;
+                if (swellOverlay && anglePicker.map.hasLayer(swellOverlay)) {
+                    anglePicker.map.removeLayer(swellOverlay);
+                }
+                if (windOverlay && anglePicker.map.hasLayer(windOverlay)) {
+                    anglePicker.map.removeLayer(windOverlay);
+                }
+                if (swellHandles.min && anglePicker.map.hasLayer(swellHandles.min)) {
+                    anglePicker.map.removeLayer(swellHandles.min);
+                }
+                if (swellHandles.max && anglePicker.map.hasLayer(swellHandles.max)) {
+                    anglePicker.map.removeLayer(swellHandles.max);
+                }
+                if (windHandles.min && anglePicker.map.hasLayer(windHandles.min)) {
+                    anglePicker.map.removeLayer(windHandles.min);
+                }
+                if (windHandles.max && anglePicker.map.hasLayer(windHandles.max)) {
+                    anglePicker.map.removeLayer(windHandles.max);
+                }
+            }
         }
-    }
+    };
 
     document.addEventListener('DOMContentLoaded', function () {
         // Check if Leaflet is available
@@ -324,7 +357,6 @@
                 // Update form fields when handles are dragged
                 document.getElementById(`id_best_${type}_direction_min`).value = min;
                 document.getElementById(`id_best_${type}_direction_max`).value = max;
-                updateDisplay();
             }
         });
 
@@ -344,28 +376,22 @@
             const min = parseFloat(document.getElementById('id_best_swell_direction_min').value) || 0;
             const max = parseFloat(document.getElementById('id_best_swell_direction_max').value) || 0;
             anglePicker.updateAngles('swell', min, max);
-            updateDisplay();
         });
         document.getElementById('id_best_swell_direction_max').addEventListener('input', () => {
             const min = parseFloat(document.getElementById('id_best_swell_direction_min').value) || 0;
             const max = parseFloat(document.getElementById('id_best_swell_direction_max').value) || 0;
             anglePicker.updateAngles('swell', min, max);
-            updateDisplay();
         });
         document.getElementById('id_best_wind_direction_min').addEventListener('input', () => {
             const min = parseFloat(document.getElementById('id_best_wind_direction_min').value) || 0;
             const max = parseFloat(document.getElementById('id_best_wind_direction_max').value) || 0;
             anglePicker.updateAngles('wind', min, max);
-            updateDisplay();
         });
         document.getElementById('id_best_wind_direction_max').addEventListener('input', () => {
             const min = parseFloat(document.getElementById('id_best_wind_direction_min').value) || 0;
             const max = parseFloat(document.getElementById('id_best_wind_direction_max').value) || 0;
             anglePicker.updateAngles('wind', min, max);
-            updateDisplay();
         });
-
-        updateDisplay();
     });
 </script>
 {% endblock %}

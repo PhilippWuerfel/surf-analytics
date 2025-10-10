@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load static %}
 
 {% block title %}{{ title }} - {{ block.super }}{% endblock %}
 
@@ -80,23 +81,59 @@
                     </div>
                 </div>
 
-                <!-- Interactive Map for GPS Selection -->
+                <!-- Interactive Map for GPS Selection & Direction Windows -->
                 <div class="mt-6">
-                    <h3 class="text-lg font-medium text-gray-900 mb-2">📍 Select Location on Map</h3>
-                    <p class="text-sm text-gray-600 mb-4">Click on the map to set coordinates, or enter them manually
-                        above</p>
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">📍 Location & Direction Windows</h3>
+                    <p class="text-sm text-gray-600 mb-4">Click on the map to set coordinates and use the angle picker to set optimal swell/wind direction windows</p>
+
+                    <!-- Map Controls -->
+                    <div class="mb-4" id="anglePickerControls" style="display: none;" x-data="{ mode: 'swell', showPicker: true }">
+                        <div class="flex items-center justify-between mb-2">
+                            <div class="flex gap-2">
+                                <button type="button"
+                                        @click="mode = 'swell'; window.setAnglePickerMode('swell')"
+                                        :class="mode === 'swell' ? 'bg-red-600 text-white' : 'bg-gray-200 text-gray-700'"
+                                        class="px-4 py-2 rounded-lg font-medium transition-colors"
+                                        x-show="showPicker">
+                                    🌊 Swell
+                                </button>
+                                <button type="button"
+                                        @click="mode = 'wind'; window.setAnglePickerMode('wind')"
+                                        :class="mode === 'wind' ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'"
+                                        class="px-4 py-2 rounded-lg font-medium transition-colors"
+                                        x-show="showPicker">
+                                    💨 Wind
+                                </button>
+                                <button type="button"
+                                        @click="mode = 'both'; window.setAnglePickerMode('both')"
+                                        :class="mode === 'both' ? 'bg-green-600 text-white' : 'bg-gray-200 text-gray-700'"
+                                        class="px-4 py-2 rounded-lg font-medium transition-colors"
+                                        x-show="showPicker">
+                                    👁️ Both
+                                </button>
+                            </div>
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox"
+                                       x-model="showPicker"
+                                       @change="window.toggleAnglePicker(showPicker)"
+                                       class="w-4 h-4 text-blue-600 rounded focus:ring-2 focus:ring-blue-500"
+                                       checked>
+                                <span class="text-sm text-gray-700">Show Direction Windows</span>
+                            </label>
+                        </div>
+                    </div>
 
                     <!-- Map Container -->
                     <div class="bg-white rounded-lg border shadow-sm">
                         <div id="locationMap"
                             class="h-96 w-full rounded-lg bg-gray-100 flex items-center justify-center"
-                            style="min-height: 400px;">
+                            style="min-height: 500px;">
                             <div class="text-gray-500 text-sm">Loading map...</div>
                         </div>
                     </div>
 
                     <div class="mt-2 text-sm text-gray-500">
-                        💡 Tip: Click anywhere on the map to set the surf spot coordinates
+                        💡 Tip: Click anywhere on the map to set coordinates. Once set, drag the angle picker handles to set direction windows.
                     </div>
                 </div>
 
@@ -115,7 +152,9 @@
 
                 <!-- Swell Direction Range -->
                 <div class="mb-6">
-                    <h3 class="text-lg font-medium text-gray-900 mb-2">Swell Direction</h3>
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">Swell Direction Window</h3>
+                    <p class="text-sm text-gray-600 mb-4">Use the interactive map above or enter values manually</p>
+
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
                             {{ form.best_swell_direction_min.label_tag }}
@@ -145,7 +184,9 @@
 
                 <!-- Wind Direction Range -->
                 <div class="mb-6">
-                    <h3 class="text-lg font-medium text-gray-900 mb-2">Wind Direction</h3>
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">Wind Direction Window</h3>
+                    <p class="text-sm text-gray-600 mb-4">Use the interactive map above or enter values manually</p>
+
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
                             {{ form.best_wind_direction_min.label_tag }}
@@ -229,7 +270,56 @@
     </div>
 </div>
 
+<script src="{% static 'js/angle-picker.js' %}"></script>
 <script>
+    let anglePicker = null;
+    let currentMode = 'swell';
+    let pickerEnabled = true;
+
+    // Mode switcher function
+    window.setAnglePickerMode = function(mode) {
+        currentMode = mode;
+        if (anglePicker && pickerEnabled) {
+            anglePicker.setMode(mode);
+        }
+    };
+
+    // Toggle angle picker visibility
+    window.toggleAnglePicker = function(enabled) {
+        pickerEnabled = enabled;
+        if (anglePicker) {
+            if (enabled) {
+                // Show overlays
+                anglePicker.setMode(currentMode);
+            } else {
+                // Hide all overlays
+                const swellOverlay = anglePicker.swellOverlay;
+                const windOverlay = anglePicker.windOverlay;
+                const swellHandles = anglePicker.swellHandles;
+                const windHandles = anglePicker.windHandles;
+
+                if (swellOverlay && anglePicker.map.hasLayer(swellOverlay)) {
+                    anglePicker.map.removeLayer(swellOverlay);
+                }
+                if (windOverlay && anglePicker.map.hasLayer(windOverlay)) {
+                    anglePicker.map.removeLayer(windOverlay);
+                }
+                if (swellHandles.min && anglePicker.map.hasLayer(swellHandles.min)) {
+                    anglePicker.map.removeLayer(swellHandles.min);
+                }
+                if (swellHandles.max && anglePicker.map.hasLayer(swellHandles.max)) {
+                    anglePicker.map.removeLayer(swellHandles.max);
+                }
+                if (windHandles.min && anglePicker.map.hasLayer(windHandles.min)) {
+                    anglePicker.map.removeLayer(windHandles.min);
+                }
+                if (windHandles.max && anglePicker.map.hasLayer(windHandles.max)) {
+                    anglePicker.map.removeLayer(windHandles.max);
+                }
+            }
+        }
+    };
+
     document.addEventListener('DOMContentLoaded', function () {
         // Check if Leaflet is available
         if (typeof L === 'undefined') {
@@ -282,6 +372,12 @@
                 const position = e.target.getLatLng();
                 latInput.value = position.lat.toFixed(6);
                 lngInput.value = position.lng.toFixed(6);
+
+                // Update angle picker center if it exists
+                if (anglePicker) {
+                    anglePicker.destroy();
+                    initializeAnglePicker(position.lat, position.lng);
+                }
             });
 
             // Add popup
@@ -293,6 +389,41 @@
                 <em>Drag marker to adjust</em>
             </div>
         `).openPopup();
+
+            // Initialize angle picker for this location
+            initializeAnglePicker(lat, lng);
+
+            // Show angle picker controls
+            document.getElementById('anglePickerControls').style.display = 'block';
+        }
+
+        // Function to initialize angle picker
+        function initializeAnglePicker(lat, lng) {
+            // Clean up existing picker
+            if (anglePicker) {
+                anglePicker.destroy();
+            }
+
+            // Initialize angle picker in editable mode
+            anglePicker = new LeafletAnglePicker(map, [lat, lng], {
+                mode: 'editable',
+                onUpdate: (type, min, max) => {
+                    // Update form fields when handles are dragged
+                    document.getElementById(`id_best_${type}_direction_min`).value = min;
+                    document.getElementById(`id_best_${type}_direction_max`).value = max;
+                }
+            });
+
+            // Get initial values from form
+            const swellMin = parseFloat(document.getElementById('id_best_swell_direction_min').value) || 0;
+            const swellMax = parseFloat(document.getElementById('id_best_swell_direction_max').value) || 90;
+            const windMin = parseFloat(document.getElementById('id_best_wind_direction_min').value) || 0;
+            const windMax = parseFloat(document.getElementById('id_best_wind_direction_max').value) || 90;
+
+            // Add windows
+            anglePicker.addSwellWindow(swellMin, swellMax);
+            anglePicker.addWindWindow(windMin, windMax);
+            anglePicker.setMode('swell');
         }
 
         // Handle map clicks
@@ -316,6 +447,36 @@
         // Listen for input changes
         latInput.addEventListener('input', updateMapFromInputs);
         lngInput.addEventListener('input', updateMapFromInputs);
+
+        // Listen for angle input changes
+        document.getElementById('id_best_swell_direction_min').addEventListener('input', () => {
+            if (anglePicker) {
+                const min = parseFloat(document.getElementById('id_best_swell_direction_min').value) || 0;
+                const max = parseFloat(document.getElementById('id_best_swell_direction_max').value) || 0;
+                anglePicker.updateAngles('swell', min, max);
+            }
+        });
+        document.getElementById('id_best_swell_direction_max').addEventListener('input', () => {
+            if (anglePicker) {
+                const min = parseFloat(document.getElementById('id_best_swell_direction_min').value) || 0;
+                const max = parseFloat(document.getElementById('id_best_swell_direction_max').value) || 0;
+                anglePicker.updateAngles('swell', min, max);
+            }
+        });
+        document.getElementById('id_best_wind_direction_min').addEventListener('input', () => {
+            if (anglePicker) {
+                const min = parseFloat(document.getElementById('id_best_wind_direction_min').value) || 0;
+                const max = parseFloat(document.getElementById('id_best_wind_direction_max').value) || 0;
+                anglePicker.updateAngles('wind', min, max);
+            }
+        });
+        document.getElementById('id_best_wind_direction_max').addEventListener('input', () => {
+            if (anglePicker) {
+                const min = parseFloat(document.getElementById('id_best_wind_direction_min').value) || 0;
+                const max = parseFloat(document.getElementById('id_best_wind_direction_max').value) || 0;
+                anglePicker.updateAngles('wind', min, max);
+            }
+        });
 
         // Initialize marker if coordinates already exist
         updateMapFromInputs();
