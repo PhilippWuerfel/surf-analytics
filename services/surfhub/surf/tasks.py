@@ -60,45 +60,67 @@ def update_spot_session_metrics():
                 session_wind_speed_maxs = []
 
                 for session in sessions:
-                    # Get weather data closest to the session time
-                    # Weather data is stored hourly, so we find the closest hourly record
-                    # by filtering for data within 1 hour before/after the session
-                    time_window_start = session.datetime - timedelta(hours=1)
-                    time_window_end = session.datetime + timedelta(hours=1)
-
-                    weather_data = (
-                        WeatherData.objects.filter(
-                            surfspot=spot,
-                            datetime__gte=time_window_start,
-                            datetime__lte=time_window_end,
-                        )
-                        .order_by("datetime")
-                        .first()
+                    # Get all weather data that overlaps with the session duration
+                    # Weather data is stored hourly, so we get all hourly records
+                    # that fall within the session time window
+                    session_start = session.datetime
+                    session_end = (
+                        session.datetime + session.session_time
+                        if session.session_time
+                        else session.datetime + timedelta(hours=1)
                     )
 
-                    if not weather_data:
+                    # Expand window by 1 hour on each side to catch boundary conditions
+                    time_window_start = session_start - timedelta(hours=1)
+                    time_window_end = session_end + timedelta(hours=1)
+
+                    weather_data_list = WeatherData.objects.filter(
+                        surfspot=spot,
+                        datetime__gte=time_window_start,
+                        datetime__lte=time_window_end,
+                    ).order_by("datetime")
+
+                    if not weather_data_list.exists():
                         continue
 
-                    # Extract values from the closest weather data point
-                    if weather_data.swell_wave_direction is not None:
-                        session_swell_direction_mins.append(
-                            weather_data.swell_wave_direction
-                        )
-                        session_swell_direction_maxs.append(
-                            weather_data.swell_wave_direction
-                        )
+                    # Extract all values from weather data during the session
+                    swell_directions = [
+                        w.swell_wave_direction
+                        for w in weather_data_list
+                        if w.swell_wave_direction is not None
+                    ]
+                    swell_sizes = [
+                        w.swell_wave_height
+                        for w in weather_data_list
+                        if w.swell_wave_height is not None
+                    ]
+                    wind_directions = [
+                        w.wind_direction
+                        for w in weather_data_list
+                        if w.wind_direction is not None
+                    ]
+                    wind_speeds = [
+                        w.wind_speed
+                        for w in weather_data_list
+                        if w.wind_speed is not None
+                    ]
 
-                    if weather_data.swell_wave_height is not None:
-                        session_swell_size_mins.append(weather_data.swell_wave_height)
-                        session_swell_size_maxs.append(weather_data.swell_wave_height)
+                    # Calculate min/max for this session from all weather data points
+                    if swell_directions:
+                        session_swell_direction_mins.append(min(swell_directions))
+                        session_swell_direction_maxs.append(max(swell_directions))
 
-                    if weather_data.wind_direction is not None:
-                        session_wind_direction_mins.append(weather_data.wind_direction)
-                        session_wind_direction_maxs.append(weather_data.wind_direction)
+                    if swell_sizes:
+                        session_swell_size_mins.append(min(swell_sizes))
+                        session_swell_size_maxs.append(max(swell_sizes))
 
-                    if weather_data.wind_speed is not None:
-                        session_wind_speed_mins.append(weather_data.wind_speed)
-                        session_wind_speed_maxs.append(weather_data.wind_speed)
+                    if wind_directions:
+                        session_wind_direction_mins.append(min(wind_directions))
+                        session_wind_direction_maxs.append(max(wind_directions))
+
+                    if wind_speeds:
+                        session_wind_speed_mins.append(min(wind_speeds))
+                        session_wind_speed_maxs.append(max(wind_speeds))
 
                 # Check if we have any session data
                 if not any(
@@ -222,41 +244,65 @@ def update_spot_session_metrics_single(spot_id):
         session_wind_speed_maxs = []
 
         for session in sessions:
-            # Get weather data closest to the session time
-            # Weather data is stored hourly, so we find the closest hourly record
-            # by filtering for data within 1 hour before/after the session
-            time_window_start = session.datetime - timedelta(hours=1)
-            time_window_end = session.datetime + timedelta(hours=1)
-
-            weather_data = (
-                WeatherData.objects.filter(
-                    surfspot=spot,
-                    datetime__gte=time_window_start,
-                    datetime__lte=time_window_end,
-                )
-                .order_by("datetime")
-                .first()
+            # Get all weather data that overlaps with the session duration
+            # Weather data is stored hourly, so we get all hourly records
+            # that fall within the session time window
+            session_start = session.datetime
+            session_end = (
+                session.datetime + session.session_time
+                if session.session_time
+                else session.datetime + timedelta(hours=1)
             )
 
-            if not weather_data:
+            # Expand window by 1 hour on each side to catch boundary conditions
+            time_window_start = session_start - timedelta(hours=1)
+            time_window_end = session_end + timedelta(hours=1)
+
+            weather_data_list = WeatherData.objects.filter(
+                surfspot=spot,
+                datetime__gte=time_window_start,
+                datetime__lte=time_window_end,
+            ).order_by("datetime")
+
+            if not weather_data_list.exists():
                 continue
 
-            # Extract values from the closest weather data point
-            if weather_data.swell_wave_direction is not None:
-                session_swell_direction_mins.append(weather_data.swell_wave_direction)
-                session_swell_direction_maxs.append(weather_data.swell_wave_direction)
+            # Extract all values from weather data during the session
+            swell_directions = [
+                w.swell_wave_direction
+                for w in weather_data_list
+                if w.swell_wave_direction is not None
+            ]
+            swell_sizes = [
+                w.swell_wave_height
+                for w in weather_data_list
+                if w.swell_wave_height is not None
+            ]
+            wind_directions = [
+                w.wind_direction
+                for w in weather_data_list
+                if w.wind_direction is not None
+            ]
+            wind_speeds = [
+                w.wind_speed for w in weather_data_list if w.wind_speed is not None
+            ]
 
-            if weather_data.swell_wave_height is not None:
-                session_swell_size_mins.append(weather_data.swell_wave_height)
-                session_swell_size_maxs.append(weather_data.swell_wave_height)
+            # Calculate min/max for this session from all weather data points
+            if swell_directions:
+                session_swell_direction_mins.append(min(swell_directions))
+                session_swell_direction_maxs.append(max(swell_directions))
 
-            if weather_data.wind_direction is not None:
-                session_wind_direction_mins.append(weather_data.wind_direction)
-                session_wind_direction_maxs.append(weather_data.wind_direction)
+            if swell_sizes:
+                session_swell_size_mins.append(min(swell_sizes))
+                session_swell_size_maxs.append(max(swell_sizes))
 
-            if weather_data.wind_speed is not None:
-                session_wind_speed_mins.append(weather_data.wind_speed)
-                session_wind_speed_maxs.append(weather_data.wind_speed)
+            if wind_directions:
+                session_wind_direction_mins.append(min(wind_directions))
+                session_wind_direction_maxs.append(max(wind_directions))
+
+            if wind_speeds:
+                session_wind_speed_mins.append(min(wind_speeds))
+                session_wind_speed_maxs.append(max(wind_speeds))
 
         # Check if we have any session data
         if not any(
