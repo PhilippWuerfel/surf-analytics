@@ -102,6 +102,48 @@ class SurfSpot(models.Model):
         null=True, blank=True, help_text="Maximum optimal wind speed in km/h"
     )
 
+    # Session-based metrics (calculated from historical sessions)
+    session_swell_direction_min_avg = models.FloatField(
+        null=True,
+        blank=True,
+        help_text="Average minimum swell direction from sessions (degrees)",
+    )
+    session_swell_direction_max_avg = models.FloatField(
+        null=True,
+        blank=True,
+        help_text="Average maximum swell direction from sessions (degrees)",
+    )
+    session_swell_size_min_avg = models.FloatField(
+        null=True,
+        blank=True,
+        help_text="Average minimum swell size from sessions (meters)",
+    )
+    session_swell_size_max_avg = models.FloatField(
+        null=True,
+        blank=True,
+        help_text="Average maximum swell size from sessions (meters)",
+    )
+    session_wind_direction_min_avg = models.FloatField(
+        null=True,
+        blank=True,
+        help_text="Average minimum wind direction from sessions (degrees)",
+    )
+    session_wind_direction_max_avg = models.FloatField(
+        null=True,
+        blank=True,
+        help_text="Average maximum wind direction from sessions (degrees)",
+    )
+    session_wind_speed_min_avg = models.FloatField(
+        null=True,
+        blank=True,
+        help_text="Average minimum wind speed from sessions (km/h)",
+    )
+    session_wind_speed_max_avg = models.FloatField(
+        null=True,
+        blank=True,
+        help_text="Average maximum wind speed from sessions (km/h)",
+    )
+
     # Metadata
     created_by = models.ForeignKey(
         User, on_delete=models.CASCADE, null=True, blank=True
@@ -138,6 +180,14 @@ class SurfSpot(models.Model):
                 "best_wind_speed_max": "mph",
                 "best_wind_direction_min": "°",
                 "best_wind_direction_max": "°",
+                "session_swell_size_min_avg": "ft",
+                "session_swell_size_max_avg": "ft",
+                "session_swell_direction_min_avg": "°",
+                "session_swell_direction_max_avg": "°",
+                "session_wind_speed_min_avg": "mph",
+                "session_wind_speed_max_avg": "mph",
+                "session_wind_direction_min_avg": "°",
+                "session_wind_direction_max_avg": "°",
             }
         else:
             return {
@@ -151,6 +201,14 @@ class SurfSpot(models.Model):
                 "best_wind_speed_max": "km/h",
                 "best_wind_direction_min": "°",
                 "best_wind_direction_max": "°",
+                "session_swell_size_min_avg": "m",
+                "session_swell_size_max_avg": "m",
+                "session_swell_direction_min_avg": "°",
+                "session_swell_direction_max_avg": "°",
+                "session_wind_speed_min_avg": "km/h",
+                "session_wind_speed_max_avg": "km/h",
+                "session_wind_direction_min_avg": "°",
+                "session_wind_direction_max_avg": "°",
             }
 
     def get_as_imperial(self):
