@@ -54,6 +54,8 @@ def update_spot_session_metrics():
                 session_swell_direction_maxs = []
                 session_swell_size_mins = []
                 session_swell_size_maxs = []
+                session_swell_wave_period_mins = []
+                session_swell_wave_period_maxs = []
                 session_wind_direction_mins = []
                 session_wind_direction_maxs = []
                 session_wind_speed_mins = []
@@ -94,6 +96,11 @@ def update_spot_session_metrics():
                         for w in weather_data_list
                         if w.swell_wave_height is not None
                     ]
+                    swell_wave_periods = [
+                        w.swell_wave_period
+                        for w in weather_data_list
+                        if w.swell_wave_period is not None
+                    ]
                     wind_directions = [
                         w.wind_direction
                         for w in weather_data_list
@@ -113,6 +120,10 @@ def update_spot_session_metrics():
                     if swell_sizes:
                         session_swell_size_mins.append(min(swell_sizes))
                         session_swell_size_maxs.append(max(swell_sizes))
+
+                    if swell_wave_periods:
+                        session_swell_wave_period_mins.append(min(swell_wave_periods))
+                        session_swell_wave_period_maxs.append(max(swell_wave_periods))
 
                     if wind_directions:
                         session_wind_direction_mins.append(min(wind_directions))
@@ -153,6 +164,15 @@ def update_spot_session_metrics():
                     spot.session_swell_size_max_avg = sum(
                         session_swell_size_maxs
                     ) / len(session_swell_size_maxs)
+
+                if session_swell_wave_period_mins:
+                    spot.session_swell_wave_period_min_avg = sum(
+                        session_swell_wave_period_mins
+                    ) / len(session_swell_wave_period_mins)
+                if session_swell_wave_period_maxs:
+                    spot.session_swell_wave_period_max_avg = sum(
+                        session_swell_wave_period_maxs
+                    ) / len(session_swell_wave_period_maxs)
 
                 if session_wind_direction_mins:
                     spot.session_wind_direction_min_avg = sum(
@@ -238,6 +258,8 @@ def update_spot_session_metrics_single(spot_id):
         session_swell_direction_maxs = []
         session_swell_size_mins = []
         session_swell_size_maxs = []
+        session_swell_wave_period_mins = []
+        session_swell_wave_period_maxs = []
         session_wind_direction_mins = []
         session_wind_direction_maxs = []
         session_wind_speed_mins = []
@@ -278,6 +300,11 @@ def update_spot_session_metrics_single(spot_id):
                 for w in weather_data_list
                 if w.swell_wave_height is not None
             ]
+            swell_wave_periods = [
+                w.swell_wave_period
+                for w in weather_data_list
+                if w.swell_wave_period is not None
+            ]
             wind_directions = [
                 w.wind_direction
                 for w in weather_data_list
@@ -295,6 +322,10 @@ def update_spot_session_metrics_single(spot_id):
             if swell_sizes:
                 session_swell_size_mins.append(min(swell_sizes))
                 session_swell_size_maxs.append(max(swell_sizes))
+
+            if swell_wave_periods:
+                session_swell_wave_period_mins.append(min(swell_wave_periods))
+                session_swell_wave_period_maxs.append(max(swell_wave_periods))
 
             if wind_directions:
                 session_wind_direction_mins.append(min(wind_directions))
@@ -337,6 +368,15 @@ def update_spot_session_metrics_single(spot_id):
             spot.session_swell_size_max_avg = sum(session_swell_size_maxs) / len(
                 session_swell_size_maxs
             )
+
+        if session_swell_wave_period_mins:
+            spot.session_swell_wave_period_min_avg = sum(
+                session_swell_wave_period_mins
+            ) / len(session_swell_wave_period_mins)
+        if session_swell_wave_period_maxs:
+            spot.session_swell_wave_period_max_avg = sum(
+                session_swell_wave_period_maxs
+            ) / len(session_swell_wave_period_maxs)
 
         if session_wind_direction_mins:
             spot.session_wind_direction_min_avg = sum(

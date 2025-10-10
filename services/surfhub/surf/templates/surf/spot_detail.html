@@ -126,6 +126,9 @@
                                     {% if spot.session_swell_size_min_avg and spot.session_swell_size_max_avg %}
                                         <p>Swell Size: {{ spot.session_swell_size_min_avg|floatformat:1 }}{{ surf_spot_units.session_swell_size_min_avg }} - {{ spot.session_swell_size_max_avg|floatformat:1 }}{{ surf_spot_units.session_swell_size_max_avg }}</p>
                                     {% endif %}
+                                    {% if spot.session_swell_wave_period_min_avg and spot.session_swell_wave_period_max_avg %}
+                                        <p>Swell Period: {{ spot.session_swell_wave_period_min_avg|floatformat:1 }}{{ surf_spot_units.session_swell_wave_period_min_avg }} - {{ spot.session_swell_wave_period_max_avg|floatformat:1 }}{{ surf_spot_units.session_swell_wave_period_max_avg }}</p>
+                                    {% endif %}
                                     {% if spot.session_wind_direction_min_avg and spot.session_wind_direction_max_avg %}
                                         <p>Wind Direction: {{ spot.session_wind_direction_min_avg|floatformat:0 }}° - {{ spot.session_wind_direction_max_avg|floatformat:0 }}°</p>
                                     {% endif %}

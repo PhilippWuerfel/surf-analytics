@@ -143,6 +143,16 @@ class SurfSpot(models.Model):
         blank=True,
         help_text="Average maximum wind speed from sessions (km/h)",
     )
+    session_swell_wave_period_min_avg = models.FloatField(
+        null=True,
+        blank=True,
+        help_text="Average minimum swell wave period from sessions (seconds)",
+    )
+    session_swell_wave_period_max_avg = models.FloatField(
+        null=True,
+        blank=True,
+        help_text="Average maximum swell wave period from sessions (seconds)",
+    )
 
     # Metadata
     created_by = models.ForeignKey(
@@ -188,6 +198,8 @@ class SurfSpot(models.Model):
                 "session_wind_speed_max_avg": "mph",
                 "session_wind_direction_min_avg": "°",
                 "session_wind_direction_max_avg": "°",
+                "session_swell_wave_period_min_avg": "s",
+                "session_swell_wave_period_max_avg": "s",
             }
         else:
             return {
@@ -209,6 +221,8 @@ class SurfSpot(models.Model):
                 "session_wind_speed_max_avg": "km/h",
                 "session_wind_direction_min_avg": "°",
                 "session_wind_direction_max_avg": "°",
+                "session_swell_wave_period_min_avg": "s",
+                "session_swell_wave_period_max_avg": "s",
             }
 
     def get_as_imperial(self):
