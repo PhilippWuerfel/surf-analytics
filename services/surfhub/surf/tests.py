@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .models import SurfSession, SurfSpot
+from .utils import GarminCSVParser
 
 User = get_user_model()
 
@@ -633,3 +634,368 @@ class TestSurfSpotUniqueConstraint:
             spot2 = SurfSpot.objects.create(**second_data, created_by=user1)
             assert spot1.created_by == spot2.created_by == user1
             assert spot1.id != spot2.id
+
+
+# CSV Parser Tests
+@pytest.mark.parametrize(
+    ("csv_content", "expected_count", "expected_session_time", "expected_title"),
+    [
+        # Valid CSV with correct HH:MM:SS format
+        (
+            '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Surfing,2025-10-11 17:26:25,true,"Praia do Campelo","6,70","715","1:35","117","171","2,3","4,2","23,1","0,0","-6","No","01:34:42","1","20","205","23,1","15:33","2,47","11,0","01:05:02","01:34:42"''',
+            1,
+            "1:34:42",
+            "Praia do Campelo",
+        ),
+        # Valid CSV with 2+ hour session
+        (
+            '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Surfing,2025-10-11 17:26:25,true,"Long Session","8,30","1006","2:16","114","161","2,3","3,6","24,8","0,0","-6","No","02:16:57","1","16","167","23,9","10:49","1,48","10,7","01:10:41","02:16:57"''',
+            1,
+            "2:16:57",
+            "Long Session",
+        ),
+        # Valid CSV with short session
+        (
+            '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Surfing,2025-10-11 17:26:25,false,"Quick Surf","2,24","302","00:58","96","145","1,1","2,3","13,5","0,0","-6","No","00:58:01","1","3","130","13,3","1:58","0,30","8,0","00:29:39","00:58:01"''',
+            1,
+            "0:58:01",
+            "Quick Surf",
+        ),
+        # Multiple sessions in one CSV
+        (
+            '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Surfing,2025-10-11 17:26:25,true,"Session 1","6,70","715","1:35","117","171","2,3","4,2","23,1","0,0","-6","No","01:34:42","1","20","205","23,1","15:33","2,47","11,0","01:05:02","01:34:42"
+Surfing,2025-10-12 08:30:00,false,"Session 2","4,50","600","1:15","120","165","2,0","3,5","20,0","0,0","-5","No","01:15:30","1","12","150","20,0","10:00","1,50","10,0","00:50:00","01:15:30"''',
+            2,
+            None,  # Skip time check for multi-session test
+            None,
+        ),
+    ],
+)
+@pytest.mark.django_db
+def test_csv_parser_valid_formats(
+    csv_content, expected_count, expected_session_time, expected_title
+):
+    """Test CSV parser with various valid time formats."""
+    parser = GarminCSVParser(csv_content)
+    activities = parser.parse_activities_csv()
+
+    assert len(activities) == expected_count
+
+    if expected_count == 1 and expected_session_time:
+        activity = activities[0]
+        # Check that elapsed_time is always set correctly
+        assert str(activity["elapsed_time"]) == expected_session_time
+        assert activity["title"] == expected_title
+        # session_time may be None if format is invalid (warnings in parser.errors)
+
+
+@pytest.mark.parametrize(
+    ("csv_content", "expected_error_substring"),
+    [
+        # Invalid format: MM:SS instead of HH:MM:SS
+        (
+            '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Surfing,2025-10-11 17:26:25,true,"Invalid Time","6,70","715","1:35","117","171","2,3","4,2","23,1","0,0","-6","No","01:34:42","1","20","205","23,1","15:33","2,47","11,0","01:05:02","34:42"''',
+            "Invalid duration format (expected HH:MM:SS): 34:42",
+        ),
+        # Invalid format: single number
+        (
+            '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Surfing,2025-10-11 17:26:25,true,"Bad Format","6,70","715","1:35","117","171","2,3","4,2","23,1","0,0","-6","No","01:34:42","1","20","205","23,1","15:33","2,47","11,0","01:05:02","5642"''',
+            "Invalid duration format (expected HH:MM:SS): 5642",
+        ),
+        # Empty Elapsed Time
+        (
+            '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Surfing,2025-10-11 17:26:25,true,"Empty Time","6,70","715","1:35","117","171","2,3","4,2","23,1","0,0","-6","No","01:34:42","1","20","205","23,1","15:33","2,47","11,0","01:05:02",""''',
+            "Invalid duration format (expected HH:MM:SS): ",
+        ),
+    ],
+)
+@pytest.mark.django_db
+def test_csv_parser_invalid_formats(csv_content, expected_error_substring):
+    """Test CSV parser handles invalid time formats with proper warnings."""
+    parser = GarminCSVParser(csv_content)
+    activities = parser.parse_activities_csv()
+
+    # Activity should still be imported (with warning about invalid elapsed_time)
+    assert len(activities) == 1
+    assert len(parser.errors) > 0
+
+    # Check warning message contains expected information
+    warning_found = False
+    for error in parser.errors:
+        if expected_error_substring in error and (
+            "Invalid Time" in error or "Bad Format" in error or "Empty Time" in error
+        ):
+            warning_found = True
+            break
+
+    assert warning_found, (
+        f"Expected warning with '{expected_error_substring}' not found. Warnings: {parser.errors}"
+    )
+
+    # Verify elapsed_time is None when invalid
+    assert activities[0]["elapsed_time"] is None
+
+
+@pytest.mark.parametrize(
+    ("csv_content", "expected_distance", "expected_waves", "expected_favorite"),
+    [
+        # Test distance parsing with German decimal format
+        (
+            '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Surfing,2025-10-11 17:26:25,true,"Test","6,70","715","1:35","117","171","2,3","4,2","23,1","0,0","-6","No","01:34:42","1","20","205","23,1","15:33","2,47","11,0","01:05:02","01:34:42"''',
+            6.70,
+            20,
+            True,
+        ),
+        # Test favorite=false
+        (
+            '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Surfing,2025-10-11 17:26:25,false,"Test","4,50","600","1:15","120","165","2,0","3,5","20,0","0,0","-5","No","01:15:30","1","12","150","20,0","10:00","1,50","10,0","00:50:00","01:15:30"''',
+            4.50,
+            12,
+            False,
+        ),
+    ],
+)
+@pytest.mark.django_db
+def test_csv_parser_field_parsing(
+    csv_content, expected_distance, expected_waves, expected_favorite
+):
+    """Test CSV parser correctly parses various field types."""
+    parser = GarminCSVParser(csv_content)
+    activities = parser.parse_activities_csv()
+
+    assert len(activities) == 1
+    activity = activities[0]
+
+    assert activity["distance"] == expected_distance
+    assert activity["total_waves"] == expected_waves
+    assert activity["favorite"] == expected_favorite
+
+
+@pytest.mark.parametrize(
+    ("csv_content", "expected_activities"),
+    [
+        # CSV with only non-surfing activities
+        (
+            '''Activity Type,Date,Favorite,Title,Distance,Calories,Session Time,Moving Time,Elapsed Time
+Running,2025-10-11 17:26:25,true,"Morning Run","5,00","500","00:30:00","00:30:00","00:30:00"
+Cycling,2025-10-11 18:00:00,false,"Evening Ride","15,00","400","01:00:00","01:00:00","01:00:00"''',
+            0,
+        ),
+        # CSV with mixed activities (only surfing should be parsed)
+        (
+            '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Running,2025-10-11 08:00:00,true,"Morning Run","5,00","500","00:30:00","120","150","2,0","10,0","12,0","0,0","-5","No","00:30:00","1","0","0","12,0","0:00","0,00","0,0","00:30:00","00:30:00"
+Surfing,2025-10-11 17:26:25,true,"Epic Surf","6,70","715","1:35","117","171","2,3","4,2","23,1","0,0","-6","No","01:34:42","1","20","205","23,1","15:33","2,47","11,0","01:05:02","01:34:42"
+Cycling,2025-10-11 18:00:00,false,"Evening Ride","15,00","400","01:00:00","130","160","2,5","25,0","30,0","0,0","-4","No","01:00:00","1","0","0","30,0","0:00","0,00","0,0","01:00:00","01:00:00"''',
+            1,
+        ),
+    ],
+)
+@pytest.mark.django_db
+def test_csv_parser_activity_type_filtering(csv_content, expected_activities):
+    """Test CSV parser only processes surfing activities."""
+    parser = GarminCSVParser(csv_content)
+    activities = parser.parse_activities_csv()
+
+    assert len(activities) == expected_activities
+
+    if expected_activities > 0:
+        # Verify it's a surfing activity
+        assert activities[0]["title"] == "Epic Surf"
+
+
+# CSV Upload Update Mode Tests
+@pytest.fixture
+def user_for_update():
+    """Create test user for update mode tests."""
+    return User.objects.create_user(email="test@example.com", password="testpass123")
+
+
+@pytest.fixture
+def spot_for_update(user_for_update):
+    """Create test surf spot for update mode tests."""
+    return SurfSpot.objects.create(
+        name="Test Spot",
+        country="PT",
+        latitude=39.0,
+        longitude=-9.0,
+        created_by=user_for_update,
+    )
+
+
+@pytest.mark.parametrize(
+    (
+        "csv_initial",
+        "csv_updated",
+        "update_mode",
+        "expected_created",
+        "expected_updated",
+        "expected_skipped",
+    ),
+    [
+        # Case 1: Update mode OFF - skip duplicates
+        (
+            '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Surfing,2025-10-11 17:26:25,true,"Test Session","6,70","715","1:35","117","171","2,3","4,2","23,1","0,0","-6","No","01:34:42","1","20","205","23,1","15:33","2,47","11,0","01:05:02","01:34:42"''',
+            '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Surfing,2025-10-11 17:26:25,true,"Test Session","6,70","715","1:35","117","171","2,3","4,2","23,1","0,0","-6","No","01:34:42","1","20","205","23,1","15:33","2,47","11,0","01:05:02","01:34:42"''',
+            False,  # update_mode OFF
+            0,  # expected_created on second upload
+            0,  # expected_updated
+            1,  # expected_skipped
+        ),
+        # Case 2: Update mode ON - update changed sessions
+        (
+            '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Surfing,2025-10-11 17:26:25,true,"Test Session","5,00","600","1:00","110","160","2,0","3,0","20,0","0,0","-5","No","01:00:00","1","15","150","20,0","10:00","1,50","10,0","00:45:00","01:00:00"''',
+            '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Surfing,2025-10-11 17:26:25,true,"Test Session","6,70","715","1:35","117","171","2,3","4,2","23,1","0,0","-6","No","01:34:42","1","20","205","23,1","15:33","2,47","11,0","01:05:02","01:34:42"''',
+            True,  # update_mode ON
+            0,  # expected_created on second upload
+            1,  # expected_updated
+            0,  # expected_skipped
+        ),
+        # Case 3: Update mode ON - skip identical sessions
+        (
+            '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Surfing,2025-10-11 17:26:25,true,"Test Session","6,70","715","1:35","117","171","2,3","4,2","23,1","0,0","-6","No","01:34:42","1","20","205","23,1","15:33","2,47","11,0","01:05:02","01:34:42"''',
+            '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Surfing,2025-10-11 17:26:25,true,"Test Session","6,70","715","1:35","117","171","2,3","4,2","23,1","0,0","-6","No","01:34:42","1","20","205","23,1","15:33","2,47","11,0","01:05:02","01:34:42"''',
+            True,  # update_mode ON
+            0,  # expected_created on second upload
+            0,  # expected_updated (no changes)
+            1,  # expected_skipped (identical)
+        ),
+    ],
+)
+@pytest.mark.django_db
+def test_csv_upload_update_mode(
+    user_for_update,
+    spot_for_update,
+    csv_initial,
+    csv_updated,
+    update_mode,
+    expected_created,
+    expected_updated,
+    expected_skipped,
+):
+    """Test CSV upload update mode with different scenarios."""
+    from surf.utils import process_garmin_csv_upload_for_spot
+
+    # First upload - create initial session
+    results1 = process_garmin_csv_upload_for_spot(
+        user_for_update, csv_initial, spot_for_update, update_mode=False
+    )
+    assert results1["sessions_created"] == 1
+    assert results1["sessions_updated"] == 0
+
+    # Second upload - test update mode behavior
+    results2 = process_garmin_csv_upload_for_spot(
+        user_for_update, csv_updated, spot_for_update, update_mode=update_mode
+    )
+    assert results2["sessions_created"] == expected_created
+    assert results2["sessions_updated"] == expected_updated
+    assert results2["sessions_skipped"] == expected_skipped
+
+
+@pytest.mark.parametrize(
+    ("field_name", "initial_value", "updated_value"),
+    [
+        ("elapsed_time", "1:00:00", "1:34:42"),
+        ("session_time", None, None),  # Invalid format (1:00, 1:35) → None
+        ("distance", 5.0, 6.7),
+        ("total_waves", 15, 20),
+        ("longest_wave", 150, 205),
+    ],
+)
+@pytest.mark.django_db
+def test_update_mode_updates_specific_fields(
+    user_for_update, spot_for_update, field_name, initial_value, updated_value
+):
+    """Test that update mode correctly updates specific Garmin fields."""
+    from datetime import timedelta
+
+    from surf.utils import process_garmin_csv_upload_for_spot
+
+    # Create initial session
+    csv_initial = '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Surfing,2025-10-11 17:26:25,true,"Test Session","5,00","600","1:00","110","160","2,0","3,0","20,0","0,0","-5","No","01:00:00","1","15","150","20,0","10:00","1,50","10,0","00:45:00","01:00:00"'''
+
+    process_garmin_csv_upload_for_spot(
+        user_for_update, csv_initial, spot_for_update, update_mode=False
+    )
+
+    session = SurfSession.objects.get(user=user_for_update, surfspot=spot_for_update)
+    old_value = getattr(session, field_name)
+
+    # Convert timedelta to string for comparison
+    if isinstance(old_value, timedelta):
+        old_value = str(old_value)
+
+    assert old_value == initial_value
+
+    # Update with corrected data
+    csv_updated = '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Surfing,2025-10-11 17:26:25,true,"Test Session","6,70","715","1:35","117","171","2,3","4,2","23,1","0,0","-6","No","01:34:42","1","20","205","23,1","15:33","2,47","11,0","01:05:02","01:34:42"'''
+
+    process_garmin_csv_upload_for_spot(
+        user_for_update, csv_updated, spot_for_update, update_mode=True
+    )
+
+    session.refresh_from_db()
+    new_value = getattr(session, field_name)
+
+    # Convert timedelta to string for comparison
+    if isinstance(new_value, timedelta):
+        new_value = str(new_value)
+
+    assert new_value == updated_value
+
+
+@pytest.mark.django_db
+def test_update_mode_preserves_user_data(user_for_update, spot_for_update):
+    """Test that update mode preserves user-entered ratings and comments."""
+    from surf.utils import process_garmin_csv_upload_for_spot
+
+    # Create initial session
+    csv_initial = '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Surfing,2025-10-11 17:26:25,true,"Test Session","5,00","600","1:00","110","160","2,0","3,0","20,0","0,0","-5","No","01:00:00","1","15","150","20,0","10:00","1,50","10,0","00:45:00","01:00:00"'''
+
+    process_garmin_csv_upload_for_spot(
+        user_for_update, csv_initial, spot_for_update, update_mode=False
+    )
+
+    # Add user ratings and comment
+    session = SurfSession.objects.get(user=user_for_update, surfspot=spot_for_update)
+    session.personal_rating = 5
+    session.surf_condition_rating = 4
+    session.crowd_rating = 3
+    session.comment = "Epic session!"
+    session.save()
+
+    # Upload with corrected data
+    csv_updated = '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Surfing,2025-10-11 17:26:25,true,"Test Session","6,70","715","1:35","117","171","2,3","4,2","23,1","0,0","-6","No","01:34:42","1","20","205","23,1","15:33","2,47","11,0","01:05:02","01:34:42"'''
+
+    process_garmin_csv_upload_for_spot(
+        user_for_update, csv_updated, spot_for_update, update_mode=True
+    )
+
+    # Verify Garmin data was updated but user data preserved
+    session.refresh_from_db()
+    assert str(session.elapsed_time) == "1:34:42"  # Updated (elapsed_time is reliable)
+    assert session.session_time is None  # session_time_surf has invalid format
+    assert session.total_waves == 20  # Updated
+    assert session.personal_rating == 5  # Preserved
+    assert session.surf_condition_rating == 4  # Preserved
+    assert session.crowd_rating == 3  # Preserved
+    assert session.comment == "Epic session!"  # Preserved

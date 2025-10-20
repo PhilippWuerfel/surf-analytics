@@ -67,8 +67,8 @@ def update_spot_session_metrics():
                     # that fall within the session time window
                     session_start = session.datetime
                     session_end = (
-                        session.datetime + session.session_time
-                        if session.session_time
+                        session.datetime + session.elapsed_time
+                        if session.elapsed_time
                         else session.datetime + timedelta(hours=1)
                     )
 
@@ -271,8 +271,8 @@ def update_spot_session_metrics_single(spot_id):
             # that fall within the session time window
             session_start = session.datetime
             session_end = (
-                session.datetime + session.session_time
-                if session.session_time
+                session.datetime + session.elapsed_time
+                if session.elapsed_time
                 else session.datetime + timedelta(hours=1)
             )
 

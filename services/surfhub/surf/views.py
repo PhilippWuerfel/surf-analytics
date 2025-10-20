@@ -34,29 +34,74 @@ def home(request):
 @login_required
 def spot_list(request):
     """Display surf spots with persona-adaptive UI and live surf conditions."""
-    # Get all spots with optimized session count queries
-    # Prefetch user sessions to avoid N+1 queries when counting sessions per spot
-    # spots = SurfSpot.objects.filter(created_by=request.user).prefetch_related(
-    #     "sessions"  # Pre-fetch all sessions for all spots
-    # ).order_by("name")
-
+    # Get all spots per user
     spots = SurfSpot.objects.filter(created_by=request.user)
+
+    # Get filter parameters from request (if any)
+    name_filter = request.GET.get("name", "")
+    region_filter = request.GET.get("region", "")
+    country_filter = request.GET.get("country", "")
+    sort_by = request.GET.get("sort", "name")  # Default to name
+
+    # Apply filters
+    if name_filter:
+        spots = spots.filter(name__icontains=name_filter)
+    if region_filter:
+        spots = spots.filter(region__icontains=region_filter)
+    if country_filter:
+        spots = spots.filter(country__icontains=country_filter)
+
+    # Apply sorting
+    valid_sort_fields = [
+        "name",
+        "-name",
+        "region",
+        "-region",
+        "country",
+        "-country",
+        "created_at",
+        "-created_at",
+    ]
+    if sort_by in valid_sort_fields:
+        spots = spots.order_by(sort_by)
+    else:
+        spots = spots.order_by("name")
+
+    # Get all surf spot regions and countries for filter dropdowns
+    all_regions = (
+        SurfSpot.objects.filter(created_by=request.user)
+        .values_list("region", flat=True)
+        .distinct()
+        .order_by("region")
+    )
+    all_countries = (
+        SurfSpot.objects.filter(created_by=request.user)
+        .values_list("country", flat=True)
+        .distinct()
+        .order_by("country")
+    )
 
     context = {
         "spots": spots,
-        "total_spots": len(spots),
+        "total_spots": spots.count(),
+        "all_regions": all_regions,
+        "all_countries": all_countries,
+        "current_filters": {
+            "name": name_filter,
+            "region": region_filter,
+            "country": country_filter,
+            "sort": sort_by,
+        },
         "user": request.user,
     }
+
     return render(request, "surf/spot_list.html", context)
 
 
 @login_required
 def spot_map(request):
     """Display interactive map of all surf spots with nowcast condition indicators."""
-    # Get all spots for map display with optimized session count queries
-    # spots = SurfSpot.objects.prefetch_related(
-    #     "sessions"  # Pre-fetch all sessions for all spots
-    # ).all()
+    # Get all spots for map display
 
     spots = SurfSpot.objects.filter(created_by=request.user)
 
@@ -207,9 +252,9 @@ def session_detail(request, session_id):
 
             # TODO consider change to normal daily forecast
             # Get session duration but limit total hours to prevent endless displays
-            if hasattr(session, "session_time") and session.session_time:
-                # Parse session time (format like "2:30:00" for 2 hours 30 minutes)
-                time_parts = str(session.session_time).split(":")
+            if hasattr(session, "elapsed_time") and session.elapsed_time:
+                # Parse elapsed time (format like "2:30:00" for 2 hours 30 minutes)
+                time_parts = str(session.elapsed_time).split(":")
                 session_duration_hours = int(time_parts[0]) + int(time_parts[1]) / 60
             else:
                 # Default session duration assumption
@@ -288,25 +333,36 @@ def spot_csv_upload(request, spot_id):
         form = CSVUploadForm(request.POST, request.FILES)
         if form.is_valid():
             csv_file = form.cleaned_data["csv_file"]
+            update_mode = form.cleaned_data.get("update_existing_sessions", False)
+
             # Read file content
             csv_content = csv_file.read().decode("utf-8")
 
             # Process the CSV with the specific spot
             results = process_garmin_csv_upload_for_spot(
-                request.user, csv_content, spot
+                request.user, csv_content, spot, update_mode=update_mode
             )
 
             if results["success"]:
                 sessions_created = results["sessions_created"]
+                sessions_updated = results.get("sessions_updated", 0)
                 sessions_skipped = results.get("sessions_skipped", 0)
 
-                duplicate_info = (
-                    f" (skipped {sessions_skipped} duplicate(s))"
-                    if sessions_skipped > 0
-                    else ""
-                )
-                success_msg = f"Successfully imported {sessions_created} session(s) for {spot.name}{duplicate_info}."
+                # Build success message
+                parts = []
+                if sessions_created > 0:
+                    parts.append(f"✅ Created {sessions_created} new session(s)")
+                if sessions_updated > 0:
+                    parts.append(f"🔄 Updated {sessions_updated} session(s)")
+                if sessions_skipped > 0:
+                    skip_msg = (
+                        "identical session(s)"
+                        if update_mode
+                        else "duplicate session(s)"
+                    )
+                    parts.append(f"⏭️ Skipped {sessions_skipped} {skip_msg}")
 
+                success_msg = f"Import complete for {spot.name}: {', '.join(parts) if parts else 'No changes'}."
                 messages.success(request, success_msg)
 
                 # Show warnings even on successful uploads (e.g., duplicate info)

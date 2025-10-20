@@ -29,6 +29,18 @@ class CSVUploadForm(forms.Form):
         ),
     )
 
+    update_existing_sessions = forms.BooleanField(
+        required=False,
+        initial=False,
+        label="Update existing sessions if Garmin data differs",
+        help_text="When checked, sessions with the same spot and date will be updated with new Garmin data (session time, distance, waves, etc.). Your ratings and comments will be preserved.",
+        widget=forms.CheckboxInput(
+            attrs={
+                "class": "rounded border-gray-300 text-blue-600 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+            }
+        ),
+    )
+
     def clean_csv_file(self):
         """Validate CSV file."""
         file = self.cleaned_data["csv_file"]
@@ -69,7 +81,7 @@ class SurfSessionForm(forms.ModelForm):
         fields = [
             "title",
             "datetime",
-            "session_time",
+            "elapsed_time",
             "total_waves",
             "surf_condition_rating",
             "personal_rating",
@@ -92,7 +104,7 @@ class SurfSessionForm(forms.ModelForm):
                 },
                 format="%Y-%m-%dT%H:%M",
             ),
-            "session_time": forms.TextInput(
+            "elapsed_time": forms.TextInput(
                 attrs={
                     "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
                     "placeholder": "2:30:00 (HH:MM:SS)",
@@ -137,7 +149,7 @@ class SurfSessionForm(forms.ModelForm):
             ),
         }
         labels = {
-            "session_time": "Session duration",
+            "elapsed_time": "Session duration",
             "total_waves": "Total waves caught",
             "surf_condition_rating": "How were the conditions?",
             "personal_rating": "How was your surf?",

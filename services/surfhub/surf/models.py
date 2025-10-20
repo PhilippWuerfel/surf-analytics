@@ -57,11 +57,13 @@ class SurfSpot(models.Model):
     best_tide = models.CharField(
         choices=[
             ("low", "Low Tide"),
+            ("low-mid", "Low to Mid Tide"),
             ("mid", "Mid Tide"),
+            ("mid-high", "Mid to High Tide"),
             ("high", "High Tide"),
             ("any", "Any Tide"),
         ],
-        max_length=5,
+        max_length=10,
         null=True,
         blank=True,
     )
@@ -361,7 +363,9 @@ class SurfSession(models.Model):
         null=True, blank=True, help_text="Average surfing speed"
     )
     moving_time = models.DurationField(null=True, blank=True)
-    elapsed_time = models.DurationField(null=True, blank=True)
+    elapsed_time = models.DurationField(
+        null=True, blank=True, help_text="Total duration of the session (inlc. breaks)"
+    )
 
     # Metadata
     created_at = models.DateTimeField(auto_now_add=True)
