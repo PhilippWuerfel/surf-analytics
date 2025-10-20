@@ -34,29 +34,74 @@ def home(request):
 @login_required
 def spot_list(request):
     """Display surf spots with persona-adaptive UI and live surf conditions."""
-    # Get all spots with optimized session count queries
-    # Prefetch user sessions to avoid N+1 queries when counting sessions per spot
-    # spots = SurfSpot.objects.filter(created_by=request.user).prefetch_related(
-    #     "sessions"  # Pre-fetch all sessions for all spots
-    # ).order_by("name")
-
+    # Get all spots per user
     spots = SurfSpot.objects.filter(created_by=request.user)
+
+    # Get filter parameters from request (if any)
+    name_filter = request.GET.get("name", "")
+    region_filter = request.GET.get("region", "")
+    country_filter = request.GET.get("country", "")
+    sort_by = request.GET.get("sort", "name")  # Default to name
+
+    # Apply filters
+    if name_filter:
+        spots = spots.filter(name__icontains=name_filter)
+    if region_filter:
+        spots = spots.filter(region__icontains=region_filter)
+    if country_filter:
+        spots = spots.filter(country__icontains=country_filter)
+
+    # Apply sorting
+    valid_sort_fields = [
+        "name",
+        "-name",
+        "region",
+        "-region",
+        "country",
+        "-country",
+        "created_at",
+        "-created_at",
+    ]
+    if sort_by in valid_sort_fields:
+        spots = spots.order_by(sort_by)
+    else:
+        spots = spots.order_by("name")
+
+    # Get all surf spot regions and countries for filter dropdowns
+    all_regions = (
+        SurfSpot.objects.filter(created_by=request.user)
+        .values_list("region", flat=True)
+        .distinct()
+        .order_by("region")
+    )
+    all_countries = (
+        SurfSpot.objects.filter(created_by=request.user)
+        .values_list("country", flat=True)
+        .distinct()
+        .order_by("country")
+    )
 
     context = {
         "spots": spots,
-        "total_spots": len(spots),
+        "total_spots": spots.count(),
+        "all_regions": all_regions,
+        "all_countries": all_countries,
+        "current_filters": {
+            "name": name_filter,
+            "region": region_filter,
+            "country": country_filter,
+            "sort": sort_by,
+        },
         "user": request.user,
     }
+
     return render(request, "surf/spot_list.html", context)
 
 
 @login_required
 def spot_map(request):
     """Display interactive map of all surf spots with nowcast condition indicators."""
-    # Get all spots for map display with optimized session count queries
-    # spots = SurfSpot.objects.prefetch_related(
-    #     "sessions"  # Pre-fetch all sessions for all spots
-    # ).all()
+    # Get all spots for map display
 
     spots = SurfSpot.objects.filter(created_by=request.user)
 
