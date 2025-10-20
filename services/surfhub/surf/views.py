@@ -252,9 +252,9 @@ def session_detail(request, session_id):
 
             # TODO consider change to normal daily forecast
             # Get session duration but limit total hours to prevent endless displays
-            if hasattr(session, "session_time") and session.session_time:
-                # Parse session time (format like "2:30:00" for 2 hours 30 minutes)
-                time_parts = str(session.session_time).split(":")
+            if hasattr(session, "elapsed_time") and session.elapsed_time:
+                # Parse elapsed time (format like "2:30:00" for 2 hours 30 minutes)
+                time_parts = str(session.elapsed_time).split(":")
                 session_duration_hours = int(time_parts[0]) + int(time_parts[1]) / 60
             else:
                 # Default session duration assumption
@@ -333,25 +333,36 @@ def spot_csv_upload(request, spot_id):
         form = CSVUploadForm(request.POST, request.FILES)
         if form.is_valid():
             csv_file = form.cleaned_data["csv_file"]
+            update_mode = form.cleaned_data.get("update_existing_sessions", False)
+
             # Read file content
             csv_content = csv_file.read().decode("utf-8")
 
             # Process the CSV with the specific spot
             results = process_garmin_csv_upload_for_spot(
-                request.user, csv_content, spot
+                request.user, csv_content, spot, update_mode=update_mode
             )
 
             if results["success"]:
                 sessions_created = results["sessions_created"]
+                sessions_updated = results.get("sessions_updated", 0)
                 sessions_skipped = results.get("sessions_skipped", 0)
 
-                duplicate_info = (
-                    f" (skipped {sessions_skipped} duplicate(s))"
-                    if sessions_skipped > 0
-                    else ""
-                )
-                success_msg = f"Successfully imported {sessions_created} session(s) for {spot.name}{duplicate_info}."
+                # Build success message
+                parts = []
+                if sessions_created > 0:
+                    parts.append(f"✅ Created {sessions_created} new session(s)")
+                if sessions_updated > 0:
+                    parts.append(f"🔄 Updated {sessions_updated} session(s)")
+                if sessions_skipped > 0:
+                    skip_msg = (
+                        "identical session(s)"
+                        if update_mode
+                        else "duplicate session(s)"
+                    )
+                    parts.append(f"⏭️ Skipped {sessions_skipped} {skip_msg}")
 
+                success_msg = f"Import complete for {spot.name}: {', '.join(parts) if parts else 'No changes'}."
                 messages.success(request, success_msg)
 
                 # Show warnings even on successful uploads (e.g., duplicate info)

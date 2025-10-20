@@ -55,6 +55,23 @@
                     {% endif %}
                 </div>
 
+                <!-- Update Existing Sessions Checkbox -->
+                <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                    <div class="flex items-start">
+                        <div class="flex items-center h-5">
+                            {{ form.update_existing_sessions }}
+                        </div>
+                        <div class="ml-3 text-sm">
+                            <label for="{{ form.update_existing_sessions.id_for_label }}" class="font-medium text-blue-900 cursor-pointer">
+                                {{ form.update_existing_sessions.label }}
+                            </label>
+                            <p class="text-blue-700 mt-1">
+                                {{ form.update_existing_sessions.help_text }}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- File Upload -->
                 <div>
                     <label for="{{ form.csv_file.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">

@@ -3,7 +3,7 @@ import io
 from datetime import datetime, timedelta
 
 from django.contrib.auth import get_user_model
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from .models import SurfSession, SurfSpot
@@ -52,11 +52,35 @@ class GarminCSVParser:
         activity_data["distance"] = self._parse_float(row.get("Distance"))
 
         # Time data
-        activity_data["session_time"] = self._parse_duration(
-            row.get("session_time_surf")
-        )
+        # Parse elapsed_time with strict validation
+        try:
+            activity_data["elapsed_time"] = self._parse_duration(
+                row.get("Elapsed Time"), strict=True
+            )
+        except ValueError as e:
+            session_info = f"'{activity_data.get('title', 'Unknown')}' on {row.get('Date', 'Unknown date')}"
+            self.errors.append(
+                f"Warning: Invalid Elapsed Time format for {session_info}: {str(e)}"
+            )
+            activity_data["elapsed_time"] = None
+
+        # Parse session_time with strict validation
+        try:
+            session_time_value = row.get("Session Time") or row.get("session_time_surf")
+            if session_time_value:
+                activity_data["session_time"] = self._parse_duration(
+                    session_time_value, strict=True
+                )
+            else:
+                activity_data["session_time"] = None
+        except ValueError as e:
+            session_info = f"'{activity_data.get('title', 'Unknown')}' on {row.get('Date', 'Unknown date')}"
+            self.errors.append(
+                f"Warning: Invalid session_time format for {session_info}: {str(e)}"
+            )
+            activity_data["session_time"] = None
+
         activity_data["moving_time"] = self._parse_duration(row.get("Moving Time"))
-        activity_data["elapsed_time"] = self._parse_duration(row.get("Elapsed Time"))
 
         # Speed data
         activity_data["avg_speed"] = self._parse_float(row.get("Avg Speed"))
@@ -97,9 +121,19 @@ class GarminCSVParser:
         self.errors.append(f"Could not parse datetime: {value}")
         return None
 
-    def _parse_duration(self, value: str) -> timedelta | None:
-        """Parse duration string (HH:MM:SS, MM:SS, or M:SS,S)."""
+    def _parse_duration(self, value: str, strict: bool = False) -> timedelta | None:
+        """Parse duration string (HH:MM:SS, MM:SS, or M:SS,S).
+
+        Args:
+            value: Duration string to parse
+            strict: If True, only accept HH:MM:SS format and raise ValueError on invalid format
+
+        """
         if not value:
+            if strict:
+                raise ValueError(
+                    f"Invalid duration format (expected HH:MM:SS): {value}"
+                )
             return None
 
         try:
@@ -115,16 +149,26 @@ class GarminCSVParser:
                     minutes = int(parts[1])
                     seconds = float(parts[2])
                     return timedelta(hours=hours, minutes=minutes, seconds=seconds)
-                elif len(parts) == 2:  # MM:SS or MM:SS.S
+                elif len(parts) == 2 and not strict:  # MM:SS or MM:SS.S
                     minutes = int(parts[0])
                     seconds = float(parts[1])
                     return timedelta(minutes=minutes, seconds=seconds)
-            else:
+                elif len(parts) == 2 and strict:
+                    raise ValueError(
+                        f"Invalid duration format (expected HH:MM:SS): {value}"
+                    )
+            elif not strict:
                 # Single number (seconds)
                 seconds = float(value)
                 return timedelta(seconds=seconds)
+            else:
+                raise ValueError(
+                    f"Invalid duration format (expected HH:MM:SS): {value}"
+                )
 
         except ValueError:
+            if strict:
+                raise
             self.errors.append(f"Could not parse duration: {value}")
 
         return None
@@ -155,97 +199,6 @@ class GarminCSVParser:
             return None
 
 
-def extract_spot_name_from_title(title: str) -> str:
-    """Extract surf spot name from Garmin activity title."""
-    # Remove common suffixes like "Surfen", "Surfing"
-    title = title.strip()
-
-    # Common patterns to remove
-    patterns_to_remove = [
-        " Surfen",
-        " Surfing",
-        " Surf",
-        " surfen",
-        " surfing",
-        " surf",
-    ]
-
-    for pattern in patterns_to_remove:
-        if title.endswith(pattern):
-            title = title[: -len(pattern)]
-            break
-
-    return title.strip()
-
-
-def find_surfspot_by_name(name: str) -> SurfSpot | None:
-    """Find surf spot by name (case-insensitive)."""
-    return SurfSpot.objects.filter(name__iexact=name).first()
-
-
-def find_or_create_surfspot(
-    name: str, latitude: float = None, longitude: float = None
-) -> SurfSpot:
-    """Find existing surf spot by name or create new one."""
-    # First try to find by exact name
-    spot = find_surfspot_by_name(name)
-    if spot:
-        return spot
-
-    # If coordinates provided, check for nearby spots (300m radius)
-    if latitude and longitude:
-        tolerance = 0.0027  # Approximately 300 meters
-
-        existing_spots = SurfSpot.objects.filter(
-            latitude__gte=latitude - tolerance,
-            latitude__lte=latitude + tolerance,
-            longitude__gte=longitude - tolerance,
-            longitude__lte=longitude + tolerance,
-        )
-
-        if existing_spots.exists():
-            return existing_spots.first()
-
-    # Create new spot
-    return SurfSpot.objects.create(
-        name=name,
-        latitude=latitude,
-        longitude=longitude,
-        description="Created from CSV upload",
-    )
-
-
-def create_session_from_activity(user: User, activity_data: dict) -> SurfSession:
-    """Create SurfSession from parsed activity data."""
-    # Extract surf spot name from title
-    spot_name = extract_spot_name_from_title(activity_data.get("title", ""))
-
-    # Find or create surf spot
-    surfspot = find_or_create_surfspot(spot_name)
-
-    # Create session
-    session = SurfSession.objects.create(
-        user=user,
-        surfspot=surfspot,
-        datetime=activity_data.get("datetime") or datetime.now(),
-        title=activity_data.get("title"),
-        favorite=activity_data.get("favorite", False),
-        distance=activity_data.get("distance"),
-        session_time=activity_data.get("session_time"),
-        avg_speed=activity_data.get("avg_speed"),
-        max_speed=activity_data.get("max_speed"),
-        total_waves=activity_data.get("total_waves"),
-        longest_wave=activity_data.get("longest_wave"),
-        surf_time=activity_data.get("surf_time"),
-        surf_distance=activity_data.get("surf_distance"),
-        avg_surf_speed=activity_data.get("avg_surf_speed"),
-        moving_time=activity_data.get("moving_time"),
-        elapsed_time=activity_data.get("elapsed_time"),
-    )
-
-    return session
-
-
 def create_session_from_activity_for_spot(
     user: User, activity_data: dict, spot: SurfSpot
 ) -> SurfSession:
@@ -273,16 +226,80 @@ def create_session_from_activity_for_spot(
     return session
 
 
+def update_session_garmin_data(
+    session: SurfSession, activity_data: dict
+) -> dict[str, tuple]:
+    """Update existing session with new Garmin data, preserving user-entered fields.
+
+    Updates only Garmin-sourced fields (session_time, distance, waves, etc.).
+    Preserves user-entered fields (ratings, comments).
+
+    Args:
+        session: Existing SurfSession to update
+        activity_data: Parsed activity data from CSV
+
+    Returns:
+        Dictionary of changed fields with (old_value, new_value) tuples
+
+    """
+    # Fields to update (Garmin data only)
+    garmin_fields = {
+        "title": activity_data.get("title"),
+        "favorite": activity_data.get("favorite"),
+        "distance": activity_data.get("distance"),
+        "session_time": activity_data.get("session_time"),
+        "elapsed_time": activity_data.get("elapsed_time"),
+        "moving_time": activity_data.get("moving_time"),
+        "avg_speed": activity_data.get("avg_speed"),
+        "max_speed": activity_data.get("max_speed"),
+        "total_waves": activity_data.get("total_waves"),
+        "longest_wave": activity_data.get("longest_wave"),
+        "surf_time": activity_data.get("surf_time"),
+        "surf_distance": activity_data.get("surf_distance"),
+        "avg_surf_speed": activity_data.get("avg_surf_speed"),
+    }
+
+    # Track changes for reporting
+    changes = {}
+
+    for field_name, new_value in garmin_fields.items():
+        old_value = getattr(session, field_name)
+
+        # Only update if value actually changed
+        if old_value != new_value and new_value is not None:
+            changes[field_name] = (old_value, new_value)
+            setattr(session, field_name, new_value)
+
+    # Save if there were changes
+    if changes:
+        session.save()
+
+    return changes
+
+
 def process_garmin_csv_upload_for_spot(
-    user: User, csv_content: str, spot: "SurfSpot" = None
+    user: User, csv_content: str, spot: "SurfSpot" = None, update_mode: bool = False
 ) -> dict:
-    """Process Garmin CSV upload for a specific spot."""
+    """Process Garmin CSV upload for a specific spot.
+
+    Args:
+        user: User uploading the CSV
+        csv_content: CSV file content as string
+        spot: SurfSpot to assign sessions to
+        update_mode: If True, update existing sessions with new Garmin data
+
+    Returns:
+        Dictionary with results: success, sessions_created, sessions_updated, sessions_skipped, etc.
+
+    """
     parser = GarminCSVParser(csv_content)
     results = {
         "success": True,
         "sessions_created": 0,
+        "sessions_updated": 0,
         "sessions_skipped": 0,
         "duplicate_info": [],
+        "update_info": [],
         "errors": [],
         "warnings": [],
     }
@@ -293,29 +310,105 @@ def process_garmin_csv_upload_for_spot(
 
         for activity_data in activities:
             try:
-                create_session_from_activity_for_spot(user, activity_data, spot)
+                with transaction.atomic():
+                    create_session_from_activity_for_spot(user, activity_data, spot)
                 results["sessions_created"] += 1
             except IntegrityError:
                 # Duplicate session (violates unique_together constraint)
-                results["sessions_skipped"] += 1
-                session_title = activity_data.get("title", "Unknown")
-                session_date = activity_data.get("datetime")
-                date_str = (
-                    session_date.strftime("%Y-%m-%d %H:%M")
-                    if session_date
-                    else "Unknown date"
-                )
-                results["duplicate_info"].append(f"'{session_title}' on {date_str}")
+                if update_mode:
+                    # Try to update the existing session
+                    try:
+                        existing_session = SurfSession.objects.get(
+                            user=user,
+                            surfspot=spot,
+                            datetime=activity_data.get("datetime"),
+                        )
+
+                        changes = update_session_garmin_data(
+                            existing_session, activity_data
+                        )
+
+                        if changes:
+                            results["sessions_updated"] += 1
+                            session_title = activity_data.get("title", "Unknown")
+                            session_date = activity_data.get("datetime")
+                            date_str = (
+                                session_date.strftime("%Y-%m-%d %H:%M")
+                                if session_date
+                                else "Unknown date"
+                            )
+                            # Format changes for display
+                            change_desc = ", ".join(
+                                [f"{field}" for field in changes.keys()]
+                            )
+                            results["update_info"].append(
+                                f"'{session_title}' on {date_str} ({change_desc})"
+                            )
+                        else:
+                            # No changes needed - truly identical
+                            results["sessions_skipped"] += 1
+                            session_title = activity_data.get("title", "Unknown")
+                            session_date = activity_data.get("datetime")
+                            date_str = (
+                                session_date.strftime("%Y-%m-%d %H:%M")
+                                if session_date
+                                else "Unknown date"
+                            )
+                            results["duplicate_info"].append(
+                                f"'{session_title}' on {date_str}"
+                            )
+                    except SurfSession.DoesNotExist:
+                        results["errors"].append(
+                            f"Could not find session to update: '{activity_data.get('title', 'Unknown')}'"
+                        )
+                else:
+                    # Skip duplicate without updating
+                    results["sessions_skipped"] += 1
+                    session_title = activity_data.get("title", "Unknown")
+                    session_date = activity_data.get("datetime")
+                    date_str = (
+                        session_date.strftime("%Y-%m-%d %H:%M")
+                        if session_date
+                        else "Unknown date"
+                    )
+                    results["duplicate_info"].append(f"'{session_title}' on {date_str}")
             except Exception as e:
                 results["errors"].append(
                     f"Error creating session for '{activity_data.get('title', 'Unknown')}': {str(e)}"
                 )
 
-        # Add summary of duplicates to warnings
-        if results["sessions_skipped"] > 0:
-            duplicate_list = ", ".join(results["duplicate_info"])
+        # Add summary of updates to warnings
+        if results["sessions_updated"] > 0:
+            update_list = ", ".join(results["update_info"][:5])  # Show first 5
+            more_updates = (
+                f" and {len(results['update_info']) - 5} more"
+                if len(results["update_info"]) > 5
+                else ""
+            )
             results["warnings"].append(
-                f"Skipped {results['sessions_skipped']} duplicate session(s): {duplicate_list}"
+                f"Updated {results['sessions_updated']} session(s) with new Garmin data: {update_list}{more_updates}"
+            )
+
+        # Add summary of duplicates to warnings
+        if results["sessions_skipped"] > 0 and not update_mode:
+            duplicate_list = ", ".join(results["duplicate_info"][:5])  # Show first 5
+            more_dups = (
+                f" and {len(results['duplicate_info']) - 5} more"
+                if len(results["duplicate_info"]) > 5
+                else ""
+            )
+            results["warnings"].append(
+                f"Skipped {results['sessions_skipped']} duplicate session(s): {duplicate_list}{more_dups}"
+            )
+        elif results["sessions_skipped"] > 0 and update_mode:
+            duplicate_list = ", ".join(results["duplicate_info"][:5])
+            more_dups = (
+                f" and {len(results['duplicate_info']) - 5} more"
+                if len(results["duplicate_info"]) > 5
+                else ""
+            )
+            results["warnings"].append(
+                f"Skipped {results['sessions_skipped']} identical session(s) (no changes needed): {duplicate_list}{more_dups}"
             )
 
         # Add parser errors

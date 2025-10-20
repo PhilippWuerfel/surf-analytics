@@ -66,16 +66,16 @@
 
                 <!-- Session Duration -->
                 <div>
-                    <label for="{{ form.session_time.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
-                        {{ form.session_time.label }}
+                    <label for="{{ form.elapsed_time.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
+                        {{ form.elapsed_time.label }}
                     </label>
-                    {{ form.session_time }}
-                    {% if form.session_time.help_text %}
-                        <p class="mt-1 text-sm text-gray-500">{{ form.session_time.help_text }}</p>
+                    {{ form.elapsed_time }}
+                    {% if form.elapsed_time.help_text %}
+                        <p class="mt-1 text-sm text-gray-500">{{ form.elapsed_time.help_text }}</p>
                     {% endif %}
-                    {% if form.session_time.errors %}
+                    {% if form.elapsed_time.errors %}
                         <div class="mt-1 text-sm text-red-600">
-                            {{ form.session_time.errors }}
+                            {{ form.elapsed_time.errors }}
                         </div>
                     {% endif %}
                 </div>
