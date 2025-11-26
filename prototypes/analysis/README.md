@@ -73,10 +73,48 @@ from weather.models import WeatherData
 sessions = SurfSession.objects.all()
 ```
 
+## Analysis Workflow
+
+### 1. Exploratory Data Analysis
+Start with `1X_X.ipynb` modules to understand:
+- What data is available
+- Data quality and completeness
+- Weather patterns and distributions
+- Spot characteristics
+
+### 2. Pattern Discovery
+Use `2X_X.ipynb` to find:
+- Which weather conditions correlate with high ratings
+- Optimal ranges for swell, wind, tide
+- Spot-specific preferences
+- Feature importance for ML models
+
+### 3. Recommendation Prototyping
+Create your own notebooks `3X_X.ipynb` to:
+- Build rule-based recommendation scoring
+- Train ML models (sklearn, lightgbm)
+- Test recommendation algorithms
+- Evaluate prediction accuracy
+
+## Production Integration
+Once validated:
+- Move algorithms to Django `surf/recommendation.py`
+- Create Celery tasks for scoring
+- Build UI for viewing recommendations
+- Add A/B testing framework
+
 ## Available Notebooks
 
-### 01_spot_forecast_analysis.ipynb
-Analyze surf spot forecast patterns:
+### 10_basic_db_analysis.ipynb
+Analyze general db data:
+- users
+- surfspots
+- data sources
+
+**Use case**: Understanding basic stats of db.
+
+### 11_general_spot_analysis.ipynb
+Analyze general surf spot forecast patterns:
 - Sea level and tide distributions
 - Primary and secondary swell characteristics
 - Wind patterns and directions
@@ -84,48 +122,6 @@ Analyze surf spot forecast patterns:
 - Spot-by-spot comparisons
 
 **Use case**: Understanding weather data patterns, identifying data quality issues, exploring spot characteristics.
-
-### 02_session_correlation_analysis.ipynb
-Correlate session ratings with weather conditions:
-- Rating distributions (surf conditions, personal performance, crowd)
-- Swell height vs rating analysis
-- Wind speed vs rating analysis
-- Sea level/tide vs rating analysis
-- Correlation matrices for feature selection
-- Spot-specific optimal condition ranges
-- Performance metrics (speed, wave count) vs conditions
-
-**Use case**: Building recommendation system, identifying optimal conditions, understanding user preferences.
-
-## Analysis Workflow
-
-### 1. Exploratory Data Analysis
-Start with `01_spot_forecast_analysis.ipynb` to understand:
-- What data is available
-- Data quality and completeness
-- Weather patterns and distributions
-- Spot characteristics
-
-### 2. Pattern Discovery
-Use `02_session_correlation_analysis.ipynb` to find:
-- Which weather conditions correlate with high ratings
-- Optimal ranges for swell, wind, tide
-- Spot-specific preferences
-- Feature importance for ML models
-
-### 3. Recommendation Prototyping
-Create your own notebooks to:
-- Build rule-based recommendation scoring
-- Train ML models (sklearn, lightgbm)
-- Test recommendation algorithms
-- Evaluate prediction accuracy
-
-### 4. Production Integration
-Once validated:
-- Move algorithms to Django `surf/recommendation.py`
-- Create Celery tasks for scoring
-- Build UI for viewing recommendations
-- Add A/B testing framework
 
 ## Dependencies
 
@@ -215,7 +211,7 @@ uv run python -m ipykernel install --user --name=surf-analysis
 ## Contributing
 
 When creating new notebooks:
-- Use descriptive names: `03_ml_recommendation_model.ipynb`
+- Use descriptive names, e.g.: `30_ml_binary_cls_favourite_model.ipynb`
 - Add markdown documentation explaining goals and findings
 - Keep cell outputs for review (clear before committing if large)
 - Add new dependencies to `pyproject.toml`
