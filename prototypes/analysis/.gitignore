@@ -1,0 +1,22 @@
+# Environment configuration with credentials
+.env.analysis
+
+# Jupyter notebook checkpoints
+.ipynb_checkpoints/
+
+# Virtual environment
+.venv/
+venv/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Analysis outputs (uncomment if you want to ignore exports)
+# *.csv
+# *.pkl
+# *.png
+# *.jpg
+
+# Folder for local experiments to be ignored
+ignore
