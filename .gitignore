@@ -173,3 +173,5 @@ cython_debug/
 data/*
 !data/.gitkeep
 !uv.lock
+
+VPS_SECURITY_GUIDE.md
