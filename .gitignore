@@ -169,6 +169,16 @@ cython_debug/
 # vscode settings folder
 .vscode/
 
+# Claude Code local config
+.claude/
+
+# Playwright
+.playwright/
+.playwright-cli/
+
+# Node
+node_modules/
+
 # data mostly used in local services but required for setup
 data/*
 !data/.gitkeep

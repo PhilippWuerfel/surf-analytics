@@ -1,0 +1,149 @@
+# Architecture Decision Records
+
+Log of significant technical decisions. Each entry captures what was decided, why, and what alternatives were considered.
+
+Last updated: 2026-02-28
+
+---
+
+## ADR-001: Email-based authentication over username
+
+**Date**: Project inception
+**Status**: Active
+
+**Decision**: Use email as the primary identifier (`USERNAME_FIELD = "email"`) instead of Django's default username.
+
+**Rationale**: Email is the natural identifier for this app. Users don't need public profiles or display names. Email also serves as the communication channel for verification and future alerts.
+
+**Alternatives considered**:
+- Django default username + email: Adds unnecessary field, users would forget usernames
+- Social auth (OAuth): Over-engineering for a personal tool
+
+---
+
+## ADR-002: HTMX + Alpine.js + Tailwind CSS over SPA framework
+
+**Date**: Project inception
+**Status**: Active
+
+**Decision**: Use server-rendered Django templates with HTMX for partial updates, Alpine.js for client-side state, and Tailwind CSS for styling.
+
+**Rationale**: This stack keeps the architecture simple (one language, one deployment), avoids the complexity of a separate frontend build/deploy pipeline, and is fast to iterate on. Django templates with HTMX handle 95% of interactivity needs for this app (form submissions, partial page updates, filtering).
+
+**Alternatives considered**:
+- React + Django REST Framework: Much more complex, separate frontend deployment, overkill for server-driven UI. Would make sense only if native mobile apps are needed.
+- Vue.js / Svelte: Same drawbacks as React, slightly simpler but still a separate build pipeline.
+- Next.js: Would require moving entirely out of Django ecosystem.
+
+**Future note**: If cross-platform mobile apps are needed, add an API layer (DRF/Django Ninja) alongside the existing Django views. The business logic in `services.py` is already decoupled from views, making this straightforward. PWA is the recommended first step toward mobile.
+
+---
+
+## ADR-003: Open-Meteo as primary forecast API
+
+**Date**: 2025
+**Status**: Active
+
+**Decision**: Use Open-Meteo Marine API + Weather API for forecast data. Use StormGlass as secondary for historical data only.
+
+**Rationale**: Open-Meteo is free with no API key required, has good marine data coverage (wave height, swell, wind wave, sea surface temperature), and supports up to 16-day forecasts. This removes cost and rate-limit concerns for the core forecast feature.
+
+**Alternatives considered**:
+- StormGlass only: Rate-limited, paid beyond free tier, but has better historical data
+- Surfline API: Proprietary, no public API
+- NOAA/Copernicus direct: Raw data requires significant processing
+
+**Trade-off**: Open-Meteo doesn't support historical data requests, so StormGlass is still needed for fetching past conditions for sessions. StormGlass historical tide data has known quality issues (see ADR-007).
+
+---
+
+## ADR-004: Metric-first data storage
+
+**Date**: Project inception
+**Status**: Active
+
+**Decision**: Store all data in metric units. Convert to imperial only at the display layer via model `get_as_imperial()` methods.
+
+**Rationale**: APIs return metric data. Storing in one system avoids conversion errors and simplifies queries. Imperial is a display concern, not a data concern.
+
+**Implementation**: `CustomUser.preferred_units` drives conversion. Models provide `get_as_imperial()` and `get_units()` classmethods. `WeatherServiceManager.get_forecast_from_db()` accepts `unit_system` parameter.
+
+---
+
+## ADR-005: Database-first weather caching
+
+**Date**: 2025
+**Status**: Active
+
+**Decision**: Cache all weather data in PostgreSQL via the `WeatherData` model. Views always read from DB, never call APIs directly.
+
+**Rationale**: Decouples the user experience from API availability and latency. Users get instant page loads from cached data. Background Celery tasks handle the slow API fetching asynchronously.
+
+**Data flow**:
+1. Celery Beat triggers `update_spot_forecasts` hourly
+2. Task calls Open-Meteo API, saves to `WeatherData`
+3. Views call `get_forecast_from_db()` which reads cached data
+4. If data is stale (>2h), view triggers an async refresh but still returns current cache
+
+**Trade-off**: Data can be up to 2 hours old. Acceptable for surf forecast use case where conditions don't change minute-to-minute.
+
+---
+
+## ADR-006: Business logic in services.py
+
+**Date**: 2025
+**Status**: Active
+
+**Decision**: Keep business logic in dedicated `services.py` files per app. Views are thin (validate input, call service, return response). Models handle data structure and validation only.
+
+**Rationale**: Separates concerns cleanly. Services can be reused by views, Celery tasks, and future API endpoints without duplication. Makes testing easier (mock the service, test the logic).
+
+**Current services**:
+- `surf/services.py`: `SpotRecommendationService` (stub, to be replaced with scoring engine)
+- `weather/services.py`: `WeatherServiceManager`, `OpenMeteoWeatherService`, `StormGlassService`
+
+---
+
+## ADR-007: StormGlass historical tide data quality
+
+**Date**: 2026-02-28
+**Status**: Under investigation
+
+**Decision**: Acknowledged that StormGlass historical tide/sea level data is unreliable. Tracking for future resolution.
+
+**Problem**: Historical data fetched from StormGlass has inaccurate tide information. The `sea_level` field from StormGlass is mapped to both `WeatherData.sea_level` and `WeatherData.sea_level_height_msl`, which may represent different datums (chart datum vs mean sea level).
+
+**Potential solutions**:
+- Evaluate free tide APIs (WorldTides, NOAA CO-OPS) as alternatives
+- Derive tide state from sea level height trends rather than absolute values
+- Add a separate `TideDataService` abstraction
+
+**Impact**: Affects historical session weather display and future tide-based scoring in recommendations.
+
+---
+
+## ADR-008: uv as package manager
+
+**Date**: 2025
+**Status**: Active
+
+**Decision**: Use uv instead of pip/poetry for Python dependency management.
+
+**Rationale**: Significantly faster than pip (10-100x), handles virtual environments natively, supports `pyproject.toml` as the single config file. Each service maintains its own `.venv` managed by uv.
+
+**Virtual environment strategy**:
+- Root `.venv`: Dev tools (ruff, mypy, pre-commit)
+- `services/surfhub/.venv`: All Django service dependencies
+
+---
+
+## ADR-009: Celery Beat with database scheduler
+
+**Date**: 2025
+**Status**: Active
+
+**Decision**: Use django-celery-beat with `DatabaseScheduler` for periodic tasks instead of file-based or static schedules.
+
+**Rationale**: Schedules are stored in PostgreSQL, manageable via Django Admin (`/admin/django_celery_beat/periodictask/`). Tasks can be added, modified, or disabled without code deployment.
+
+**Registration**: `python manage.py setup_periodic_tasks` initializes default schedules. Flower (port 5555) provides monitoring UI.
