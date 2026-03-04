@@ -1,37 +1,32 @@
 """Context processors for unit-related template variables."""
 
-from surf.models import SurfSpot
+from django.db import models
+
+from surf.models import SurfSpot, SurfSpotSessionStats
+from surfhub.units import get_units_for_fields
 
 from .models import WeatherData
 
+# Pre-compute session stats field names once (only FloatFields have units)
+_SESSION_STATS_FIELDS = [
+    f.name
+    for f in SurfSpotSessionStats._meta.fields
+    if isinstance(f, models.FloatField)
+]
+
 
 def units(request):
-    """Add unit information to all template contexts.
-
-    Makes unit symbols available globally in templates based on user preferences.
-    Usage in templates:
-    - {{ weather_data_units.wind_speed }}, {{ weather_data_units.wave_height }}
-    - {{ surf_spot_units.best_swell_size_min }}, {{ surf_spot_units.best_wind_speed_max }}
-
-    Args:
-        request: Django HTTP request object
-
-    Returns:
-        dict: Context variables with unit information
-
-    """
+    """Add unit information to all template contexts."""
     if hasattr(request, "user") and request.user.is_authenticated:
-        # Use user's preferred units
         preferred_units = getattr(request.user, "preferred_units", "metric")
-        return {
-            "weather_data_units": WeatherData.get_units(preferred_units),
-            "surf_spot_units": SurfSpot.get_units(preferred_units),
-            "user_units": preferred_units,
-        }
+    else:
+        preferred_units = "metric"
 
-    # Default to metric for anonymous users
     return {
-        "weather_data_units": WeatherData.get_units("metric"),
-        "surf_spot_units": SurfSpot.get_units("metric"),
-        "user_units": "metric",
+        "weather_data_units": WeatherData.get_units(preferred_units),
+        "surf_spot_units": SurfSpot.get_units(preferred_units),
+        "session_stats_units": get_units_for_fields(
+            _SESSION_STATS_FIELDS, preferred_units
+        ),
+        "user_units": preferred_units,
     }

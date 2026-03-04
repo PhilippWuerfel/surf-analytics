@@ -1,36 +1,114 @@
 """Background tasks for surf session analytics."""
 
 import logging
+import warnings
 from datetime import timedelta
 
 from celery import shared_task
 
 logger = logging.getLogger(__name__)
 
+# Weather fields to extract and their corresponding stats field prefixes
+_WEATHER_FIELD_MAP = {
+    "swell_wave_direction": "swell_direction",
+    "swell_wave_height": "swell_size",
+    "swell_wave_period": "swell_wave_period",
+    "wind_direction": "wind_direction",
+    "wind_speed": "wind_speed",
+}
+
+
+def _collect_session_weather_stats(spot):
+    """Collect per-session min/max weather values for a spot.
+
+    Returns a dict with keys like 'swell_direction_mins', 'swell_direction_maxs'.
+    Each value is a list of per-session min/max values.
+    Returns None if no usable data found.
+    """
+    from weather.models import WeatherData
+
+    sessions = spot.sessions.all()
+    if not sessions.exists():
+        return None
+
+    # Initialize collection lists for each metric
+    stats = {}
+    for prefix in _WEATHER_FIELD_MAP.values():
+        stats[f"{prefix}_mins"] = []
+        stats[f"{prefix}_maxs"] = []
+
+    sessions_with_data = 0
+
+    for session in sessions:
+        session_start = session.datetime
+        session_end = (
+            session.datetime + session.elapsed_time
+            if session.elapsed_time
+            else session.datetime + timedelta(hours=1)
+        )
+
+        # +/- 1 hour buffer around session window
+        weather_data_list = WeatherData.objects.filter(
+            surfspot=spot,
+            datetime__gte=session_start - timedelta(hours=1),
+            datetime__lte=session_end + timedelta(hours=1),
+        ).order_by("datetime")
+
+        if not weather_data_list.exists():
+            continue
+
+        session_had_data = False
+        for weather_field, stats_prefix in _WEATHER_FIELD_MAP.items():
+            values = [
+                getattr(w, weather_field)
+                for w in weather_data_list
+                if getattr(w, weather_field) is not None
+            ]
+            if values:
+                stats[f"{stats_prefix}_mins"].append(min(values))
+                stats[f"{stats_prefix}_maxs"].append(max(values))
+                session_had_data = True
+
+        if session_had_data:
+            sessions_with_data += 1
+
+    # Check if we collected any data at all
+    has_data = any(stats[k] for k in stats)
+    if not has_data:
+        return None
+
+    stats["_sessions_with_data"] = sessions_with_data
+    return stats
+
+
+def _compute_stats_defaults(stats):
+    """Compute avg and true min/max from collected per-session stats.
+
+    Returns a dict suitable for SurfSpotSessionStats.objects.update_or_create defaults.
+    """
+    defaults = {"sessions_count": stats["_sessions_with_data"]}
+
+    for prefix in _WEATHER_FIELD_MAP.values():
+        mins = stats[f"{prefix}_mins"]
+        maxs = stats[f"{prefix}_maxs"]
+
+        defaults[f"{prefix}_avg_min"] = sum(mins) / len(mins) if mins else None
+        defaults[f"{prefix}_avg_max"] = sum(maxs) / len(maxs) if maxs else None
+        defaults[f"{prefix}_true_min"] = min(mins) if mins else None
+        defaults[f"{prefix}_true_max"] = max(maxs) if maxs else None
+
+    return defaults
+
 
 @shared_task
-def update_spot_session_metrics():
-    """Update session-based metrics for all surf spots.
+def update_spot_session_stats():
+    """Update session-based stats for all surf spots.
 
-    For each surf spot, calculates average min/max values for:
-    - Swell direction (degrees)
-    - Swell size (meters)
-    - Wind direction (degrees)
-    - Wind speed (km/h)
-
-    These metrics are calculated from all sessions at each spot that have
-    associated weather data (forecast or historical).
-
-    The calculation groups weather data by session, calculates min/max for each
-    session, then averages those min/max values across all sessions.
-
-    Returns:
-        dict: Summary of the update operation including spots processed
-
+    Calculates avg min/max and true min/max for swell and wind conditions
+    across all sessions at each spot, storing results in SurfSpotSessionStats.
     """
     try:
-        from surf.models import SurfSpot
-        from weather.models import WeatherData
+        from surf.models import SurfSpot, SurfSpotSessionStats
 
         logger.info("Starting session metrics update for all spots")
 
@@ -41,164 +119,18 @@ def update_spot_session_metrics():
 
         for spot in spots:
             try:
-                # Get all sessions for this spot
-                sessions = spot.sessions.all()
-
-                if not sessions.exists():
+                stats = _collect_session_weather_stats(spot)
+                if stats is None:
                     skipped_count += 1
-                    logger.debug(f"Skipping {spot.name} - no sessions")
+                    logger.debug(f"Skipping {spot.name} - no session weather data")
                     continue
 
-                # Collect min/max values for each session
-                session_swell_direction_mins = []
-                session_swell_direction_maxs = []
-                session_swell_size_mins = []
-                session_swell_size_maxs = []
-                session_swell_wave_period_mins = []
-                session_swell_wave_period_maxs = []
-                session_wind_direction_mins = []
-                session_wind_direction_maxs = []
-                session_wind_speed_mins = []
-                session_wind_speed_maxs = []
-
-                for session in sessions:
-                    # Get all weather data that overlaps with the session duration
-                    # Weather data is stored hourly, so we get all hourly records
-                    # that fall within the session time window
-                    session_start = session.datetime
-                    session_end = (
-                        session.datetime + session.elapsed_time
-                        if session.elapsed_time
-                        else session.datetime + timedelta(hours=1)
-                    )
-
-                    # Expand window by 1 hour on each side to catch boundary conditions
-                    time_window_start = session_start - timedelta(hours=1)
-                    time_window_end = session_end + timedelta(hours=1)
-
-                    weather_data_list = WeatherData.objects.filter(
-                        surfspot=spot,
-                        datetime__gte=time_window_start,
-                        datetime__lte=time_window_end,
-                    ).order_by("datetime")
-
-                    if not weather_data_list.exists():
-                        continue
-
-                    # Extract all values from weather data during the session
-                    swell_directions = [
-                        w.swell_wave_direction
-                        for w in weather_data_list
-                        if w.swell_wave_direction is not None
-                    ]
-                    swell_sizes = [
-                        w.swell_wave_height
-                        for w in weather_data_list
-                        if w.swell_wave_height is not None
-                    ]
-                    swell_wave_periods = [
-                        w.swell_wave_period
-                        for w in weather_data_list
-                        if w.swell_wave_period is not None
-                    ]
-                    wind_directions = [
-                        w.wind_direction
-                        for w in weather_data_list
-                        if w.wind_direction is not None
-                    ]
-                    wind_speeds = [
-                        w.wind_speed
-                        for w in weather_data_list
-                        if w.wind_speed is not None
-                    ]
-
-                    # Calculate min/max for this session from all weather data points
-                    if swell_directions:
-                        session_swell_direction_mins.append(min(swell_directions))
-                        session_swell_direction_maxs.append(max(swell_directions))
-
-                    if swell_sizes:
-                        session_swell_size_mins.append(min(swell_sizes))
-                        session_swell_size_maxs.append(max(swell_sizes))
-
-                    if swell_wave_periods:
-                        session_swell_wave_period_mins.append(min(swell_wave_periods))
-                        session_swell_wave_period_maxs.append(max(swell_wave_periods))
-
-                    if wind_directions:
-                        session_wind_direction_mins.append(min(wind_directions))
-                        session_wind_direction_maxs.append(max(wind_directions))
-
-                    if wind_speeds:
-                        session_wind_speed_mins.append(min(wind_speeds))
-                        session_wind_speed_maxs.append(max(wind_speeds))
-
-                # Check if we have any session data
-                if not any(
-                    [
-                        session_swell_direction_mins,
-                        session_swell_size_mins,
-                        session_wind_direction_mins,
-                        session_wind_speed_mins,
-                    ]
-                ):
-                    skipped_count += 1
-                    logger.debug(f"Skipping {spot.name} - no weather data for sessions")
-                    continue
-
-                # Calculate average of min/max values across all sessions
-                if session_swell_direction_mins:
-                    spot.session_swell_direction_min_avg = sum(
-                        session_swell_direction_mins
-                    ) / len(session_swell_direction_mins)
-                if session_swell_direction_maxs:
-                    spot.session_swell_direction_max_avg = sum(
-                        session_swell_direction_maxs
-                    ) / len(session_swell_direction_maxs)
-
-                if session_swell_size_mins:
-                    spot.session_swell_size_min_avg = sum(
-                        session_swell_size_mins
-                    ) / len(session_swell_size_mins)
-                if session_swell_size_maxs:
-                    spot.session_swell_size_max_avg = sum(
-                        session_swell_size_maxs
-                    ) / len(session_swell_size_maxs)
-
-                if session_swell_wave_period_mins:
-                    spot.session_swell_wave_period_min_avg = sum(
-                        session_swell_wave_period_mins
-                    ) / len(session_swell_wave_period_mins)
-                if session_swell_wave_period_maxs:
-                    spot.session_swell_wave_period_max_avg = sum(
-                        session_swell_wave_period_maxs
-                    ) / len(session_swell_wave_period_maxs)
-
-                if session_wind_direction_mins:
-                    spot.session_wind_direction_min_avg = sum(
-                        session_wind_direction_mins
-                    ) / len(session_wind_direction_mins)
-                if session_wind_direction_maxs:
-                    spot.session_wind_direction_max_avg = sum(
-                        session_wind_direction_maxs
-                    ) / len(session_wind_direction_maxs)
-
-                if session_wind_speed_mins:
-                    spot.session_wind_speed_min_avg = sum(
-                        session_wind_speed_mins
-                    ) / len(session_wind_speed_mins)
-                if session_wind_speed_maxs:
-                    spot.session_wind_speed_max_avg = sum(
-                        session_wind_speed_maxs
-                    ) / len(session_wind_speed_maxs)
-
-                # Save the updated spot
-                spot.save()
-                updated_count += 1
-
-                logger.debug(
-                    f"Updated metrics for {spot.name} ({sessions.count()} sessions)"
+                defaults = _compute_stats_defaults(stats)
+                SurfSpotSessionStats.objects.update_or_create(
+                    spot=spot, defaults=defaults
                 )
+                updated_count += 1
+                logger.debug(f"Updated metrics for {spot.name}")
 
             except Exception as e:
                 error_count += 1
@@ -223,190 +155,31 @@ def update_spot_session_metrics():
 
 
 @shared_task
-def update_spot_session_metrics_single(spot_id):
-    """Update session-based metrics for a single surf spot.
-
-    This task is useful for updating metrics when a new session is added
-    or when weather data is updated for a specific spot.
-
-    Args:
-        spot_id (int): ID of the SurfSpot to update
-
-    Returns:
-        dict: Status and details of the update operation
-
-    """
+def update_spot_session_stats_single(spot_id):
+    """Update session-based stats for a single surf spot."""
     try:
-        from surf.models import SurfSpot
-        from weather.models import WeatherData
+        from surf.models import SurfSpot, SurfSpotSessionStats
 
         spot = SurfSpot.objects.get(id=spot_id)
         logger.info(f"Updating session metrics for spot: {spot.name}")
 
-        # Get all sessions for this spot
-        sessions = spot.sessions.all()
-
-        if not sessions.exists():
+        stats = _collect_session_weather_stats(spot)
+        if stats is None:
             return {
                 "status": "skipped",
                 "spot_id": spot_id,
-                "message": "No sessions found",
+                "message": "No session weather data",
             }
 
-        # Collect min/max values for each session
-        session_swell_direction_mins = []
-        session_swell_direction_maxs = []
-        session_swell_size_mins = []
-        session_swell_size_maxs = []
-        session_swell_wave_period_mins = []
-        session_swell_wave_period_maxs = []
-        session_wind_direction_mins = []
-        session_wind_direction_maxs = []
-        session_wind_speed_mins = []
-        session_wind_speed_maxs = []
+        defaults = _compute_stats_defaults(stats)
+        SurfSpotSessionStats.objects.update_or_create(spot=spot, defaults=defaults)
 
-        for session in sessions:
-            # Get all weather data that overlaps with the session duration
-            # Weather data is stored hourly, so we get all hourly records
-            # that fall within the session time window
-            session_start = session.datetime
-            session_end = (
-                session.datetime + session.elapsed_time
-                if session.elapsed_time
-                else session.datetime + timedelta(hours=1)
-            )
-
-            # Expand window by 1 hour on each side to catch boundary conditions
-            time_window_start = session_start - timedelta(hours=1)
-            time_window_end = session_end + timedelta(hours=1)
-
-            weather_data_list = WeatherData.objects.filter(
-                surfspot=spot,
-                datetime__gte=time_window_start,
-                datetime__lte=time_window_end,
-            ).order_by("datetime")
-
-            if not weather_data_list.exists():
-                continue
-
-            # Extract all values from weather data during the session
-            swell_directions = [
-                w.swell_wave_direction
-                for w in weather_data_list
-                if w.swell_wave_direction is not None
-            ]
-            swell_sizes = [
-                w.swell_wave_height
-                for w in weather_data_list
-                if w.swell_wave_height is not None
-            ]
-            swell_wave_periods = [
-                w.swell_wave_period
-                for w in weather_data_list
-                if w.swell_wave_period is not None
-            ]
-            wind_directions = [
-                w.wind_direction
-                for w in weather_data_list
-                if w.wind_direction is not None
-            ]
-            wind_speeds = [
-                w.wind_speed for w in weather_data_list if w.wind_speed is not None
-            ]
-
-            # Calculate min/max for this session from all weather data points
-            if swell_directions:
-                session_swell_direction_mins.append(min(swell_directions))
-                session_swell_direction_maxs.append(max(swell_directions))
-
-            if swell_sizes:
-                session_swell_size_mins.append(min(swell_sizes))
-                session_swell_size_maxs.append(max(swell_sizes))
-
-            if swell_wave_periods:
-                session_swell_wave_period_mins.append(min(swell_wave_periods))
-                session_swell_wave_period_maxs.append(max(swell_wave_periods))
-
-            if wind_directions:
-                session_wind_direction_mins.append(min(wind_directions))
-                session_wind_direction_maxs.append(max(wind_directions))
-
-            if wind_speeds:
-                session_wind_speed_mins.append(min(wind_speeds))
-                session_wind_speed_maxs.append(max(wind_speeds))
-
-        # Check if we have any session data
-        if not any(
-            [
-                session_swell_direction_mins,
-                session_swell_size_mins,
-                session_wind_direction_mins,
-                session_wind_speed_mins,
-            ]
-        ):
-            return {
-                "status": "skipped",
-                "spot_id": spot_id,
-                "message": "No weather data for sessions",
-            }
-
-        # Calculate average of min/max values across all sessions
-        if session_swell_direction_mins:
-            spot.session_swell_direction_min_avg = sum(
-                session_swell_direction_mins
-            ) / len(session_swell_direction_mins)
-        if session_swell_direction_maxs:
-            spot.session_swell_direction_max_avg = sum(
-                session_swell_direction_maxs
-            ) / len(session_swell_direction_maxs)
-
-        if session_swell_size_mins:
-            spot.session_swell_size_min_avg = sum(session_swell_size_mins) / len(
-                session_swell_size_mins
-            )
-        if session_swell_size_maxs:
-            spot.session_swell_size_max_avg = sum(session_swell_size_maxs) / len(
-                session_swell_size_maxs
-            )
-
-        if session_swell_wave_period_mins:
-            spot.session_swell_wave_period_min_avg = sum(
-                session_swell_wave_period_mins
-            ) / len(session_swell_wave_period_mins)
-        if session_swell_wave_period_maxs:
-            spot.session_swell_wave_period_max_avg = sum(
-                session_swell_wave_period_maxs
-            ) / len(session_swell_wave_period_maxs)
-
-        if session_wind_direction_mins:
-            spot.session_wind_direction_min_avg = sum(
-                session_wind_direction_mins
-            ) / len(session_wind_direction_mins)
-        if session_wind_direction_maxs:
-            spot.session_wind_direction_max_avg = sum(
-                session_wind_direction_maxs
-            ) / len(session_wind_direction_maxs)
-
-        if session_wind_speed_mins:
-            spot.session_wind_speed_min_avg = sum(session_wind_speed_mins) / len(
-                session_wind_speed_mins
-            )
-        if session_wind_speed_maxs:
-            spot.session_wind_speed_max_avg = sum(session_wind_speed_maxs) / len(
-                session_wind_speed_maxs
-            )
-
-        spot.save()
-
-        logger.info(
-            f"Successfully updated metrics for {spot.name} ({sessions.count()} sessions)"
-        )
-
+        logger.info(f"Successfully updated metrics for {spot.name}")
         return {
             "status": "success",
             "spot_id": spot_id,
             "spot_name": spot.name,
-            "total_sessions": sessions.count(),
+            "total_sessions": stats["_sessions_with_data"],
         }
 
     except SurfSpot.DoesNotExist:
@@ -415,3 +188,29 @@ def update_spot_session_metrics_single(spot_id):
     except Exception as e:
         logger.error(f"Error updating metrics for spot {spot_id}: {str(e)}")
         return {"status": "error", "spot_id": spot_id, "message": str(e)}
+
+
+# --- Deprecated task names (remove after updating Celery Beat registration) ---
+
+
+@shared_task
+def update_spot_session_metrics():
+    """Delegate to update_spot_session_stats (deprecated name)."""
+    warnings.warn(
+        "update_spot_session_metrics is deprecated, use update_spot_session_stats",
+        DeprecationWarning,
+        stacklevel=1,
+    )
+    return update_spot_session_stats()
+
+
+@shared_task
+def update_spot_session_metrics_single(spot_id):
+    """Delegate to update_spot_session_stats_single (deprecated name)."""
+    warnings.warn(
+        "update_spot_session_metrics_single is deprecated, "
+        "use update_spot_session_stats_single",
+        DeprecationWarning,
+        stacklevel=1,
+    )
+    return update_spot_session_stats_single(spot_id)

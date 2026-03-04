@@ -4,20 +4,27 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('surf', '0009_add_session_metrics'),
+        ("surf", "0009_add_session_metrics"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='surfspot',
-            name='session_swell_wave_period_max_avg',
-            field=models.FloatField(blank=True, help_text='Average maximum swell wave period from sessions (seconds)', null=True),
+            model_name="surfspot",
+            name="session_swell_wave_period_max_avg",
+            field=models.FloatField(
+                blank=True,
+                help_text="Average maximum swell wave period from sessions (seconds)",
+                null=True,
+            ),
         ),
         migrations.AddField(
-            model_name='surfspot',
-            name='session_swell_wave_period_min_avg',
-            field=models.FloatField(blank=True, help_text='Average minimum swell wave period from sessions (seconds)', null=True),
+            model_name="surfspot",
+            name="session_swell_wave_period_min_avg",
+            field=models.FloatField(
+                blank=True,
+                help_text="Average minimum swell wave period from sessions (seconds)",
+                null=True,
+            ),
         ),
     ]

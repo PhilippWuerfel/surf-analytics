@@ -116,27 +116,39 @@
                                 <p class="text-gray-600 font-mono">{{ spot.latitude }}, {{ spot.longitude }}</p>
                             </div>
 
-                            {% if spot.session_swell_direction_min_avg or spot.session_swell_size_min_avg or spot.session_wind_direction_min_avg or spot.session_wind_speed_min_avg %}
+                            {% if spot.session_stats %}
+                            {% with s=spot.session_stats u=session_stats_units %}
                             <div>
-                                <h3 class="font-medium text-gray-900">Session Conditions Average</h3>
+                                <h3 class="font-medium text-gray-900">Session Conditions ({{ s.sessions_count }} sessions)</h3>
                                 <div class="text-gray-600 space-y-1 text-sm">
-                                    {% if spot.session_swell_direction_min_avg and spot.session_swell_direction_max_avg %}
-                                        <p>Swell Direction: {{ spot.session_swell_direction_min_avg|floatformat:0 }}° - {{ spot.session_swell_direction_max_avg|floatformat:0 }}°</p>
+                                    {% if s.swell_direction_true_min and s.swell_direction_true_max %}
+                                        <p>Swell Direction: {{ s.swell_direction_true_min|floatformat:0 }}° - {{ s.swell_direction_true_max|floatformat:0 }}° <span class="text-gray-400">(avg {{ s.swell_direction_avg_min|floatformat:0 }}° - {{ s.swell_direction_avg_max|floatformat:0 }}°)</span></p>
+                                    {% elif s.swell_direction_avg_min and s.swell_direction_avg_max %}
+                                        <p>Swell Direction: {{ s.swell_direction_avg_min|floatformat:0 }}° - {{ s.swell_direction_avg_max|floatformat:0 }}°</p>
                                     {% endif %}
-                                    {% if spot.session_swell_size_min_avg and spot.session_swell_size_max_avg %}
-                                        <p>Swell Size: {{ spot.session_swell_size_min_avg|floatformat:1 }}{{ surf_spot_units.session_swell_size_min_avg }} - {{ spot.session_swell_size_max_avg|floatformat:1 }}{{ surf_spot_units.session_swell_size_max_avg }}</p>
+                                    {% if s.swell_size_true_min and s.swell_size_true_max %}
+                                        <p>Swell Size: {{ s.swell_size_true_min|floatformat:1 }}{{ u.swell_size_avg_min }} - {{ s.swell_size_true_max|floatformat:1 }}{{ u.swell_size_avg_max }} <span class="text-gray-400">(avg {{ s.swell_size_avg_min|floatformat:1 }} - {{ s.swell_size_avg_max|floatformat:1 }})</span></p>
+                                    {% elif s.swell_size_avg_min and s.swell_size_avg_max %}
+                                        <p>Swell Size: {{ s.swell_size_avg_min|floatformat:1 }}{{ u.swell_size_avg_min }} - {{ s.swell_size_avg_max|floatformat:1 }}{{ u.swell_size_avg_max }}</p>
                                     {% endif %}
-                                    {% if spot.session_swell_wave_period_min_avg and spot.session_swell_wave_period_max_avg %}
-                                        <p>Swell Period: {{ spot.session_swell_wave_period_min_avg|floatformat:1 }}{{ surf_spot_units.session_swell_wave_period_min_avg }} - {{ spot.session_swell_wave_period_max_avg|floatformat:1 }}{{ surf_spot_units.session_swell_wave_period_max_avg }}</p>
+                                    {% if s.swell_wave_period_true_min and s.swell_wave_period_true_max %}
+                                        <p>Swell Period: {{ s.swell_wave_period_true_min|floatformat:1 }}{{ u.swell_wave_period_avg_min }} - {{ s.swell_wave_period_true_max|floatformat:1 }}{{ u.swell_wave_period_avg_max }} <span class="text-gray-400">(avg {{ s.swell_wave_period_avg_min|floatformat:1 }} - {{ s.swell_wave_period_avg_max|floatformat:1 }})</span></p>
+                                    {% elif s.swell_wave_period_avg_min and s.swell_wave_period_avg_max %}
+                                        <p>Swell Period: {{ s.swell_wave_period_avg_min|floatformat:1 }}{{ u.swell_wave_period_avg_min }} - {{ s.swell_wave_period_avg_max|floatformat:1 }}{{ u.swell_wave_period_avg_max }}</p>
                                     {% endif %}
-                                    {% if spot.session_wind_direction_min_avg and spot.session_wind_direction_max_avg %}
-                                        <p>Wind Direction: {{ spot.session_wind_direction_min_avg|floatformat:0 }}° - {{ spot.session_wind_direction_max_avg|floatformat:0 }}°</p>
+                                    {% if s.wind_direction_true_min and s.wind_direction_true_max %}
+                                        <p>Wind Direction: {{ s.wind_direction_true_min|floatformat:0 }}° - {{ s.wind_direction_true_max|floatformat:0 }}° <span class="text-gray-400">(avg {{ s.wind_direction_avg_min|floatformat:0 }}° - {{ s.wind_direction_avg_max|floatformat:0 }}°)</span></p>
+                                    {% elif s.wind_direction_avg_min and s.wind_direction_avg_max %}
+                                        <p>Wind Direction: {{ s.wind_direction_avg_min|floatformat:0 }}° - {{ s.wind_direction_avg_max|floatformat:0 }}°</p>
                                     {% endif %}
-                                    {% if spot.session_wind_speed_min_avg and spot.session_wind_speed_max_avg %}
-                                        <p>Wind Speed: {{ spot.session_wind_speed_min_avg|floatformat:1 }}{{ surf_spot_units.session_wind_speed_min_avg }} - {{ spot.session_wind_speed_max_avg|floatformat:1 }}{{ surf_spot_units.session_wind_speed_max_avg }}</p>
+                                    {% if s.wind_speed_true_min and s.wind_speed_true_max %}
+                                        <p>Wind Speed: {{ s.wind_speed_true_min|floatformat:1 }}{{ u.wind_speed_avg_min }} - {{ s.wind_speed_true_max|floatformat:1 }}{{ u.wind_speed_avg_max }} <span class="text-gray-400">(avg {{ s.wind_speed_avg_min|floatformat:1 }} - {{ s.wind_speed_avg_max|floatformat:1 }})</span></p>
+                                    {% elif s.wind_speed_avg_min and s.wind_speed_avg_max %}
+                                        <p>Wind Speed: {{ s.wind_speed_avg_min|floatformat:1 }}{{ u.wind_speed_avg_min }} - {{ s.wind_speed_avg_max|floatformat:1 }}{{ u.wind_speed_avg_max }}</p>
                                     {% endif %}
                                 </div>
                             </div>
+                            {% endwith %}
                             {% endif %}
 
                             <div>
