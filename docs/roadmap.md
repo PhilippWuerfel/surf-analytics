@@ -22,14 +22,6 @@ A personal surf analytics platform that differentiates from typical surf apps by
 
 ### Deliverables
 
-- [ ] **Implement `cleanup_old_weather_data` Celery task** (`weather/tasks.py`)
-  - Currently a TODO stub returning `deleted_count=0`
-  - Deduplication only: for each `(surfspot, source, datetime)` delete older records, keep latest `created_at`
-  - No retention policy — all data kept indefinitely for historical analysis
-  - Support `dry_run=True` parameter to report duplicate count without deleting
-  - Read-time dedup already exists in `get_forecast_from_db()` — this cleans DB bloat
-  - Schedule via Beat or run manually as needed
-
 - [ ] **Fix known bugs**
   - `users/tasks.py`: `_calculate_session_frequency` references `.order_by("date")` but model field is `datetime`
 

@@ -182,7 +182,6 @@ Orchestrates multiple API sources through a singleton `weather_service_manager`.
 | `update_spot_forecasts()` | Hourly (Celery Beat) | Refresh forecasts for all spots |
 | `analyze_historical_data_gaps()` | Manual | Find sessions missing weather, queue fetch tasks |
 | `fetch_historical_conditions_date_range(spot_id, start, end)` | Queued by gap analysis | StormGlass historical fetch, 3 retries, 15min delay |
-| `cleanup_old_weather_data()` | Planned (TODO stub) | Remove redundant weather records |
 
 ### Surf Tasks (`surf/tasks.py`)
 | Task | Trigger | Description |
