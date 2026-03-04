@@ -4,50 +4,81 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('surf', '0008_alter_surfspot_unique_together_and_more'),
+        ("surf", "0008_alter_surfspot_unique_together_and_more"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='surfspot',
-            name='session_swell_direction_max_avg',
-            field=models.FloatField(blank=True, help_text='Average maximum swell direction from sessions (degrees)', null=True),
+            model_name="surfspot",
+            name="session_swell_direction_max_avg",
+            field=models.FloatField(
+                blank=True,
+                help_text="Average maximum swell direction from sessions (degrees)",
+                null=True,
+            ),
         ),
         migrations.AddField(
-            model_name='surfspot',
-            name='session_swell_direction_min_avg',
-            field=models.FloatField(blank=True, help_text='Average minimum swell direction from sessions (degrees)', null=True),
+            model_name="surfspot",
+            name="session_swell_direction_min_avg",
+            field=models.FloatField(
+                blank=True,
+                help_text="Average minimum swell direction from sessions (degrees)",
+                null=True,
+            ),
         ),
         migrations.AddField(
-            model_name='surfspot',
-            name='session_swell_size_max_avg',
-            field=models.FloatField(blank=True, help_text='Average maximum swell size from sessions (meters)', null=True),
+            model_name="surfspot",
+            name="session_swell_size_max_avg",
+            field=models.FloatField(
+                blank=True,
+                help_text="Average maximum swell size from sessions (meters)",
+                null=True,
+            ),
         ),
         migrations.AddField(
-            model_name='surfspot',
-            name='session_swell_size_min_avg',
-            field=models.FloatField(blank=True, help_text='Average minimum swell size from sessions (meters)', null=True),
+            model_name="surfspot",
+            name="session_swell_size_min_avg",
+            field=models.FloatField(
+                blank=True,
+                help_text="Average minimum swell size from sessions (meters)",
+                null=True,
+            ),
         ),
         migrations.AddField(
-            model_name='surfspot',
-            name='session_wind_direction_max_avg',
-            field=models.FloatField(blank=True, help_text='Average maximum wind direction from sessions (degrees)', null=True),
+            model_name="surfspot",
+            name="session_wind_direction_max_avg",
+            field=models.FloatField(
+                blank=True,
+                help_text="Average maximum wind direction from sessions (degrees)",
+                null=True,
+            ),
         ),
         migrations.AddField(
-            model_name='surfspot',
-            name='session_wind_direction_min_avg',
-            field=models.FloatField(blank=True, help_text='Average minimum wind direction from sessions (degrees)', null=True),
+            model_name="surfspot",
+            name="session_wind_direction_min_avg",
+            field=models.FloatField(
+                blank=True,
+                help_text="Average minimum wind direction from sessions (degrees)",
+                null=True,
+            ),
         ),
         migrations.AddField(
-            model_name='surfspot',
-            name='session_wind_speed_max_avg',
-            field=models.FloatField(blank=True, help_text='Average maximum wind speed from sessions (km/h)', null=True),
+            model_name="surfspot",
+            name="session_wind_speed_max_avg",
+            field=models.FloatField(
+                blank=True,
+                help_text="Average maximum wind speed from sessions (km/h)",
+                null=True,
+            ),
         ),
         migrations.AddField(
-            model_name='surfspot',
-            name='session_wind_speed_min_avg',
-            field=models.FloatField(blank=True, help_text='Average minimum wind speed from sessions (km/h)', null=True),
+            model_name="surfspot",
+            name="session_wind_speed_min_avg",
+            field=models.FloatField(
+                blank=True,
+                help_text="Average minimum wind speed from sessions (km/h)",
+                null=True,
+            ),
         ),
     ]

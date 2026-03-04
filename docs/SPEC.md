@@ -1,0 +1,293 @@
+# System Specification
+
+Last updated: 2026-03-04
+
+Central source of truth for how the system works. Update this when features change system behavior or data models.
+
+---
+
+## 1. Authentication & Users
+
+### CustomUser Model (`users/models.py`)
+- Email-based authentication (`USERNAME_FIELD = "email"`, no username)
+- Fields: `email` (unique), `first_name`, `last_name`, `preferred_units` (metric/imperial), `email_verified`, `email_verification_token`
+- New users are created inactive, activated via email verification link
+- Password reset via Django's built-in flow
+
+### Auth Flow
+1. User signs up with email + password -> account created as inactive
+2. Verification email sent with token link
+3. User clicks link -> account activated, token cleared
+4. Login via email + password
+
+### User Settings
+- Preferred units (metric/imperial) - affects all data display
+- Name fields (first_name, last_name)
+
+---
+
+## 2. Surf Spots
+
+### SurfSpot Model (`surf/models.py`)
+- Core: `name`, `latitude` (6 decimal places), `longitude` (6 decimal places), `region` (free text), `country` (django-countries), `description`, `break_type` (beach/point/reef)
+- Owned by `created_by` user (ForeignKey)
+- Unique constraint: one spot per name + coordinates per user
+
+### Condition Preferences
+Each spot has configurable "best conditions" ranges:
+- **Sea level**: `best_sea_level_min/max` (meters), `best_sea_level_any` (boolean)
+- **Tide**: `best_tide` (low, low-mid, mid, mid-high, high, any)
+- **Swell**: `best_swell_direction_min/max` (degrees 0-360), `best_swell_size_min/max` (meters)
+- **Wind**: `best_wind_direction_min/max` (degrees 0-360), `best_wind_speed_min/max` (km/h)
+
+Helper methods handle 360-degree wraparound for direction ranges:
+- `is_swell_direction_in_range(direction)`
+- `is_wind_direction_in_range(direction)`
+- `is_swell_size_in_range(size)`
+- `is_wind_speed_in_range(speed)`
+
+### Session-Based Stats (`SurfSpotSessionStats`)
+Aggregated condition statistics from all sessions at a spot, stored in a OneToOne `SurfSpotSessionStats` model (related name `session_stats`). Calculated by `update_spot_session_stats` Celery task.
+
+5 metrics, each with 4 fields (avg min/max + true min/max):
+- **Swell direction** (degrees): `swell_direction_avg_min/avg_max/true_min/true_max`
+- **Swell size** (meters): `swell_size_avg_min/avg_max/true_min/true_max`
+- **Swell wave period** (seconds): `swell_wave_period_avg_min/avg_max/true_min/true_max`
+- **Wind direction** (degrees): `wind_direction_avg_min/avg_max/true_min/true_max`
+- **Wind speed** (km/h): `wind_speed_avg_min/avg_max/true_min/true_max`
+
+Plus `sessions_count` and `last_updated`. Avg = mean of per-session extremes. True = global min/max across all sessions. Provides empirical condition ranges from the user's actual sessions.
+
+### Spot CRUD
+- Create: name, coordinates, region, country, break type, condition preferences
+- Edit: all fields except latitude/longitude (immutable after creation)
+- Delete: cascades to WeatherData and sessions
+- List: filterable by name, region, country; sortable by name, region, country, created_at
+- Map: interactive Leaflet.js view of all user spots
+
+---
+
+## 3. Surf Sessions
+
+### SurfSession Model (`surf/models.py`)
+- Links to `surfspot` (FK) and `user` (FK)
+- `datetime` (DateTimeField) - when the session happened
+- Unique constraint: one session per (surfspot, datetime, user)
+
+### Ratings (1-5 stars each)
+- `crowd_rating` - how crowded was it
+- `surf_condition_rating` - how good were the conditions
+- `personal_rating` - overall personal experience
+- `comment` (max 500 chars)
+
+### Garmin/Smartwatch Data
+- `distance` (meters), `avg_speed` / `max_speed` / `avg_surf_speed` (m/s)
+- `session_time` / `elapsed_time` / `moving_time` / `surf_time` (DurationField)
+- `total_waves` (int), `longest_wave` (float), `surf_distance` (float)
+- `favorite` (boolean), `title` (max 100 chars)
+
+### CSV Import
+- Garmin "Activities Summary" CSV format
+- Parsed by `process_garmin_csv_upload_for_spot()` in `surf/utils.py`
+- Handles German decimal format (comma separator)
+- Filters for "Surfing" activity type only
+- Update mode: can update existing sessions (preserves ratings/comments)
+- File validation: .csv only, max 5MB
+
+### Session CRUD
+- Create: manual entry (title, datetime, elapsed_time, total_waves, ratings, comment, favorite)
+- Edit: same fields as create
+- Delete: single or bulk (Alpine.js multi-select)
+- List: filterable by spot, title, favorite; sortable by datetime, spot, title, ratings
+- Detail: shows session data + hourly weather context (1h before session to session end, max 5h display)
+
+---
+
+## 4. Weather Data
+
+### WeatherData Model (`weather/models.py`)
+- Links to `surfspot` (FK, cascade delete) and `source` (FK to Source model)
+- `datetime` (DateTimeField)
+- Unique constraint: one record per (surfspot, source, datetime)
+
+### Data Fields
+**Wave data**: `wave_height/direction/period`, `swell_wave_height/direction/period`, `secondary_swell_wave_height/direction/period`, `wind_wave_height/direction/period/peak_period`
+**Wind**: `wind_speed/direction` (multiple altitude variants), `gust`
+**Environment**: `air_temperature` (multiple variants), `water_temperature`, `sea_surface_temperature`, `sea_level`, `sea_level_height_msl`, `pressure`, `cloud_cover`, `humidity`, `visibility`, `precipitation`, `current_speed/direction`
+
+### Source Model
+- `name` (char): identifies the API source (e.g., "open-meteo", "stormglass")
+
+### Bulk Creation
+- `WeatherData.create_from_open_meteo(spot, data, source)` - creates from Open-Meteo response
+- `WeatherData.create_from_stormglass(spot, data, source)` - creates from StormGlass response
+- Both use `bulk_create` with `update_conflicts` for upsert behavior
+
+---
+
+## 5. Weather Services
+
+### WeatherServiceManager (`weather/services.py`)
+Orchestrates multiple API sources through a singleton `weather_service_manager`.
+
+### OpenMeteoWeatherService (forecast only)
+- **Marine API**: `https://marine-api.open-meteo.com/v1/marine` - wave, swell, wind wave data
+- **Weather API**: `https://api.open-meteo.com/v1/forecast` - wind, temperature, pressure
+- Combines both APIs by aligning time series
+- Free, no API key required
+- Does NOT support historical data (raises `APIRequestFailedError`)
+
+### StormGlassService (historical + forecast)
+- **URL**: `https://api.stormglass.io/v2/weather/point`
+- Requires `STORMGLASS_API_KEY` environment variable
+- Auto-detects historical vs forecast based on date parameters
+- Rate-limited (handles 429/402 errors)
+
+### Data Flow
+1. `get_forecast_from_db(spot, hours, unit_system)` - primary method used by views
+   - Reads cached data from DB
+   - Deduplicates by datetime (keeps most recent `created_at`)
+   - Adds cardinal direction strings (N, NE, E, etc.)
+   - Converts to imperial if requested
+2. `fetch_and_save_forecast(spot)` - used by Celery tasks
+   - Fetches from API, saves to DB via `create_from_*` methods
+
+### Unit Conversion
+- All data stored in metric
+- Centralized conversion utility in `surfhub/units.py`: `get_unit_type()`, `convert_value()`, `get_unit_label()`, `get_units_for_fields()`
+- `SurfSpot.get_as_imperial()` and `SurfSpot.get_units()` delegate to centralized utility
+- `WeatherData.get_as_imperial()` converts at display time (not yet migrated to centralized utility)
+- `SurfSpotSessionStats` uses centralized utility directly via context processor
+- Conversion driven by `CustomUser.preferred_units`
+
+---
+
+## 6. Recommendations
+
+### SpotRecommendationService (`surf/services.py`)
+- **Current state**: Stub - returns user's own spots limited by count
+- Method: `get_recommended_spots_for_user(user, limit=5)`
+- Documented but unimplemented parameters: `country`, `region`, `date_range`, `conditions`
+- Used by `home()` view to display top 5 spots on dashboard
+- See `docs/roadmap.md` Phase 2 for planned scoring engine
+
+---
+
+## 7. Background Tasks
+
+### Weather Tasks (`weather/tasks.py`)
+| Task | Trigger | Description |
+|------|---------|-------------|
+| `fetch_forecast_for_spot(spot_id, hours=168)` | On-demand (spot create, manual refresh) | 7-day forecast for single spot |
+| `update_spot_forecasts()` | Hourly (Celery Beat) | Refresh forecasts for all spots |
+| `analyze_historical_data_gaps()` | Manual | Find sessions missing weather, queue fetch tasks |
+| `fetch_historical_conditions_date_range(spot_id, start, end)` | Queued by gap analysis | StormGlass historical fetch, 3 retries, 15min delay |
+| `cleanup_old_weather_data()` | Planned (TODO stub) | Remove redundant weather records |
+
+### Surf Tasks (`surf/tasks.py`)
+| Task | Trigger | Description |
+|------|---------|-------------|
+| `update_spot_session_stats()` | Manual | Recalculate session condition stats (avg + true min/max) for all spots, writes to `SurfSpotSessionStats` |
+| `update_spot_session_stats_single(spot_id)` | On-demand | Same for single spot |
+| `update_spot_session_metrics()` | Deprecated | Wrapper delegating to `update_spot_session_stats` |
+| `update_spot_session_metrics_single(spot_id)` | Deprecated | Wrapper delegating to `update_spot_session_stats_single` |
+
+### User Tasks (`users/tasks.py`)
+| Task | Trigger | Description |
+|------|---------|-------------|
+| `send_user_notification(user_id, type, data)` | On-demand | Notification dispatcher (skeleton) |
+| `process_user_analytics(user_id)` | Manual | User behavior analysis (partial implementation) |
+| `cleanup_inactive_users()` | Manual | Log users inactive for 1+ year |
+
+### Periodic Task Registration
+- Management command: `python manage.py setup_periodic_tasks`
+- Stored in PostgreSQL via django-celery-beat
+- Managed via Django Admin: `/admin/django_celery_beat/periodictask/`
+
+---
+
+## 8. Views & URL Structure
+
+### Root URLs
+- `/health/` - Health check (JSON)
+- `/admin/` - Django admin
+- `/accounts/` - Auth (login, signup, settings, email verification, password reset)
+- `/about/`, `/imprint/`, `/privacy/` - Static pages
+
+### Surf App URLs (`/`)
+- `/` - Home dashboard (top 5 recommended spots)
+- `/spots/` - Spot list (filterable, sortable)
+- `/spots/create/` - Create spot
+- `/spots/map/` - Interactive map
+- `/spots/<id>/` - Spot detail + 7-day forecast + sessions
+- `/spots/<id>/edit/` - Edit spot
+- `/spots/<id>/delete/` - Delete spot (POST)
+- `/spots/<id>/upload/` - CSV upload
+- `/sessions/` - Session list (filterable, sortable)
+- `/sessions/<id>/` - Session detail + hourly weather
+- `/spots/<id>/sessions/create/` - Create session for spot
+- `/sessions/<id>/edit/` - Edit session
+- `/sessions/<id>/delete/` - Delete session (POST)
+- `/sessions/bulk-delete/` - Bulk delete (POST)
+
+### Data Freshness
+- `spot_detail` view checks if forecast data is older than 2 hours
+- If stale, triggers async `fetch_forecast_for_spot` Celery task
+- View always returns current DB data (doesn't wait for fetch)
+
+---
+
+## 9. Infrastructure
+
+### Docker Services (Development)
+| Service | Port | Purpose |
+|---------|------|---------|
+| surfhub | 8000 | Django dev server |
+| db-postgres | 5432 | PostgreSQL 15 |
+| redis | 6379 | Celery broker + cache |
+| celery-worker | - | Background task processing |
+| celery-beat | - | Periodic task scheduling |
+| flower | 5555 | Task monitoring UI |
+| prometheus | 9090 | Metrics collection |
+| loki | 3100 | Log aggregation |
+| alloy | 12345 | Log shipping |
+| grafana | 3000 | Visualization |
+
+### Environment Configuration
+- `.envs/.compose` - Docker Compose shared vars
+- `.envs/.postgres` - DB credentials
+- `.envs/.surfhub` - App config (Django settings, API keys)
+- `.envs/.env` - Local overrides (untracked)
+
+### CI/CD (GitHub Actions)
+- Triggered by version tags (`v*`) or manual dispatch
+- Test job: PostgreSQL 16 + Redis 7 services, pytest (excluding integration), ruff format/check, Docker build
+- Deploy job: SSH to VPS, pre-deploy validation, Docker Compose up, post-deploy migrations + health check
+
+### Production (VPS)
+- **Domain**: https://surfpulse.eu/
+- **Reverse proxy**: nginx on ports 80/443
+- **App containers** (via docker compose prod): surfhub (8000 internal), celery worker, celery beat, flower (5555), redis (6379)
+- Docker managed by sudo user; `dev` user has no Docker access
+
+---
+
+## 10. Development Tooling
+
+### Per-user tools (installed as `dev` user)
+| Tool | Install method | Location | Purpose |
+|------|---------------|----------|---------|
+| uv | `curl -LsSf https://astral.sh/uv/install.sh \| sh` | `~/.local/bin/` | Python package manager |
+| Playwright CLI | `npm install -g @playwright/cli@latest` | `~/.npm-global/bin/` | UX screenshots, browser automation |
+| Chromium (headless) | `playwright-cli install` | `~/.cache/ms-playwright/` | Browser engine for Playwright |
+
+### System-wide (installed via sudo)
+| Tool | Install method | Purpose |
+|------|---------------|---------|
+| Chromium dependencies | `sudo npx playwright install-deps` | Shared libraries (libatk, libnss, etc.) required by headless Chromium |
+
+### Claude Code configuration
+- **Skills**: `.claude/skills/` (code-reviewer, senior-data-scientist, senior-backend, brainstorming, playwright)
+- **Agents**: `.claude/agents/python-pro.md`
+- **Setup script**: `tools/setup-ai.sh`
+- `.claude/` is gitignored -- per-machine config, not shared

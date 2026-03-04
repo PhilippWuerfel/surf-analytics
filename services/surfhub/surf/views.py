@@ -116,7 +116,9 @@ def spot_map(request):
 @login_required
 def spot_detail(request, spot_id):
     """Display surf spot details with weather data."""
-    spot = get_object_or_404(SurfSpot, id=spot_id)
+    spot = get_object_or_404(
+        SurfSpot.objects.select_related("session_stats"), id=spot_id
+    )
     # Align to today's midnight so start hourly data at 00:00
     forecast_start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
     hours = 168

@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import SurfSession, SurfSpot
+from .models import SurfSession, SurfSpot, SurfSpotSessionStats
 
 
 @admin.register(SurfSpot)
@@ -31,3 +31,9 @@ class SurfSessionAdmin(admin.ModelAdmin):
     search_fields = ["user__email", "surfspot__name", "comment"]
     readonly_fields = ["created_at", "updated_at"]
     date_hierarchy = "datetime"
+
+
+@admin.register(SurfSpotSessionStats)
+class SurfSpotSessionStatsAdmin(admin.ModelAdmin):
+    list_display = ["spot", "sessions_count", "last_updated"]
+    readonly_fields = ["last_updated"]

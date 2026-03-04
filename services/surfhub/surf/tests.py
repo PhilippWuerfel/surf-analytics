@@ -9,7 +9,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import SurfSession, SurfSpot
+from .models import SurfSession, SurfSpot, SurfSpotSessionStats
 from .utils import GarminCSVParser
 
 User = get_user_model()
@@ -999,3 +999,325 @@ Surfing,2025-10-11 17:26:25,true,"Test Session","6,70","715","1:35","117","171",
     assert session.surf_condition_rating == 4  # Preserved
     assert session.crowd_rating == 3  # Preserved
     assert session.comment == "Epic session!"  # Preserved
+
+
+# ---- SurfSpotSessionStats + Units Tests ----
+
+
+class SurfSpotSessionStatsTest(TestCase):
+    """Test SurfSpotSessionStats model and task logic."""
+
+    def setUp(self):
+        from weather.models import Source
+
+        self.user = User.objects.create_user(
+            email="stats@example.com", password="testpass123"
+        )
+        self.spot = SurfSpot.objects.create(
+            name="Stats Spot",
+            country="PT",
+            latitude=39.0,
+            longitude=-9.0,
+            created_by=self.user,
+        )
+        self.source, _ = Source.objects.get_or_create(name="open-meteo")
+
+    def _create_session_with_weather(self, dt, weather_data_points):
+        """Create a session and its associated weather data."""
+        from weather.models import WeatherData
+
+        session = SurfSession.objects.create(
+            user=self.user,
+            surfspot=self.spot,
+            datetime=dt,
+            elapsed_time=timedelta(hours=2),
+        )
+        for wd in weather_data_points:
+            WeatherData.objects.create(
+                surfspot=self.spot,
+                source=self.source,
+                datetime=wd["datetime"],
+                swell_wave_height=wd.get("swell_wave_height"),
+                swell_wave_direction=wd.get("swell_wave_direction"),
+                swell_wave_period=wd.get("swell_wave_period"),
+                wind_speed=wd.get("wind_speed"),
+                wind_direction=wd.get("wind_direction"),
+            )
+        return session
+
+    def test_stats_created_on_task_run(self):
+        """Task creates a SurfSpotSessionStats for spot with session data."""
+        from surf.tasks import update_spot_session_stats
+
+        now = timezone.now()
+        self._create_session_with_weather(
+            now,
+            [
+                {
+                    "datetime": now,
+                    "swell_wave_height": 1.5,
+                    "swell_wave_direction": 270,
+                    "wind_speed": 15,
+                    "wind_direction": 180,
+                }
+            ],
+        )
+
+        result = update_spot_session_stats()
+        assert result["updated_count"] == 1
+
+        stats = SurfSpotSessionStats.objects.get(spot=self.spot)
+        assert stats.sessions_count == 1
+        assert stats.swell_size_avg_min == 1.5
+        assert stats.swell_size_true_min == 1.5
+
+    def test_true_min_max_across_sessions(self):
+        """True min/max captures the global range across all sessions."""
+        from surf.tasks import update_spot_session_stats
+
+        now = timezone.now()
+        # Session 1: small swell, light wind
+        self._create_session_with_weather(
+            now - timedelta(days=2),
+            [
+                {
+                    "datetime": now - timedelta(days=2),
+                    "swell_wave_height": 0.5,
+                    "swell_wave_direction": 260,
+                    "wind_speed": 5,
+                    "wind_direction": 170,
+                },
+                {
+                    "datetime": now - timedelta(days=2, hours=-1),
+                    "swell_wave_height": 1.0,
+                    "swell_wave_direction": 270,
+                    "wind_speed": 8,
+                    "wind_direction": 180,
+                },
+            ],
+        )
+        # Session 2: big swell, strong wind
+        self._create_session_with_weather(
+            now,
+            [
+                {
+                    "datetime": now,
+                    "swell_wave_height": 2.0,
+                    "swell_wave_direction": 280,
+                    "wind_speed": 20,
+                    "wind_direction": 200,
+                },
+                {
+                    "datetime": now + timedelta(hours=1),
+                    "swell_wave_height": 3.0,
+                    "swell_wave_direction": 290,
+                    "wind_speed": 25,
+                    "wind_direction": 210,
+                },
+            ],
+        )
+
+        update_spot_session_stats()
+        stats = SurfSpotSessionStats.objects.get(spot=self.spot)
+
+        # True min = smallest min across sessions, true max = largest max
+        assert stats.swell_size_true_min == 0.5
+        assert stats.swell_size_true_max == 3.0
+        assert stats.wind_speed_true_min == 5
+        assert stats.wind_speed_true_max == 25
+
+        # Avg min/max = mean of per-session min/max
+        # Session 1: swell min=0.5, max=1.0 | Session 2: swell min=2.0, max=3.0
+        assert stats.swell_size_avg_min == (0.5 + 2.0) / 2  # 1.25
+        assert stats.swell_size_avg_max == (1.0 + 3.0) / 2  # 2.0
+
+        assert stats.sessions_count == 2
+
+    def test_idempotent_update_or_create(self):
+        """Running task twice doesn't create duplicate stats."""
+        from surf.tasks import update_spot_session_stats
+
+        now = timezone.now()
+        self._create_session_with_weather(
+            now,
+            [
+                {
+                    "datetime": now,
+                    "swell_wave_height": 1.5,
+                    "wind_speed": 10,
+                }
+            ],
+        )
+
+        update_spot_session_stats()
+        update_spot_session_stats()
+
+        assert SurfSpotSessionStats.objects.filter(spot=self.spot).count() == 1
+
+    def test_cascade_delete(self):
+        """Deleting spot deletes its stats."""
+        SurfSpotSessionStats.objects.create(
+            spot=self.spot,
+            swell_size_avg_min=1.0,
+            swell_size_avg_max=2.0,
+            sessions_count=1,
+        )
+        spot_id = self.spot.id
+        self.spot.delete()
+        assert not SurfSpotSessionStats.objects.filter(spot_id=spot_id).exists()
+
+    def test_no_sessions_no_stats(self):
+        """Spot with no sessions gets no stats created."""
+        from surf.tasks import update_spot_session_stats
+
+        result = update_spot_session_stats()
+        assert result["skipped_count"] == 1
+        assert not SurfSpotSessionStats.objects.filter(spot=self.spot).exists()
+
+    def test_sessions_without_weather_data(self):
+        """Sessions without weather data are skipped."""
+        from surf.tasks import update_spot_session_stats
+
+        SurfSession.objects.create(
+            user=self.user,
+            surfspot=self.spot,
+            datetime=timezone.now(),
+            elapsed_time=timedelta(hours=1),
+        )
+
+        result = update_spot_session_stats()
+        assert result["skipped_count"] == 1
+        assert not SurfSpotSessionStats.objects.filter(spot=self.spot).exists()
+
+    def test_single_spot_task(self):
+        """update_spot_session_stats_single creates stats for one spot."""
+        from surf.tasks import update_spot_session_stats_single
+
+        now = timezone.now()
+        self._create_session_with_weather(
+            now,
+            [
+                {
+                    "datetime": now,
+                    "swell_wave_height": 2.0,
+                    "swell_wave_direction": 300,
+                    "wind_speed": 12,
+                    "wind_direction": 190,
+                }
+            ],
+        )
+
+        result = update_spot_session_stats_single(self.spot.id)
+        assert result["status"] == "success"
+        assert SurfSpotSessionStats.objects.filter(spot=self.spot).exists()
+
+    def test_single_spot_task_not_found(self):
+        """update_spot_session_stats_single handles missing spot."""
+        from surf.tasks import update_spot_session_stats_single
+
+        result = update_spot_session_stats_single(99999)
+        assert result["status"] == "error"
+        assert result["message"] == "Spot not found"
+
+
+class CentralizedUnitsTest(TestCase):
+    """Test centralized unit conversion utility."""
+
+    def test_get_unit_type_length(self):
+        from surfhub.units import get_unit_type
+
+        assert get_unit_type("swell_size_avg_min") == "length"
+        assert get_unit_type("swell_wave_height") == "length"
+        assert get_unit_type("best_sea_level_min") == "length"
+
+    def test_get_unit_type_speed(self):
+        from surfhub.units import get_unit_type
+
+        assert get_unit_type("wind_speed_avg_min") == "speed"
+        assert get_unit_type("best_wind_speed_max") == "speed"
+
+    def test_get_unit_type_direction(self):
+        from surfhub.units import get_unit_type
+
+        assert get_unit_type("swell_direction_avg_min") == "direction"
+        assert get_unit_type("wind_direction_true_max") == "direction"
+
+    def test_get_unit_type_period(self):
+        from surfhub.units import get_unit_type
+
+        assert get_unit_type("swell_wave_period_avg_min") == "period"
+
+    def test_get_unit_type_unknown(self):
+        from surfhub.units import get_unit_type
+
+        assert get_unit_type("latitude") is None
+        assert get_unit_type("name") is None
+
+    def test_convert_value_length(self):
+        from surfhub.units import convert_value
+
+        result = convert_value(1.0, "swell_size_avg_min")
+        assert result == 3.28  # 1m = 3.28ft (rounded to 2 decimals)
+
+    def test_convert_value_speed(self):
+        from surfhub.units import convert_value
+
+        result = convert_value(10.0, "wind_speed_avg_min")
+        assert result == 6.21  # 10 km/h = 6.21 mph
+
+    def test_convert_value_none(self):
+        from surfhub.units import convert_value
+
+        assert convert_value(None, "swell_size_avg_min") is None
+
+    def test_convert_value_metric_noop(self):
+        from surfhub.units import convert_value
+
+        assert convert_value(1.5, "swell_size_avg_min", to_system="metric") == 1.5
+
+    def test_get_unit_label_metric(self):
+        from surfhub.units import get_unit_label
+
+        assert get_unit_label("swell_size_avg_min", "metric") == "m"
+        assert get_unit_label("wind_speed_avg_min", "metric") == "km/h"
+        assert get_unit_label("swell_direction_avg_min", "metric") == "\u00b0"
+
+    def test_get_unit_label_imperial(self):
+        from surfhub.units import get_unit_label
+
+        assert get_unit_label("swell_size_avg_min", "imperial") == "ft"
+        assert get_unit_label("wind_speed_avg_min", "imperial") == "mph"
+
+    def test_surfspot_get_units_includes_preferences(self):
+        """SurfSpot.get_units() returns units for preference fields."""
+        units = SurfSpot.get_units("metric")
+        assert "best_swell_size_min" in units
+        assert units["best_swell_size_min"] == "m"
+        assert "best_wind_speed_max" in units
+        assert units["best_wind_speed_max"] == "km/h"
+
+    def test_surfspot_get_units_imperial(self):
+        """SurfSpot.get_units('imperial') returns imperial labels."""
+        units = SurfSpot.get_units("imperial")
+        assert units["best_swell_size_min"] == "ft"
+        assert units["best_wind_speed_max"] == "mph"
+
+    def test_surfspot_get_as_imperial(self):
+        """SurfSpot.get_as_imperial() converts values correctly."""
+        user = User.objects.create_user(
+            email="units@example.com", password="testpass123"
+        )
+        spot = SurfSpot.objects.create(
+            name="Units Spot",
+            country="PT",
+            best_swell_size_min=1.0,
+            best_swell_size_max=2.0,
+            best_wind_speed_min=10.0,
+            best_wind_speed_max=20.0,
+            created_by=user,
+        )
+        data = spot.get_as_imperial()
+        assert data["best_swell_size_min"] == 3.28
+        assert data["best_swell_size_max"] == 6.56
+        assert data["best_wind_speed_min"] == 6.21
+        assert data["best_wind_speed_max"] == 12.43

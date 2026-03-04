@@ -49,3 +49,8 @@ markers = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["surf", "users", "weather", "surfhub"]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.15.4",
+]

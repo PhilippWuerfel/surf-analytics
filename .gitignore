@@ -134,6 +134,8 @@ venv.bak/
 # Env Files
 .env
 *.production
+.backup
+!.backup.example
 
 # Spyder project settings
 .spyderproject
@@ -168,6 +170,19 @@ cython_debug/
 
 # vscode settings folder
 .vscode/
+
+# Claude Code local config
+.claude/
+
+# Playwright
+.playwright/
+.playwright-cli/
+
+# Node
+node_modules/
+
+# Backups
+backups/
 
 # data mostly used in local services but required for setup
 data/*

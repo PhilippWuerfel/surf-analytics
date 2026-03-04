@@ -1,6 +1,106 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to Claude Code when working with this repository.
+
+## Project Overview
+
+Surf analytics platform for tracking surf sessions, analyzing conditions, and providing personalized spot recommendations. Built with Django, PostgreSQL, Celery, and Redis in a containerized microservices architecture.
+
+| Layer | Technology |
+|-------|-----------|
+| Backend | Django 5.2 + Python 3.12+ |
+| Database | PostgreSQL 15 (persistent Docker volumes) |
+| Frontend | HTMX + Alpine.js + Tailwind CSS (server-rendered Django templates) |
+| Background Tasks | Celery + Redis |
+| Scheduler | Django Celery Beat (database-backed) |
+| Maps | Leaflet.js + OpenStreetMap |
+| Surf Data | Open-Meteo Marine & Weather API (forecast) + StormGlass (historical) |
+| Observability | Prometheus + Loki + Grafana + Alloy |
+| Package Manager | uv |
+| Deployment | Docker Compose + GitHub Actions CI/CD |
+
+## Goals & Vision
+
+- **Personal surf analytics**: Users track their own sessions, analyze conditions at their spots, and get personalized recommendations. This is NOT a social/sharing platform - users build their own surf knowledge with the right tools.
+- **Mobile-friendly web app**: Responsive PWA-ready design. Future cross-platform (iOS/Android) via API layer when needed.
+- **ML recommendations**: Personalized spot recommendations based on forecast conditions + user session history (see `docs/archive/ml-recommendation-plan.md`).
+- **Data-driven surfing**: Correlate session performance with weather/surf conditions to help users understand what works for them.
+
+## Rules & Constraints
+
+### Communication Style
+- Concise and direct response. Sacrifice grammar for the sake of concision.
+- No emojis
+- Be critical and pragmatic
+
+### Workflow: Plan & Execute
+
+Use the right workflow for the size of the change:
+
+**Small** (bug fix, field addition, template tweak):
+- Just do it, run tests
+
+**Medium** (new view, new task, refactor):
+- Read `docs/SPEC.md` and `docs/DECISIONS.md` first
+- Use Claude Code plan mode (explore, design, get approval, implement)
+- No formal spec document needed
+
+**Large** (new feature, new app, architecture change):
+1. Read `docs/SPEC.md` and `docs/DECISIONS.md` first
+2. Write a spec in `docs/plans/<topic>.md`
+3. Get explicit approval before writing application code
+4. Implement with tests (write tests alongside code, run suite before marking complete)
+5. Update `docs/SPEC.md` and `docs/DECISIONS.md` if the change affects system behavior or involved choosing between alternatives
+
+### Plan Mode
+- Make the plan concise. Sacrifice grammar for the sake of concision.
+- At the end of each plan, give me a list of unresolved questions to answer, if any.
+
+### Documentation
+- `docs/SPEC.md`: Central source of truth for system specifications
+- `docs/DECISIONS.md`: Architecture decision records (what was decided, why, what alternatives were considered)
+- `docs/plans/`: Design specs written before implementation of large features
+- `docs/roadmap.md`: Product roadmap (5 phases)
+- Comments in code explain _why_, not _what_. Code should be self-documenting. Add brief comments to complex logic to help human developers learn.
+
+### Code Style
+- Python 3.12+, Django 5.2
+- Format: `uv run ruff format .` | Lint: `uv run ruff check .` (config in root `pyproject.toml`)
+- All data stored in **metric units**; imperial conversion at display layer via centralized `surfhub/units.py` utility and model `get_as_imperial()` methods
+- Business logic belongs in `services.py`, not in views or models
+- Views are thin: validate input, call services, return response
+- Pre-commit hooks enforce formatting and linting automatically
+
+### Testing
+- Write tests alongside implementation, run the test suite before marking a task complete
+- Test files: `tests.py` per app or `tests/` directory with `test_*.py` files
+- Mark slow/network-dependent tests with `@pytest.mark.integration`
+- Tests run against in-memory SQLite with migrations disabled (see `surfhub/settings/testing.py`)
+- CI excludes integration tests: `pytest -m "not integration"`
+
+### Git & Commits
+- Commit messages: imperative mood, start with verb (`Add`, `Update`, `Fix`, `Remove`)
+- Branch naming: `feature/<description>` or `fix/<description>`
+- PRs merge into `main` via GitHub
+- Version tags: `v{MAJOR}.{MINOR}.{PATCH}` triggers production deployment
+
+### AI Collaboration
+- Read files before modifying them
+- Be critical and concise
+- Don't add features beyond what's requested
+- Don't refactor surrounding code unless asked
+- Run `uv run ruff format . && uv run ruff check .` from `services/surfhub/` after code changes
+- Prefer editing `services/surfhub/` files (the active Django service)
+- Never modify migration files manually - use `python manage.py makemigrations`
+- Never commit `.env` files or secrets
+- Don't add docstrings, comments, or type annotations to code you didn't change
+
+### Frontend
+- Stack: **HTMX + Alpine.js + Tailwind CSS** with server-rendered Django templates
+- Do NOT suggest React, Next.js, Vue, or SPA patterns
+- Mobile-first responsive design using Tailwind utility classes
+- HTMX for server communication (partial page updates), Alpine.js for client-side state
+- Tailwind CSS built via django-tailwind (`theme/` app)
 
 ## Commands
 
@@ -10,20 +110,54 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 uv sync --extra dev
 pre-commit install
 
-# Surfhub service setup (each service has its own .venv)
+# Surfhub service setup
 cd services/surfhub
 uv sync --extra test
+
+# AI skills and agents (from root directory)
+bash tools/setup-ai.sh
+```
+
+### VPS Development Environment
+The VPS hosts both the production app and a `dev` user for development. Packages are split between the `dev` user and a sudo user to maintain isolation.
+
+```bash
+# --- As dev user ---
+
+# Python package manager (installs to ~/.local/bin)
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+# Service dependencies (creates services/surfhub/.venv)
+cd services/surfhub && uv sync --extra test
+
+# Playwright CLI for UX screenshots (installs to ~/.npm-global/bin)
+npm install -g @playwright/cli@latest
+playwright-cli install           # downloads Chromium to ~/.cache/ms-playwright/
+playwright-cli install --skills  # adds skill docs to .claude/skills/
+
+# --- As sudo user ---
+
+# Chromium system dependencies (shared libraries, system-wide)
+sudo npx playwright install-deps
+```
+
+**Playwright usage** (as dev user):
+```bash
+playwright-cli open https://surfpulse.eu/    # opens headless browser, navigates to URL
+playwright-cli screenshot --filename /tmp/screenshot.png  # screenshot current page
+playwright-cli screenshot --full-page --filename /tmp/full.png  # full scrollable page
+playwright-cli close                         # close browser session
 ```
 
 ### Docker Operations
 ```bash
-# Start full stack (includes observability and task monitoring)
+# Start full stack (app + observability + task monitoring)
 docker compose up -d --build
 
 # Run tests in container
 docker compose exec surfhub pytest .
 
-# Connect to container
+# Connect to container shell
 docker compose exec -it surfhub sh
 
 # Shutdown
@@ -32,13 +166,16 @@ docker compose down
 
 ### Testing
 ```bash
-# Run tests for Django services
-pytest .  # From within service directory
+# Run tests (from services/surfhub/)
+pytest .
 
-# Run tests for surfhub service
+# Run tests in Docker
 docker compose exec surfhub pytest .
 
-# Test background tasks
+# Run with coverage
+pytest -m "not integration" --cov=. --cov-report=term
+
+# Test a background task
 docker compose exec surfhub uv run python manage.py shell -c "
 from weather.tasks import update_spot_forecasts
 result = update_spot_forecasts.delay()
@@ -51,158 +188,162 @@ docker compose exec surfhub uv run python manage.py setup_periodic_tasks
 
 ### Code Quality
 ```bash
-# Format and lint code
+# Format and lint (run from services/surfhub/)
 uv run ruff format .
 uv run ruff check .
-uv run ruff check --fix .  # Auto-fix issues
+uv run ruff check --fix .  # Auto-fix
 
-# Combined format + check
+# Combined
 uv run ruff format . && uv run ruff check .
-
-# Note: Run from services/surfhub directory since ruff is installed there
-# The root pyproject.toml configuration will be inherited
 ```
 
-## Architecture Overview
+## Architecture
 
-This is a surf analytics platform built with Django and containerized microservices architecture. The system tracks surfing sessions, analyzes surf conditions, and provides recommendations using ML models.
+### Services (Docker Compose)
+- **Surfhub** (`services/surfhub/`): Django web app on port 8000
+- **PostgreSQL 15**: Database with persistent volume
+- **Redis 7**: Message broker for Celery
+- **Celery Worker**: Background task processing
+- **Celery Beat**: Periodic task scheduling (database-backed)
+- **Flower**: Task monitoring UI on port 5555
+- **Prometheus**: Metrics on port 9090
+- **Loki**: Log aggregation on port 3100
+- **Grafana**: Visualization on port 3000
+- **Alloy**: Log shipping from Docker containers
 
-### Core Services
-- **Surfhub Service** (`services/surfhub/`): Main Django web application with user management, surf session tracking, data upload, and forecast caching
-- **PostgreSQL Database**: Production database with persistent storage
-- **Redis**: Message broker and caching layer for background tasks
-- **Celery Worker**: Background task processing for weather data and analytics
-- **Celery Beat**: Database-backed periodic task scheduler for automated operations
-- **Flower**: Celery task monitoring web UI (http://localhost:5555)
-- **Observability Stack**: Prometheus (metrics), Loki (logs), Grafana (visualization), Alloy (log shipping)
-
-### User Flow Structure
-The application follows a 3-section navigation structure:
-
-1. **🏠 Home**: Daily top 5 surf spots with condition recommendations
-2. **📍 Spots**: Surf spot management, forecasting, and historical analysis
-3. **📊 Sessions**: Session tracking, CSV import/export, and analytics
-
-### Key Components
-- **Data Processing**: Garmin activity CSV parsing and surf session analysis
-- **Surf Forecast Integration**: Combined Open-Meteo Marine API and Weather API for wave data
-- **Surf Historical Forecast Integration**: StormGlass API for historical surf forecasts
-- **Recommendation Engine**: Algorithm-based spot recommendations with personalization
-- **User Interface**: Streamlined UI design with consistent experience for all users
-- **Analytics Engine**: Session analysis and condition correlation
-
-### Data Flow
-1. Users check daily top surf spots on Home dashboard
-2. Surf forecast data served from database (1-hour refresh from Open-Meteo API's through background celery tasks)
-3. Users navigate to Spots for detailed spot analysis and 7-day forecasting
-4. Session data imported via CSV upload or manual entry in Sessions Tab
-5. Analytics correlate session performance with surf forecast data
-6. Recommendation engine personalizes spot suggestions based on user history & sessions and surf forecast
-
-### Database
-- **PostgreSQL**: Production-ready database with django_prometheus monitoring
-- **Persistent Storage**: Configured with persistent volumes in Docker Compose
-- Handles user accounts, surf sessions, and forecast data
-- Database migrations managed through Django ORM
+### Django Apps
+- **`surf/`**: Spot management, session tracking, CSV import, recommendations
+- **`weather/`**: Forecast data fetching, API integration, weather data caching
+- **`users/`**: Email-based authentication, user preferences, email verification
 
 ### Key Models
-- **CustomUser**: Email-based auth with units preference (metric/imperial)
-- **SurfSpot**: Enhanced with coordinates and condition preferences
-- **SurfSession**: Complete Garmin data integration with ratings and condition correlation
-- **WeatherData**: Open-Meteo Marine API compatibility for wave, swell data
-- **SpotRecommendation**: Algorithm-based daily recommendations with personalization (planned)
+- **`CustomUser`**: Email-based auth (`USERNAME_FIELD = "email"`), preferred_units (metric/imperial), email verification
+- **`SurfSpot`**: Coordinates, break type, condition preferences (swell/wind/tide ranges)
+- **`SurfSpotSessionStats`**: OneToOne with SurfSpot, aggregated session condition stats (avg + true min/max for swell direction/size/period, wind direction/speed)
+- **`SurfSession`**: Links to spot + user, Garmin data (distance, waves, speed), 3 ratings (crowd/conditions/personal), comments
+- **`WeatherData`**: Comprehensive wave/wind/temperature data, linked to spot + source, created from Open-Meteo or StormGlass APIs
+- **`Source`**: Data source identifier (open-meteo, stormglass)
 
-## Multi-Service Architecture
+### Data Flow
+1. **Forecast caching**: Celery hourly task fetches Open-Meteo forecasts for all spots, saves to DB
+2. **Views read from DB**: `weather_service_manager.get_forecast_from_db()` serves cached data, triggers async refresh if stale (>2h)
+3. **Historical data**: StormGlass API fetched on-demand for past session dates via Celery tasks with retry logic
+4. **Session import**: Garmin CSV upload parsed by `process_garmin_csv_upload_for_spot()` utility
+5. **Recommendations**: `SpotRecommendationService` (currently returns user's spots; ML scoring planned)
 
-### Virtual Environment Strategy
-Each service maintains its own isolated `.venv` directory:
-- **Root `.venv`**: Contains development tools and shared dependencies
-- **Service-specific `.venv`**: Each service (e.g., `services/surfhub/.venv`) has isolated dependencies
+### External APIs
+- **Open-Meteo Marine API**: Wave height, swell, wind wave data (free, no key)
+- **Open-Meteo Weather API**: Wind, temperature, pressure, cloud cover (free, no key)
+- **StormGlass API**: Historical surf conditions (requires `STORMGLASS_API_KEY`, rate-limited)
 
-### Adding New Services
-When adding a new Python service:
-1. Create service directory under `services/`
-2. Add `pyproject.toml` with service-specific dependencies
-3. Run `uv sync` to create service-specific `.venv`
-4. Update VS Code settings to point to the service you're actively developing
+## Project Structure
 
-### VS Code Configuration
-- Default interpreter: `./services/surfhub/.venv/bin/python`
-- When working on different services, update `.vscode/settings.json` to point to the relevant service's `.venv`
+```
+surf-analytics/
+  CLAUDE.md                          # This file
+  docker-compose.yml                 # Dev environment (10 services)
+  docker-compose.prod.yml            # Production environment
+  pyproject.toml                     # Root config (ruff, mypy, pre-commit deps)
+  .pre-commit-config.yaml            # Pre-commit hooks (ruff, ast, yaml/json checks)
+  .github/workflows/                 # CI/CD pipeline
+  .envs/                             # Environment files (.compose, .postgres, .surfhub)
+  scripts/                           # Deploy scripts (pre-deploy, deploy, post-deploy)
+  observability/                     # Prometheus, Loki, Grafana, Alloy configs
+  services/surfhub/                  # Main Django service
+    manage.py
+    pyproject.toml                   # Service deps (Django, Celery, etc.)
+    Dockerfile                       # Multi-stage (css-builder, dev, test, prod)
+    surfhub/settings/                # base.py, development.py, production.py, testing.py
+    surfhub/celery.py                # Celery configuration
+    surfhub/units.py                 # Centralized unit conversion utility
+    surf/                            # Surf app
+      models.py                      # SurfSpot, SurfSession, SurfSpotSessionStats
+      views.py                       # All spot/session CRUD views
+      services.py                    # SpotRecommendationService
+      tasks.py                       # update_spot_session_stats
+      forms.py                       # CSV upload, spot/session forms
+      utils.py                       # Garmin CSV parsing
+      urls.py                        # /spots/*, /sessions/*
+      templates/surf/                # HTMX templates
+      tests.py                       # Model, view, CSV parser tests
+    weather/                         # Weather app
+      models.py                      # WeatherData, Source
+      services.py                    # WeatherServiceManager, OpenMeteo, StormGlass
+      tasks.py                       # Forecast fetching, historical data, cleanup
+      tests/                         # Unit, integration, deduplication tests
+    users/                           # Users app
+      models.py                      # CustomUser
+      views.py                       # Signup, settings, email verification
+      forms.py                       # Registration, settings forms
+      tests.py                       # (needs tests)
+    theme/                           # Tailwind CSS theme
+      static_src/                    # Tailwind config, PostCSS, source CSS
+      templates/base.html            # Root base template
+  prototypes/                        # Experimental notebooks and scripts
+  docs/                              # Documentation
+    roadmap.md                         # Product roadmap (5 phases)
+    archive/ml-recommendation-plan.md  # ML model development plan
+```
 
 ## Development Notes
 
-### Testing Configuration
-- Tests located in individual app `tests.py` files and dedicated `tests/` directories
-- Surfhub service contains: `surf/tests.py`, `users/tests.py`, `weather/tests/`
-- Tests run in containerized environment for consistency
-
 ### Environment Files
-- `.envs/.compose`: Docker Compose environment variables
-- `.envs/.postgres`: PostgreSQL database configuration
-- `.envs/.surfhub`: Surfhub service configuration
-- `.envs/.env`: Untracked local environment variables
+- `.envs/.compose`: Docker Compose shared variables
+- `.envs/.postgres`: PostgreSQL credentials
+- `.envs/.surfhub`: Surfhub app config (Django settings, API keys)
+- `.envs/.env`: Untracked local overrides
 
-### Background Task System
-- **Celery + Redis**: Async task processing for data-intensive operations
-- **Django Celery Beat**: Database-backed periodic task scheduling
-- **Flower Monitoring**: Web UI for task monitoring at http://localhost:5555
-- **Task Categories**:
-  - `weather.tasks`: Weather data fetching and forecast updates
-  - `surf.tasks`: Session analysis and recommendation scoring
-  - `users.tasks`: User analytics and notifications
-- **Key Tasks**:
-  - `fetch_historical_forecast_for_session`: Get historical weather for surf sessions
-  - `fetch_forecast_for_spot`: Get forecast for surfspot
-  - `update_spot_forecasts`: Refresh weather forecasts for all spots (hourly)
-  - `cleanup_old_weather_data`: Remove old weather data (daily at 2 AM)
+### Virtual Environments
+Each service has its own `.venv` (managed by uv):
+- Root `.venv`: Dev tools (ruff, mypy, pre-commit)
+- `services/surfhub/.venv`: Django + all service dependencies
 
-### Periodic Task Management
-- **Django Admin**: `/admin/django_celery_beat/periodictask/` for task management
-- **Management Command**: `python manage.py setup_periodic_tasks` to initialize tasks
-- **Dynamic Scheduling**: Add/modify/disable tasks without code deployment
-- **Database Storage**: All schedules persisted in PostgreSQL database
+### Background Tasks
+| Task | Schedule | Description |
+|------|----------|-------------|
+| `update_spot_forecasts` | Hourly | Refresh Open-Meteo forecasts for all spots |
+| `fetch_forecast_for_spot` | On-demand | Fetch 7-day forecast for single spot |
+| `analyze_historical_data_gaps` | Manual | Find sessions missing historical weather data |
+| `fetch_historical_conditions_date_range` | On-demand | StormGlass historical fetch with retry (3x, 15min delay) |
+| `update_spot_session_stats` | Manual | Recalculate session condition stats (avg + true min/max) for all spots |
+| `cleanup_old_weather_data` | Planned | Remove redundant weather records (TODO) |
 
 ### Observability
-- Prometheus metrics collection on port 9090
-- Loki log aggregation on port 3100
-- Grafana visualization on port 3000 (anonymous admin access enabled)
-- Alloy log shipping from Docker containers
+- **Prometheus**: Metrics collection (port 9090) with django_prometheus middleware
+- **Loki**: Log aggregation (port 3100)
+- **Grafana**: Dashboards (port 3000, anonymous admin access)
+- **Alloy**: Ships Docker container logs to Loki
 
-### Planned Features
-- Session analysis and documentation
-- Surf condition tracking and recommendations
-- Surf alerts and monitoring
-- Machine learning for surf recommendation
+### Periodic Task Management
+- Django Admin: `/admin/django_celery_beat/periodictask/`
+- Setup command: `python manage.py setup_periodic_tasks`
+- Schedules stored in PostgreSQL (no code deploy needed to change)
 
+## Current Status & Roadmap
 
-## Next Development Steps
+### Built & Working
+- Email-based user auth with verification
+- Surf spot CRUD with coordinates, condition preferences, interactive map
+- Session tracking with Garmin CSV import, manual entry, bulk operations
+- 7-day forecast display with hourly detail and data freshness checking
+- Session detail with historical weather context
+- Filtering, sorting, and search for spots and sessions
+- Metric/imperial unit conversion
+- Background forecast updates (hourly via Celery Beat)
+- Session-based spot metric calculation
+- Full observability stack
+- CI/CD pipeline with automated testing and production deployment
 
-- **Historical Weather Queue System** (under development)
-  - Background weather data fetching for existing sessions with StormGlass Historical API endpoint
-- **Data Flow Hardening and Testing** (under development)
-  - production ready queries for views
-  - production ready data retrieval through celery background tasks (forecast data, historical data, etc.)
-- **Comprehensive Testing** (Future)
-  - Unit tests with pytest for all models and views
-  - Integration tests for user workflows
-  - 90% code coverage target
-  - Performance testing and optimization
-- **Email System** (Future)
-  - Email verification during user registration
-  - Password reset email notifications
-  - Surf alerts and condition notifications
-- **Advanced Features** (Future)
-  - TimescaleDB for time-series optimization
-  - ML recommendation system
-  - Session rating system
+### Current Phase: Core Hardening
+- Data pipeline reliability (cleanup tasks, forecast freshness optimization)
+- Bug fixes (session frequency query, StormGlass field duplication)
+- Test coverage expansion (target: 70%+, `users/tests.py` is empty)
+- StormGlass historical tide data quality investigation
 
-### Tech Stack Summary
-- **Backend**: Django 5.2 + PostgreSQL (production-ready)
-- **Frontend**: HTMX + Alpine.js + Tailwind CSS
-- **Background Tasks**: Celery + Redis for async processing
-- **Database**: PostgreSQL with persistent Docker volumes
-- **Maps**: Leaflet.js + OpenStreetMap
-- **Surf Conditions**: Combined Open-Meteo Marine API & Weather API (nowcast and forecast) + StormGlass (historical forecast))
-- **Units**: Metric system default, Imperial option
-- **Future**: TimescaleDB for time-series optimization
+### Roadmap
+See `docs/roadmap.md` for the full 5-phase product roadmap:
+1. **Core Hardening** (current) - Data quality, tests, bug fixes
+2. **Smart Recommendations** - Scoring engine replacing stub service (core differentiator)
+3. **Surf Alerts** - Condition-based notifications for regions/spots
+4. **Surf Trip Planner** - Near-future + general planning scenarios
+5. **Mobile & Advanced** - PWA, ML recommendations, cross-platform
