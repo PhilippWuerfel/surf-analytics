@@ -42,10 +42,13 @@ class CalculateSessionFrequencyTest(TestCase):
         assert _calculate_session_frequency(sessions) == 1
 
     def test_two_sessions_same_day_returns_one(self):
-        now = timezone.now()
-        SurfSession.objects.create(surfspot=self.spot, user=self.user, datetime=now)
+        # Use noon to avoid midnight crossing
+        today_noon = timezone.now().replace(hour=12, minute=0, second=0, microsecond=0)
         SurfSession.objects.create(
-            surfspot=self.spot, user=self.user, datetime=now + timedelta(hours=3)
+            surfspot=self.spot, user=self.user, datetime=today_noon
+        )
+        SurfSession.objects.create(
+            surfspot=self.spot, user=self.user, datetime=today_noon + timedelta(hours=3)
         )
         sessions = SurfSession.objects.filter(user=self.user)
         assert _calculate_session_frequency(sessions) == 1
