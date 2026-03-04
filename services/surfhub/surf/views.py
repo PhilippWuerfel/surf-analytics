@@ -12,7 +12,6 @@ from weather.tasks import fetch_forecast_for_spot
 
 from .forms import CSVUploadForm, SurfSessionForm, SurfSpotCreateForm, SurfSpotEditForm
 from .models import SurfSession, SurfSpot
-from .services import recommendation_service
 from .utils import process_garmin_csv_upload_for_spot
 
 User = get_user_model()
@@ -20,13 +19,18 @@ User = get_user_model()
 
 @login_required
 def home(request):
-    """Home dashboard with recommended surf spots."""
-    # Get recommended spots for the user
-    spots = recommendation_service.get_recommended_spots_for_user(request.user, limit=5)
+    """Home page: recent activity + placeholders for upcoming features."""
+    recent_sessions = (
+        SurfSession.objects.filter(user=request.user)
+        .select_related("surfspot")
+        .order_by("-datetime")[:3]
+    )
+    has_spots = SurfSpot.objects.filter(created_by=request.user).exists()
 
     context = {
-        "spots": spots,
-        "user": request.user,
+        "recent_sessions": recent_sessions,
+        "has_spots": has_spots,
+        "nav_active": "home",
     }
     return render(request, "surf/home.html", context)
 
@@ -93,6 +97,7 @@ def spot_list(request):
             "sort": sort_by,
         },
         "user": request.user,
+        "nav_active": "spots",
     }
 
     return render(request, "surf/spot_list.html", context)
@@ -109,6 +114,7 @@ def spot_map(request):
         "spots": spots,
         "total_spots": len(spots),
         "user": request.user,
+        "nav_active": "spots",
     }
     return render(request, "surf/spot_map.html", context)
 
@@ -171,6 +177,7 @@ def spot_detail(request, spot_id):
         "spot": spot,
         "spot_details": spot_details,
         "user": request.user,
+        "nav_active": "spots",
     }
     return render(request, "surf/spot_detail.html", context)
 
@@ -234,6 +241,7 @@ def session_list(request):
             "favorite": favorite_filter,
             "sort": sort_by,
         },
+        "nav_active": "logbook",
     }
     return render(request, "surf/session_list.html", context)
 
@@ -322,6 +330,7 @@ def session_detail(request, session_id):
         "session": session,
         "session_weather": session_weather,
         "hourly_weather": hourly_weather,
+        "nav_active": "logbook",
     }
     return render(request, "surf/session_detail.html", context)
 
@@ -383,7 +392,12 @@ def spot_csv_upload(request, spot_id):
     else:
         form = CSVUploadForm()
 
-    context = {"form": form, "spot": spot, "title": f"Upload Sessions for {spot.name}"}
+    context = {
+        "form": form,
+        "spot": spot,
+        "title": f"Upload Sessions for {spot.name}",
+        "nav_active": "spots",
+    }
     return render(request, "surf/spot_csv_upload.html", context)
 
 
@@ -408,6 +422,7 @@ def session_create(request, spot_id):
         "form": form,
         "spot": spot,
         "title": f"Add Session to {spot.name}",
+        "nav_active": "spots",
     }
     return render(request, "surf/session_create.html", context)
 
@@ -430,6 +445,7 @@ def session_edit(request, session_id):
         "form": form,
         "session": session,
         "title": f"Edit {session.title or session.surfspot.name}",
+        "nav_active": "logbook",
     }
     return render(request, "surf/session_edit.html", context)
 
@@ -503,6 +519,7 @@ def spot_create(request):
         "form": form,
         "title": "Add New Surf Spot",
         "user": request.user,
+        "nav_active": "spots",
     }
     return render(request, "surf/spot_create.html", context)
 
@@ -549,6 +566,7 @@ def spot_edit(request, spot_id):
         "spot": spot,
         "title": f"Edit {spot.name}",
         "is_edit": True,
+        "nav_active": "spots",
     }
     return render(request, "surf/spot_edit.html", context)
 
@@ -566,3 +584,9 @@ def privacy(request):
 def about(request):
     """Display about page."""
     return render(request, "about.html")
+
+
+@login_required
+def plan(request):
+    """Surf planning placeholder page."""
+    return render(request, "surf/plan.html", {"nav_active": "plan"})
