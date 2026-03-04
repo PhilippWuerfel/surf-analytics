@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+
+{% block title %}Plan - {{ block.super }}{% endblock %}
+
+{% block content %}
+<div class="px-4 py-6">
+    <div class="max-w-2xl mx-auto text-center py-16">
+        <div class="text-4xl mb-4">&#127754;</div>
+        <h1 class="text-2xl font-bold text-gray-900 mb-3">Surf Trip Planner</h1>
+        <p class="text-gray-600 mb-6">
+            Plan your next surf trip based on extended forecasts, spot preferences, and travel logistics.
+        </p>
+        <div class="bg-blue-50 rounded-lg p-6 text-left">
+            <h3 class="font-medium text-blue-900 mb-3">Coming soon</h3>
+            <ul class="text-sm text-blue-800 space-y-2">
+                <li>&#8226; 7-day forecast comparison across your spots</li>
+                <li>&#8226; Best window finder for upcoming swells</li>
+                <li>&#8226; Trip planning with multiple spot itineraries</li>
+                <li>&#8226; Swell event tracking and notifications</li>
+            </ul>
+        </div>
+        <p class="text-sm text-gray-400 mt-6">
+            In the meantime, check <a href="{% url 'surf:spot_list' %}" class="text-blue-600 hover:text-blue-700">your spots</a> for 7-day forecasts.
+        </p>
+    </div>
+</div>
+{% endblock %}

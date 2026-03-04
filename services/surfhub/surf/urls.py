@@ -27,4 +27,5 @@ urlpatterns = [
         "sessions/bulk-delete/", views.session_bulk_delete, name="session_bulk_delete"
     ),
     path("spots/<int:spot_id>/upload/", views.spot_csv_upload, name="spot_csv_upload"),
+    path("plan/", views.plan, name="plan"),
 ]
