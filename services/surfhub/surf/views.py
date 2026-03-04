@@ -168,6 +168,14 @@ def spot_detail(request, spot_id):
             now_cast_hours.append(hour_data)
     spot_details["nowcast"] = now_cast_hours
 
+    # find current hour's conditions (closest to now)
+    now = timezone.now()
+    current_conditions = None
+    for hour_data in now_cast_hours:
+        if hour_data.datetime.hour <= now.hour:
+            current_conditions = hour_data
+    spot_details["current_conditions"] = current_conditions
+
     # attach related sessions from the user for this spot
     spot_details["sessions"] = spot.sessions.filter(user=request.user).order_by(
         "datetime"

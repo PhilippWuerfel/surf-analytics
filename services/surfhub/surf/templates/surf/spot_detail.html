@@ -58,15 +58,15 @@
                         class="py-2 px-1 border-b-2 font-medium text-sm">
                     7-Day Forecast
                 </button>
-                <button @click="activeTab = 'history'"
-                        :class="activeTab === 'history' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                <button @click="activeTab = 'insights'"
+                        :class="activeTab === 'insights' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
                         class="py-2 px-1 border-b-2 font-medium text-sm">
-                    History
+                    Insights
                 </button>
-                <button @click="activeTab = 'personal'"
-                        :class="activeTab === 'personal' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                <button @click="activeTab = 'log'"
+                        :class="activeTab === 'log' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
                         class="py-2 px-1 border-b-2 font-medium text-sm">
-                    Personal
+                    Log
                 </button>
             </nav>
         </div>
@@ -75,111 +75,77 @@
         <div class="mt-6">
             <!-- Today's Forecast Tab -->
             <div x-show="activeTab === 'today'">
-                <div class="grid lg:grid-cols-2 gap-8">
-                    <!-- Spot Information -->
+                <div class="grid lg:grid-cols-2 gap-8 mb-6">
+                    <!-- Current Conditions -->
+                    {% with cc=spot_details.current_conditions %}
                     <div class="bg-white rounded-lg shadow-sm border p-6">
-                        <h2 class="text-xl font-semibold mb-4">Spot Information</h2>
-
-                        <div class="space-y-4">
+                        <h2 class="text-xl font-semibold mb-4">Current Conditions {% if cc %}<span class="text-sm font-normal text-gray-500" data-utc-time="{{ cc.datetime|date:'c' }}"></span>{% endif %}</h2>
+                        {% if cc %}
+                        <div class="grid grid-cols-2 gap-4">
+                            <!-- Wave Conditions -->
                             <div>
-                                <h3 class="font-medium text-gray-900">Location</h3>
-                                <p class="text-gray-600">
-                                    {% if spot.country.name %}{{ spot.country.name }}, {% endif %}{% if spot.region %}{{ spot.region }}{% endif %}
-                                </p>
-                            </div>
-
-                            {% if spot.description %}
-                                <div>
-                                    <h3 class="font-medium text-gray-900">Description</h3>
-                                    <p class="text-gray-600">{{ spot.description }}</p>
-                                </div>
-                            {% endif %}
-
-                            {% if spot.break_type %}
-                                <div>
-                                    <h3 class="font-medium text-gray-900">Break Type</h3>
-                                    <p class="text-gray-600 capitalize">{{ spot.get_break_type_display }}</p>
-                                </div>
-                            {% endif %}
-
-                            {% if spot.best_tide %}
-                                <div>
-                                    <h3 class="font-medium text-gray-900">Best Tide</h3>
-                                    <p class="text-gray-600">{{ spot.get_best_tide_display }}</p>
-                                </div>
-                            {% endif %}
-                        </div>
-
-                        <div class="space-y-4 mt-4">
-                            <div>
-                                <h3 class="font-medium text-gray-900">Coordinates</h3>
-                                <p class="text-gray-600 font-mono">{{ spot.latitude }}, {{ spot.longitude }}</p>
-                            </div>
-
-                            {% if spot.session_stats %}
-                            {% with s=spot.session_stats u=session_stats_units %}
-                            <div>
-                                <h3 class="font-medium text-gray-900">Session Conditions ({{ s.sessions_count }} sessions)</h3>
-                                <div class="text-gray-600 space-y-1 text-sm">
-                                    {% if s.swell_direction_true_min and s.swell_direction_true_max %}
-                                        <p>Swell Direction: {{ s.swell_direction_true_min|floatformat:0 }}° - {{ s.swell_direction_true_max|floatformat:0 }}° <span class="text-gray-400">(avg {{ s.swell_direction_avg_min|floatformat:0 }}° - {{ s.swell_direction_avg_max|floatformat:0 }}°)</span></p>
-                                    {% elif s.swell_direction_avg_min and s.swell_direction_avg_max %}
-                                        <p>Swell Direction: {{ s.swell_direction_avg_min|floatformat:0 }}° - {{ s.swell_direction_avg_max|floatformat:0 }}°</p>
-                                    {% endif %}
-                                    {% if s.swell_size_true_min and s.swell_size_true_max %}
-                                        <p>Swell Size: {{ s.swell_size_true_min|floatformat:1 }}{{ u.swell_size_avg_min }} - {{ s.swell_size_true_max|floatformat:1 }}{{ u.swell_size_avg_max }} <span class="text-gray-400">(avg {{ s.swell_size_avg_min|floatformat:1 }} - {{ s.swell_size_avg_max|floatformat:1 }})</span></p>
-                                    {% elif s.swell_size_avg_min and s.swell_size_avg_max %}
-                                        <p>Swell Size: {{ s.swell_size_avg_min|floatformat:1 }}{{ u.swell_size_avg_min }} - {{ s.swell_size_avg_max|floatformat:1 }}{{ u.swell_size_avg_max }}</p>
-                                    {% endif %}
-                                    {% if s.swell_wave_period_true_min and s.swell_wave_period_true_max %}
-                                        <p>Swell Period: {{ s.swell_wave_period_true_min|floatformat:1 }}{{ u.swell_wave_period_avg_min }} - {{ s.swell_wave_period_true_max|floatformat:1 }}{{ u.swell_wave_period_avg_max }} <span class="text-gray-400">(avg {{ s.swell_wave_period_avg_min|floatformat:1 }} - {{ s.swell_wave_period_avg_max|floatformat:1 }})</span></p>
-                                    {% elif s.swell_wave_period_avg_min and s.swell_wave_period_avg_max %}
-                                        <p>Swell Period: {{ s.swell_wave_period_avg_min|floatformat:1 }}{{ u.swell_wave_period_avg_min }} - {{ s.swell_wave_period_avg_max|floatformat:1 }}{{ u.swell_wave_period_avg_max }}</p>
-                                    {% endif %}
-                                    {% if s.wind_direction_true_min and s.wind_direction_true_max %}
-                                        <p>Wind Direction: {{ s.wind_direction_true_min|floatformat:0 }}° - {{ s.wind_direction_true_max|floatformat:0 }}° <span class="text-gray-400">(avg {{ s.wind_direction_avg_min|floatformat:0 }}° - {{ s.wind_direction_avg_max|floatformat:0 }}°)</span></p>
-                                    {% elif s.wind_direction_avg_min and s.wind_direction_avg_max %}
-                                        <p>Wind Direction: {{ s.wind_direction_avg_min|floatformat:0 }}° - {{ s.wind_direction_avg_max|floatformat:0 }}°</p>
-                                    {% endif %}
-                                    {% if s.wind_speed_true_min and s.wind_speed_true_max %}
-                                        <p>Wind Speed: {{ s.wind_speed_true_min|floatformat:1 }}{{ u.wind_speed_avg_min }} - {{ s.wind_speed_true_max|floatformat:1 }}{{ u.wind_speed_avg_max }} <span class="text-gray-400">(avg {{ s.wind_speed_avg_min|floatformat:1 }} - {{ s.wind_speed_avg_max|floatformat:1 }})</span></p>
-                                    {% elif s.wind_speed_avg_min and s.wind_speed_avg_max %}
-                                        <p>Wind Speed: {{ s.wind_speed_avg_min|floatformat:1 }}{{ u.wind_speed_avg_min }} - {{ s.wind_speed_avg_max|floatformat:1 }}{{ u.wind_speed_avg_max }}</p>
-                                    {% endif %}
+                                <h4 class="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">Wave Conditions</h4>
+                                <div class="space-y-1 text-sm">
+                                    {% if cc.wave_height %}<div class="flex justify-between"><span class="text-gray-600">Height:</span><span class="font-medium">{{ cc.wave_height|floatformat:1 }}{{ weather_data_units.wave_height }}</span></div>{% endif %}
+                                    {% if cc.wave_direction %}<div class="flex justify-between"><span class="text-gray-600">Direction:</span><span class="font-medium">{{ cc.wave_direction|floatformat:0 }}°</span></div>{% endif %}
+                                    {% if cc.wave_period %}<div class="flex justify-between"><span class="text-gray-600">Period:</span><span class="font-medium">{{ cc.wave_period|floatformat:0 }}s</span></div>{% endif %}
                                 </div>
                             </div>
-                            {% endwith %}
-                            {% endif %}
-
+                            <!-- Primary Swell -->
                             <div>
-                                <h3 class="font-medium text-gray-900">Optimal Conditions</h3>
-                                <div class="text-gray-600 space-y-1">
-                                    {% if spot.best_sea_level_any %}
-                                        <p>Sea Level: Any tide</p>
-                                    {% elif spot.best_sea_level_min and spot.best_sea_level_max %}
-                                        <p>Sea Level: {{ spot.best_sea_level_min }}{{ surf_spot_units.best_sea_level_min }} - {{ spot.best_sea_level_max }}{{ surf_spot_units.best_sea_level_max }}</p>
-                                    {% endif %}
-
-                                    {% if spot.best_swell_direction_min and spot.best_swell_direction_max %}
-                                        <p>Swell Direction: {{ spot.best_swell_direction_min|floatformat:0 }}° - {{ spot.best_swell_direction_max|floatformat:0 }}°</p>
-                                    {% endif %}
-                                    {% if spot.best_swell_size_min and spot.best_swell_size_max %}
-                                        <p>Swell Size: {{ spot.best_swell_size_min|floatformat:1 }}{{ surf_spot_units.best_swell_size_min }} - {{ spot.best_swell_size_max|floatformat:1 }}{{ surf_spot_units.best_swell_size_max }}</p>
-                                    {% endif %}
-                                    {% if spot.best_wind_direction_min and spot.best_wind_direction_max %}
-                                        <p>Wind Direction: {{ spot.best_wind_direction_min|floatformat:0 }}° - {{ spot.best_wind_direction_max|floatformat:0 }}°</p>
-                                    {% endif %}
-                                    {% if spot.best_wind_speed_min and spot.best_wind_speed_max %}
-                                        <p>Wind Speed: {{ spot.best_wind_speed_min|floatformat:1 }}{{ surf_spot_units.best_wind_speed_min }} - {{ spot.best_wind_speed_max|floatformat:1 }}{{ surf_spot_units.best_wind_speed_max }}</p>
-                                    {% endif %}
+                                <h4 class="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">Primary Swell</h4>
+                                <div class="space-y-1 text-sm">
+                                    {% if cc.swell_wave_height %}<div class="flex justify-between"><span class="text-gray-600">Height:</span><span class="font-medium">{{ cc.swell_wave_height|floatformat:1 }}{{ weather_data_units.swell_wave_height }}</span></div>{% endif %}
+                                    {% if cc.swell_wave_direction %}<div class="flex justify-between"><span class="text-gray-600">Direction:</span><span class="font-medium">{{ cc.swell_wave_direction|floatformat:0 }}°{% if cc.swell_wave_direction_display %} ({{ cc.swell_wave_direction_display }}){% endif %}</span></div>{% endif %}
+                                    {% if cc.swell_wave_period %}<div class="flex justify-between"><span class="text-gray-600">Period:</span><span class="font-medium">{{ cc.swell_wave_period|floatformat:0 }}s</span></div>{% endif %}
+                                </div>
+                            </div>
+                            <!-- Secondary Swell -->
+                            <div>
+                                <h4 class="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">Secondary Swell</h4>
+                                <div class="space-y-1 text-sm">
+                                    {% if cc.secondary_swell_wave_height %}<div class="flex justify-between"><span class="text-gray-600">Height:</span><span class="font-medium">{{ cc.secondary_swell_wave_height|floatformat:1 }}{{ weather_data_units.secondary_swell_wave_height }}</span></div>{% endif %}
+                                    {% if cc.secondary_swell_wave_direction %}<div class="flex justify-between"><span class="text-gray-600">Direction:</span><span class="font-medium">{{ cc.secondary_swell_wave_direction|floatformat:0 }}°{% if cc.secondary_swell_wave_direction_display %} ({{ cc.secondary_swell_wave_direction_display }}){% endif %}</span></div>{% endif %}
+                                    {% if cc.secondary_swell_wave_period %}<div class="flex justify-between"><span class="text-gray-600">Period:</span><span class="font-medium">{{ cc.secondary_swell_wave_period|floatformat:0 }}s</span></div>{% endif %}
+                                </div>
+                            </div>
+                            <!-- Wind Waves -->
+                            <div>
+                                <h4 class="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">Wind Waves</h4>
+                                <div class="space-y-1 text-sm">
+                                    {% if cc.wind_wave_height %}<div class="flex justify-between"><span class="text-gray-600">Height:</span><span class="font-medium">{{ cc.wind_wave_height|floatformat:1 }}{{ weather_data_units.wind_wave_height }}</span></div>{% endif %}
+                                    {% if cc.wind_wave_direction %}<div class="flex justify-between"><span class="text-gray-600">Direction:</span><span class="font-medium">{{ cc.wind_wave_direction|floatformat:0 }}°</span></div>{% endif %}
+                                    {% if cc.wind_wave_period %}<div class="flex justify-between"><span class="text-gray-600">Period:</span><span class="font-medium">{{ cc.wind_wave_period|floatformat:0 }}s</span></div>{% endif %}
+                                </div>
+                            </div>
+                            <!-- Wind -->
+                            <div>
+                                <h4 class="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">Wind</h4>
+                                <div class="space-y-1 text-sm">
+                                    {% if cc.wind_speed %}<div class="flex justify-between"><span class="text-gray-600">Speed:</span><span class="font-medium">{{ cc.wind_speed|floatformat:0 }} {{ weather_data_units.wind_speed }}</span></div>{% endif %}
+                                    {% if cc.wind_direction %}<div class="flex justify-between"><span class="text-gray-600">Direction:</span><span class="font-medium">{{ cc.wind_direction|floatformat:0 }}°{% if cc.wind_direction_display %} ({{ cc.wind_direction_display }}){% endif %}</span></div>{% endif %}
+                                    {% if cc.gust %}<div class="flex justify-between"><span class="text-gray-600">Gusts:</span><span class="font-medium">{{ cc.gust|floatformat:0 }} {{ weather_data_units.gust }}</span></div>{% endif %}
+                                </div>
+                            </div>
+                            <!-- Environment -->
+                            <div>
+                                <h4 class="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">Environment</h4>
+                                <div class="space-y-1 text-sm">
+                                    {% if cc.air_temperature %}<div class="flex justify-between"><span class="text-gray-600">Air Temp:</span><span class="font-medium">{{ cc.air_temperature|floatformat:0 }}{{ weather_data_units.air_temperature }}</span></div>{% endif %}
+                                    {% if cc.sea_surface_temperature %}<div class="flex justify-between"><span class="text-gray-600">Water Temp:</span><span class="font-medium">{{ cc.sea_surface_temperature|floatformat:0 }}{{ weather_data_units.sea_surface_temperature }}</span></div>{% endif %}
+                                    {% if cc.sea_level_height_msl %}<div class="flex justify-between"><span class="text-gray-600">Sea Level:</span><span class="font-medium">{{ cc.sea_level_height_msl|floatformat:2 }}{{ weather_data_units.sea_level_height_msl }}</span></div>{% endif %}
                                 </div>
                             </div>
                         </div>
+                        {% else %}
+                        <p class="text-gray-500 text-sm">No current conditions available. Weather data may be loading.</p>
+                        {% endif %}
                     </div>
+                    {% endwith %}
 
                     <!-- Spot Location Map -->
                     <div class="bg-white rounded-lg shadow-sm border p-6">
-                        <div id="spotLocationMap" class="h-96 w-full rounded-lg bg-gray-100 flex items-center justify-center">
+                        <div id="todayMap" class="h-96 w-full rounded-lg bg-gray-100 flex items-center justify-center">
                             <div class="text-gray-500 text-sm">Loading map...</div>
                         </div>
                     </div>
@@ -654,10 +620,119 @@
                 </div>
             </div>
 
-            <!-- History Tab -->
-            <div x-show="activeTab === 'history'">
-                <div class="bg-white rounded-lg shadow-sm border p-6">
-                    <h2 class="text-xl font-semibold mb-4">Spot History Analysis</h2>
+            <!-- Insights Tab -->
+            <div x-show="activeTab === 'insights'">
+                <div class="grid lg:grid-cols-2 gap-8">
+                    <!-- Spot Information -->
+                    <div class="bg-white rounded-lg shadow-sm border p-6">
+                        <h2 class="text-xl font-semibold mb-4">Spot Information</h2>
+
+                        <div class="space-y-4">
+                            <div>
+                                <h3 class="font-medium text-gray-900">Location</h3>
+                                <p class="text-gray-600">
+                                    {% if spot.country.name %}{{ spot.country.name }}, {% endif %}{% if spot.region %}{{ spot.region }}{% endif %}
+                                </p>
+                            </div>
+
+                            {% if spot.description %}
+                                <div>
+                                    <h3 class="font-medium text-gray-900">Description</h3>
+                                    <p class="text-gray-600">{{ spot.description }}</p>
+                                </div>
+                            {% endif %}
+
+                            {% if spot.break_type %}
+                                <div>
+                                    <h3 class="font-medium text-gray-900">Break Type</h3>
+                                    <p class="text-gray-600 capitalize">{{ spot.get_break_type_display }}</p>
+                                </div>
+                            {% endif %}
+
+                            {% if spot.best_tide %}
+                                <div>
+                                    <h3 class="font-medium text-gray-900">Best Tide</h3>
+                                    <p class="text-gray-600">{{ spot.get_best_tide_display }}</p>
+                                </div>
+                            {% endif %}
+
+                            <div>
+                                <h3 class="font-medium text-gray-900">Coordinates</h3>
+                                <p class="text-gray-600 font-mono">{{ spot.latitude }}, {{ spot.longitude }}</p>
+                            </div>
+
+                            <div>
+                                <h3 class="font-medium text-gray-900">Optimal Conditions</h3>
+                                <div class="text-gray-600 space-y-1">
+                                    {% if spot.best_sea_level_any %}
+                                        <p>Sea Level: Any tide</p>
+                                    {% elif spot.best_sea_level_min and spot.best_sea_level_max %}
+                                        <p>Sea Level: {{ spot.best_sea_level_min }}{{ surf_spot_units.best_sea_level_min }} - {{ spot.best_sea_level_max }}{{ surf_spot_units.best_sea_level_max }}</p>
+                                    {% endif %}
+                                    {% if spot.best_swell_direction_min and spot.best_swell_direction_max %}
+                                        <p>Swell Direction: {{ spot.best_swell_direction_min|floatformat:0 }}° - {{ spot.best_swell_direction_max|floatformat:0 }}°</p>
+                                    {% endif %}
+                                    {% if spot.best_swell_size_min and spot.best_swell_size_max %}
+                                        <p>Swell Size: {{ spot.best_swell_size_min|floatformat:1 }}{{ surf_spot_units.best_swell_size_min }} - {{ spot.best_swell_size_max|floatformat:1 }}{{ surf_spot_units.best_swell_size_max }}</p>
+                                    {% endif %}
+                                    {% if spot.best_wind_direction_min and spot.best_wind_direction_max %}
+                                        <p>Wind Direction: {{ spot.best_wind_direction_min|floatformat:0 }}° - {{ spot.best_wind_direction_max|floatformat:0 }}°</p>
+                                    {% endif %}
+                                    {% if spot.best_wind_speed_min and spot.best_wind_speed_max %}
+                                        <p>Wind Speed: {{ spot.best_wind_speed_min|floatformat:1 }}{{ surf_spot_units.best_wind_speed_min }} - {{ spot.best_wind_speed_max|floatformat:1 }}{{ surf_spot_units.best_wind_speed_max }}</p>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Spot Location Map -->
+                    <div class="bg-white rounded-lg shadow-sm border p-6">
+                        <div id="insightsMap" class="h-96 w-full rounded-lg bg-gray-100 flex items-center justify-center">
+                            <div class="text-gray-500 text-sm">Loading map...</div>
+                        </div>
+                    </div>
+                </div>
+
+                {% if spot.session_stats %}
+                <!-- Session Condition Stats -->
+                <div class="bg-white rounded-lg shadow-sm border p-6 mt-6">
+                    <h2 class="text-xl font-semibold mb-4">Session Condition Stats</h2>
+                    {% with s=spot.session_stats u=session_stats_units %}
+                    <p class="text-sm text-gray-500 mb-3">Based on {{ s.sessions_count }} session{{ s.sessions_count|pluralize }}</p>
+                    <div class="text-gray-600 space-y-1 text-sm">
+                        {% if s.swell_direction_true_min and s.swell_direction_true_max %}
+                            <p>Swell Direction: {{ s.swell_direction_true_min|floatformat:0 }}° - {{ s.swell_direction_true_max|floatformat:0 }}° <span class="text-gray-400">(avg {{ s.swell_direction_avg_min|floatformat:0 }}° - {{ s.swell_direction_avg_max|floatformat:0 }}°)</span></p>
+                        {% elif s.swell_direction_avg_min and s.swell_direction_avg_max %}
+                            <p>Swell Direction: {{ s.swell_direction_avg_min|floatformat:0 }}° - {{ s.swell_direction_avg_max|floatformat:0 }}°</p>
+                        {% endif %}
+                        {% if s.swell_size_true_min and s.swell_size_true_max %}
+                            <p>Swell Size: {{ s.swell_size_true_min|floatformat:1 }}{{ u.swell_size_avg_min }} - {{ s.swell_size_true_max|floatformat:1 }}{{ u.swell_size_avg_max }} <span class="text-gray-400">(avg {{ s.swell_size_avg_min|floatformat:1 }} - {{ s.swell_size_avg_max|floatformat:1 }})</span></p>
+                        {% elif s.swell_size_avg_min and s.swell_size_avg_max %}
+                            <p>Swell Size: {{ s.swell_size_avg_min|floatformat:1 }}{{ u.swell_size_avg_min }} - {{ s.swell_size_avg_max|floatformat:1 }}{{ u.swell_size_avg_max }}</p>
+                        {% endif %}
+                        {% if s.swell_wave_period_true_min and s.swell_wave_period_true_max %}
+                            <p>Swell Period: {{ s.swell_wave_period_true_min|floatformat:1 }}{{ u.swell_wave_period_avg_min }} - {{ s.swell_wave_period_true_max|floatformat:1 }}{{ u.swell_wave_period_avg_max }} <span class="text-gray-400">(avg {{ s.swell_wave_period_avg_min|floatformat:1 }} - {{ s.swell_wave_period_avg_max|floatformat:1 }})</span></p>
+                        {% elif s.swell_wave_period_avg_min and s.swell_wave_period_avg_max %}
+                            <p>Swell Period: {{ s.swell_wave_period_avg_min|floatformat:1 }}{{ u.swell_wave_period_avg_min }} - {{ s.swell_wave_period_avg_max|floatformat:1 }}{{ u.swell_wave_period_avg_max }}</p>
+                        {% endif %}
+                        {% if s.wind_direction_true_min and s.wind_direction_true_max %}
+                            <p>Wind Direction: {{ s.wind_direction_true_min|floatformat:0 }}° - {{ s.wind_direction_true_max|floatformat:0 }}° <span class="text-gray-400">(avg {{ s.wind_direction_avg_min|floatformat:0 }}° - {{ s.wind_direction_avg_max|floatformat:0 }}°)</span></p>
+                        {% elif s.wind_direction_avg_min and s.wind_direction_avg_max %}
+                            <p>Wind Direction: {{ s.wind_direction_avg_min|floatformat:0 }}° - {{ s.wind_direction_avg_max|floatformat:0 }}°</p>
+                        {% endif %}
+                        {% if s.wind_speed_true_min and s.wind_speed_true_max %}
+                            <p>Wind Speed: {{ s.wind_speed_true_min|floatformat:1 }}{{ u.wind_speed_avg_min }} - {{ s.wind_speed_true_max|floatformat:1 }}{{ u.wind_speed_avg_max }} <span class="text-gray-400">(avg {{ s.wind_speed_avg_min|floatformat:1 }} - {{ s.wind_speed_avg_max|floatformat:1 }})</span></p>
+                        {% elif s.wind_speed_avg_min and s.wind_speed_avg_max %}
+                            <p>Wind Speed: {{ s.wind_speed_avg_min|floatformat:1 }}{{ u.wind_speed_avg_min }} - {{ s.wind_speed_avg_max|floatformat:1 }}{{ u.wind_speed_avg_max }}</p>
+                        {% endif %}
+                    </div>
+                    {% endwith %}
+                </div>
+                {% endif %}
+
+                <!-- Historical Analysis Placeholder -->
+                <div class="bg-white rounded-lg shadow-sm border p-6 mt-6">
                     <div class="text-center py-8 text-gray-500">
                         <p>📊 Historical analysis coming soon</p>
                         <p class="text-sm mt-2">Features planned: date picker, best surf days, condition correlation</p>
@@ -665,8 +740,8 @@
                 </div>
             </div>
 
-            <!-- Personal Tab -->
-            <div x-show="activeTab === 'personal'">
+            <!-- Log Tab -->
+            <div x-show="activeTab === 'log'">
                 <div class="space-y-6">
                     <!-- Your Sessions -->
                     <div class="bg-white rounded-lg shadow-sm border p-6">
@@ -755,37 +830,27 @@
 <script src="{% static 'js/angle-picker.js' %}"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function () {
-        // Initialize map for Today's Forecast tab only when tab is active
-        const todayTab = document.querySelector('[x-show="activeTab === \'today\'"]');
+        // Convert UTC timestamps to local time
+        document.querySelectorAll('[data-utc-time]').forEach(function(el) {
+            const utc = new Date(el.dataset.utcTime);
+            el.textContent = utc.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        });
 
-        // Function to initialize the spot location map
-        function initSpotLocationMap() {
-            // Check if Leaflet is available
-            if (typeof L === 'undefined') {
-                console.error('Leaflet library is not loaded');
-                document.getElementById('spotLocationMap').innerHTML = '<div class="p-4 text-center text-red-600">Map library failed to load</div>';
-                return;
-            }
+        // Spot coordinates
+        const spotLat = {{ spot.latitude|default:"46.2276" }};
+        const spotLng = {{ spot.longitude|default:"2.2137" }};
+        const swellMin = {{ spot.best_swell_direction_min|default:"null" }};
+        const swellMax = {{ spot.best_swell_direction_max|default:"null" }};
+        const windMin = {{ spot.best_wind_direction_min|default:"null" }};
+        const windMax = {{ spot.best_wind_direction_max|default:"null" }};
 
-            // Check if map container exists and is visible
-            const mapContainer = document.getElementById('spotLocationMap');
-            if (!mapContainer || mapContainer.offsetWidth === 0) {
-                return;
-            }
+        function initMap(containerId) {
+            if (typeof L === 'undefined') return;
+            const container = document.getElementById(containerId);
+            if (!container || container.offsetWidth === 0) return;
+            if (container.hasAttribute('data-map-initialized')) return;
 
-            // Prevent multiple initialization
-            if (mapContainer.hasAttribute('data-map-initialized')) {
-                return;
-            }
-
-            console.log('Initializing spot location map with angle windows...');
-
-            // Get coordinates from the spot data
-            const spotLat = {{ spot.latitude|default:"46.2276" }};
-            const spotLng = {{ spot.longitude|default:"2.2137" }};
-
-            // Initialize map centered on spot location
-            const map = L.map('spotLocationMap', {
+            const map = L.map(containerId, {
                 dragging: true,
                 zoomControl: true,
                 scrollWheelZoom: true,
@@ -793,73 +858,39 @@
                 touchZoom: true
             }).setView([spotLat, spotLng], 13);
 
-            // Add OpenStreetMap tiles
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '© OpenStreetMap contributors'
+                attribution: '&copy; OpenStreetMap contributors'
             }).addTo(map);
 
-            // Add marker for the spot location
-            const marker = L.marker([spotLat, spotLng], {
-                draggable: false
-            }).addTo(map);
-
-            marker.bindPopup(`
-                <div class="text-sm">
-                    <strong>{{ spot.name }}</strong><br>
-                    Lat: ${spotLat.toFixed(6)}<br>
-                    Lng: ${spotLng.toFixed(6)}
-                </div>
-            `);
-
-            // Add angle picker in readonly mode if direction windows are configured
-            const swellMin = {{ spot.best_swell_direction_min|default:"null" }};
-            const swellMax = {{ spot.best_swell_direction_max|default:"null" }};
-            const windMin = {{ spot.best_wind_direction_min|default:"null" }};
-            const windMax = {{ spot.best_wind_direction_max|default:"null" }};
+            L.marker([spotLat, spotLng]).addTo(map).bindPopup(
+                '<div class="text-sm"><strong>{{ spot.name }}</strong><br>' +
+                'Lat: ' + spotLat.toFixed(6) + '<br>Lng: ' + spotLng.toFixed(6) + '</div>'
+            );
 
             if ((swellMin !== null && swellMax !== null) || (windMin !== null && windMax !== null)) {
-                const anglePicker = new LeafletAnglePicker(map, [spotLat, spotLng], {
-                    mode: 'readonly'
-                });
-
-                if (swellMin !== null && swellMax !== null) {
-                    anglePicker.addSwellWindow(swellMin, swellMax);
-                }
-
-                if (windMin !== null && windMax !== null) {
-                    anglePicker.addWindWindow(windMin, windMax);
-                }
-
-                // Show both windows by default
+                const anglePicker = new LeafletAnglePicker(map, [spotLat, spotLng], { mode: 'readonly' });
+                if (swellMin !== null && swellMax !== null) anglePicker.addSwellWindow(swellMin, swellMax);
+                if (windMin !== null && windMax !== null) anglePicker.addWindWindow(windMin, windMax);
                 anglePicker.setMode('both');
             }
 
-            // Mark as initialized
-            mapContainer.setAttribute('data-map-initialized', 'true');
+            container.setAttribute('data-map-initialized', 'true');
         }
 
-        // Initialize map when Today tab becomes active
-        const observer = new MutationObserver(function(mutations) {
-            mutations.forEach(function(mutation) {
-                if (mutation.type === 'attributes' && mutation.attributeName === 'style') {
-                    const target = mutation.target;
-                    if (target.getAttribute('x-show') === 'activeTab === "today"' &&
-                        target.style.display !== 'none') {
-                        // Small delay to ensure the container is fully visible
-                        setTimeout(initSpotLocationMap, 100);
+        // Today's map: init immediately (default active tab)
+        setTimeout(function() { initMap('todayMap'); }, 100);
+
+        // Insights map: init when tab becomes visible
+        const insightsTab = document.querySelector('[x-show="activeTab === \'insights\'"]');
+        if (insightsTab) {
+            const observer = new MutationObserver(function(mutations) {
+                mutations.forEach(function(mutation) {
+                    if (mutation.attributeName === 'style' && insightsTab.style.display !== 'none') {
+                        setTimeout(function() { initMap('insightsMap'); }, 100);
                     }
-                }
+                });
             });
-        });
-
-        // Start observing the Today tab
-        if (todayTab) {
-            observer.observe(todayTab, { attributes: true, attributeFilter: ['style'] });
-
-            // Try to initialize immediately if Today tab is already active
-            if (todayTab.style.display !== 'none') {
-                setTimeout(initSpotLocationMap, 100);
-            }
+            observer.observe(insightsTab, { attributes: true, attributeFilter: ['style'] });
         }
     });
 </script>
