@@ -66,7 +66,7 @@ Use the right workflow for the size of the change:
 ### Code Style
 - Python 3.12+, Django 5.2
 - Format: `uv run ruff format .` | Lint: `uv run ruff check .` (config in root `pyproject.toml`)
-- All data stored in **metric units**; imperial conversion happens at the display layer only (model `get_as_imperial()` methods)
+- All data stored in **metric units**; imperial conversion at display layer via centralized `surfhub/units.py` utility and model `get_as_imperial()` methods
 - Business logic belongs in `services.py`, not in views or models
 - Views are thin: validate input, call services, return response
 - Pre-commit hooks enforce formatting and linting automatically
@@ -218,7 +218,8 @@ uv run ruff format . && uv run ruff check .
 
 ### Key Models
 - **`CustomUser`**: Email-based auth (`USERNAME_FIELD = "email"`), preferred_units (metric/imperial), email verification
-- **`SurfSpot`**: Coordinates, break type, condition preferences (swell/wind/tide ranges), session-based metric averages
+- **`SurfSpot`**: Coordinates, break type, condition preferences (swell/wind/tide ranges)
+- **`SurfSpotSessionStats`**: OneToOne with SurfSpot, aggregated session condition stats (avg + true min/max for swell direction/size/period, wind direction/speed)
 - **`SurfSession`**: Links to spot + user, Garmin data (distance, waves, speed), 3 ratings (crowd/conditions/personal), comments
 - **`WeatherData`**: Comprehensive wave/wind/temperature data, linked to spot + source, created from Open-Meteo or StormGlass APIs
 - **`Source`**: Data source identifier (open-meteo, stormglass)
@@ -254,11 +255,12 @@ surf-analytics/
     Dockerfile                       # Multi-stage (css-builder, dev, test, prod)
     surfhub/settings/                # base.py, development.py, production.py, testing.py
     surfhub/celery.py                # Celery configuration
+    surfhub/units.py                 # Centralized unit conversion utility
     surf/                            # Surf app
-      models.py                      # SurfSpot, SurfSession
+      models.py                      # SurfSpot, SurfSession, SurfSpotSessionStats
       views.py                       # All spot/session CRUD views
       services.py                    # SpotRecommendationService
-      tasks.py                       # update_spot_session_metrics
+      tasks.py                       # update_spot_session_stats
       forms.py                       # CSV upload, spot/session forms
       utils.py                       # Garmin CSV parsing
       urls.py                        # /spots/*, /sessions/*
@@ -303,7 +305,7 @@ Each service has its own `.venv` (managed by uv):
 | `fetch_forecast_for_spot` | On-demand | Fetch 7-day forecast for single spot |
 | `analyze_historical_data_gaps` | Manual | Find sessions missing historical weather data |
 | `fetch_historical_conditions_date_range` | On-demand | StormGlass historical fetch with retry (3x, 15min delay) |
-| `update_spot_session_metrics` | Manual | Recalculate spot condition averages from session weather |
+| `update_spot_session_stats` | Manual | Recalculate session condition stats (avg + true min/max) for all spots |
 | `cleanup_old_weather_data` | Planned | Remove redundant weather records (TODO) |
 
 ### Observability

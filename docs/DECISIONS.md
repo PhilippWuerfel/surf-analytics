@@ -2,7 +2,7 @@
 
 Log of significant technical decisions. Each entry captures what was decided, why, and what alternatives were considered.
 
-Last updated: 2026-02-28
+Last updated: 2026-03-04
 
 ---
 
@@ -147,3 +147,39 @@ Last updated: 2026-02-28
 **Rationale**: Schedules are stored in PostgreSQL, manageable via Django Admin (`/admin/django_celery_beat/periodictask/`). Tasks can be added, modified, or disabled without code deployment.
 
 **Registration**: `python manage.py setup_periodic_tasks` initializes default schedules. Flower (port 5555) provides monitoring UI.
+
+---
+
+## ADR-010: Extract session stats into SurfSpotSessionStats model
+
+**Date**: 2026-03-04
+**Status**: Active
+
+**Decision**: Move session-based condition statistics from 10 denormalized fields on `SurfSpot` into a dedicated `SurfSpotSessionStats` OneToOne model. Add true min/max alongside existing average min/max.
+
+**Rationale**: The 10 `session_*_avg` fields on `SurfSpot` only stored averaged per-session extremes, losing the true range of conditions surfed. A separate model keeps `SurfSpot` focused on user-defined preferences while `SurfSpotSessionStats` holds calculated data. The true min/max envelope is valuable for fine-tuning optimal conditions and informing the recommendation algorithm.
+
+**Alternatives considered**:
+- Keep fields on SurfSpot and add more: Would bloat SurfSpot further with calculated data mixed alongside user preferences
+- Store per-session condition summaries: Too complex for ~3.5 sessions/spot, premature
+- Add percentile fields (p10/p90): Deferred — not statistically meaningful with current data volume
+
+**Migration path**: 3-step migration (create model, copy data, remove old fields) with backward-compatible data migration.
+
+---
+
+## ADR-011: Centralized unit conversion utility
+
+**Date**: 2026-03-04
+**Status**: Active
+
+**Decision**: Create `surfhub/units.py` as a centralized utility for unit type detection, label generation, and metric-to-imperial conversion. Refactor `SurfSpot` to use it.
+
+**Rationale**: `SurfSpot.get_as_imperial()` and `WeatherData.get_as_imperial()` had duplicated conversion logic. Adding `SurfSpotSessionStats` would have tripled it. The utility maps field name substrings to unit types (e.g., "swell_size" → "length" → m→ft), keeping conversion logic in one place.
+
+**Alternatives considered**:
+- Per-model `get_as_imperial()` methods: Current approach, duplicates conversion factors across models
+- Mixin class: Would require inheritance changes, less flexible than a utility
+- Django field subclass with unit metadata: Over-engineering for the current need
+
+**Scope**: `SurfSpot` refactored to use utility. `WeatherData` left as-is for now (different app, many more field types, separate refactor).

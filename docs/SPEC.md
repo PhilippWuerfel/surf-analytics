@@ -1,6 +1,6 @@
 # System Specification
 
-Last updated: 2026-02-28
+Last updated: 2026-03-04
 
 Central source of truth for how the system works. Update this when features change system behavior or data models.
 
@@ -46,15 +46,17 @@ Helper methods handle 360-degree wraparound for direction ranges:
 - `is_swell_size_in_range(size)`
 - `is_wind_speed_in_range(speed)`
 
-### Session-Based Metrics
-Calculated from historical session weather data by `update_spot_session_metrics` Celery task:
-- `session_swell_direction_min_avg` / `session_swell_direction_max_avg`
-- `session_swell_size_min_avg` / `session_swell_size_max_avg`
-- `session_wind_direction_min_avg` / `session_wind_direction_max_avg`
-- `session_wind_speed_min_avg` / `session_wind_speed_max_avg`
-- `session_swell_wave_period_min_avg` / `session_swell_wave_period_max_avg`
+### Session-Based Stats (`SurfSpotSessionStats`)
+Aggregated condition statistics from all sessions at a spot, stored in a OneToOne `SurfSpotSessionStats` model (related name `session_stats`). Calculated by `update_spot_session_stats` Celery task.
 
-These provide empirical condition averages learned from the user's actual sessions.
+5 metrics, each with 4 fields (avg min/max + true min/max):
+- **Swell direction** (degrees): `swell_direction_avg_min/avg_max/true_min/true_max`
+- **Swell size** (meters): `swell_size_avg_min/avg_max/true_min/true_max`
+- **Swell wave period** (seconds): `swell_wave_period_avg_min/avg_max/true_min/true_max`
+- **Wind direction** (degrees): `wind_direction_avg_min/avg_max/true_min/true_max`
+- **Wind speed** (km/h): `wind_speed_avg_min/avg_max/true_min/true_max`
+
+Plus `sessions_count` and `last_updated`. Avg = mean of per-session extremes. True = global min/max across all sessions. Provides empirical condition ranges from the user's actual sessions.
 
 ### Spot CRUD
 - Create: name, coordinates, region, country, break type, condition preferences
@@ -152,8 +154,10 @@ Orchestrates multiple API sources through a singleton `weather_service_manager`.
 
 ### Unit Conversion
 - All data stored in metric
-- `WeatherData.get_as_imperial()` converts at display time
-- `SurfSpot.get_as_imperial()` converts spot preferences
+- Centralized conversion utility in `surfhub/units.py`: `get_unit_type()`, `convert_value()`, `get_unit_label()`, `get_units_for_fields()`
+- `SurfSpot.get_as_imperial()` and `SurfSpot.get_units()` delegate to centralized utility
+- `WeatherData.get_as_imperial()` converts at display time (not yet migrated to centralized utility)
+- `SurfSpotSessionStats` uses centralized utility directly via context processor
 - Conversion driven by `CustomUser.preferred_units`
 
 ---
@@ -183,8 +187,10 @@ Orchestrates multiple API sources through a singleton `weather_service_manager`.
 ### Surf Tasks (`surf/tasks.py`)
 | Task | Trigger | Description |
 |------|---------|-------------|
-| `update_spot_session_metrics()` | Manual | Recalculate condition averages for all spots from session weather |
-| `update_spot_session_metrics_single(spot_id)` | On-demand | Same for single spot |
+| `update_spot_session_stats()` | Manual | Recalculate session condition stats (avg + true min/max) for all spots, writes to `SurfSpotSessionStats` |
+| `update_spot_session_stats_single(spot_id)` | On-demand | Same for single spot |
+| `update_spot_session_metrics()` | Deprecated | Wrapper delegating to `update_spot_session_stats` |
+| `update_spot_session_metrics_single(spot_id)` | Deprecated | Wrapper delegating to `update_spot_session_stats_single` |
 
 ### User Tasks (`users/tasks.py`)
 | Task | Trigger | Description |
