@@ -183,3 +183,20 @@ Last updated: 2026-03-04
 - Django field subclass with unit metadata: Over-engineering for the current need
 
 **Scope**: `SurfSpot` refactored to use utility. `WeatherData` left as-is for now (different app, many more field types, separate refactor).
+
+---
+
+## ADR-012: Navigation restructure to Home/Spots/Log/Plan
+
+**Date**: 2026-03-04
+**Status**: Active
+
+**Decision**: Replace 3-item nav (Home/Spots/Sessions) with 4-item nav (Home/Spots/Log/Plan). Desktop uses inline tabs at sm: breakpoint (640px+). Mobile uses fixed bottom tab bar instead of hamburger menu.
+
+**Rationale**: The old nav lacked active state highlighting and had no mobile adaptation. "Sessions" renamed to "Log" for brevity. "Plan" added as placeholder for upcoming surf trip planner (Phase 4). Bottom tab bar is standard mobile UX pattern, providing always-visible navigation without requiring extra taps.
+
+**Alternatives considered**:
+- Hamburger menu on mobile: Tested first, but hides navigation behind a tap. Bottom tab bar keeps all items visible.
+- md: breakpoint (768px) for desktop nav: Broke at 150% browser zoom. sm: (640px) is more resilient.
+- "Feed" as home page name: Too opinionated for a page that currently shows placeholders. "Home" is clearer.
+- "Logbook" vs "Log": "Log" is shorter, fits better in the tab bar.
