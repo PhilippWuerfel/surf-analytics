@@ -1,9 +1,12 @@
 """Tests for users app."""
 
 from datetime import timedelta
+from unittest.mock import patch
 
+import pytest
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import Client, TestCase
+from django.urls import reverse
 from django.utils import timezone
 
 from surf.models import SurfSession, SurfSpot
@@ -63,3 +66,163 @@ class CalculateSessionFrequencyTest(TestCase):
         freq = _calculate_session_frequency(sessions)
         # 10 sessions / 9 day span * 30 = 33.3
         assert freq == 33.3
+
+
+class CustomUserModelTest(TestCase):
+    """Test CustomUser model."""
+
+    def test_create_user_with_email(self):
+        user = User.objects.create_user(email="surf@example.com", password="pass123")
+        assert user.email == "surf@example.com"
+        assert user.check_password("pass123")
+        assert not user.is_staff
+        assert not user.is_superuser
+
+    def test_create_user_without_email_raises(self):
+        with pytest.raises(ValueError, match="Email must be set"):
+            User.objects.create_user(email="", password="pass123")
+
+    def test_create_superuser(self):
+        user = User.objects.create_superuser(
+            email="admin@example.com", password="admin123"
+        )
+        assert user.is_staff
+        assert user.is_superuser
+        assert user.is_active
+
+    def test_email_is_username_field(self):
+        assert User.USERNAME_FIELD == "email"
+
+    def test_default_preferred_units_is_metric(self):
+        user = User.objects.create_user(email="surf@example.com", password="pass123")
+        assert user.preferred_units == "metric"
+
+    def test_generate_email_verification_token(self):
+        user = User.objects.create_user(email="surf@example.com", password="pass123")
+        token = user.generate_email_verification_token()
+        assert token is not None
+        assert len(token) > 0
+        assert user.email_verification_token == token
+
+    def test_new_user_email_not_verified(self):
+        user = User.objects.create_user(email="surf@example.com", password="pass123")
+        assert not user.email_verified
+        assert not user.is_email_verified()
+
+    def test_str_returns_email(self):
+        user = User.objects.create_user(email="surf@example.com", password="pass123")
+        assert str(user) == "surf@example.com"
+
+
+class SignupViewTest(TestCase):
+    """Test signup view."""
+
+    def setUp(self):
+        self.client = Client()
+
+    def test_signup_get_renders_form(self):
+        response = self.client.get(reverse("users:signup"))
+        assert response.status_code == 200
+
+    @patch("users.views.send_verification_email")
+    def test_signup_post_creates_inactive_user(self, mock_send):
+        response = self.client.post(
+            reverse("users:signup"),
+            {
+                "signup-email": "new@example.com",
+                "signup-password1": "Str0ngP@ss!",
+                "signup-password2": "Str0ngP@ss!",
+                "signup-preferred_units": "metric",
+            },
+        )
+        assert response.status_code == 302
+        user = User.objects.get(email="new@example.com")
+        assert not user.is_active
+        assert user.email_verification_token is not None
+        mock_send.assert_called_once()
+
+    def test_signup_post_invalid_shows_errors(self):
+        response = self.client.post(
+            reverse("users:signup"),
+            {
+                "signup-email": "bad",
+                "signup-password1": "short",
+                "signup-password2": "mismatch",
+            },
+        )
+        assert response.status_code == 200
+        assert User.objects.filter(email="bad").count() == 0
+
+
+class EmailVerificationTest(TestCase):
+    """Test email verification flow."""
+
+    def setUp(self):
+        self.client = Client()
+        self.user = User.objects.create_user(
+            email="verify@example.com", password="pass123"
+        )
+        self.user.is_active = False
+        self.user.email_verified = False
+        self.user.generate_email_verification_token()
+        self.user.save()
+
+    def test_valid_token_activates_user(self):
+        response = self.client.get(
+            reverse(
+                "users:verify_email",
+                kwargs={"token": self.user.email_verification_token},
+            )
+        )
+        assert response.status_code == 302
+        self.user.refresh_from_db()
+        assert self.user.email_verified
+        assert self.user.is_active
+        assert self.user.email_verification_token is None
+
+    def test_invalid_token_redirects_with_error(self):
+        response = self.client.get(
+            reverse("users:verify_email", kwargs={"token": "invalid-token"})
+        )
+        assert response.status_code == 302
+
+    def test_already_verified_user(self):
+        self.user.email_verified = True
+        self.user.is_active = True
+        self.user.save()
+        response = self.client.get(
+            reverse(
+                "users:verify_email",
+                kwargs={"token": self.user.email_verification_token},
+            )
+        )
+        assert response.status_code == 302
+
+
+class UserSettingsViewTest(TestCase):
+    """Test user settings view."""
+
+    def setUp(self):
+        self.client = Client()
+        self.user = User.objects.create_user(
+            email="settings@example.com", password="pass123"
+        )
+        self.client.login(email="settings@example.com", password="pass123")
+
+    def test_settings_requires_login(self):
+        self.client.logout()
+        response = self.client.get(reverse("users:settings"))
+        assert response.status_code == 302
+
+    def test_settings_get_renders_form(self):
+        response = self.client.get(reverse("users:settings"))
+        assert response.status_code == 200
+
+    def test_settings_post_updates_units(self):
+        response = self.client.post(
+            reverse("users:settings"),
+            {"preferred_units": "imperial"},
+        )
+        assert response.status_code == 302
+        self.user.refresh_from_db()
+        assert self.user.preferred_units == "imperial"
