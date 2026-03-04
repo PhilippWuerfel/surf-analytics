@@ -4,15 +4,26 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('surf', '0010_add_swell_period_metrics'),
+        ("surf", "0010_add_swell_period_metrics"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='surfspot',
-            name='best_tide',
-            field=models.CharField(blank=True, choices=[('low', 'Low Tide'), ('low-mid', 'Low to Mid Tide'), ('mid', 'Mid Tide'), ('mid-high', 'Mid to High Tide'), ('high', 'High Tide'), ('any', 'Any Tide')], max_length=10, null=True),
+            model_name="surfspot",
+            name="best_tide",
+            field=models.CharField(
+                blank=True,
+                choices=[
+                    ("low", "Low Tide"),
+                    ("low-mid", "Low to Mid Tide"),
+                    ("mid", "Mid Tide"),
+                    ("mid-high", "Mid to High Tide"),
+                    ("high", "High Tide"),
+                    ("any", "Any Tide"),
+                ],
+                max_length=10,
+                null=True,
+            ),
         ),
     ]

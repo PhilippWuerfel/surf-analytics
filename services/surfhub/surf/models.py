@@ -104,58 +104,6 @@ class SurfSpot(models.Model):
         null=True, blank=True, help_text="Maximum optimal wind speed in km/h"
     )
 
-    # Session-based metrics (calculated from historical sessions)
-    session_swell_direction_min_avg = models.FloatField(
-        null=True,
-        blank=True,
-        help_text="Average minimum swell direction from sessions (degrees)",
-    )
-    session_swell_direction_max_avg = models.FloatField(
-        null=True,
-        blank=True,
-        help_text="Average maximum swell direction from sessions (degrees)",
-    )
-    session_swell_size_min_avg = models.FloatField(
-        null=True,
-        blank=True,
-        help_text="Average minimum swell size from sessions (meters)",
-    )
-    session_swell_size_max_avg = models.FloatField(
-        null=True,
-        blank=True,
-        help_text="Average maximum swell size from sessions (meters)",
-    )
-    session_wind_direction_min_avg = models.FloatField(
-        null=True,
-        blank=True,
-        help_text="Average minimum wind direction from sessions (degrees)",
-    )
-    session_wind_direction_max_avg = models.FloatField(
-        null=True,
-        blank=True,
-        help_text="Average maximum wind direction from sessions (degrees)",
-    )
-    session_wind_speed_min_avg = models.FloatField(
-        null=True,
-        blank=True,
-        help_text="Average minimum wind speed from sessions (km/h)",
-    )
-    session_wind_speed_max_avg = models.FloatField(
-        null=True,
-        blank=True,
-        help_text="Average maximum wind speed from sessions (km/h)",
-    )
-    session_swell_wave_period_min_avg = models.FloatField(
-        null=True,
-        blank=True,
-        help_text="Average minimum swell wave period from sessions (seconds)",
-    )
-    session_swell_wave_period_max_avg = models.FloatField(
-        null=True,
-        blank=True,
-        help_text="Average maximum swell wave period from sessions (seconds)",
-    )
-
     # Metadata
     created_by = models.ForeignKey(
         User, on_delete=models.CASCADE, null=True, blank=True
@@ -180,75 +128,26 @@ class SurfSpot(models.Model):
     @classmethod
     def get_units(cls, unit_system: str = "metric") -> dict:
         """Return a dictionary of field names and their corresponding units."""
-        if unit_system == "imperial":
-            return {
-                "best_sea_level_min": "ft",
-                "best_sea_level_max": "ft",
-                "best_swell_size_min": "ft",
-                "best_swell_size_max": "ft",
-                "best_swell_direction_min": "°",
-                "best_swell_direction_max": "°",
-                "best_wind_speed_min": "mph",
-                "best_wind_speed_max": "mph",
-                "best_wind_direction_min": "°",
-                "best_wind_direction_max": "°",
-                "session_swell_size_min_avg": "ft",
-                "session_swell_size_max_avg": "ft",
-                "session_swell_direction_min_avg": "°",
-                "session_swell_direction_max_avg": "°",
-                "session_wind_speed_min_avg": "mph",
-                "session_wind_speed_max_avg": "mph",
-                "session_wind_direction_min_avg": "°",
-                "session_wind_direction_max_avg": "°",
-                "session_swell_wave_period_min_avg": "s",
-                "session_swell_wave_period_max_avg": "s",
-            }
-        else:
-            return {
-                "best_sea_level_min": "m",
-                "best_sea_level_max": "m",
-                "best_swell_size_min": "m",
-                "best_swell_size_max": "m",
-                "best_swell_direction_min": "°",
-                "best_swell_direction_max": "°",
-                "best_wind_speed_min": "km/h",
-                "best_wind_speed_max": "km/h",
-                "best_wind_direction_min": "°",
-                "best_wind_direction_max": "°",
-                "session_swell_size_min_avg": "m",
-                "session_swell_size_max_avg": "m",
-                "session_swell_direction_min_avg": "°",
-                "session_swell_direction_max_avg": "°",
-                "session_wind_speed_min_avg": "km/h",
-                "session_wind_speed_max_avg": "km/h",
-                "session_wind_direction_min_avg": "°",
-                "session_wind_direction_max_avg": "°",
-                "session_swell_wave_period_min_avg": "s",
-                "session_swell_wave_period_max_avg": "s",
-            }
+        from surfhub.units import get_unit_label, get_unit_type
+
+        return {
+            f.name: get_unit_label(f.name, unit_system)
+            for f in cls._meta.fields
+            if isinstance(f, models.FloatField | models.DecimalField)
+            and get_unit_type(f.name)
+        }
 
     def get_as_imperial(self):
         """Return a dictionary of field names and their corresponding values in imperial units."""
-        units = self.get_units(unit_system="imperial")
+        from surfhub.units import convert_value, get_unit_type
+
         data = {}
         for field in self._meta.fields:
-            field_name = field.name
-            if field_name in units:
-                value = getattr(self, field_name)
-                if value is not None:
-                    if "sea_level" in field_name or "swell_size" in field_name:
-                        # Convert meters to feet
-                        data[field_name] = value * 3.28084
-                    elif "wind_speed" in field_name:
-                        # Convert km/h to mph
-                        data[field_name] = value * 0.621371
-                    else:
-                        # Directions remain in degrees
-                        data[field_name] = value
-                else:
-                    data[field_name] = value
+            value = getattr(self, field.name)
+            if get_unit_type(field.name) and value is not None:
+                data[field.name] = convert_value(value, field.name)
             else:
-                data[field_name] = getattr(self, field_name)
+                data[field.name] = value
         return data
 
     def is_swell_direction_in_range(self, direction):
@@ -377,3 +276,52 @@ class SurfSession(models.Model):
 
     def __str__(self):
         return f"{self.user.email} - {self.surfspot.name} ({self.datetime.date()})"
+
+
+class SurfSpotSessionStats(models.Model):
+    """Aggregated condition statistics calculated from all sessions at a spot.
+
+    Stores both average ranges (mean of per-session min/max) and true ranges
+    (global min/max across all sessions) for swell and wind conditions.
+    """
+
+    spot = models.OneToOneField(
+        SurfSpot, on_delete=models.CASCADE, related_name="session_stats"
+    )
+
+    # Swell Direction (degrees)
+    swell_direction_avg_min = models.FloatField(null=True, blank=True)
+    swell_direction_avg_max = models.FloatField(null=True, blank=True)
+    swell_direction_true_min = models.FloatField(null=True, blank=True)
+    swell_direction_true_max = models.FloatField(null=True, blank=True)
+
+    # Swell Size (meters)
+    swell_size_avg_min = models.FloatField(null=True, blank=True)
+    swell_size_avg_max = models.FloatField(null=True, blank=True)
+    swell_size_true_min = models.FloatField(null=True, blank=True)
+    swell_size_true_max = models.FloatField(null=True, blank=True)
+
+    # Swell Wave Period (seconds)
+    swell_wave_period_avg_min = models.FloatField(null=True, blank=True)
+    swell_wave_period_avg_max = models.FloatField(null=True, blank=True)
+    swell_wave_period_true_min = models.FloatField(null=True, blank=True)
+    swell_wave_period_true_max = models.FloatField(null=True, blank=True)
+
+    # Wind Direction (degrees)
+    wind_direction_avg_min = models.FloatField(null=True, blank=True)
+    wind_direction_avg_max = models.FloatField(null=True, blank=True)
+    wind_direction_true_min = models.FloatField(null=True, blank=True)
+    wind_direction_true_max = models.FloatField(null=True, blank=True)
+
+    # Wind Speed (km/h)
+    wind_speed_avg_min = models.FloatField(null=True, blank=True)
+    wind_speed_avg_max = models.FloatField(null=True, blank=True)
+    wind_speed_true_min = models.FloatField(null=True, blank=True)
+    wind_speed_true_max = models.FloatField(null=True, blank=True)
+
+    # Meta
+    sessions_count = models.PositiveIntegerField(default=0)
+    last_updated = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Session Stats: {self.spot.name}"
