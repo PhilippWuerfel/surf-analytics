@@ -96,6 +96,19 @@
                     {% endif %}
                 </div>
 
+                <!-- Wave Size -->
+                <div>
+                    <label for="{{ form.wave_size.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
+                        {{ form.wave_size.label }}
+                    </label>
+                    {{ form.wave_size }}
+                    {% if form.wave_size.errors %}
+                        <div class="mt-1 text-sm text-red-600">
+                            {{ form.wave_size.errors }}
+                        </div>
+                    {% endif %}
+                </div>
+
                 <!-- Ratings -->
                 <div class="space-y-6">
                     <div>

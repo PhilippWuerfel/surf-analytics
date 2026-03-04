@@ -154,6 +154,26 @@ class SurfSessionModelTest(TestCase):
         expected = f"{self.user.email} - {self.spot.name} ({session_time.date()})"
         assert str(session) == expected
 
+    def test_wave_size_field(self):
+        """Test wave_size field with valid choices."""
+        session = SurfSession.objects.create(
+            user=self.user,
+            surfspot=self.spot,
+            datetime=timezone.now(),
+            wave_size="chest-head",
+        )
+        assert session.wave_size == "chest-head"
+        assert session.get_wave_size_display() == "Chest to Head"
+
+    def test_wave_size_blank(self):
+        """Test wave_size field is optional."""
+        session = SurfSession.objects.create(
+            user=self.user,
+            surfspot=self.spot,
+            datetime=timezone.now(),
+        )
+        assert session.wave_size == ""
+
 
 class SurfViewsTest(TestCase):
     """Test surf app views."""
@@ -227,6 +247,31 @@ class SurfViewsTest(TestCase):
         )
         assert response.status_code == 200
         self.assertContains(response, "Test Session")
+
+    def test_session_create_view_get(self):
+        """Test session create form is accessible."""
+        self.client.login(email="test@example.com", password="testpass123")
+        response = self.client.get(reverse("surf:session_create", args=[self.spot.id]))
+        assert response.status_code == 200
+        self.assertContains(response, "Add Session")
+        self.assertContains(response, "Wave size")
+
+    def test_session_create_view_post(self):
+        """Test creating a session with wave_size via form."""
+        self.client.login(email="test@example.com", password="testpass123")
+        response = self.client.post(
+            reverse("surf:session_create", args=[self.spot.id]),
+            {
+                "datetime": "2025-06-15T10:00",
+                "wave_size": "waist-chest",
+                "surf_condition_rating": 4,
+                "personal_rating": 3,
+            },
+        )
+        assert response.status_code == 302  # redirect on success
+        session = SurfSession.objects.get(wave_size="waist-chest")
+        assert session.surfspot == self.spot
+        assert session.user == self.user
 
     def test_session_edit_view(self):
         """Test session edit view."""

@@ -83,6 +83,7 @@ class SurfSessionForm(forms.ModelForm):
             "datetime",
             "elapsed_time",
             "total_waves",
+            "wave_size",
             "surf_condition_rating",
             "personal_rating",
             "crowd_rating",
@@ -120,6 +121,11 @@ class SurfSessionForm(forms.ModelForm):
                     "step": "1",
                 }
             ),
+            "wave_size": forms.Select(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                }
+            ),
             "surf_condition_rating": forms.Select(
                 attrs={
                     "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
@@ -151,6 +157,7 @@ class SurfSessionForm(forms.ModelForm):
         labels = {
             "elapsed_time": "Session duration",
             "total_waves": "Total waves caught",
+            "wave_size": "Wave size",
             "surf_condition_rating": "How were the conditions?",
             "personal_rating": "How was your surf?",
             "crowd_rating": "How was the crowd?",

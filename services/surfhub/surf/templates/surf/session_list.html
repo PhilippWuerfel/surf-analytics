@@ -134,13 +134,14 @@
                                     <!-- Main Session Info -->
                                     <div class="flex items-center justify-between mb-3">
                                         <div class="flex items-center space-x-3">
-                                            <!-- Surf Spot (Primary) -->
+                                            <!-- Spot + Date (Primary) -->
                                             <div>
                                                 <h3 class="text-lg font-semibold text-blue-600 hover:text-blue-700">
-                                                    {{ session.surfspot.name }}
+                                                    {{ session.surfspot.name }} &middot; {{ session.datetime|date:"M d, Y" }}
                                                 </h3>
                                                 <p class="text-sm text-gray-600">
-                                                    {% if session.title %}{{ session.title }} • {% endif %}{{ session.datetime|date:"M d, Y g:i A" }}
+                                                    {% if session.title %}{{ session.title }} • {% endif %}{{ session.datetime|date:"g:i A" }}
+                                                    {% if session.wave_size %}<span class="inline-block ml-2 px-2 py-0.5 text-xs font-medium bg-blue-100 text-blue-700 rounded-full">{{ session.get_wave_size_display }}</span>{% endif %}
                                                 </p>
                                             </div>
 
@@ -207,7 +208,10 @@
                         </p>
                     {% else %}
                         <p>No surf sessions yet.</p>
-                        <p class="text-sm mt-2">Upload your Garmin data to get started!</p>
+                        <p class="text-sm mt-2">
+                            <a href="{% url 'surf:spot_list' %}" class="text-blue-600 hover:text-blue-700">Go to your spots</a>
+                            to log a session or upload Garmin data.
+                        </p>
                     {% endif %}
                 </div>
             </div>

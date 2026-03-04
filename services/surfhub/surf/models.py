@@ -4,6 +4,13 @@ from django_countries.fields import CountryField
 
 User = get_user_model()
 
+WAVE_SIZE_CHOICES = [
+    ("knee-waist", "Knee to Waist"),
+    ("waist-chest", "Waist to Chest"),
+    ("chest-head", "Chest to Head"),
+    ("overhead", "Overhead+"),
+]
+
 STAR_RATING_CHOICES = [
     (1, "1 Star"),
     (2, "2 Stars"),
@@ -239,6 +246,12 @@ class SurfSession(models.Model):
         help_text="How was your personal session?",
     )
     comment = models.CharField(max_length=500, null=True, blank=True)
+    wave_size = models.CharField(
+        max_length=20,
+        choices=WAVE_SIZE_CHOICES,
+        blank=True,
+        help_text="Estimated wave size during the session",
+    )
 
     # Garmin/Smartwatch data fields
     favorite = models.BooleanField(default=False, null=True, blank=True)
