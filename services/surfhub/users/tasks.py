@@ -202,13 +202,13 @@ def _calculate_session_frequency(sessions):
     if not sessions:
         return 0
 
-    first_session = sessions.order_by("date").first()
-    last_session = sessions.order_by("date").last()
+    first_session = sessions.order_by("datetime").first()
+    last_session = sessions.order_by("datetime").last()
 
-    if first_session.date == last_session.date:
+    if first_session.datetime.date() == last_session.datetime.date():
         return 1
 
-    days_span = (last_session.date - first_session.date).days
+    days_span = (last_session.datetime.date() - first_session.datetime.date()).days
     return round(sessions.count() / max(days_span, 1) * 30, 1)  # Sessions per month
 
 
