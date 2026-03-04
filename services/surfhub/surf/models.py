@@ -104,6 +104,13 @@ class SurfSpot(models.Model):
         null=True, blank=True, help_text="Maximum optimal wind speed in km/h"
     )
 
+    # Forecast tracking
+    last_forecast_update = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="When forecast data was last successfully fetched for this spot",
+    )
+
     # Metadata
     created_by = models.ForeignKey(
         User, on_delete=models.CASCADE, null=True, blank=True

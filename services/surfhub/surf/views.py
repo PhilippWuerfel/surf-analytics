@@ -133,13 +133,13 @@ def spot_detail(request, spot_id):
         units=request.user.preferred_units,
     )
 
-    # checking quality criteria (completeness, age)
+    # checking quality criteria (completeness, freshness)
     # if not good quality: trigger fresh background fetch for this spot
     data_age_limit = timezone.now() - timedelta(hours=2)
-    has_stale_data = forecast and any(
-        record.created_at < data_age_limit for record in forecast
+    is_stale = (
+        not spot.last_forecast_update or spot.last_forecast_update < data_age_limit
     )
-    if not forecast or len(forecast) < hours or has_stale_data:
+    if not forecast or len(forecast) < hours or is_stale:
         messages.warning(
             request,
             "Weather forecast data is incomplete or missing. "

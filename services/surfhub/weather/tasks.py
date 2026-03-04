@@ -50,6 +50,8 @@ def fetch_forecast_for_spot(spot_id, hours=168):
         forecast_data = weather_service.get_forecast_from_db(spot, hours=hours)
 
         if forecast_data:
+            spot.last_forecast_update = timezone.now()
+            spot.save(update_fields=["last_forecast_update"])
             logger.info(
                 f"Successfully fetched forecast for spot {spot.name} ({len(forecast_data)} hours)"
             )
