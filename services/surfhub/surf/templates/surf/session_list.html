@@ -1,22 +1,9 @@
 {% extends 'base.html' %}
 
-{% block title %}My Sessions - {{ block.super }}{% endblock %}
+{% block title %}Log - {{ block.super }}{% endblock %}
 
 {% block content %}
 <div class="px-4 py-6">
-    <!-- Header with Actions -->
-    <div class="flex justify-between items-center mb-6">
-        <div>
-            <h1 class="text-2xl font-bold text-gray-900">My Surf Sessions</h1>
-            <div class="text-sm text-gray-500">
-                {{ total_sessions }} session{{ total_sessions|pluralize }}
-                {% if current_filters.surf_spot or current_filters.title or current_filters.favorite %}
-                    (filtered)
-                {% endif %}
-            </div>
-        </div>
-    </div>
-
     <!-- Filters and Sorting -->
     <div class="bg-white rounded-lg shadow-sm border p-4 mb-6">
         <form method="get" class="space-y-4 lg:space-y-0 lg:flex lg:items-end lg:space-x-4">

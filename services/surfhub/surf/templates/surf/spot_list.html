@@ -4,27 +4,15 @@
 
 {% block content %}
 <div class="px-4 py-6">
-    <!-- Header with Actions -->
-    <div class="flex justify-between items-center mb-6">
-        <div>
-            <h1 class="text-2xl font-bold text-gray-900">📍 My Surf Spots</h1>
-            <div class="text-sm text-gray-500">
-                {{ total_spots }} spot{{ total_spots|pluralize }}
-                {% if current_filters.name or current_filters.region or current_filters.country %}
-                    (filtered)
-                {% endif %}
-            </div>
-        </div>
-        <div class="flex items-center space-x-4">
-            <a href="{% url 'surf:spot_create' %}"
-                class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors">
-                +
-            </a>
-            <a href="{% url 'surf:spot_map' %}"
-                class="bg-gray-100 text-gray-700 px-4 py-2 rounded-md hover:bg-gray-200 transition-colors">
-                🗺️ Map
-            </a>
-        </div>
+    <div class="flex justify-end items-center mb-6 space-x-4">
+        <a href="{% url 'surf:spot_create' %}"
+            class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors">
+            +
+        </a>
+        <a href="{% url 'surf:spot_map' %}"
+            class="bg-gray-100 text-gray-700 px-4 py-2 rounded-md hover:bg-gray-200 transition-colors">
+            Map
+        </a>
     </div>
 
     <!-- Filters and Sorting -->
