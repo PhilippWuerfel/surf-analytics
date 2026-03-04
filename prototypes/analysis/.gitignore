@@ -18,5 +18,8 @@ __pycache__/
 # *.png
 # *.jpg
 
+# Cached data (parquet files from notebook DB queries)
+cache/
+
 # Folder for local experiments to be ignored
 ignore
