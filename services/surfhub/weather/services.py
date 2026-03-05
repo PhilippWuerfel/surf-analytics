@@ -148,7 +148,7 @@ class OpenMeteoWeatherService(BaseWeatherService):
             "latitude": latitude,
             "longitude": longitude,
             "hourly": ",".join(params),
-            "timezone": "auto",
+            "timezone": "UTC",
             "forecast_days": min(16, max(1, hours // 24 + 1)),  # API limit is 16 days
         }
 
@@ -170,7 +170,7 @@ class OpenMeteoWeatherService(BaseWeatherService):
             "latitude": latitude,
             "longitude": longitude,
             "hourly": ",".join(params),
-            "timezone": "auto",
+            "timezone": "UTC",
             "forecast_days": min(16, max(1, hours // 24 + 1)),  # API limit is 16 days
         }
 

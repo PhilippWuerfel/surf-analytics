@@ -186,16 +186,16 @@ def analyze_historical_data_gaps(self):
                 .surfspot
             )
 
-            # Step 3: Check each session date for existing weather data
+            # Step 3: Check each session date for sufficient hourly weather data
             for session_date in session_dates:
-                # Check if we already have weather data for this spot on this date
-                # (from any source: Open-Meteo, StormGlass, etc.)
-                has_weather_data = WeatherData.objects.filter(
+                # Require >= 12 hourly rows (half a day) to consider a date covered.
+                # A single midnight row (from StormGlass fetch boundary) is not enough
+                # for matching sessions that occur during the day.
+                weather_count = WeatherData.objects.filter(
                     surfspot=spot, datetime__date=session_date
-                ).exists()
+                ).count()
 
-                # If we don't have weather data, we need to fetch it
-                if not has_weather_data:
+                if weather_count < 12:
                     missing_dates.append(session_date)
 
             if missing_dates:
