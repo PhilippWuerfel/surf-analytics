@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from weather.services import weather_service_manager
+from weather.sun import get_sun_times
 from weather.tasks import fetch_forecast_for_spot
 
 from .forms import CSVUploadForm, SurfSessionForm, SurfSpotCreateForm, SurfSpotEditForm
@@ -204,6 +205,12 @@ def spot_detail(request, spot_id):
         if hour_data.datetime.hour <= now.hour:
             current_conditions = hour_data
     spot_details["current_conditions"] = current_conditions
+
+    # sunrise/sunset for today
+    if spot.latitude and spot.longitude:
+        sun_times = get_sun_times(spot.latitude, spot.longitude, forecast_start.date())
+        spot_details["sunrise"] = sun_times["sunrise"]
+        spot_details["sunset"] = sun_times["sunset"]
 
     # attach related sessions from the user for this spot
     spot_details["sessions"] = spot.sessions.filter(user=request.user).order_by(

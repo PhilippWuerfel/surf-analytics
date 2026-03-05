@@ -20,6 +20,7 @@ dependencies = [
     "django-celery-beat~=2.8.1", # Database-backed periodic task scheduling
     "whitenoise~=6.9.0", # Static file serving for production
     "django-countries>=7.6.1",
+    "astral>=3.2",  # Sunrise/sunset calculation from coordinates
 ]
 
 [project.optional-dependencies]

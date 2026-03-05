@@ -134,6 +134,8 @@
                                     {% if cc.air_temperature %}<div class="flex justify-between"><span class="text-gray-600">Air Temp:</span><span class="font-medium">{{ cc.air_temperature|floatformat:0 }}{{ weather_data_units.air_temperature }}</span></div>{% endif %}
                                     {% if cc.sea_surface_temperature %}<div class="flex justify-between"><span class="text-gray-600">Water Temp:</span><span class="font-medium">{{ cc.sea_surface_temperature|floatformat:0 }}{{ weather_data_units.sea_surface_temperature }}</span></div>{% endif %}
                                     {% if cc.sea_level_height_msl %}<div class="flex justify-between"><span class="text-gray-600">Sea Level:</span><span class="font-medium">{{ cc.sea_level_height_msl|floatformat:2 }}{{ weather_data_units.sea_level_height_msl }}</span></div>{% endif %}
+                                    {% if spot_details.sunrise %}<div class="flex justify-between"><span class="text-gray-600">Sunrise:</span><span class="font-medium">{{ spot_details.sunrise|time:"H:i" }}</span></div>{% endif %}
+                                    {% if spot_details.sunset %}<div class="flex justify-between"><span class="text-gray-600">Sunset:</span><span class="font-medium">{{ spot_details.sunset|time:"H:i" }}</span></div>{% endif %}
                                 </div>
                             </div>
                         </div>
