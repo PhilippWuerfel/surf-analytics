@@ -105,14 +105,43 @@ def spot_list(request):
 
 @login_required
 def spot_map(request):
-    """Display interactive map of all surf spots with nowcast condition indicators."""
-    # Get all spots for map display
-
+    """Display interactive map of all surf spots with optional filtering."""
     spots = SurfSpot.objects.filter(created_by=request.user)
+
+    name_filter = request.GET.get("name", "")
+    region_filter = request.GET.get("region", "")
+    country_filter = request.GET.get("country", "")
+
+    if name_filter:
+        spots = spots.filter(name__icontains=name_filter)
+    if region_filter:
+        spots = spots.filter(region__icontains=region_filter)
+    if country_filter:
+        spots = spots.filter(country__icontains=country_filter)
+
+    all_regions = (
+        SurfSpot.objects.filter(created_by=request.user)
+        .values_list("region", flat=True)
+        .distinct()
+        .order_by("region")
+    )
+    all_countries = (
+        SurfSpot.objects.filter(created_by=request.user)
+        .values_list("country", flat=True)
+        .distinct()
+        .order_by("country")
+    )
 
     context = {
         "spots": spots,
-        "total_spots": len(spots),
+        "total_spots": spots.count(),
+        "all_regions": all_regions,
+        "all_countries": all_countries,
+        "current_filters": {
+            "name": name_filter,
+            "region": region_filter,
+            "country": country_filter,
+        },
         "user": request.user,
         "nav_active": "spots",
     }
