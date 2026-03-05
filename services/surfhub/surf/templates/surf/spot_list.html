@@ -99,8 +99,8 @@
             <!-- Pagination Info -->
             <div class="bg-gray-50 px-6 py-3 border-t border-gray-200">
                 <div class="text-sm text-gray-600 text-center">
-                    Showing {{ spots.count }} of {{ total_spots }} spots
-                    {% if spots.count != total_spots %}• <a href="{% url 'surf:spot_list' %}" class="text-blue-600 hover:text-blue-700">Show all</a>{% endif %}
+                    Showing {{ filtered_count }} of {{ total_spots }} spots
+                    {% if filtered_count != total_spots %}• <a href="{% url 'surf:spot_list' %}" class="text-blue-600 hover:text-blue-700">Show all</a>{% endif %}
                 </div>
             </div>
 

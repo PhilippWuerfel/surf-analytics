@@ -72,22 +72,22 @@ def spot_list(request):
         spots = spots.order_by("name")
 
     # Get all surf spot regions and countries for filter dropdowns
+    user_spots = SurfSpot.objects.filter(created_by=request.user)
     all_regions = (
-        SurfSpot.objects.filter(created_by=request.user)
-        .values_list("region", flat=True)
-        .distinct()
-        .order_by("region")
+        user_spots.values_list("region", flat=True).distinct().order_by("region")
     )
     all_countries = (
-        SurfSpot.objects.filter(created_by=request.user)
-        .values_list("country", flat=True)
-        .distinct()
-        .order_by("country")
+        user_spots.values_list("country", flat=True).distinct().order_by("country")
     )
+
+    is_filtered = bool(name_filter or region_filter or country_filter)
+    filtered_count = spots.count()
+    total_spots = user_spots.count() if is_filtered else filtered_count
 
     context = {
         "spots": spots,
-        "total_spots": spots.count(),
+        "filtered_count": filtered_count,
+        "total_spots": total_spots,
         "all_regions": all_regions,
         "all_countries": all_countries,
         "current_filters": {
@@ -152,7 +152,7 @@ def spot_map(request):
 def spot_detail(request, spot_id):
     """Display surf spot details with weather data."""
     spot = get_object_or_404(
-        SurfSpot.objects.select_related("session_stats"), id=spot_id
+        SurfSpot.objects.select_related("session_stats", "created_by"), id=spot_id
     )
     # Align to today's midnight so start hourly data at 00:00
     forecast_start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
@@ -222,7 +222,7 @@ def spot_detail(request, spot_id):
 @login_required
 def session_list(request):
     """Display user's surf sessions with filtering and sorting."""
-    sessions = SurfSession.objects.filter(user=request.user)
+    sessions = SurfSession.objects.filter(user=request.user).select_related("surfspot")
 
     # Get filter parameters
     surf_spot_filter = request.GET.get("surf_spot", "")
@@ -268,9 +268,18 @@ def session_list(request):
         SurfSpot.objects.filter(sessions__user=request.user).distinct().order_by("name")
     )
 
+    is_filtered = bool(surf_spot_filter or title_filter or favorite_filter)
+    filtered_count = sessions.count()
+    total_sessions = (
+        SurfSession.objects.filter(user=request.user).count()
+        if is_filtered
+        else filtered_count
+    )
+
     context = {
         "sessions": sessions,
-        "total_sessions": sessions.count(),
+        "filtered_count": filtered_count,
+        "total_sessions": total_sessions,
         "user_surf_spots": user_surf_spots,
         "current_filters": {
             "surf_spot": surf_spot_filter,
@@ -286,7 +295,9 @@ def session_list(request):
 @login_required
 def session_detail(request, session_id):
     """Display surf session details."""
-    session = get_object_or_404(SurfSession, id=session_id, user=request.user)
+    session = get_object_or_404(
+        SurfSession.objects.select_related("surfspot"), id=session_id, user=request.user
+    )
 
     # Get hourly weather conditions around the session time
     session_weather = None
@@ -467,7 +478,9 @@ def session_create(request, spot_id):
 @login_required
 def session_edit(request, session_id):
     """Edit surf session details."""
-    session = get_object_or_404(SurfSession, id=session_id, user=request.user)
+    session = get_object_or_404(
+        SurfSession.objects.select_related("surfspot"), id=session_id, user=request.user
+    )
 
     if request.method == "POST":
         form = SurfSessionForm(request.POST, instance=session)
