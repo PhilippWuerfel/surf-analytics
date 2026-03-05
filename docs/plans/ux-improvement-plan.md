@@ -24,87 +24,75 @@ Screenshots + detailed observations: `data/screens/UX-OBSERVATIONS.md`
 
 ---
 
-## PR 2: Navigation Restructure -- IN PROGRESS
+## PR 2: Navigation Restructure -- DONE
 
 **Goal**: Replace Home/Spots/Sessions nav with Home/Spots/Log/Plan. Remove redundant page headers. Keep it simple -- no skeleton code for unbuilt features.
 
-### New Navigation (4 items with emoji icons)
+**Status**: Committed (6 commits: `2840aa9` through `41f8e2c`)
 
-| Nav Item | Icon | URL | Purpose |
-|----------|------|-----|---------|
-| Home | 🏠 | `/` | Recent activity + placeholder text for upcoming features |
-| Spots | 📍 | `/spots/` | Spot management (list, detail, CRUD, map) |
-| Log | 📓 | `/sessions/` | Session journal + analysis |
-| Plan | 🗓️ | `/plan/` | Surf planning (placeholder) |
-
-### Home Page
-
-Simple layout, no skeleton backend code:
-- Placeholder text sections describing upcoming features (top spots today, best windows next 3 days, personalized recommendations)
-- Real data: recent 3 sessions with spot name, date, wave_size badge, ratings
-- No page heading (self-explanatory from nav)
-
-Condition scoring and recommendation logic will be built when the recommendation system is implemented (Phase 2 roadmap). Until then, placeholders describe what's planned.
-
-### Nav Changes
-- `sm:` breakpoint for desktop nav (visible at 640px+, works at 150% zoom)
-- Mobile hamburger menu via Alpine.js for < sm breakpoint
+### What was done
+- 4-item nav with emoji icons: 🏠 Home, 📍 Spots, 📓 Log, 🗓️ Plan
+- Desktop: inline tabs at sm: breakpoint (640px+)
+- Mobile: fixed bottom tab bar (replaced hamburger menu, see ADR-012)
 - Active state highlighting via `nav_active` context variable on all views
-- Removed redundant page headers (spot count on Spots, session count on Log)
-
-### Plan Page
-Simple placeholder: heading, feature description, link to spots.
-
-### Files
-
-| File | Change |
-|------|--------|
-| `templates/base.html` | 4-item nav with icons, mobile hamburger, active state, sm: breakpoint |
-| `surf/urls.py` | Add `plan` URL |
-| `surf/views.py` | Simplify `home()` (recent sessions only), add `plan()`, add `nav_active` to all views |
-| `surf/templates/surf/home.html` | Placeholder sections + recent activity |
-| `surf/templates/surf/plan.html` | New placeholder template |
-| `surf/templates/surf/session_list.html` | Rename title to "Log", remove header |
-| `surf/templates/surf/spot_list.html` | Remove header, keep action buttons |
-| `surf/tests.py` | Test home view, plan view, nav_active |
+- Home page: placeholder text sections + real recent activity (no skeleton backend code)
+- Plan placeholder page
+- Removed redundant page headers from Spots and Log
+- Updated SPEC.md, DECISIONS.md (ADR-012), tests
 
 ---
 
-## PR 3: UX Polish + Mobile
+## PR 3: UX Polish -- pending
 
-**Goal**: Fix remaining UX issues from walkthrough. No model changes.
+**Goal**: Spot detail restructure, account access improvements, spot list UX, form fixes. No model changes.
 
-### Breadcrumbs
-- Add `{% block breadcrumbs %}` to base.html
-- Spot detail: `Spots > Biscarrosse Plage`
-- Session detail: `Log > Biscarrosse Plage - Apr 25, 2025`
-- Edit/create pages: `Spots > Biscarrosse Plage > Edit`
+### Spot Detail Tab Restructure
 
-### Spot Detail Tabs
-- Show data counts on tabs: "Personal (3 sessions)", "History" greyed if empty
+Rename and reorganize tabs:
+
+| Current | New | Content |
+|---------|-----|---------|
+| Today's Forecast | Today's Forecast | Current Conditions card (wave, primary swell, secondary swell, wind wave, wind, environment) + hourly forecast. Spot Information card removed from here. |
+| 7-Day Forecast | 7-Day Forecast | No change |
+| History | Insights | Spot Information (location, description, map) + Session Condition Stats + placeholder for historical analysis |
+| Personal | Log | Sessions at this spot + Log Session / Upload CSV buttons |
+
+**Current Conditions card**: reads existing nowcast `WeatherData` for current hour. Sections: Wave Conditions, Primary Swell, Secondary Swell, Wind Waves, Wind, Environment. Template-only change — data already available.
+
+**Insights tab layout**: Spot Information card, then Session Condition Stats, then placeholder: "📊 Historical analysis coming soon — Features planned: date picker, best surf days, condition correlation"
+
+### Account Access
+
+- **Mobile**: add account icon (👤) as 5th item in bottom tab bar. Tapping opens settings/logout options.
+- **Desktop**: keep existing top-right dropdown (no change)
+
+### Spot List Actions
+
+Replace floating + and Map buttons with:
+- **List/Map toggle** above spot cards (switch between list view and map view)
+- **FAB (floating action button)** for "Add Spot" in bottom-right corner
+- Restore map emoji icon (🗺️) that went missing
+
+Remove "Click spots to view details" text (self-explanatory).
 
 ### Spot Create Form
 - Collapse "Condition Preferences" section behind Alpine.js toggle (default collapsed)
-- Change lat/lng to `type="text" inputmode="decimal"` for negative number support on mobile
+- Change lat/lng to `type="text" inputmode="decimal"` for negative number support on iOS
 
 ### Mobile Fixes
-- Session detail: stack title + buttons vertically
 - Session list filters: collapsible filter drawer on mobile (Alpine.js)
 - Spot detail forecast cards: tighter spacing on mobile
-
-### Direction Clarity
-- Add "from" label to swell/wind directions in forecast display (e.g. "from 295 NW")
 
 ### Files
 
 | File | Change |
 |------|--------|
-| `templates/base.html` | Breadcrumb block |
-| `surf/templates/surf/spot_detail.html` | Breadcrumb, tab badges, direction labels |
-| `surf/templates/surf/session_detail.html` | Breadcrumb, mobile layout |
+| `templates/base.html` | Account icon in mobile tab bar |
+| `surf/templates/surf/spot_detail.html` | Tab rename + restructure, Current Conditions card, move Spot Info to Insights |
+| `surf/templates/surf/spot_list.html` | List/Map toggle, FAB for add, remove help text |
+| `surf/templates/surf/spot_create.html` | Collapsible conditions, lat/lng inputmode |
 | `surf/templates/surf/session_list.html` | Collapsible filters on mobile |
-| `surf/templates/surf/spot_create.html` | Collapsible conditions, lat/lng input type |
-| `surf/tests.py` | Breadcrumb rendering tests |
+| `surf/tests.py` | Test tab labels, current conditions rendering |
 
 ---
 
@@ -113,7 +101,7 @@ Simple placeholder: heading, feature description, link to spots.
 ```
 PR 1 (Session Improvements)  -- DONE
   ↓
-PR 2 (Nav Restructure)       -- IN PROGRESS
+PR 2 (Nav Restructure)       -- DONE
   ↓
 PR 3 (UX Polish)             -- pending
 ```
@@ -127,5 +115,5 @@ After each PR:
 
 ## Open Questions
 
-1. **Alerts in Feed**: Defer to Phase 3 (roadmap). Home page structure supports adding an "Alerts" section later.
+1. **Alerts in Home**: Defer to Phase 3 (roadmap). Home page structure supports adding an "Alerts" section later.
 2. **Distance unit**: Need to verify whether `session.distance` values from Garmin CSV are in meters or km.

@@ -1572,3 +1572,77 @@ class SpotDetailStalenessTest(TestCase):
         self.client.get(reverse("surf:spot_detail", args=[self.spot.id]))
 
         mock_task.delay.assert_not_called()
+
+
+class SpotDetailTabsTest(TestCase):
+    """Test PR 3 spot detail tab labels and current_conditions context."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="tabs@example.com", password="testpass123"
+        )
+        self.client = Client()
+        self.client.login(email="tabs@example.com", password="testpass123")
+        self.spot = SurfSpot.objects.create(
+            name="Tab Spot",
+            country="FR",
+            latitude=43.5,
+            longitude=-1.5,
+            created_by=self.user,
+        )
+
+    def test_tab_labels_renamed(self):
+        """Insights and Log tabs replace History and Personal."""
+        response = self.client.get(reverse("surf:spot_detail", args=[self.spot.id]))
+        assert response.status_code == 200
+        self.assertContains(response, "Insights")
+        self.assertContains(response, ">Log<")
+        self.assertNotContains(response, ">History<")
+        self.assertNotContains(response, ">Personal<")
+
+    def test_current_conditions_in_context(self):
+        """current_conditions key is always present in spot_details context."""
+        response = self.client.get(reverse("surf:spot_detail", args=[self.spot.id]))
+        assert response.status_code == 200
+        assert "current_conditions" in response.context["spot_details"]
+
+
+class SpotMapFilterTest(TestCase):
+    """Test PR 3 spot_map view filtering."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="map@example.com", password="testpass123"
+        )
+        self.client = Client()
+        self.client.login(email="map@example.com", password="testpass123")
+        SurfSpot.objects.create(
+            name="Nazaré", country="PT", region="Leiria", created_by=self.user
+        )
+        SurfSpot.objects.create(
+            name="Hossegor", country="FR", region="Landes", created_by=self.user
+        )
+
+    def test_map_view_shows_all_spots(self):
+        response = self.client.get(reverse("surf:spot_map"))
+        assert response.status_code == 200
+        assert response.context["total_spots"] == 2
+
+    def test_map_filter_by_name(self):
+        response = self.client.get(reverse("surf:spot_map"), {"name": "Naz"})
+        assert response.status_code == 200
+        assert response.context["total_spots"] == 1
+
+    def test_map_filter_by_country(self):
+        response = self.client.get(reverse("surf:spot_map"), {"country": "FR"})
+        assert response.status_code == 200
+        assert response.context["total_spots"] == 1
+
+    def test_map_filter_by_region(self):
+        response = self.client.get(reverse("surf:spot_map"), {"region": "Landes"})
+        assert response.status_code == 200
+        assert response.context["total_spots"] == 1
+
+    def test_map_current_filters_in_context(self):
+        response = self.client.get(reverse("surf:spot_map"), {"name": "Hossegor"})
+        assert response.context["current_filters"]["name"] == "Hossegor"

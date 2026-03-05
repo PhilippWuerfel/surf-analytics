@@ -200,3 +200,17 @@ Last updated: 2026-03-04
 - md: breakpoint (768px) for desktop nav: Broke at 150% browser zoom. sm: (640px) is more resilient.
 - "Feed" as home page name: Too opinionated for a page that currently shows placeholders. "Home" is clearer.
 - "Logbook" vs "Log": "Log" is shorter, fits better in the tab bar.
+
+## ADR-013: Spot list/map toolbar with auto-submit filters
+
+**Date**: 2026-03-05
+**Status**: Active
+
+**Decision**: Replace separate filter card + Apply button + floating action buttons with a single compact toolbar card. Filters auto-submit on change (Region/Country/Sort via `onchange`, Spot Name on Enter). List/Map toggle and "+ Add Spot" pill button embedded in the same toolbar. Conditional ✕ clear link shown only when filters are active.
+
+**Rationale**: Reduces UI chrome. Auto-submit is faster than requiring an Apply click. Embedding toggle + add in the same card eliminates redundant floating buttons and makes the page feel cohesive. Applied consistently to both list and map views.
+
+**Alternatives considered**:
+- Keep explicit Apply button: Required extra tap with no benefit since filters are simple selects.
+- FAB (floating action button) for Add Spot: Discarded in favor of inline pill button to reduce visual noise.
+- Separate toggle above the card: Moved into toolbar to save vertical space.

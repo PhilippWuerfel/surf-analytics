@@ -1,6 +1,6 @@
 # System Specification
 
-Last updated: 2026-03-04
+Last updated: 2026-03-05
 
 Central source of truth for how the system works. Update this when features change system behavior or data models.
 
@@ -62,8 +62,8 @@ Plus `sessions_count` and `last_updated`. Avg = mean of per-session extremes. Tr
 - Create: name, coordinates, region, country, break type, condition preferences
 - Edit: all fields except latitude/longitude (immutable after creation)
 - Delete: cascades to WeatherData and sessions
-- List: filterable by name, region, country; sortable by name, region, country, created_at
-- Map: interactive Leaflet.js view of all user spots
+- List: filterable by name, region, country (auto-submit on change); sortable by name, region, country, created_at. List/Map toggle + "+ Add Spot" button in toolbar.
+- Map: interactive Leaflet.js view, same filters as list (no sort). List/Map toggle + "+ Add Spot" in toolbar.
 
 ---
 
@@ -217,14 +217,14 @@ Orchestrates multiple API sources through a singleton `weather_service_manager`.
 - `/about/`, `/imprint/`, `/privacy/` - Static pages
 
 ### Navigation
-4-item nav: Home / Spots / Log / Plan. Desktop: inline tabs in top bar (sm: breakpoint, 640px+). Mobile: fixed bottom tab bar with emoji icons. Active state via `nav_active` context variable set in each view.
+4-item nav: Home / Spots / Log / Plan. Desktop: inline tabs in top bar (sm: breakpoint, 640px+). Mobile: fixed bottom tab bar with emoji icons + Account (👤) as 5th item (settings/logout popup). Active state via `nav_active` context variable set in each view.
 
 ### Surf App URLs (`/`)
 - `/` - Home (placeholder sections for upcoming features + recent 3 sessions)
 - `/spots/` - Spot list (filterable, sortable)
 - `/spots/create/` - Create spot
 - `/spots/map/` - Interactive map
-- `/spots/<id>/` - Spot detail + 7-day forecast + sessions
+- `/spots/<id>/` - Spot detail. Tabs: Today's Forecast (Current Conditions + hourly), 7-Day Forecast, Insights (Spot Info + Session Stats), Log (sessions + upload)
 - `/spots/<id>/edit/` - Edit spot
 - `/spots/<id>/delete/` - Delete spot (POST)
 - `/spots/<id>/upload/` - CSV upload
