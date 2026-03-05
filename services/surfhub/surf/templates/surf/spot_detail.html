@@ -677,6 +677,9 @@
                                     {% if spot.best_swell_size_min and spot.best_swell_size_max %}
                                         <p>Swell Size: {{ spot.best_swell_size_min|floatformat:1 }}{{ surf_spot_units.best_swell_size_min }} - {{ spot.best_swell_size_max|floatformat:1 }}{{ surf_spot_units.best_swell_size_max }}</p>
                                     {% endif %}
+                                    {% if spot.best_swell_wave_period_min and spot.best_swell_wave_period_max %}
+                                        <p>Swell Period: {{ spot.best_swell_wave_period_min|floatformat:0 }}{{ surf_spot_units.best_swell_wave_period_min }} - {{ spot.best_swell_wave_period_max|floatformat:0 }}{{ surf_spot_units.best_swell_wave_period_max }}</p>
+                                    {% endif %}
                                     {% if spot.best_wind_direction_min and spot.best_wind_direction_max %}
                                         <p>Wind Direction: {{ spot.best_wind_direction_min|floatformat:0 }}° - {{ spot.best_wind_direction_max|floatformat:0 }}°</p>
                                     {% endif %}
