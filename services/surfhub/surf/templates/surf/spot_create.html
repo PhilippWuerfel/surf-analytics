@@ -397,6 +397,13 @@
             document.getElementById('anglePickerControls').style.display = 'block';
         }
 
+        // Compute radius as ~15% of the visible map width in km
+        function adaptiveRadius(lat) {
+            const bounds = map.getBounds();
+            const widthKm = (bounds.getEast() - bounds.getWest()) * 111 * Math.cos(lat * Math.PI / 180);
+            return Math.max(0.3, widthKm * 0.15);
+        }
+
         // Function to initialize angle picker
         function initializeAnglePicker(lat, lng) {
             // Clean up existing picker
@@ -404,9 +411,13 @@
                 anglePicker.destroy();
             }
 
+            const r = adaptiveRadius(lat);
+
             // Initialize angle picker in editable mode
             anglePicker = new LeafletAnglePicker(map, [lat, lng], {
                 mode: 'editable',
+                swellRadius: r,
+                windRadius: r,
                 onUpdate: (type, min, max) => {
                     // Update form fields when handles are dragged
                     document.getElementById(`id_best_${type}_direction_min`).value = min;

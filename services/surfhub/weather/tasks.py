@@ -50,6 +50,8 @@ def fetch_forecast_for_spot(spot_id, hours=168):
         forecast_data = weather_service.get_forecast_from_db(spot, hours=hours)
 
         if forecast_data:
+            spot.last_forecast_update = timezone.now()
+            spot.save(update_fields=["last_forecast_update"])
             logger.info(
                 f"Successfully fetched forecast for spot {spot.name} ({len(forecast_data)} hours)"
             )
@@ -401,29 +403,3 @@ def fetch_historical_conditions_date_range(self, spot_id, start_date_str, end_da
             f"Error fetching historical conditions for spot {spot_id} ({start_date_str} to {end_date_str}): {str(e)}"
         )
         raise self.retry(exc=e) from e
-
-
-@shared_task
-def cleanup_old_weather_data():
-    """Clean up old weather data to prevent database bloat.
-
-    Deletes redundant weather data objects for same WeatherData.datetime WeatherData.source,
-    keeping only recent data for performance and storage optimization.
-
-    Returns:
-        dict: Summary of the cleanup operation
-
-    """
-    try:
-        # Delete redundant weather data objects for same WeatherData.datetime and WeatherData.source
-        # TODO
-        deleted_count = 0
-
-        return {
-            "status": "success",
-            "deleted_count": deleted_count,
-        }
-
-    except Exception as e:
-        logger.error(f"Error in weather data cleanup: {str(e)}")
-        return {"status": "error", "message": str(e)}

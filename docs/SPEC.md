@@ -1,6 +1,6 @@
 # System Specification
 
-Last updated: 2026-03-04
+Last updated: 2026-03-05
 
 Central source of truth for how the system works. Update this when features change system behavior or data models.
 
@@ -62,8 +62,8 @@ Plus `sessions_count` and `last_updated`. Avg = mean of per-session extremes. Tr
 - Create: name, coordinates, region, country, break type, condition preferences
 - Edit: all fields except latitude/longitude (immutable after creation)
 - Delete: cascades to WeatherData and sessions
-- List: filterable by name, region, country; sortable by name, region, country, created_at
-- Map: interactive Leaflet.js view of all user spots
+- List: filterable by name, region, country (auto-submit on change); sortable by name, region, country, created_at. List/Map toggle + "+ Add Spot" button in toolbar.
+- Map: interactive Leaflet.js view, same filters as list (no sort). List/Map toggle + "+ Add Spot" in toolbar.
 
 ---
 
@@ -73,6 +73,10 @@ Plus `sessions_count` and `last_updated`. Avg = mean of per-session extremes. Tr
 - Links to `surfspot` (FK) and `user` (FK)
 - `datetime` (DateTimeField) - when the session happened
 - Unique constraint: one session per (surfspot, datetime, user)
+
+### Wave Size
+- `wave_size` (CharField, optional) - body-relative scale: knee-waist, waist-chest, chest-head, overhead+
+- Displayed as badge in session list and detail views
 
 ### Ratings (1-5 stars each)
 - `crowd_rating` - how crowded was it
@@ -166,9 +170,8 @@ Orchestrates multiple API sources through a singleton `weather_service_manager`.
 
 ### SpotRecommendationService (`surf/services.py`)
 - **Current state**: Stub - returns user's own spots limited by count
-- Method: `get_recommended_spots_for_user(user, limit=5)`
-- Documented but unimplemented parameters: `country`, `region`, `date_range`, `conditions`
-- Used by `home()` view to display top 5 spots on dashboard
+- Method: `get_recommended_spots_for_user(user, limit=10)`
+- Not yet used by any view. Home page uses placeholder text until scoring is built.
 - See `docs/roadmap.md` Phase 2 for planned scoring engine
 
 ---
@@ -182,7 +185,6 @@ Orchestrates multiple API sources through a singleton `weather_service_manager`.
 | `update_spot_forecasts()` | Hourly (Celery Beat) | Refresh forecasts for all spots |
 | `analyze_historical_data_gaps()` | Manual | Find sessions missing weather, queue fetch tasks |
 | `fetch_historical_conditions_date_range(spot_id, start, end)` | Queued by gap analysis | StormGlass historical fetch, 3 retries, 15min delay |
-| `cleanup_old_weather_data()` | Planned (TODO stub) | Remove redundant weather records |
 
 ### Surf Tasks (`surf/tasks.py`)
 | Task | Trigger | Description |
@@ -214,21 +216,25 @@ Orchestrates multiple API sources through a singleton `weather_service_manager`.
 - `/accounts/` - Auth (login, signup, settings, email verification, password reset)
 - `/about/`, `/imprint/`, `/privacy/` - Static pages
 
+### Navigation
+4-item nav: Home / Spots / Log / Plan. Desktop: inline tabs in top bar (sm: breakpoint, 640px+). Mobile: fixed bottom tab bar with emoji icons + Account (👤) as 5th item (settings/logout popup). Active state via `nav_active` context variable set in each view.
+
 ### Surf App URLs (`/`)
-- `/` - Home dashboard (top 5 recommended spots)
+- `/` - Home (placeholder sections for upcoming features + recent 3 sessions)
 - `/spots/` - Spot list (filterable, sortable)
 - `/spots/create/` - Create spot
 - `/spots/map/` - Interactive map
-- `/spots/<id>/` - Spot detail + 7-day forecast + sessions
+- `/spots/<id>/` - Spot detail. Tabs: Today's Forecast (Current Conditions + hourly), 7-Day Forecast, Insights (Spot Info + Session Stats), Log (sessions + upload)
 - `/spots/<id>/edit/` - Edit spot
 - `/spots/<id>/delete/` - Delete spot (POST)
 - `/spots/<id>/upload/` - CSV upload
-- `/sessions/` - Session list (filterable, sortable)
+- `/sessions/` - Log / session list (filterable, sortable)
 - `/sessions/<id>/` - Session detail + hourly weather
 - `/spots/<id>/sessions/create/` - Create session for spot
 - `/sessions/<id>/edit/` - Edit session
 - `/sessions/<id>/delete/` - Delete session (POST)
 - `/sessions/bulk-delete/` - Bulk delete (POST)
+- `/plan/` - Plan (placeholder for surf trip planner)
 
 ### Data Freshness
 - `spot_detail` view checks if forecast data is older than 2 hours

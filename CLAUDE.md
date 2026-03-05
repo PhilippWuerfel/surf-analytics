@@ -306,7 +306,6 @@ Each service has its own `.venv` (managed by uv):
 | `analyze_historical_data_gaps` | Manual | Find sessions missing historical weather data |
 | `fetch_historical_conditions_date_range` | On-demand | StormGlass historical fetch with retry (3x, 15min delay) |
 | `update_spot_session_stats` | Manual | Recalculate session condition stats (avg + true min/max) for all spots |
-| `cleanup_old_weather_data` | Planned | Remove redundant weather records (TODO) |
 
 ### Observability
 - **Prometheus**: Metrics collection (port 9090) with django_prometheus middleware

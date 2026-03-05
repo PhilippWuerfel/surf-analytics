@@ -3,32 +3,68 @@
 {% block title %}Surf Spots Map - {{ block.super }}{% endblock %}
 
 {% block content %}
-<div class="px-4 py-8">
-    <!-- Header -->
-    <div class="mb-8">
-        <div class="flex items-center justify-between">
-            <div class="flex items-center space-x-8">
-                <h1 class="text-3xl font-bold text-gray-900 mb-2">
-            🗺️ Spots
-        </h1>
-            </div>
-            <!-- Controls -->
-            <div class="flex items-center space-x-4">
-                <a href="{% url 'surf:spot_create' %}" class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors">
-                    +
+<div class="px-4 py-6">
+    <!-- Toolbar -->
+    <div class="bg-white rounded-lg shadow-sm border p-3 mb-6">
+        <form method="get" class="flex flex-wrap gap-2 items-center">
+            <!-- List/Map toggle -->
+            <div class="inline-flex bg-gray-100 rounded-lg p-1 shrink-0">
+                <a href="{% url 'surf:spot_list' %}"
+                   class="px-4 py-1.5 text-sm font-medium text-gray-500 hover:text-gray-700 transition-colors">
+                    List
                 </a>
-                <a href="{% url 'surf:spot_list' %}" class="text-blue-600 hover:text-blue-800">
-                    📋 List
-                </a>
+                <span class="px-4 py-1.5 text-sm font-medium bg-white rounded-md shadow-sm text-gray-900">
+                    🗺️ Map
+                </span>
             </div>
-        </div>
+
+            <!-- Name search -->
+            <input type="text"
+                   name="name"
+                   value="{{ current_filters.name }}"
+                   placeholder="Search spots..."
+                   class="flex-1 min-w-32 border-gray-300 rounded-md shadow-sm text-sm focus:ring-blue-500 focus:border-blue-500">
+
+            <!-- Region -->
+            <select name="region" onchange="this.form.submit()"
+                    class="border-gray-300 rounded-md shadow-sm text-sm focus:ring-blue-500 focus:border-blue-500">
+                <option value="">All Regions</option>
+                {% for region in all_regions %}
+                    {% if region %}
+                        <option value="{{ region }}" {% if current_filters.region == region %}selected{% endif %}>{{ region }}</option>
+                    {% endif %}
+                {% endfor %}
+            </select>
+
+            <!-- Country -->
+            <select name="country" onchange="this.form.submit()"
+                    class="border-gray-300 rounded-md shadow-sm text-sm focus:ring-blue-500 focus:border-blue-500">
+                <option value="">All Countries</option>
+                {% for country in all_countries %}
+                    {% if country %}
+                        <option value="{{ country }}" {% if current_filters.country == country %}selected{% endif %}>{{ country }}</option>
+                    {% endif %}
+                {% endfor %}
+            </select>
+
+            <!-- Clear (only when filters active) -->
+            {% if current_filters.name or current_filters.region or current_filters.country %}
+                <a href="{% url 'surf:spot_map' %}"
+                   class="text-sm text-gray-400 hover:text-gray-600 px-1">✕</a>
+            {% endif %}
+
+            <!-- Add Spot -->
+            <a href="{% url 'surf:spot_create' %}"
+               class="ml-4 shrink-0 bg-blue-600 text-white px-4 py-2 rounded-full text-sm font-medium hover:bg-blue-700 transition-colors whitespace-nowrap">
+                + Add Spot
+            </a>
+        </form>
     </div>
 
     <!-- Map Container -->
     <div class="bg-white rounded-lg shadow-sm border">
         <div id="map" class="h-96 md:h-[600px] w-full rounded-lg"></div>
     </div>
-
 </div>
 
 <script>

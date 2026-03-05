@@ -1,6 +1,6 @@
 # Product Roadmap
 
-Last updated: 2026-02-28
+Last updated: 2026-03-04
 
 ## Vision
 
@@ -22,15 +22,8 @@ A personal surf analytics platform that differentiates from typical surf apps by
 
 ### Deliverables
 
-- [ ] **Complete `cleanup_old_weather_data` task** (`weather/tasks.py`)
-  - Currently a TODO stub returning `deleted_count=0`
-  - Implement deduplication: for each `(surfspot, source, datetime)` keep only latest `created_at`
-  - Add retention policy: delete forecast data older than 30 days, keep historical data indefinitely
-
 - [ ] **Fix known bugs**
   - `users/tasks.py`: `_calculate_session_frequency` references `.order_by("date")` but model field is `datetime`
-  - `users/tasks.py`: `_analyze_preferred_conditions` returns hardcoded placeholders
-  - `weather/models.py`: StormGlass maps `seaLevel` to both `sea_level` and `sea_level_height_msl` (duplicate)
 
 - [ ] **Track StormGlass tide data issue**
   - Historical tide data from StormGlass is unreliable
@@ -69,6 +62,9 @@ A personal surf analytics platform that differentiates from typical surf apps by
   - `surfspot` (FK), `datetime`, `overall_score` (0-100), `swell_score`, `wind_score`, `tide_score`
   - `confidence` (0-1 based on data completeness)
   - Recalculated hourly after forecast refresh
+
+### Prerequisites
+- Implement `_analyze_preferred_conditions` in `users/tasks.py` (currently returns hardcoded placeholders) — analyze WeatherData linked to highly-rated sessions to extract user condition preferences
 
 ### Scoring Algorithm (in `surf/services.py`)
 

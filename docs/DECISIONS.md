@@ -183,3 +183,34 @@ Last updated: 2026-03-04
 - Django field subclass with unit metadata: Over-engineering for the current need
 
 **Scope**: `SurfSpot` refactored to use utility. `WeatherData` left as-is for now (different app, many more field types, separate refactor).
+
+---
+
+## ADR-012: Navigation restructure to Home/Spots/Log/Plan
+
+**Date**: 2026-03-04
+**Status**: Active
+
+**Decision**: Replace 3-item nav (Home/Spots/Sessions) with 4-item nav (Home/Spots/Log/Plan). Desktop uses inline tabs at sm: breakpoint (640px+). Mobile uses fixed bottom tab bar instead of hamburger menu.
+
+**Rationale**: The old nav lacked active state highlighting and had no mobile adaptation. "Sessions" renamed to "Log" for brevity. "Plan" added as placeholder for upcoming surf trip planner (Phase 4). Bottom tab bar is standard mobile UX pattern, providing always-visible navigation without requiring extra taps.
+
+**Alternatives considered**:
+- Hamburger menu on mobile: Tested first, but hides navigation behind a tap. Bottom tab bar keeps all items visible.
+- md: breakpoint (768px) for desktop nav: Broke at 150% browser zoom. sm: (640px) is more resilient.
+- "Feed" as home page name: Too opinionated for a page that currently shows placeholders. "Home" is clearer.
+- "Logbook" vs "Log": "Log" is shorter, fits better in the tab bar.
+
+## ADR-013: Spot list/map toolbar with auto-submit filters
+
+**Date**: 2026-03-05
+**Status**: Active
+
+**Decision**: Replace separate filter card + Apply button + floating action buttons with a single compact toolbar card. Filters auto-submit on change (Region/Country/Sort via `onchange`, Spot Name on Enter). List/Map toggle and "+ Add Spot" pill button embedded in the same toolbar. Conditional ✕ clear link shown only when filters are active.
+
+**Rationale**: Reduces UI chrome. Auto-submit is faster than requiring an Apply click. Embedding toggle + add in the same card eliminates redundant floating buttons and makes the page feel cohesive. Applied consistently to both list and map views.
+
+**Alternatives considered**:
+- Keep explicit Apply button: Required extra tap with no benefit since filters are simple selects.
+- FAB (floating action button) for Add Spot: Discarded in favor of inline pill button to reduce visual noise.
+- Separate toggle above the card: Moved into toolbar to save vertical space.

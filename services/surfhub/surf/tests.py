@@ -1,10 +1,12 @@
 """Comprehensive test suite for surf app."""
 
 from datetime import timedelta
+from unittest.mock import MagicMock, patch
 
 import pytest
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
+from django.http import HttpResponse
 from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -154,6 +156,26 @@ class SurfSessionModelTest(TestCase):
         expected = f"{self.user.email} - {self.spot.name} ({session_time.date()})"
         assert str(session) == expected
 
+    def test_wave_size_field(self):
+        """Test wave_size field with valid choices."""
+        session = SurfSession.objects.create(
+            user=self.user,
+            surfspot=self.spot,
+            datetime=timezone.now(),
+            wave_size="chest-head",
+        )
+        assert session.wave_size == "chest-head"
+        assert session.get_wave_size_display() == "Chest to Head"
+
+    def test_wave_size_blank(self):
+        """Test wave_size field is optional."""
+        session = SurfSession.objects.create(
+            user=self.user,
+            surfspot=self.spot,
+            datetime=timezone.now(),
+        )
+        assert session.wave_size == ""
+
 
 class SurfViewsTest(TestCase):
     """Test surf app views."""
@@ -189,7 +211,7 @@ class SurfViewsTest(TestCase):
         self.client.login(email="test@example.com", password="testpass123")
         response = self.client.get(reverse("surf:home"))
         assert response.status_code == 200
-        self.assertContains(response, "Welcome back")
+        self.assertContains(response, "Recent Activity")
 
     def test_spot_list_view(self):
         """Test spot list view."""
@@ -227,6 +249,31 @@ class SurfViewsTest(TestCase):
         )
         assert response.status_code == 200
         self.assertContains(response, "Test Session")
+
+    def test_session_create_view_get(self):
+        """Test session create form is accessible."""
+        self.client.login(email="test@example.com", password="testpass123")
+        response = self.client.get(reverse("surf:session_create", args=[self.spot.id]))
+        assert response.status_code == 200
+        self.assertContains(response, "Add Session")
+        self.assertContains(response, "Wave size")
+
+    def test_session_create_view_post(self):
+        """Test creating a session with wave_size via form."""
+        self.client.login(email="test@example.com", password="testpass123")
+        response = self.client.post(
+            reverse("surf:session_create", args=[self.spot.id]),
+            {
+                "datetime": "2025-06-15T10:00",
+                "wave_size": "waist-chest",
+                "surf_condition_rating": 4,
+                "personal_rating": 3,
+            },
+        )
+        assert response.status_code == 302  # redirect on success
+        session = SurfSession.objects.get(wave_size="waist-chest")
+        assert session.surfspot == self.spot
+        assert session.user == self.user
 
     def test_session_edit_view(self):
         """Test session edit view."""
@@ -1321,3 +1368,281 @@ class CentralizedUnitsTest(TestCase):
         assert data["best_swell_size_max"] == 6.56
         assert data["best_wind_speed_min"] == 6.21
         assert data["best_wind_speed_max"] == 12.43
+
+
+class HomeViewTest(TestCase):
+    """Test Home view."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="home@example.com", password="testpass123"
+        )
+        self.spot = SurfSpot.objects.create(
+            name="Home Spot",
+            country="FR",
+            latitude=44.0,
+            longitude=-1.0,
+            created_by=self.user,
+        )
+
+    def test_home_view_authenticated(self):
+        self.client.login(email="home@example.com", password="testpass123")
+        response = self.client.get(reverse("surf:home"))
+        assert response.status_code == 200
+        self.assertContains(response, "Recent Activity")
+        assert response.context["nav_active"] == "home"
+
+    def test_home_view_unauthenticated(self):
+        response = self.client.get(reverse("surf:home"))
+        assert response.status_code == 302  # redirect to login
+
+    def test_home_recent_sessions(self):
+        self.client.login(email="home@example.com", password="testpass123")
+        SurfSession.objects.create(
+            user=self.user,
+            surfspot=self.spot,
+            datetime=timezone.now(),
+            title="Recent Session",
+        )
+        response = self.client.get(reverse("surf:home"))
+        self.assertContains(response, "Recent Session")
+
+
+class PlanViewTest(TestCase):
+    """Test Plan placeholder view."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="plan@example.com", password="testpass123"
+        )
+
+    def test_plan_view_authenticated(self):
+        self.client.login(email="plan@example.com", password="testpass123")
+        response = self.client.get(reverse("surf:plan"))
+        assert response.status_code == 200
+        self.assertContains(response, "Surf Trip Planner")
+        self.assertContains(response, "Coming soon")
+        assert response.context["nav_active"] == "plan"
+
+    def test_plan_view_unauthenticated(self):
+        response = self.client.get(reverse("surf:plan"))
+        assert response.status_code == 302
+
+
+class NavActiveTest(TestCase):
+    """Test nav_active context variable across views."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="nav@example.com", password="testpass123"
+        )
+        self.spot = SurfSpot.objects.create(
+            name="Nav Spot", country="FR", created_by=self.user
+        )
+        self.client.login(email="nav@example.com", password="testpass123")
+
+    def test_spot_list_nav_active(self):
+        response = self.client.get(reverse("surf:spot_list"))
+        assert response.context["nav_active"] == "spots"
+
+    def test_session_list_nav_active(self):
+        response = self.client.get(reverse("surf:session_list"))
+        assert response.context["nav_active"] == "logbook"
+
+    def test_spot_detail_nav_active(self):
+        response = self.client.get(reverse("surf:spot_detail", args=[self.spot.id]))
+        assert response.context["nav_active"] == "spots"
+
+
+class FetchForecastForSpotTaskTest(TestCase):
+    """Test fetch_forecast_for_spot task sets last_forecast_update."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="task@example.com", password="testpass123"
+        )
+        self.spot = SurfSpot.objects.create(
+            name="Task Spot",
+            country="PT",
+            latitude=37.0,
+            longitude=-8.9,
+            created_by=self.user,
+        )
+
+    @patch("weather.tasks.WeatherServiceManager")
+    def test_sets_last_forecast_update_on_success(self, mock_wsm_class):
+        """After successful fetch, spot.last_forecast_update should be set."""
+        from weather.tasks import fetch_forecast_for_spot
+
+        mock_wsm = mock_wsm_class.return_value
+        mock_wsm.fetch_and_save_forecast.return_value = None
+        # Return non-empty list to simulate successful forecast data
+        mock_wsm.get_forecast_from_db.return_value = [MagicMock()] * 168
+
+        assert self.spot.last_forecast_update is None
+
+        before = timezone.now()
+        result = fetch_forecast_for_spot(self.spot.id, hours=168)
+        after = timezone.now()
+
+        assert result["status"] == "success"
+        self.spot.refresh_from_db()
+        assert self.spot.last_forecast_update is not None
+        assert before <= self.spot.last_forecast_update <= after
+
+    @patch("weather.tasks.WeatherServiceManager")
+    def test_no_update_when_no_forecast_data(self, mock_wsm_class):
+        """When no forecast data returned, last_forecast_update stays None."""
+        from weather.tasks import fetch_forecast_for_spot
+
+        mock_wsm = mock_wsm_class.return_value
+        mock_wsm.fetch_and_save_forecast.return_value = None
+        mock_wsm.get_forecast_from_db.return_value = []
+
+        result = fetch_forecast_for_spot(self.spot.id, hours=168)
+
+        assert result["status"] == "no_data"
+        self.spot.refresh_from_db()
+        assert self.spot.last_forecast_update is None
+
+    def test_skips_spot_without_coordinates(self):
+        """Spots without coordinates should be skipped."""
+        from weather.tasks import fetch_forecast_for_spot
+
+        spot_no_coords = SurfSpot.objects.create(
+            name="No Coords", country="PT", created_by=self.user
+        )
+        result = fetch_forecast_for_spot(spot_no_coords.id)
+        assert result["status"] == "skipped"
+
+
+class SpotDetailStalenessTest(TestCase):
+    """Test spot_detail view staleness logic for last_forecast_update."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="stale@example.com", password="testpass123"
+        )
+        self.client = Client()
+        self.client.login(email="stale@example.com", password="testpass123")
+        self.spot = SurfSpot.objects.create(
+            name="Stale Spot",
+            country="PT",
+            latitude=37.0,
+            longitude=-8.9,
+            created_by=self.user,
+        )
+
+    @patch("surf.views.render")
+    @patch("surf.views.fetch_forecast_for_spot")
+    @patch("surf.views.weather_service_manager")
+    def test_triggers_fetch_when_never_updated(self, mock_wsm, mock_task, mock_render):
+        """Spot with last_forecast_update=None triggers background fetch."""
+        mock_wsm.get_forecast_from_db.return_value = [MagicMock()] * 168
+        mock_render.return_value = HttpResponse()
+
+        self.client.get(reverse("surf:spot_detail", args=[self.spot.id]))
+
+        mock_task.delay.assert_called_once_with(self.spot.id, hours=168)
+
+    @patch("surf.views.render")
+    @patch("surf.views.fetch_forecast_for_spot")
+    @patch("surf.views.weather_service_manager")
+    def test_triggers_fetch_when_stale(self, mock_wsm, mock_task, mock_render):
+        """Spot updated >2h ago triggers background fetch."""
+        mock_wsm.get_forecast_from_db.return_value = [MagicMock()] * 168
+        mock_render.return_value = HttpResponse()
+        self.spot.last_forecast_update = timezone.now() - timedelta(hours=3)
+        self.spot.save(update_fields=["last_forecast_update"])
+
+        self.client.get(reverse("surf:spot_detail", args=[self.spot.id]))
+
+        mock_task.delay.assert_called_once_with(self.spot.id, hours=168)
+
+    @patch("surf.views.render")
+    @patch("surf.views.fetch_forecast_for_spot")
+    @patch("surf.views.weather_service_manager")
+    def test_no_fetch_when_recently_updated(self, mock_wsm, mock_task, mock_render):
+        """Spot updated <2h ago with full forecast does NOT trigger fetch."""
+        mock_wsm.get_forecast_from_db.return_value = [MagicMock()] * 168
+        mock_render.return_value = HttpResponse()
+        self.spot.last_forecast_update = timezone.now() - timedelta(minutes=30)
+        self.spot.save(update_fields=["last_forecast_update"])
+
+        self.client.get(reverse("surf:spot_detail", args=[self.spot.id]))
+
+        mock_task.delay.assert_not_called()
+
+
+class SpotDetailTabsTest(TestCase):
+    """Test PR 3 spot detail tab labels and current_conditions context."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="tabs@example.com", password="testpass123"
+        )
+        self.client = Client()
+        self.client.login(email="tabs@example.com", password="testpass123")
+        self.spot = SurfSpot.objects.create(
+            name="Tab Spot",
+            country="FR",
+            latitude=43.5,
+            longitude=-1.5,
+            created_by=self.user,
+        )
+
+    def test_tab_labels_renamed(self):
+        """Insights and Log tabs replace History and Personal."""
+        response = self.client.get(reverse("surf:spot_detail", args=[self.spot.id]))
+        assert response.status_code == 200
+        self.assertContains(response, "Insights")
+        self.assertContains(response, ">Log<")
+        self.assertNotContains(response, ">History<")
+        self.assertNotContains(response, ">Personal<")
+
+    def test_current_conditions_in_context(self):
+        """current_conditions key is always present in spot_details context."""
+        response = self.client.get(reverse("surf:spot_detail", args=[self.spot.id]))
+        assert response.status_code == 200
+        assert "current_conditions" in response.context["spot_details"]
+
+
+class SpotMapFilterTest(TestCase):
+    """Test PR 3 spot_map view filtering."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="map@example.com", password="testpass123"
+        )
+        self.client = Client()
+        self.client.login(email="map@example.com", password="testpass123")
+        SurfSpot.objects.create(
+            name="Nazaré", country="PT", region="Leiria", created_by=self.user
+        )
+        SurfSpot.objects.create(
+            name="Hossegor", country="FR", region="Landes", created_by=self.user
+        )
+
+    def test_map_view_shows_all_spots(self):
+        response = self.client.get(reverse("surf:spot_map"))
+        assert response.status_code == 200
+        assert response.context["total_spots"] == 2
+
+    def test_map_filter_by_name(self):
+        response = self.client.get(reverse("surf:spot_map"), {"name": "Naz"})
+        assert response.status_code == 200
+        assert response.context["total_spots"] == 1
+
+    def test_map_filter_by_country(self):
+        response = self.client.get(reverse("surf:spot_map"), {"country": "FR"})
+        assert response.status_code == 200
+        assert response.context["total_spots"] == 1
+
+    def test_map_filter_by_region(self):
+        response = self.client.get(reverse("surf:spot_map"), {"region": "Landes"})
+        assert response.status_code == 200
+        assert response.context["total_spots"] == 1
+
+    def test_map_current_filters_in_context(self):
+        response = self.client.get(reverse("surf:spot_map"), {"name": "Hossegor"})
+        assert response.context["current_filters"]["name"] == "Hossegor"

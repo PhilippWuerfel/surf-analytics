@@ -1,22 +1,9 @@
 {% extends 'base.html' %}
 
-{% block title %}My Sessions - {{ block.super }}{% endblock %}
+{% block title %}Log - {{ block.super }}{% endblock %}
 
 {% block content %}
 <div class="px-4 py-6">
-    <!-- Header with Actions -->
-    <div class="flex justify-between items-center mb-6">
-        <div>
-            <h1 class="text-2xl font-bold text-gray-900">My Surf Sessions</h1>
-            <div class="text-sm text-gray-500">
-                {{ total_sessions }} session{{ total_sessions|pluralize }}
-                {% if current_filters.surf_spot or current_filters.title or current_filters.favorite %}
-                    (filtered)
-                {% endif %}
-            </div>
-        </div>
-    </div>
-
     <!-- Filters and Sorting -->
     <div class="bg-white rounded-lg shadow-sm border p-4 mb-6">
         <form method="get" class="space-y-4 lg:space-y-0 lg:flex lg:items-end lg:space-x-4">
@@ -134,13 +121,14 @@
                                     <!-- Main Session Info -->
                                     <div class="flex items-center justify-between mb-3">
                                         <div class="flex items-center space-x-3">
-                                            <!-- Surf Spot (Primary) -->
+                                            <!-- Spot + Date (Primary) -->
                                             <div>
                                                 <h3 class="text-lg font-semibold text-blue-600 hover:text-blue-700">
-                                                    {{ session.surfspot.name }}
+                                                    {{ session.surfspot.name }} &middot; {{ session.datetime|date:"M d, Y" }}
                                                 </h3>
                                                 <p class="text-sm text-gray-600">
-                                                    {% if session.title %}{{ session.title }} • {% endif %}{{ session.datetime|date:"M d, Y g:i A" }}
+                                                    {% if session.title %}{{ session.title }} • {% endif %}{{ session.datetime|date:"g:i A" }}
+                                                    {% if session.wave_size %}<span class="inline-block ml-2 px-2 py-0.5 text-xs font-medium bg-blue-100 text-blue-700 rounded-full">{{ session.get_wave_size_display }}</span>{% endif %}
                                                 </p>
                                             </div>
 
@@ -189,8 +177,8 @@
             <!-- Pagination Info -->
             <div class="bg-gray-50 px-6 py-3 border-t border-gray-200">
                 <div class="text-sm text-gray-600 text-center">
-                    Showing {{ sessions.count }} of {{ total_sessions }} sessions
-                    {% if sessions.count != total_sessions %}• <a href="{% url 'surf:session_list' %}" class="text-blue-600 hover:text-blue-700">Show all</a>{% endif %}
+                    Showing {{ filtered_count }} of {{ total_sessions }} sessions
+                    {% if filtered_count != total_sessions %}• <a href="{% url 'surf:session_list' %}" class="text-blue-600 hover:text-blue-700">Show all</a>{% endif %}
                 </div>
             </div>
 
@@ -207,7 +195,10 @@
                         </p>
                     {% else %}
                         <p>No surf sessions yet.</p>
-                        <p class="text-sm mt-2">Upload your Garmin data to get started!</p>
+                        <p class="text-sm mt-2">
+                            <a href="{% url 'surf:spot_list' %}" class="text-blue-600 hover:text-blue-700">Go to your spots</a>
+                            to log a session or upload Garmin data.
+                        </p>
                     {% endif %}
                 </div>
             </div>

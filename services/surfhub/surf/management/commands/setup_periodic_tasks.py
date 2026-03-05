@@ -28,16 +28,6 @@ class Command(BaseCommand):
         if created:
             self.stdout.write(f"Created 12-hour schedule: {twelve_hour_schedule}")
 
-        daily_2am_schedule, created = CrontabSchedule.objects.get_or_create(
-            minute=0,
-            hour=2,
-            day_of_week="*",
-            day_of_month="*",
-            month_of_year="*",
-        )
-        if created:
-            self.stdout.write(f"Created daily 2AM schedule: {daily_2am_schedule}")
-
         weekly_schedule, created = CrontabSchedule.objects.get_or_create(
             minute=0,
             hour=3,
@@ -55,12 +45,6 @@ class Command(BaseCommand):
                 "task": "weather.tasks.update_spot_forecasts",
                 "schedule": hourly_schedule,
                 "description": "Update weather forecasts for all surf spots every hour",
-            },
-            {
-                "name": "Clean Up Old Weather Data",
-                "task": "weather.tasks.cleanup_old_weather_data",
-                "schedule": daily_2am_schedule,
-                "description": "Clean up weather data older than 30 days (runs daily at 2 AM)",
             },
             {
                 "name": "Analyze Historical Data Gaps",
