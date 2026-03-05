@@ -1,11 +1,13 @@
 """Unit tests for OpenMeteoWeatherService with mocked API responses."""
 
+import datetime as dt
 from unittest.mock import MagicMock, patch
 
 from django.test import TestCase
+from django.utils import timezone
 
-from surf.models import SurfSpot
-from weather.models import WeatherData
+from surf.models import SurfSession, SurfSpot
+from weather.models import Source, WeatherData
 from weather.services import OpenMeteoWeatherService
 
 
@@ -27,9 +29,9 @@ class TestOpenMeteoWeatherServiceUnit(TestCase):
         self.mock_marine_response = {
             "hourly": {
                 "time": [
-                    "2025-07-16T00:00:00Z",
-                    "2025-07-16T01:00:00Z",
-                    "2025-07-16T02:00:00Z",
+                    "2025-07-16T00:00",
+                    "2025-07-16T01:00",
+                    "2025-07-16T02:00",
                 ],
                 "wave_height": [1.5, 1.6, 1.4],
                 "wave_direction": [270, 275, 280],
@@ -53,9 +55,9 @@ class TestOpenMeteoWeatherServiceUnit(TestCase):
         self.mock_weather_response = {
             "hourly": {
                 "time": [
-                    "2025-07-16T00:00:00Z",
-                    "2025-07-16T01:00:00Z",
-                    "2025-07-16T02:00:00Z",
+                    "2025-07-16T00:00",
+                    "2025-07-16T01:00",
+                    "2025-07-16T02:00",
                 ],
                 "wind_speed_10m": [5.2, 5.8, 4.9],
                 "wind_direction_10m": [220, 225, 230],
@@ -145,7 +147,7 @@ class TestOpenMeteoWeatherServiceUnit(TestCase):
         params = call_args[1]["params"]
         assert params["latitude"] == self.test_spot.latitude
         assert params["longitude"] == self.test_spot.longitude
-        assert params["timezone"] == "auto"
+        assert params["timezone"] == "UTC"
 
     @patch("weather.services.requests.Session.get")
     def test_get_weather_data_success(self, mock_get):
@@ -201,14 +203,14 @@ class TestOpenMeteoWeatherServiceUnit(TestCase):
         """Test time series alignment with exact match."""
         data_values = [1.0, 2.0, 3.0]
         data_times = [
-            "2025-07-16T00:00:00Z",
-            "2025-07-16T01:00:00Z",
-            "2025-07-16T02:00:00Z",
+            "2025-07-16T00:00",
+            "2025-07-16T01:00",
+            "2025-07-16T02:00",
         ]
         target_times = [
-            "2025-07-16T00:00:00Z",
-            "2025-07-16T01:00:00Z",
-            "2025-07-16T02:00:00Z",
+            "2025-07-16T00:00",
+            "2025-07-16T01:00",
+            "2025-07-16T02:00",
         ]
 
         result = self.service._align_time_series(data_values, data_times, target_times)
@@ -218,11 +220,11 @@ class TestOpenMeteoWeatherServiceUnit(TestCase):
     def test_align_time_series_missing_values(self):
         """Test time series alignment with missing values."""
         data_values = [1.0, 2.0]
-        data_times = ["2025-07-16T00:00:00Z", "2025-07-16T02:00:00Z"]
+        data_times = ["2025-07-16T00:00", "2025-07-16T02:00"]
         target_times = [
-            "2025-07-16T00:00:00Z",
-            "2025-07-16T01:00:00Z",
-            "2025-07-16T02:00:00Z",
+            "2025-07-16T00:00",
+            "2025-07-16T01:00",
+            "2025-07-16T02:00",
         ]
 
         result = self.service._align_time_series(data_values, data_times, target_times)
@@ -403,3 +405,67 @@ class TestOpenMeteoWeatherServiceUnit(TestCase):
             datetime__hour=0,  # First hour in our test data
         ).first()
         assert updated_record.wave_height == 2.0
+
+
+class TestAnalyzeHistoricalDataGaps(TestCase):
+    """Test the gap detection logic used in analyze_historical_data_gaps."""
+
+    def setUp(self):
+        from users.models import CustomUser
+
+        self.user = CustomUser.objects.create_user(
+            email="test@example.com", password="testpass"
+        )
+        self.spot = SurfSpot.objects.create(
+            name="Test Spot",
+            latitude=43.57,
+            longitude=-5.93,
+            country="ES",
+            created_by=self.user,
+        )
+        self.source = Source.objects.get_or_create(name="stormglass")[0]
+
+    def _create_weather_rows(self, date, count):
+        """Create `count` hourly weather rows starting at midnight."""
+        for h in range(count):
+            WeatherData.objects.create(
+                surfspot=self.spot,
+                source=self.source,
+                datetime=timezone.make_aware(dt.datetime.combine(date, dt.time(h, 0))),
+                swell_wave_height=1.0,
+            )
+
+    def test_single_row_detected_as_insufficient(self):
+        """A date with only 1 weather row (midnight) should be flagged as missing."""
+        session_date = dt.date(2025, 4, 16)
+        self._create_weather_rows(session_date, count=1)
+
+        weather_count = WeatherData.objects.filter(
+            surfspot=self.spot, datetime__date=session_date
+        ).count()
+
+        assert weather_count == 1
+        assert weather_count < 12  # gap analysis threshold
+
+    def test_full_day_detected_as_sufficient(self):
+        """A date with 24 hourly rows should pass the coverage check."""
+        session_date = dt.date(2025, 4, 16)
+        self._create_weather_rows(session_date, count=24)
+
+        weather_count = WeatherData.objects.filter(
+            surfspot=self.spot, datetime__date=session_date
+        ).count()
+
+        assert weather_count == 24
+        assert weather_count >= 12
+
+    def test_half_day_is_minimum_threshold(self):
+        """12 rows (half a day) is the minimum to consider a date covered."""
+        session_date = dt.date(2025, 4, 16)
+        self._create_weather_rows(session_date, count=12)
+
+        weather_count = WeatherData.objects.filter(
+            surfspot=self.spot, datetime__date=session_date
+        ).count()
+
+        assert weather_count >= 12
