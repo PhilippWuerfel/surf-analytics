@@ -1,5 +1,6 @@
 # ----- CSS BUILD STAGE -----
-FROM node:18-alpine AS css-builder
+# Node 22 LTS + slim (glibc) for Tailwind v4.2 native bindings
+FROM node:22-slim AS css-builder
 
 WORKDIR /app
 
@@ -8,7 +9,7 @@ COPY theme/static_src/package*.json ./theme/static_src/
 COPY theme/static_src/postcss.config.js ./theme/static_src/
 COPY theme/static_src/tailwind.config.js ./theme/static_src/
 
-# Install CSS build dependencies (including dev dependencies for build tools)
+# Install CSS build dependencies
 RUN cd theme/static_src && npm ci
 
 # Copy CSS source files
