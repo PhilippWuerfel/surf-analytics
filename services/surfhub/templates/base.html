@@ -17,7 +17,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
 <body class="bg-gray-50 min-h-screen pb-16 sm:pb-0">
-    <nav class="bg-white shadow-sm border-b">
+    <nav class="{% if user.is_authenticated %}hidden sm:block{% endif %} bg-white shadow-sm border-b">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex justify-between items-center h-16 w-full">
                 {% if user.is_authenticated %}
@@ -40,9 +40,9 @@
                     </div>
                 {% endif %}
 
-                <div class="hidden sm:flex items-center space-x-3">
+                <div class="flex items-center space-x-3">
                     {% if user.is_authenticated %}
-                        <!-- Account dropdown (desktop only) -->
+                        <!-- Account dropdown -->
                         <div class="relative" x-data="{ accountOpen: false }">
                             <button x-on:click="accountOpen = !accountOpen"
                                     class="flex items-center p-2 rounded-md text-gray-700 hover:text-blue-600 hover:bg-gray-50 transition-colors border border-gray-200">
