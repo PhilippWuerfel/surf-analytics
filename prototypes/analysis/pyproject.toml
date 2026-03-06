@@ -35,4 +35,7 @@ dependencies = [
     # Environment management
     "python-dotenv>=1.0.1",
     "pyarrow>=23.0.1",
+    "folium>=0.20.0",
+    "nbconvert>=7.17.0",
+    "astral>=3.2",  # Sunrise/sunset calculation from coordinates
 ]
