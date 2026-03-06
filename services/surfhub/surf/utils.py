@@ -1,22 +1,44 @@
 import csv
 import io
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
-from django.utils import timezone
+from timezonefinder import TimezoneFinder
 
 from .models import SurfSession, SurfSpot
 
 User = get_user_model()
 
+_tf = None  # lazy singleton — TimezoneFinder loads ~40MB of shapefiles on init
+
+
+def get_spot_timezone(spot) -> ZoneInfo:
+    """Derive timezone from spot coordinates. Falls back to UTC."""
+    global _tf
+    if not (spot.latitude and spot.longitude):
+        return ZoneInfo("UTC")
+    if _tf is None:
+        _tf = TimezoneFinder()
+    tz_name = _tf.timezone_at(lat=float(spot.latitude), lng=float(spot.longitude))
+    return ZoneInfo(tz_name) if tz_name else ZoneInfo("UTC")
+
 
 class GarminCSVParser:
     """Parser for Garmin Connect CSV activity exports."""
 
-    def __init__(self, csv_content: str):
-        """Initialize the CSV parser with content."""
+    def __init__(self, csv_content: str, spot_timezone: ZoneInfo | None = None):
+        """Initialize the CSV parser with content.
+
+        Args:
+            csv_content: Raw CSV string from Garmin export
+            spot_timezone: Timezone of the surf spot. Garmin exports local time,
+                so we need this to convert to true UTC. Falls back to UTC if None.
+
+        """
         self.csv_content = csv_content
+        self.spot_timezone = spot_timezone or ZoneInfo("UTC")
         self.errors = []
 
     def parse_activities_csv(self) -> list[dict]:
@@ -113,8 +135,9 @@ class GarminCSVParser:
         for fmt in formats:
             try:
                 dt = datetime.strptime(value.strip(), fmt)
-                # Make timezone-aware
-                return timezone.make_aware(dt)
+                # Garmin exports in local time — interpret as spot timezone, convert to UTC
+                local_dt = dt.replace(tzinfo=self.spot_timezone)
+                return local_dt.astimezone(ZoneInfo("UTC"))
             except ValueError:
                 continue
 
@@ -292,7 +315,8 @@ def process_garmin_csv_upload_for_spot(
         Dictionary with results: success, sessions_created, sessions_updated, sessions_skipped, etc.
 
     """
-    parser = GarminCSVParser(csv_content)
+    spot_tz = get_spot_timezone(spot) if spot else None
+    parser = GarminCSVParser(csv_content, spot_timezone=spot_tz)
     results = {
         "success": True,
         "sessions_created": 0,

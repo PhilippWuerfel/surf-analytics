@@ -310,22 +310,24 @@ def fetch_historical_conditions_date_range(self, spot_id, start_date_str, end_da
             f"Fetching historical conditions for {spot.name} ({date_range_str})"
         )
 
-        # Check if we already have sufficient data for this range
-        start_datetime = timezone.make_aware(
-            datetime.combine(start_date, datetime.min.time())
-        )
-        end_datetime = timezone.make_aware(
-            datetime.combine(end_date, datetime.max.time())
-        )
+        # Check if we already have sufficient data for each date in the range
+        # Must match the >= 12 threshold used in analyze_historical_data_gaps
+        from datetime import timedelta
 
-        # Check if we already have any weather data for this date range
-        has_data_in_range = WeatherData.objects.filter(
-            surfspot=spot, datetime__range=(start_datetime, end_datetime)
-        ).exists()
+        all_dates_covered = True
+        current = start_date
+        while current <= end_date:
+            day_count = WeatherData.objects.filter(
+                surfspot=spot, datetime__date=current
+            ).count()
+            if day_count < 12:
+                all_dates_covered = False
+                break
+            current += timedelta(days=1)
 
-        if has_data_in_range:
+        if all_dates_covered:
             logger.info(
-                f"Weather data already exists for {spot.name} ({date_range_str})"
+                f"Sufficient weather data already exists for {spot.name} ({date_range_str})"
             )
             return {
                 "status": "skipped",

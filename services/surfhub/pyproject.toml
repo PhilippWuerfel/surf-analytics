@@ -21,6 +21,7 @@ dependencies = [
     "whitenoise~=6.9.0", # Static file serving for production
     "django-countries>=7.6.1",
     "astral>=3.2",  # Sunrise/sunset calculation from coordinates
+    "timezonefinder>=6.5",  # Derive timezone from coordinates (lat/lng)
 ]
 
 [project.optional-dependencies]

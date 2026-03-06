@@ -287,6 +287,14 @@ surf-analytics/
 
 ## Development Notes
 
+### Timezone Convention
+- All timestamps stored in **true UTC** in the database
+- Use `get_spot_timezone(spot)` from `surf/utils.py` to get a spot's `ZoneInfo` from coordinates
+- Templates: wrap time displays in `{% timezone spot_tz %}...{% endtimezone %}` for spot-local rendering
+- List views: show UTC with label via `|date:"g:i A e"`
+- Ingestion: always convert local times to UTC before saving (Garmin CSV, manual session create/edit)
+- Never use `timezone.make_aware(naive_dt)` without specifying the timezone — it defaults to UTC
+
 ### Environment Files
 - `.envs/.compose`: Docker Compose shared variables
 - `.envs/.postgres`: PostgreSQL credentials

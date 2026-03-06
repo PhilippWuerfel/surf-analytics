@@ -1,9 +1,10 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static tz %}
 
 {% block title %}{{ spot.name }} - {{ block.super }}{% endblock %}
 
 {% block content %}
+{% timezone spot_tz %}
 <div class="px-4 py-6">
     <div class="flex justify-between items-start mb-6">
         <div>
@@ -79,7 +80,7 @@
                     <!-- Current Conditions -->
                     {% with cc=spot_details.current_conditions %}
                     <div class="bg-white rounded-lg shadow-sm border p-6">
-                        <h2 class="text-xl font-semibold mb-4">Current Conditions {% if cc %}<span class="text-sm font-normal text-gray-500" data-utc-time="{{ cc.datetime|date:'c' }}"></span>{% endif %}</h2>
+                        <h2 class="text-xl font-semibold mb-4">Current Conditions {% if cc %}<span class="text-sm font-normal text-gray-500">{{ cc.datetime|date:"H:i e" }}</span>{% endif %}</h2>
                         {% if cc %}
                         <div class="grid grid-cols-2 gap-4">
                             <!-- Wave Conditions -->
@@ -835,12 +836,6 @@
 <script src="{% static 'js/angle-picker.js' %}"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function () {
-        // Convert UTC timestamps to local time
-        document.querySelectorAll('[data-utc-time]').forEach(function(el) {
-            const utc = new Date(el.dataset.utcTime);
-            el.textContent = utc.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        });
-
         // Spot coordinates
         const spotLat = {{ spot.latitude|default:"46.2276" }};
         const spotLng = {{ spot.longitude|default:"2.2137" }};
@@ -900,4 +895,5 @@
     });
 </script>
 
+{% endtimezone %}
 {% endblock %}

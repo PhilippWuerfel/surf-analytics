@@ -13,7 +13,7 @@ from weather.tasks import fetch_forecast_for_spot
 
 from .forms import CSVUploadForm, SurfSessionForm, SurfSpotCreateForm, SurfSpotEditForm
 from .models import SurfSession, SurfSpot
-from .utils import process_garmin_csv_upload_for_spot
+from .utils import get_spot_timezone, process_garmin_csv_upload_for_spot
 
 User = get_user_model()
 
@@ -217,9 +217,12 @@ def spot_detail(request, spot_id):
         "datetime"
     )
 
+    spot_tz = get_spot_timezone(spot)
+
     context = {
         "spot": spot,
         "spot_details": spot_details,
+        "spot_tz": spot_tz,
         "user": request.user,
         "nav_active": "spots",
     }
@@ -381,10 +384,13 @@ def session_detail(request, session_id):
         except Exception:
             pass
 
+    spot_tz = get_spot_timezone(session.surfspot)
+
     context = {
         "session": session,
         "session_weather": session_weather,
         "hourly_weather": hourly_weather,
+        "spot_tz": spot_tz,
         "nav_active": "logbook",
     }
     return render(request, "surf/session_detail.html", context)
@@ -465,8 +471,16 @@ def session_create(request, spot_id):
         form = SurfSessionForm(request.POST)
         if form.is_valid():
             session = form.save(commit=False)
-            session.surfspot = spot  # Assign the spot from URL
-            session.user = request.user  # Assign current user
+            session.surfspot = spot
+            session.user = request.user
+            # User enters local time — convert to true UTC for storage
+            spot_tz = get_spot_timezone(spot)
+            naive_dt = session.datetime.replace(tzinfo=None)
+            from zoneinfo import ZoneInfo
+
+            session.datetime = naive_dt.replace(tzinfo=spot_tz).astimezone(
+                ZoneInfo("UTC")
+            )
             session.save()
             messages.success(request, f"Session added to {spot.name} successfully.")
             return redirect("surf:spot_detail", spot_id=spot.id)
@@ -489,14 +503,25 @@ def session_edit(request, session_id):
         SurfSession.objects.select_related("surfspot"), id=session_id, user=request.user
     )
 
+    spot_tz = get_spot_timezone(session.surfspot)
+
     if request.method == "POST":
         form = SurfSessionForm(request.POST, instance=session)
         if form.is_valid():
-            form.save()
+            obj = form.save(commit=False)
+            # User enters local time — convert to true UTC for storage
+            naive_dt = obj.datetime.replace(tzinfo=None)
+            from zoneinfo import ZoneInfo
+
+            obj.datetime = naive_dt.replace(tzinfo=spot_tz).astimezone(ZoneInfo("UTC"))
+            obj.save()
             messages.success(request, "Session updated successfully.")
             return redirect("surf:session_detail", session_id=session.id)
     else:
         form = SurfSessionForm(instance=session)
+        # Convert stored UTC to spot-local for form display
+        local_dt = session.datetime.astimezone(spot_tz)
+        form.initial["datetime"] = local_dt.strftime("%Y-%m-%dT%H:%M")
 
     context = {
         "form": form,
