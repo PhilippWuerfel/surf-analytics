@@ -4,71 +4,52 @@
 
 {% block content %}
 <div class="px-4 py-6">
-    <!-- Filters and Sorting -->
-    <div class="bg-white rounded-lg shadow-sm border p-4 mb-6">
-        <form method="get" class="space-y-4 lg:space-y-0 lg:flex lg:items-end lg:space-x-4">
-            <div class="flex-1 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                <!-- Surf Spot Filter -->
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Surf Spot</label>
-                    <select name="surf_spot" class="w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
-                        <option value="">All Spots</option>
-                        {% for spot in user_surf_spots %}
-                            <option value="{{ spot.name }}" {% if current_filters.surf_spot == spot.name %}selected{% endif %}>
-                                {{ spot.name }}
-                            </option>
-                        {% endfor %}
-                    </select>
-                </div>
+    <!-- Compact toolbar: filters -->
+    <div class="bg-white rounded-lg shadow-sm border p-3 mb-6">
+        <form method="get" class="flex flex-wrap gap-2 items-center">
+            <!-- Spot name search -->
+            <input type="text"
+                   name="name"
+                   value="{{ current_filters.name }}"
+                   placeholder="Search spots..."
+                   class="flex-1 min-w-32 border-gray-300 rounded-md shadow-sm text-sm focus:ring-blue-500 focus:border-blue-500">
 
-                <!-- Title Filter -->
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Title</label>
-                    <input type="text"
-                           name="title"
-                           value="{{ current_filters.title }}"
-                           placeholder="Search by title..."
-                           class="w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
-                </div>
+            <!-- Spot dropdown -->
+            <select name="surf_spot" onchange="this.form.submit()"
+                    class="border-gray-300 rounded-md shadow-sm text-sm focus:ring-blue-500 focus:border-blue-500">
+                <option value="">All Spots</option>
+                {% for spot in user_surf_spots %}
+                    <option value="{{ spot.name }}" {% if current_filters.surf_spot == spot.name %}selected{% endif %}>
+                        {{ spot.name }}
+                    </option>
+                {% endfor %}
+            </select>
 
-                <!-- Favorite Filter -->
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Favorites</label>
-                    <select name="favorite" class="w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
-                        <option value="">All Sessions</option>
-                        <option value="true" {% if current_filters.favorite == 'true' %}selected{% endif %}>Favorites Only</option>
-                        <option value="false" {% if current_filters.favorite == 'false' %}selected{% endif %}>Non-Favorites</option>
-                    </select>
-                </div>
+            <!-- Favorites -->
+            <select name="favorite" onchange="this.form.submit()"
+                    class="border-gray-300 rounded-md shadow-sm text-sm focus:ring-blue-500 focus:border-blue-500">
+                <option value="">All Sessions</option>
+                <option value="true" {% if current_filters.favorite == 'true' %}selected{% endif %}>Favorites Only</option>
+                <option value="false" {% if current_filters.favorite == 'false' %}selected{% endif %}>Non-Favorites</option>
+            </select>
 
-                <!-- Sort By -->
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Sort By</label>
-                    <select name="sort" class="w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
-                        <option value="-datetime" {% if current_filters.sort == '-datetime' %}selected{% endif %}>Newest First</option>
-                        <option value="datetime" {% if current_filters.sort == 'datetime' %}selected{% endif %}>Oldest First</option>
-                        <option value="surfspot__name" {% if current_filters.sort == 'surfspot__name' %}selected{% endif %}>Spot (A-Z)</option>
-                        <option value="-surfspot__name" {% if current_filters.sort == '-surfspot__name' %}selected{% endif %}>Spot (Z-A)</option>
-                        <option value="title" {% if current_filters.sort == 'title' %}selected{% endif %}>Title (A-Z)</option>
-                        <option value="-title" {% if current_filters.sort == '-title' %}selected{% endif %}>Title (Z-A)</option>
-                        <option value="-favorite" {% if current_filters.sort == '-favorite' %}selected{% endif %}>Favorites First</option>
-                        <option value="-personal_rating" {% if current_filters.sort == '-personal_rating' %}selected{% endif %}>Best Rated</option>
-                        <option value="-surf_condition_rating" {% if current_filters.sort == '-surf_condition_rating' %}selected{% endif %}>Best Conditions</option>
-                    </select>
-                </div>
-            </div>
+            <!-- Sort -->
+            <select name="sort" onchange="this.form.submit()"
+                    class="border-gray-300 rounded-md shadow-sm text-sm focus:ring-blue-500 focus:border-blue-500">
+                <option value="-datetime" {% if current_filters.sort == '-datetime' %}selected{% endif %}>Newest First</option>
+                <option value="datetime" {% if current_filters.sort == 'datetime' %}selected{% endif %}>Oldest First</option>
+                <option value="surfspot__name" {% if current_filters.sort == 'surfspot__name' %}selected{% endif %}>Spot (A-Z)</option>
+                <option value="-surfspot__name" {% if current_filters.sort == '-surfspot__name' %}selected{% endif %}>Spot (Z-A)</option>
+                <option value="-favorite" {% if current_filters.sort == '-favorite' %}selected{% endif %}>Favorites First</option>
+                <option value="-personal_rating" {% if current_filters.sort == '-personal_rating' %}selected{% endif %}>Best Rated</option>
+                <option value="-surf_condition_rating" {% if current_filters.sort == '-surf_condition_rating' %}selected{% endif %}>Best Conditions</option>
+            </select>
 
-            <!-- Filter Actions -->
-            <div class="flex space-x-2">
-                <button type="submit"
-                        class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 text-sm font-medium">
-                    Apply Filters
-                </button>
+            <!-- Clear (only when filters active) -->
+            {% if current_filters.name or current_filters.surf_spot or current_filters.favorite %}
                 <a href="{% url 'surf:session_list' %}"
-                   class="bg-gray-100 text-gray-700 px-4 py-2 rounded-md hover:bg-gray-200 text-sm font-medium">
-                    Clear All
-                </a>
-            </div>
+                   class="text-sm text-gray-400 hover:text-gray-600 px-1">✕</a>
+            {% endif %}
         </form>
     </div>
 
@@ -187,7 +168,7 @@
             <div class="text-center py-12">
                 <div class="text-gray-500">
                     <p class="text-xl mb-2">🌊</p>
-                    {% if current_filters.surf_spot or current_filters.title or current_filters.favorite %}
+                    {% if current_filters.name or current_filters.surf_spot or current_filters.favorite %}
                         <p>No sessions match your current filters.</p>
                         <p class="text-sm mt-2">
                             <a href="{% url 'surf:session_list' %}" class="text-blue-600 hover:text-blue-700">Clear filters</a>

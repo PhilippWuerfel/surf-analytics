@@ -235,17 +235,17 @@ def session_list(request):
     sessions = SurfSession.objects.filter(user=request.user).select_related("surfspot")
 
     # Get filter parameters
+    name_filter = request.GET.get("name", "")
     surf_spot_filter = request.GET.get("surf_spot", "")
-    title_filter = request.GET.get("title", "")
     favorite_filter = request.GET.get("favorite", "")
     sort_by = request.GET.get("sort", "-datetime")  # Default to newest first
 
     # Apply filters
+    if name_filter:
+        sessions = sessions.filter(surfspot__name__icontains=name_filter)
+
     if surf_spot_filter:
         sessions = sessions.filter(surfspot__name__icontains=surf_spot_filter)
-
-    if title_filter:
-        sessions = sessions.filter(title__icontains=title_filter)
 
     if favorite_filter == "true":
         sessions = sessions.filter(favorite=True)
@@ -258,8 +258,6 @@ def session_list(request):
         "-datetime",
         "surfspot__name",
         "-surfspot__name",
-        "title",
-        "-title",
         "favorite",
         "-favorite",
         "personal_rating",
@@ -278,7 +276,7 @@ def session_list(request):
         SurfSpot.objects.filter(sessions__user=request.user).distinct().order_by("name")
     )
 
-    is_filtered = bool(surf_spot_filter or title_filter or favorite_filter)
+    is_filtered = bool(name_filter or surf_spot_filter or favorite_filter)
     filtered_count = sessions.count()
     total_sessions = (
         SurfSession.objects.filter(user=request.user).count()
@@ -292,8 +290,8 @@ def session_list(request):
         "total_sessions": total_sessions,
         "user_surf_spots": user_surf_spots,
         "current_filters": {
+            "name": name_filter,
             "surf_spot": surf_spot_filter,
-            "title": title_filter,
             "favorite": favorite_filter,
             "sort": sort_by,
         },
