@@ -36,12 +36,45 @@ Add (daily at 3 AM):
 
 Verify: `crontab -l`
 
-### 3. Cloud sync (optional)
+### 3. Off-host sync via rclone (recommended)
 
-Point `BACKUP_DIR` to a folder synced by cloud storage, or symlink:
+Sync backups to a remote location (e.g. Nextcloud via WebDAV) so they survive VPS disk failure.
 
+**Install rclone on VPS:**
 ```bash
-ln -s ~/YourSyncFolder/backups/surfhub /opt/git/surf-analytics/backups
+sudo apt install rclone
+```
+
+**Configure a remote (e.g. Nextcloud WebDAV):**
+```bash
+rclone config
+# name: nextcloud
+# type: webdav
+# url: https://<nextcloud-host>/remote.php/dav/files/<username>/
+# vendor: nextcloud
+# user: <username>
+# pass: <app-password from Nextcloud security settings>
+```
+
+**Test the remote:**
+```bash
+rclone lsd nextcloud:
+rclone mkdir nextcloud:backups/surfpulse
+```
+
+**Add to `.envs/.backup`:**
+```
+RCLONE_REMOTE=nextcloud:backups/surfpulse
+```
+
+**Update cron to sync after each backup:**
+```cron
+0 3 * * * /opt/git/surf-analytics/scripts/backup-database.sh --sync >> /var/log/db-backup.log 2>&1
+```
+
+**Ad-hoc sync of latest backup:**
+```bash
+./scripts/backup-database.sh --sync-only
 ```
 
 ## Usage
@@ -52,6 +85,8 @@ ln -s ~/YourSyncFolder/backups/surfhub /opt/git/surf-analytics/backups
 | `./scripts/backup-database.sh --list` | List existing backups |
 | `./scripts/backup-database.sh --restore latest` | Restore latest (interactive confirm) |
 | `./scripts/backup-database.sh --restore 2026-03-04` | Restore by date fragment |
+| `./scripts/backup-database.sh --sync` | Backup + upload to rclone remote |
+| `./scripts/backup-database.sh --sync-only` | Upload latest backup (no new dump) |
 | `./scripts/backup-database.sh --direct` | Backup via DATABASE_URL (TCP) |
 | `./scripts/backup-database.sh --direct --schema public` | Dump only public schema |
 
@@ -76,5 +111,6 @@ Override via environment variables (all have sensible defaults):
 | `DB_NAME` | `surfhub_db` | PostgreSQL database |
 | `BACKUP_DIR` | `<project>/backups/` | Where dumps are stored |
 | `BACKUP_RETAIN_DAYS` | `30` | Auto-delete backups older than this |
+| `RCLONE_REMOTE` | *(none)* | rclone remote path for `--sync` (e.g. `nextcloud:backups/surfpulse`) |
 
 For `--direct` mode, set `DATABASE_URL` in `.envs/.backup` (see `.envs/.backup.example`).
