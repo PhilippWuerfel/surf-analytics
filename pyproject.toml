@@ -16,6 +16,12 @@ dev = [
 [tool.ruff]
 line-length = 88
 target-version = "py312"
+exclude = [
+    "migrations",
+    ".venv",
+    "__pycache__",
+    "prototypes",
+]
 
 [tool.ruff.lint]
 select = [
@@ -45,13 +51,6 @@ ignore = [
     "S112", # try-except-continue detected (acceptable for fallback patterns)
     "S311", # standard pseudo-random generators (fine for non-crypto use)
 ]
-exclude = [
-    "migrations",
-    ".venv",
-    "__pycache__",
-    "prototypes/**/*",
-]
-
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]
 "**/tests.py" = ["F401", "F811", "S101", "S106", "PT009", "D102"]  # Allow test patterns: assert, passwords, unittest assertions, setUp methods

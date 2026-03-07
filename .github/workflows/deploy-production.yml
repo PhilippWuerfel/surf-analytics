@@ -82,9 +82,9 @@ jobs:
     - name: Run code quality checks
       run: |
         echo "Checking code formatting..."
-        uv run ruff format --check --exclude '**/migrations/' .
+        uv run ruff format --check .
         echo "Running linting checks..."
-        uv run ruff check --exclude '**/migrations/' .
+        uv run ruff check .
 
     - name: Test Docker build
       run: |
