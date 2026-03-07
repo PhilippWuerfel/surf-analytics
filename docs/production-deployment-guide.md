@@ -176,6 +176,40 @@ git push origin v0.0.0-test
 - VPS logs: `/tmp/surf-analytics-deploy-logs/`
 - Application health: `https://yourdomain.com/health/`
 
+### Database Backups
+
+**Script:** `scripts/backup-database.sh` — runs `pg_dump` inside the container via `docker compose exec`. No port exposure or host tools needed.
+
+**Cron (surf user):**
+```cron
+0 3 * * * /opt/git/surf-analytics/scripts/backup-database.sh >> /var/log/db-backup.log 2>&1
+```
+
+**Manual commands:**
+```bash
+./scripts/backup-database.sh              # create backup
+./scripts/backup-database.sh --list       # list backups
+./scripts/backup-database.sh --restore latest   # restore (interactive confirm)
+```
+
+Backups stored in `/opt/git/surf-analytics/backups/`, auto-pruned after 30 days. See `scripts/BACKUP.md` for full docs.
+
+### Swap
+
+2GB swap configured as OOM safety net for PostgreSQL + Django running together:
+
+```bash
+# Setup (one-time)
+sudo fallocate -l 2G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+
+# Verify
+free -h
+```
+
 ---
 
 ## Summary

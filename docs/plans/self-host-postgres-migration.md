@@ -85,7 +85,7 @@ The Supabase dump was already created locally. Transfer it:
 
 ```bash
 # On laptop:
-scp /home/heckmeck/Nextcloud/backups/local/db_2026-03-06_233536.sql.gz \
+scp /home/heckmeck/Nextcloud/backups/local/db_2026-03-07_082839.sql.gz \
   surf@<vps>:/opt/git/surf-analytics/backups/
 ```
 

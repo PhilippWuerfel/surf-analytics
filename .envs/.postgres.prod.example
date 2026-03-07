@@ -1,5 +1,5 @@
 # PostgreSQL container environment (used by db-postgres service)
-# Values must match POSTGRES_DB/USER/PASSWORD in .production
+# Values must match POSTGRES_DB/USER/PASSWORD in .app.prod
 POSTGRES_DB=surfhub_db
 POSTGRES_USER=surfhub
 POSTGRES_PASSWORD=CHANGE_ME_TO_A_STRONG_PASSWORD
