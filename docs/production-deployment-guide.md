@@ -23,11 +23,9 @@ GitHub Actions → SSH → VPS → Sudo → Protected Scripts → Docker Operati
 ├── .git/                         # Git operations (github-actions access)
 ├── services/                     # Application code
 ├── docker-compose.prod.yml       # Production compose file
-└── .envs/                        # Environment files
-    ├── .compose                  # Shared (github-actions owns)
-    ├── .postgres                 # Shared (github-actions owns)  
-    ├── .surfhub                  # Shared (github-actions owns)
-    └── .production               # User-managed (surf owns, 640 permissions)
+└── .envs/                        # Environment files (github-actions owns)
+    ├── .app.prod                 # Django + Redis + API keys (600)
+    └── .postgres.prod            # PostgreSQL container credentials (600)
 
 /opt/deployment-scripts/          # Protected scripts (root owns)
 ├── pre-deploy.sh                 # Git operations (runs as github-actions)
@@ -87,7 +85,7 @@ github-actions ALL=(root) NOPASSWD: /opt/deployment-scripts/deploy-production.sh
 - **Immutable deployment scripts** (root-owned, github-actions cannot modify)
 - **Limited sudo scope** (only specific deployment operations)
 - **Proper access separation** (Git operations vs Docker operations)
-- **Protected environment files** (surf-managed .production file)
+- **Protected environment files** (.app.prod, .postgres.prod)
 
 **🔒 Security Boundaries:**
 - **github-actions user** cannot directly access Docker daemon
@@ -99,27 +97,23 @@ github-actions ALL=(root) NOPASSWD: /opt/deployment-scripts/deploy-production.sh
 
 **Environment File Ownership:**
 ```bash
-la -l
-# Shared deployment configs (github-actions owns)
--rw-rw-r-- github-actions:github-actions .compose
--rw-rw-r-- github-actions:github-actions .postgres
--rw-rw-r-- github-actions:github-actions .surfhub
-
-# Production secrets (surf manages)
--rw-r----- surf:github-actions .production
+la -l .envs/
+# Production env files (github-actions owns)
+-rw-r----- github-actions:github-actions .app.prod
+-rw-r----- github-actions:github-actions .postgres.prod
 ```
 
 **Updating Production Configuration:**
 ```bash
-# As surf user - upload new .production file
-scp .envs/.production surf@vps:~/temp/
+# As surf user - upload new .app.prod file
+scp .envs/.app.prod surf@vps:~/temp/
 ```
 ssh as surf user to server and make it readable by github-actions group
 ```bash
 ssh surf@vps
-mv ~/temp/.production /opt/git/surf-analytics/.envs/.production
-chgrp github-actions /opt/git/surf-analytics/.envs/.production
-chmod 640 /opt/git/surf-analytics/.envs/.production
+mv ~/temp/.app.prod /opt/git/surf-analytics/.envs/.app.prod
+chgrp github-actions /opt/git/surf-analytics/.envs/.app.prod
+chmod 640 /opt/git/surf-analytics/.envs/.app.prod
 ```
 
 ### Logging
@@ -146,7 +140,7 @@ Logs automatically cleared on system reboot (temporary storage).
 **Common Issues:**
 
 1. **SSH Key Access**: Ensure github-actions user has proper SSH keys for GitHub
-2. **Environment File Permissions**: Verify github-actions can read .production (640 perms)
+2. **Environment File Permissions**: Verify github-actions can read .app.prod and .postgres.prod (640 perms)
 3. **Sudoers Rule**: Test with `sudo -l` as github-actions user
 4. **Docker Socket**: Should only be accessible via sudo-executed scripts
 

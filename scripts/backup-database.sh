@@ -1,38 +1,51 @@
 #!/usr/bin/env bash
 #
-# PostgreSQL backup script.
-# Intended for cron on both local machine and VPS.
+# PostgreSQL backup & restore.
+#
+# Default mode: runs pg_dump inside the Docker container via `docker compose exec`.
+# No port exposure or DATABASE_URL needed.
+# Usage:
+#  linking to specific compose file:
+#  COMPOSE_FILE=docker-compose.yml ./scripts/backup-database.sh
+#  defaulting to docker-compose.prod.yml:
+#  ./scripts/backup-database.sh
+#
+# Direct mode (--direct): connects via DATABASE_URL (TCP). Requires pg_dump/psql
+# on the host. Useful for dumping from external databases (e.g. Supabase).
 #
 # Usage:
-#   ./scripts/backup-database.sh
-#   ./scripts/backup-database.sh --restore latest
-#   ./scripts/backup-database.sh --restore 2026-03-04_030000
-#   ./scripts/backup-database.sh --load-local
-#   ./scripts/backup-database.sh --list
+#   ./scripts/backup-database.sh                              # backup (docker)
+#   ./scripts/backup-database.sh --restore latest             # restore latest
+#   ./scripts/backup-database.sh --restore 2026-03-04         # restore by date
+#   ./scripts/backup-database.sh --list                       # list backups
+#   ./scripts/backup-database.sh --direct                     # backup via DATABASE_URL
+#   ./scripts/backup-database.sh --direct --schema public     # dump only public schema
 #
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 
-# --- Configuration -----------------------------------------------------------
+# --- Load config from .envs/.backup (if it exists) --------------------------
+# Provides BACKUP_DIR, BACKUP_RETAIN_DAYS, and DATABASE_URL (for --direct).
+# Environment variables already set take precedence.
 
-ENV_FILE="${BACKUP_ENV_FILE:-$PROJECT_ROOT/.envs/.backup}"
-if [[ ! -f "$ENV_FILE" ]]; then
-    echo "ERROR: env file not found: $ENV_FILE"
-    echo "Copy .envs/.backup.example and fill in your credentials."
-    exit 1
+BACKUP_ENV_FILE="${BACKUP_ENV_FILE:-$PROJECT_ROOT/.envs/.backup}"
+if [[ -f "$BACKUP_ENV_FILE" ]]; then
+    # shellcheck source=/dev/null
+    source "$BACKUP_ENV_FILE"
 fi
-# shellcheck source=/dev/null
-source "$ENV_FILE"
 
-: "${DATABASE_URL:?Set DATABASE_URL in $ENV_FILE}"
+# --- Configuration (defaults for anything not set above) ---------------------
 
+COMPOSE_FILE="${COMPOSE_FILE:-$PROJECT_ROOT/docker-compose.prod.yml}"
+DB_SERVICE="${DB_SERVICE:-db-postgres}"
+DB_USER="${DB_USER:-surfhub}"
+DB_NAME="${DB_NAME:-surfhub_db}"
 BACKUP_DIR="${BACKUP_DIR:-$PROJECT_ROOT/backups}"
 BACKUP_RETAIN_DAYS="${BACKUP_RETAIN_DAYS:-30}"
-LOCAL_DB_URL="${LOCAL_DB_URL:-postgresql://postgres:postgres@localhost:5432/surfhub}"
 
-# --- Functions ----------------------------------------------------------------
+# --- Helpers -----------------------------------------------------------------
 
 timestamp() { date +%Y-%m-%d_%H%M%S; }
 
@@ -42,25 +55,7 @@ ensure_backup_dir() {
     mkdir -p "$BACKUP_DIR"
 }
 
-do_backup() {
-    ensure_backup_dir
-    local ts
-    ts="$(timestamp)"
-    local outfile="$BACKUP_DIR/db_${ts}.sql.gz"
-
-    log "Starting backup..."
-    pg_dump "$DATABASE_URL" \
-        --no-owner \
-        --no-privileges \
-        --clean \
-        --if-exists \
-        | gzip > "$outfile"
-
-    local size
-    size=$(du -h "$outfile" | cut -f1)
-    log "Backup complete: $outfile ($size)"
-
-    # Prune backups older than retention period
+prune_old_backups() {
     if [[ "$BACKUP_RETAIN_DAYS" -gt 0 ]]; then
         local deleted
         deleted=$(find "$BACKUP_DIR" -name "db_*.sql.gz" -mtime +"$BACKUP_RETAIN_DAYS" -delete -print | wc -l)
@@ -71,7 +66,7 @@ do_backup() {
 }
 
 get_latest_backup() {
-    ls -t "$BACKUP_DIR"/db_*.sql.gz 2>/dev/null | head -1
+    ls -t "$BACKUP_DIR"/db_*.sql.gz 2>/dev/null | head -1 || true
 }
 
 resolve_backup_file() {
@@ -79,8 +74,52 @@ resolve_backup_file() {
     if [[ "$target" == "latest" ]]; then
         get_latest_backup
     else
-        ls -t "$BACKUP_DIR"/db_*"${target}"*.sql.gz 2>/dev/null | head -1
+        ls -t "$BACKUP_DIR"/db_*"${target}"*.sql.gz 2>/dev/null | head -1 || true
     fi
+}
+
+# --- Validate DATABASE_URL for --direct mode --------------------------------
+
+require_database_url() {
+    if [[ -z "${DATABASE_URL:-}" ]]; then
+        echo "ERROR: DATABASE_URL not set."
+        echo "Set it in $BACKUP_ENV_FILE (see .envs/.backup.example)."
+        exit 1
+    fi
+}
+
+# --- Actions -----------------------------------------------------------------
+
+do_backup_docker() {
+    local extra_args=("$@")
+    ensure_backup_dir
+    local outfile="$BACKUP_DIR/db_$(timestamp).sql.gz"
+
+    log "Starting backup (container: $DB_SERVICE)..."
+    docker compose -f "$COMPOSE_FILE" exec -T "$DB_SERVICE" \
+        pg_dump -U "$DB_USER" -d "$DB_NAME" \
+        --no-owner --no-privileges --clean --if-exists \
+        "${extra_args[@]}" \
+        | gzip > "$outfile"
+
+    log "Backup complete: $outfile ($(du -h "$outfile" | cut -f1))"
+    prune_old_backups
+}
+
+do_backup_direct() {
+    local extra_args=("$@")
+    require_database_url
+    ensure_backup_dir
+    local outfile="$BACKUP_DIR/db_$(timestamp).sql.gz"
+
+    log "Starting backup (direct: $DATABASE_URL)..."
+    pg_dump "$DATABASE_URL" \
+        --no-owner --no-privileges --clean --if-exists \
+        "${extra_args[@]}" \
+        | gzip > "$outfile"
+
+    log "Backup complete: $outfile ($(du -h "$outfile" | cut -f1))"
+    prune_old_backups
 }
 
 do_restore() {
@@ -93,8 +132,9 @@ do_restore() {
         exit 1
     fi
 
-    echo "WARNING: This will overwrite the remote database with:"
+    echo "WARNING: This will overwrite the database with:"
     echo "  $backup_file"
+    echo "  Target: docker container ($DB_SERVICE)"
     echo ""
     read -rp "Type 'yes' to continue: " confirm
     if [[ "$confirm" != "yes" ]]; then
@@ -103,23 +143,9 @@ do_restore() {
     fi
 
     log "Restoring $backup_file..."
-    gunzip -c "$backup_file" | psql "$DATABASE_URL"
+    gunzip -c "$backup_file" | docker compose -f "$COMPOSE_FILE" exec -T "$DB_SERVICE" \
+        psql -U "$DB_USER" -d "$DB_NAME"
     log "Restore complete."
-}
-
-do_load_local() {
-    local backup_file
-    backup_file="$(get_latest_backup)"
-
-    if [[ -z "$backup_file" || ! -f "$backup_file" ]]; then
-        echo "ERROR: No backups found in $BACKUP_DIR"
-        exit 1
-    fi
-
-    log "Loading $backup_file into local database..."
-    log "Target: $LOCAL_DB_URL"
-    gunzip -c "$backup_file" | psql "$LOCAL_DB_URL"
-    log "Local database loaded."
 }
 
 do_list() {
@@ -133,32 +159,55 @@ do_list() {
     fi
 }
 
-# --- Main ---------------------------------------------------------------------
+# --- Main --------------------------------------------------------------------
 
-case "${1:-}" in
-    --restore)
-        do_restore "${2:-latest}"
-        ;;
-    --load-local)
-        do_load_local
-        ;;
-    --list)
-        do_list
-        ;;
-    --help|-h)
-        echo "Usage: $0 [--restore [latest|TIMESTAMP]] [--load-local] [--list]"
-        echo ""
-        echo "  (no args)       Create a new backup"
-        echo "  --restore       Restore to remote database (interactive confirm)"
-        echo "  --load-local    Load latest backup into local Docker PostgreSQL"
-        echo "  --list          List existing backups"
-        exit 0
-        ;;
-    "")
-        do_backup
-        ;;
-    *)
-        echo "Unknown option: $1 (try --help)"
-        exit 1
-        ;;
-esac
+DIRECT=false
+PG_EXTRA_ARGS=()
+
+# Parse flags
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --direct)
+            DIRECT=true
+            shift
+            ;;
+        --schema)
+            PG_EXTRA_ARGS+=("--schema=$2")
+            shift 2
+            ;;
+        --restore)
+            do_restore "${2:-latest}"
+            exit 0
+            ;;
+        --list)
+            do_list
+            exit 0
+            ;;
+        --help|-h)
+            echo "Usage: $0 [OPTIONS]"
+            echo ""
+            echo "  (no args)                  Backup via docker compose exec"
+            echo "  --direct                   Backup via DATABASE_URL (TCP)"
+            echo "  --schema <name>            Dump only this schema (use with --direct)"
+            echo "  --restore [latest|DATE]    Restore backup to docker container"
+            echo "  --list                     List existing backups"
+            echo ""
+            echo "Environment variables:"
+            echo "  COMPOSE_FILE       Docker compose file (default: docker-compose.prod.yml)"
+            echo "  DB_SERVICE         Compose service name (default: db-postgres)"
+            echo "  BACKUP_DIR         Where to store dumps (default: <project>/backups/)"
+            echo "  BACKUP_RETAIN_DAYS Auto-delete after N days (default: 30)"
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: $1 (try --help)"
+            exit 1
+            ;;
+    esac
+done
+
+if [[ "$DIRECT" == true ]]; then
+    do_backup_direct "${PG_EXTRA_ARGS[@]}"
+else
+    do_backup_docker "${PG_EXTRA_ARGS[@]}"
+fi

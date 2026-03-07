@@ -38,10 +38,10 @@ Components to be developed:
 * pre-commit install
 
 ## Docker Compose
-- Prod enviroment including test pipeline:<code>docker compose --env-file .envs/.compose up -d --build</code>
+- Dev environment:<code>docker compose up -d --build</code>
   * -d to run in detached mode
   * --build to make sure it repeats building file after code changes
-  * --env-file .envs/.compose to use env file loaded into compose
+- Prod environment:<code>docker compose -f docker-compose.prod.yml up -d --build</code>
 - Execute pytest on container<code>docker compose exec surfhub pytest .</code>
 - Connect to container <code>docker compose exec -it surfhub sh</code>
 - Run single services:

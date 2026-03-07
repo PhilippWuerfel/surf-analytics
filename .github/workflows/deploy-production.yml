@@ -36,7 +36,7 @@ jobs:
           - 6379:6379
 
     env:
-      # Test database configuration (matching .envs/.surfhub)
+      # Test database configuration (matching .envs/.app.dev)
       DEBUG: 1
       SECRET_KEY: foobarfoo
       DJANGO_ALLOWED_HOSTS: localhost 127.0.0.1 [::1] 0.0.0.0

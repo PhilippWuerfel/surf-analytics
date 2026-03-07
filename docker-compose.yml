@@ -10,7 +10,7 @@ services:
     image: postgres:15-alpine
     container_name: surfhub_sqldb
     env_file:
-    - ./.envs/.postgres
+    - ./.envs/.postgres.dev
     ports:
       - "5432:5432"
     volumes:
@@ -53,8 +53,8 @@ services:
       - "8000:8000"
       - "5678:5678"  # debugpy remote debugging
     env_file:
-    - ./.envs/.surfhub
-    - ./.envs/.env
+    - ./.envs/.app.dev
+    - ./.envs/.secrets.dev
     command: uv run python manage.py runserver 0.0.0.0:8000
     depends_on:
       db-postgres:
@@ -76,8 +76,8 @@ services:
       - UV_PROJECT_ENVIRONMENT=/app/.venv-docker
       - DJANGO_SETTINGS_MODULE=surfhub.settings.development
     env_file:
-    - ./.envs/.surfhub
-    - ./.envs/.env
+    - ./.envs/.app.dev
+    - ./.envs/.secrets.dev
     command: uv run celery -A surfhub worker --loglevel=info
     depends_on:
       db-postgres:
@@ -99,7 +99,7 @@ services:
       - UV_PROJECT_ENVIRONMENT=/app/.venv-docker
       - DJANGO_SETTINGS_MODULE=surfhub.settings.development
     env_file:
-    - ./.envs/.surfhub
+    - ./.envs/.app.dev
     command: uv run celery -A surfhub flower --port=5555
     ports:
       - "5555:5555"
@@ -121,7 +121,7 @@ services:
       - UV_PROJECT_ENVIRONMENT=/app/.venv-docker
       - DJANGO_SETTINGS_MODULE=surfhub.settings.development
     env_file:
-    - ./.envs/.surfhub
+    - ./.envs/.app.dev
     command: uv run celery -A surfhub beat --loglevel=info
     depends_on:
       db-postgres:

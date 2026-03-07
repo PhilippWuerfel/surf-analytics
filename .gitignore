@@ -131,13 +131,11 @@ ENV/
 env.bak/
 venv.bak/
 
-# Env Files
-.env
-*.production
-.backup
-.postgres.prod
-!.backup.example
-!.postgres.prod.example
+# Env Files (untracked secrets and prod config)
+.envs/.secrets.dev
+.envs/.app.prod
+.envs/.postgres.prod
+.envs/.backup
 
 # Spyder project settings
 .spyderproject

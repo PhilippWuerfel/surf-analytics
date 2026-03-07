@@ -292,10 +292,11 @@ Legacy data had local-as-UTC bugs (Garmin local times stored as UTC, OpenMeteo w
 | grafana | 3000 | Visualization |
 
 ### Environment Configuration
-- `.envs/.compose` - Docker Compose shared vars
-- `.envs/.postgres` - DB credentials
-- `.envs/.surfhub` - App config (Django settings, API keys)
-- `.envs/.env` - Local overrides (untracked)
+- `.envs/.app.dev` - Dev app config (tracked)
+- `.envs/.secrets.dev` - Dev secrets — API keys, email (untracked)
+- `.envs/.postgres.dev` - Dev DB credentials (tracked)
+- `.envs/.app.prod` - Prod app config (untracked, see `.app.prod.example`)
+- `.envs/.postgres.prod` - Prod DB credentials (untracked, see `.postgres.prod.example`)
 
 ### CI/CD (GitHub Actions)
 - Triggered by version tags (`v*`) or manual dispatch

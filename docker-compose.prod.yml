@@ -64,13 +64,15 @@ services:
     expose:
       - "8000"
     env_file:
-      - ./.envs/.production
+      - ./.envs/.app.prod
     command: uv run gunicorn surfhub.wsgi:application --bind 0.0.0.0:8000 --workers 2
     networks:
       - app-network
     restart: unless-stopped
     depends_on:
       db-postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health/"]
@@ -85,13 +87,15 @@ services:
       dockerfile: Dockerfile
       target: prod
     env_file:
-      - ./.envs/.production
+      - ./.envs/.app.prod
     command: uv run celery -A surfhub worker --loglevel=info --concurrency=2
     networks:
       - app-network
     restart: unless-stopped
     depends_on:
       db-postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
       surfhub:
         condition: service_healthy
@@ -103,7 +107,7 @@ services:
       dockerfile: Dockerfile
       target: prod
     env_file:
-      - ./.envs/.production
+      - ./.envs/.app.prod
     command: uv run celery -A surfhub beat --loglevel=info
     networks:
       - app-network
@@ -111,14 +115,16 @@ services:
     depends_on:
       db-postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
       surfhub:
         condition: service_healthy
 
   redis:
     container_name: redis_prod
     image: redis:7-alpine
-    ports:
-      - "6379:6379"
+    expose:
+      - "6379"
     networks:
       - app-network
     restart: unless-stopped
@@ -138,7 +144,7 @@ services:
       dockerfile: Dockerfile
       target: prod
     env_file:
-      - ./.envs/.production
+      - ./.envs/.app.prod
     command: uv run celery -A surfhub flower --port=5555
     expose:
       - "5555"
