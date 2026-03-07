@@ -6,3 +6,8 @@ DATABASE_URL=postgresql://user:password@host:5432/dbname
 
 # Delete backups older than N days (default: 30, set 0 to keep all)
 # BACKUP_RETAIN_DAYS=30
+
+# rclone remote for off-host backup sync (use with --sync flag)
+# Set up rclone first: rclone config (creates a named remote with WebDAV URL + credentials)
+# Format: <remote-name>:<path-on-remote>
+# RCLONE_REMOTE=nextcloud:backups/surfpulse

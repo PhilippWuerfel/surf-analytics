@@ -192,7 +192,28 @@ git push origin v0.0.0-test
 ./scripts/backup-database.sh --restore latest   # restore (interactive confirm)
 ```
 
-Backups stored in `/opt/git/surf-analytics/backups/`, auto-pruned after 30 days. See `scripts/BACKUP.md` for full docs.
+Backups stored in `/opt/git/surf-analytics/backups/`, auto-pruned after 30 days.
+
+**Off-host sync (rclone → Nextcloud):**
+
+Backups are synced to Nextcloud via WebDAV after each backup using rclone.
+
+```bash
+# Setup (one-time, as surf user)
+sudo apt install rclone
+rclone config   # create "nextcloud" remote with WebDAV URL + app password
+
+# Add to .envs/.backup
+echo 'RCLONE_REMOTE=nextcloud:backups/surfpulse' >> /opt/git/surf-analytics/.envs/.backup
+
+# Update cron to include --sync
+crontab -e
+```
+```cron
+0 3 * * * /opt/git/surf-analytics/scripts/backup-database.sh --sync >> /var/log/db-backup.log 2>&1
+```
+
+See `scripts/BACKUP.md` for full docs.
 
 ### Swap
 

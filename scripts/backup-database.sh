@@ -14,10 +14,12 @@
 # on the host. Useful for dumping from external databases (e.g. Supabase).
 #
 # Usage:
-#   ./scripts/backup-database.sh                              # backup (docker)
+#   ./scripts/backup-database.sh                              # create backup (docker)
+#   ./scripts/backup-database.sh --list                       # list backups
 #   ./scripts/backup-database.sh --restore latest             # restore latest
 #   ./scripts/backup-database.sh --restore 2026-03-04         # restore by date
-#   ./scripts/backup-database.sh --list                       # list backups
+#   ./scripts/backup-database.sh --sync                       # backup + upload to rclone remote
+#   ./scripts/backup-database.sh --sync-only                  # only upload latest backup (no new dump)
 #   ./scripts/backup-database.sh --direct                     # backup via DATABASE_URL
 #   ./scripts/backup-database.sh --direct --schema public     # dump only public schema
 #
@@ -86,6 +88,28 @@ require_database_url() {
         echo "Set it in $BACKUP_ENV_FILE (see .envs/.backup.example)."
         exit 1
     fi
+}
+
+# --- Sync to remote (rclone) -------------------------------------------------
+
+do_sync() {
+    if ! command -v rclone &>/dev/null; then
+        log "WARNING: rclone not installed, skipping sync"
+        return 1
+    fi
+    if [[ -z "${RCLONE_REMOTE:-}" ]]; then
+        log "ERROR: RCLONE_REMOTE not set. Set it in $BACKUP_ENV_FILE"
+        return 1
+    fi
+    local latest
+    latest="$(get_latest_backup)"
+    if [[ -z "$latest" ]]; then
+        log "ERROR: No backup file to sync"
+        return 1
+    fi
+    log "Syncing $(basename "$latest") to $RCLONE_REMOTE..."
+    rclone copy "$latest" "$RCLONE_REMOTE" --progress
+    log "Sync complete."
 }
 
 # --- Actions -----------------------------------------------------------------
@@ -162,6 +186,7 @@ do_list() {
 # --- Main --------------------------------------------------------------------
 
 DIRECT=false
+SYNC=false
 PG_EXTRA_ARGS=()
 
 # Parse flags
@@ -174,6 +199,14 @@ while [[ $# -gt 0 ]]; do
         --schema)
             PG_EXTRA_ARGS+=("--schema=$2")
             shift 2
+            ;;
+        --sync)
+            SYNC=true
+            shift
+            ;;
+        --sync-only)
+            do_sync
+            exit $?
             ;;
         --restore)
             do_restore "${2:-latest}"
@@ -189,6 +222,8 @@ while [[ $# -gt 0 ]]; do
             echo "  (no args)                  Backup via docker compose exec"
             echo "  --direct                   Backup via DATABASE_URL (TCP)"
             echo "  --schema <name>            Dump only this schema (use with --direct)"
+            echo "  --sync                     Upload backup to rclone remote after creating it"
+            echo "  --sync-only                Upload latest existing backup (no new dump)"
             echo "  --restore [latest|DATE]    Restore backup to docker container"
             echo "  --list                     List existing backups"
             echo ""
@@ -197,6 +232,7 @@ while [[ $# -gt 0 ]]; do
             echo "  DB_SERVICE         Compose service name (default: db-postgres)"
             echo "  BACKUP_DIR         Where to store dumps (default: <project>/backups/)"
             echo "  BACKUP_RETAIN_DAYS Auto-delete after N days (default: 30)"
+            echo "  RCLONE_REMOTE      rclone remote path for --sync (e.g. nextcloud:backups/surfpulse)"
             exit 0
             ;;
         *)
@@ -210,4 +246,8 @@ if [[ "$DIRECT" == true ]]; then
     do_backup_direct "${PG_EXTRA_ARGS[@]}"
 else
     do_backup_docker "${PG_EXTRA_ARGS[@]}"
+fi
+
+if [[ "$SYNC" == true ]]; then
+    do_sync
 fi
