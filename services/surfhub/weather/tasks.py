@@ -186,16 +186,16 @@ def analyze_historical_data_gaps(self):
                 .surfspot
             )
 
-            # Step 3: Check each session date for existing weather data
+            # Step 3: Check each session date for sufficient hourly weather data
             for session_date in session_dates:
-                # Check if we already have weather data for this spot on this date
-                # (from any source: Open-Meteo, StormGlass, etc.)
-                has_weather_data = WeatherData.objects.filter(
+                # Require >= 12 hourly rows (half a day) to consider a date covered.
+                # A single midnight row (from StormGlass fetch boundary) is not enough
+                # for matching sessions that occur during the day.
+                weather_count = WeatherData.objects.filter(
                     surfspot=spot, datetime__date=session_date
-                ).exists()
+                ).count()
 
-                # If we don't have weather data, we need to fetch it
-                if not has_weather_data:
+                if weather_count < 12:
                     missing_dates.append(session_date)
 
             if missing_dates:
@@ -310,22 +310,24 @@ def fetch_historical_conditions_date_range(self, spot_id, start_date_str, end_da
             f"Fetching historical conditions for {spot.name} ({date_range_str})"
         )
 
-        # Check if we already have sufficient data for this range
-        start_datetime = timezone.make_aware(
-            datetime.combine(start_date, datetime.min.time())
-        )
-        end_datetime = timezone.make_aware(
-            datetime.combine(end_date, datetime.max.time())
-        )
+        # Check if we already have sufficient data for each date in the range
+        # Must match the >= 12 threshold used in analyze_historical_data_gaps
+        from datetime import timedelta
 
-        # Check if we already have any weather data for this date range
-        has_data_in_range = WeatherData.objects.filter(
-            surfspot=spot, datetime__range=(start_datetime, end_datetime)
-        ).exists()
+        all_dates_covered = True
+        current = start_date
+        while current <= end_date:
+            day_count = WeatherData.objects.filter(
+                surfspot=spot, datetime__date=current
+            ).count()
+            if day_count < 12:
+                all_dates_covered = False
+                break
+            current += timedelta(days=1)
 
-        if has_data_in_range:
+        if all_dates_covered:
             logger.info(
-                f"Weather data already exists for {spot.name} ({date_range_str})"
+                f"Sufficient weather data already exists for {spot.name} ({date_range_str})"
             )
             return {
                 "status": "skipped",

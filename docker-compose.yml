@@ -7,16 +7,22 @@ networks:
 
 services:
   db-postgres:
-    image: postgres:15.2-alpine
+    image: postgres:15-alpine
     container_name: surfhub_sqldb
     env_file:
-    - ./.envs/.postgres
+    - ./.envs/.postgres.dev
     ports:
       - "5432:5432"
     volumes:
       - surfhub_db_data:/var/lib/postgresql/data
     networks:
       - loki
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   redis:
     image: redis:7-alpine
@@ -27,6 +33,11 @@ services:
       - redis_data:/data
     networks:
       - loki
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
   surfhub:
     container_name: surfhub
     build:
@@ -42,12 +53,14 @@ services:
       - "8000:8000"
       - "5678:5678"  # debugpy remote debugging
     env_file:
-    - ./.envs/.surfhub
-    - ./.envs/.env
+    - ./.envs/.app.dev
+    - ./.envs/.secrets.dev
     command: uv run python manage.py runserver 0.0.0.0:8000
     depends_on:
-      - db-postgres
-      - redis
+      db-postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     networks:
       - loki
 
@@ -63,12 +76,14 @@ services:
       - UV_PROJECT_ENVIRONMENT=/app/.venv-docker
       - DJANGO_SETTINGS_MODULE=surfhub.settings.development
     env_file:
-    - ./.envs/.surfhub
-    - ./.envs/.env
+    - ./.envs/.app.dev
+    - ./.envs/.secrets.dev
     command: uv run celery -A surfhub worker --loglevel=info
     depends_on:
-      - db-postgres
-      - redis
+      db-postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     networks:
       - loki
 
@@ -84,7 +99,7 @@ services:
       - UV_PROJECT_ENVIRONMENT=/app/.venv-docker
       - DJANGO_SETTINGS_MODULE=surfhub.settings.development
     env_file:
-    - ./.envs/.surfhub
+    - ./.envs/.app.dev
     command: uv run celery -A surfhub flower --port=5555
     ports:
       - "5555:5555"
@@ -106,11 +121,13 @@ services:
       - UV_PROJECT_ENVIRONMENT=/app/.venv-docker
       - DJANGO_SETTINGS_MODULE=surfhub.settings.development
     env_file:
-    - ./.envs/.surfhub
+    - ./.envs/.app.dev
     command: uv run celery -A surfhub beat --loglevel=info
     depends_on:
-      - db-postgres
-      - redis
+      db-postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     networks:
       - loki
 

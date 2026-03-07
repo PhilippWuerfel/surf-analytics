@@ -1,46 +1,18 @@
 # PostgreSQL Backup
 
-Backup script for the production PostgreSQL database. Designed to run via cron on both the VPS and local machine, giving you redundant copies with zero extra cost.
+Backup and restore for PostgreSQL running in Docker Compose. Runs `pg_dump` inside the container via `docker compose exec` — no port exposure or DATABASE_URL needed.
 
-## Strategy
-
-```
-Production DB ──> VPS cron backup ──> ~/backups/ ──> cloud sync (Nextcloud, Dropbox, etc.)
-                                                         │
-Local machine cron backup ──> ~/backups/ ────────────────┘
-                                  │
-                                  └──> --load-local ──> local Docker PostgreSQL (dev/test)
-```
-
-- **Two cron locations** (VPS + local) = backups stored in 2 places
-- **Cloud sync** on the backup directory = 3rd copy
-- **--load-local** loads the latest dump into your Docker PostgreSQL for dev/testing
+Optional `--direct` mode connects via `DATABASE_URL` (TCP) for external databases (e.g. one-time Supabase dump).
 
 ## Requirements
 
-`pg_dump` and `psql` (PostgreSQL client tools).
-
-```bash
-# Ubuntu/Debian
-sudo apt install postgresql-client
-
-# macOS
-brew install libpq    # or: brew install postgresql
-```
-
-Verify: `pg_dump --version` (needs to match or exceed your database PostgreSQL version).
+- `docker` and `docker compose` (no `pg_dump` install needed on host)
+- User running the script must have Docker socket access (be in the `docker` group)
+- For `--direct` mode: `pg_dump` / `psql` on the host (`sudo apt install postgresql-client`)
 
 ## Setup
 
-### 1. Create the env file
-
-```bash
-cp .envs/.backup.example .envs/.backup
-```
-
-Edit `.envs/.backup` and set your `DATABASE_URL` (the connection string for your production PostgreSQL).
-
-### 2. Test a backup
+### 1. Test a backup
 
 ```bash
 ./scripts/backup-database.sh
@@ -51,9 +23,7 @@ Check the output:
 ./scripts/backup-database.sh --list
 ```
 
-### 3. Set up cron
-
-Run on both VPS and local machine:
+### 2. Set up cron (VPS)
 
 ```bash
 crontab -e
@@ -61,48 +31,50 @@ crontab -e
 
 Add (daily at 3 AM):
 ```cron
-0 3 * * * /absolute/path/to/surf-analytics/scripts/backup-database.sh >> /var/log/db-backup.log 2>&1
+0 3 * * * /opt/git/surf-analytics/scripts/backup-database.sh >> /var/log/db-backup.log 2>&1
 ```
 
-Adjust path and schedule as needed. Use `crontab -l` to verify.
+Verify: `crontab -l`
 
-### 4. Cloud sync (optional)
+### 3. Cloud sync (optional)
 
-Point `BACKUP_DIR` in `.envs/.backup` to a folder synced by your cloud storage (Nextcloud, Dropbox, Google Drive, Syncthing, etc.), or symlink:
+Point `BACKUP_DIR` to a folder synced by cloud storage, or symlink:
 
 ```bash
-ln -s ~/YourSyncFolder/backups/surfhub ~/dev/github/surf-analytics/backups
+ln -s ~/YourSyncFolder/backups/surfhub /opt/git/surf-analytics/backups
 ```
 
 ## Usage
 
 | Command | Description |
 |---------|-------------|
-| `./scripts/backup-database.sh` | Create a new backup |
+| `./scripts/backup-database.sh` | Backup via docker compose exec |
 | `./scripts/backup-database.sh --list` | List existing backups |
-| `./scripts/backup-database.sh --load-local` | Load latest backup into local Docker PostgreSQL |
-| `./scripts/backup-database.sh --restore latest` | Restore to remote database (interactive confirm) |
-| `./scripts/backup-database.sh --restore 2026-03-04` | Restore specific backup by date fragment |
+| `./scripts/backup-database.sh --restore latest` | Restore latest (interactive confirm) |
+| `./scripts/backup-database.sh --restore 2026-03-04` | Restore by date fragment |
+| `./scripts/backup-database.sh --direct` | Backup via DATABASE_URL (TCP) |
+| `./scripts/backup-database.sh --direct --schema public` | Dump only public schema |
+
+### Local development
+
+Override the compose file to use your dev stack:
+
+```bash
+COMPOSE_FILE=docker-compose.yml ./scripts/backup-database.sh
+COMPOSE_FILE=docker-compose.yml ./scripts/backup-database.sh --restore latest
+```
 
 ## Configuration
 
-All config lives in `.envs/.backup` (see `.envs/.backup.example`):
+Override via environment variables (all have sensible defaults):
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `DATABASE_URL` | (required) | Production database connection string |
+| `COMPOSE_FILE` | `<project>/docker-compose.prod.yml` | Docker Compose file to use |
+| `DB_SERVICE` | `db-postgres` | Compose service name |
+| `DB_USER` | `surfhub` | PostgreSQL user |
+| `DB_NAME` | `surfhub_db` | PostgreSQL database |
 | `BACKUP_DIR` | `<project>/backups/` | Where dumps are stored |
 | `BACKUP_RETAIN_DAYS` | `30` | Auto-delete backups older than this |
-| `LOCAL_DB_URL` | `postgresql://postgres:postgres@localhost:5432/surfhub` | Target for `--load-local` |
 
-## Loading into local Docker PostgreSQL
-
-Make sure your Docker PostgreSQL is running, then:
-
-```bash
-./scripts/backup-database.sh --load-local
-```
-
-This pipes the latest backup into your local database. Useful for testing with production-like data.
-
-If your Docker PostgreSQL uses different credentials, set `LOCAL_DB_URL` in `.envs/.backup`.
+For `--direct` mode, set `DATABASE_URL` in `.envs/.backup` (see `.envs/.backup.example`).

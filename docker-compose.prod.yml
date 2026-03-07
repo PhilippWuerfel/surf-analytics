@@ -3,11 +3,40 @@ networks:
 
 volumes:
   redis_data:
+  postgres_data:
 
 services:
+  db-postgres:
+    container_name: surfhub_db_prod
+    image: postgres:15-alpine
+    env_file:
+      - ./.envs/.postgres.prod
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - app-network
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    command: >
+      postgres
+        -c shared_buffers=128MB
+        -c work_mem=4MB
+        -c maintenance_work_mem=64MB
+        -c effective_cache_size=256MB
+        -c max_connections=50
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
   nginx:
     container_name: nginx_prod
-    image: nginx:alpine
+    image: nginx:1.27-alpine
     ports:
       - "80:80"
       - "443:443"
@@ -35,11 +64,16 @@ services:
     expose:
       - "8000"
     env_file:
-      - ./.envs/.production
+      - ./.envs/.app.prod
     command: uv run gunicorn surfhub.wsgi:application --bind 0.0.0.0:8000 --workers 2
     networks:
       - app-network
     restart: unless-stopped
+    depends_on:
+      db-postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health/"]
       interval: 30s
@@ -53,12 +87,16 @@ services:
       dockerfile: Dockerfile
       target: prod
     env_file:
-      - ./.envs/.production
+      - ./.envs/.app.prod
     command: uv run celery -A surfhub worker --loglevel=info --concurrency=2
     networks:
       - app-network
     restart: unless-stopped
     depends_on:
+      db-postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
       surfhub:
         condition: service_healthy
 
@@ -69,20 +107,24 @@ services:
       dockerfile: Dockerfile
       target: prod
     env_file:
-      - ./.envs/.production
+      - ./.envs/.app.prod
     command: uv run celery -A surfhub beat --loglevel=info
     networks:
       - app-network
     restart: unless-stopped
     depends_on:
+      db-postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
       surfhub:
         condition: service_healthy
 
   redis:
     container_name: redis_prod
     image: redis:7-alpine
-    ports:
-      - "6379:6379"
+    expose:
+      - "6379"
     networks:
       - app-network
     restart: unless-stopped
@@ -102,7 +144,7 @@ services:
       dockerfile: Dockerfile
       target: prod
     env_file:
-      - ./.envs/.production
+      - ./.envs/.app.prod
     command: uv run celery -A surfhub flower --port=5555
     expose:
       - "5555"

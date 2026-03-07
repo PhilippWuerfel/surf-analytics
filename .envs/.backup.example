@@ -1,4 +1,4 @@
-# Production database connection string
+# Database connection string (only needed for --direct mode, e.g. Supabase dump)
 DATABASE_URL=postgresql://user:password@host:5432/dbname
 
 # Where to store backup files (default: <project-root>/backups/)
@@ -6,6 +6,3 @@ DATABASE_URL=postgresql://user:password@host:5432/dbname
 
 # Delete backups older than N days (default: 30, set 0 to keep all)
 # BACKUP_RETAIN_DAYS=30
-
-# Local Docker PostgreSQL for --load-local (default: postgresql://postgres:postgres@localhost:5432/surfhub)
-# LOCAL_DB_URL=postgresql://postgres:postgres@localhost:5432/surfhub

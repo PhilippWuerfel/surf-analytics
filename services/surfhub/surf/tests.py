@@ -55,6 +55,26 @@ class SurfSpotModelTest(TestCase):
         assert spot.region == ""  # CharField defaults to empty string
         assert spot.description == ""  # TextField defaults to empty string
 
+    def test_is_swell_wave_period_in_range(self):
+        spot = SurfSpot.objects.create(
+            name="Period Spot",
+            country="PT",
+            best_swell_wave_period_min=8.0,
+            best_swell_wave_period_max=16.0,
+            created_by=self.user,
+        )
+        assert spot.is_swell_wave_period_in_range(12.0) is True
+        assert spot.is_swell_wave_period_in_range(8.0) is True
+        assert spot.is_swell_wave_period_in_range(16.0) is True
+        assert spot.is_swell_wave_period_in_range(5.0) is False
+        assert spot.is_swell_wave_period_in_range(20.0) is False
+
+    def test_is_swell_wave_period_in_range_not_configured(self):
+        spot = SurfSpot.objects.create(
+            name="No Period Spot", country="PT", created_by=self.user
+        )
+        assert spot.is_swell_wave_period_in_range(10.0) is None
+
 
 @pytest.mark.parametrize(
     ("country_input", "country_expected"),
@@ -1335,6 +1355,12 @@ class CentralizedUnitsTest(TestCase):
         assert get_unit_label("swell_size_avg_min", "imperial") == "ft"
         assert get_unit_label("wind_speed_avg_min", "imperial") == "mph"
 
+    def test_get_unit_type_period_preference(self):
+        from surfhub.units import get_unit_type
+
+        assert get_unit_type("best_swell_wave_period_min") == "period"
+        assert get_unit_type("best_swell_wave_period_max") == "period"
+
     def test_surfspot_get_units_includes_preferences(self):
         """SurfSpot.get_units() returns units for preference fields."""
         units = SurfSpot.get_units("metric")
@@ -1342,6 +1368,8 @@ class CentralizedUnitsTest(TestCase):
         assert units["best_swell_size_min"] == "m"
         assert "best_wind_speed_max" in units
         assert units["best_wind_speed_max"] == "km/h"
+        assert "best_swell_wave_period_min" in units
+        assert units["best_swell_wave_period_min"] == "s"
 
     def test_surfspot_get_units_imperial(self):
         """SurfSpot.get_units('imperial') returns imperial labels."""

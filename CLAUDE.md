@@ -287,11 +287,21 @@ surf-analytics/
 
 ## Development Notes
 
+### Timezone Convention
+- All timestamps stored in **true UTC** in the database
+- Use `get_spot_timezone(spot)` from `surf/utils.py` to get a spot's `ZoneInfo` from coordinates
+- Templates: wrap time displays in `{% timezone spot_tz %}...{% endtimezone %}` for spot-local rendering
+- List views: show UTC with label via `|date:"g:i A e"`
+- Ingestion: always convert local times to UTC before saving (Garmin CSV, manual session create/edit)
+- Never use `timezone.make_aware(naive_dt)` without specifying the timezone — it defaults to UTC
+
 ### Environment Files
-- `.envs/.compose`: Docker Compose shared variables
-- `.envs/.postgres`: PostgreSQL credentials
-- `.envs/.surfhub`: Surfhub app config (Django settings, API keys)
-- `.envs/.env`: Untracked local overrides
+- `.envs/.app.dev`: Dev app config — Django settings, DB/Redis URLs (tracked)
+- `.envs/.secrets.dev`: Dev secrets — API keys, email config (untracked)
+- `.envs/.postgres.dev`: Dev PostgreSQL credentials (tracked)
+- `.envs/.app.prod`: Prod app config (untracked, see `.app.prod.example`)
+- `.envs/.postgres.prod`: Prod PostgreSQL credentials (untracked, see `.postgres.prod.example`)
+- `.envs/.backup`: Backup script config (untracked, see `.backup.example`)
 
 ### Virtual Environments
 Each service has its own `.venv` (managed by uv):

@@ -166,7 +166,39 @@ Orchestrates multiple API sources through a singleton `weather_service_manager`.
 
 ---
 
-## 6. Recommendations
+## 6. Timezone Handling
+
+### Storage
+All timestamps in the database are **true UTC**. This applies to:
+- `WeatherData.datetime` — forecast and historical weather records
+- `SurfSession.datetime` — when the session happened
+- Django's `auto_now_add` / `auto_now` fields (already UTC by default)
+
+### Timezone Detection
+`get_spot_timezone(spot)` in `surf/utils.py` derives a `ZoneInfo` timezone from spot coordinates using `TimezoneFinder` (lazy singleton, ~40MB shapefile). Returns UTC as fallback if coordinates are missing or lookup fails.
+
+### Display Rules
+| Context | Timezone shown | How |
+|---------|---------------|-----|
+| Spot detail (forecast, nowcast, sunrise/sunset) | Spot-local | `{% timezone spot_tz %}` template block |
+| Session detail (datetime, hourly weather timeline) | Spot-local | `{% timezone spot_tz %}` template block |
+| Session list, home page, session edit header | UTC with label | `\|date:"g:i A e"` shows "8:42 AM UTC" |
+| Session create/edit form input | Spot-local (label in help text) | View converts to UTC on save, to spot-local on GET |
+
+### Data Ingestion
+- **Open-Meteo API**: Requests use `timezone="UTC"`, data stored as-is
+- **StormGlass API**: Returns UTC, stored as-is
+- **Garmin CSV import**: Parser interprets naive Garmin timestamps as spot-local time, converts to UTC via `get_spot_timezone()`
+- **Manual session creation**: View interprets form datetime as spot-local, converts to UTC before saving
+
+### Migration History
+Legacy data had local-as-UTC bugs (Garmin local times stored as UTC, OpenMeteo with timezone offset). Fixed via:
+- `manage.py fix_weather_timezone` — shifted 328K OpenMeteo weather rows to true UTC
+- `manage.py fix_session_timezone` — shifted ~200 session rows to true UTC
+
+---
+
+## 7. Recommendations
 
 ### SpotRecommendationService (`surf/services.py`)
 - **Current state**: Stub - returns user's own spots limited by count
@@ -176,7 +208,7 @@ Orchestrates multiple API sources through a singleton `weather_service_manager`.
 
 ---
 
-## 7. Background Tasks
+## 8. Background Tasks
 
 ### Weather Tasks (`weather/tasks.py`)
 | Task | Trigger | Description |
@@ -208,7 +240,7 @@ Orchestrates multiple API sources through a singleton `weather_service_manager`.
 
 ---
 
-## 8. Views & URL Structure
+## 9. Views & URL Structure
 
 ### Root URLs
 - `/health/` - Health check (JSON)
@@ -243,7 +275,7 @@ Orchestrates multiple API sources through a singleton `weather_service_manager`.
 
 ---
 
-## 9. Infrastructure
+## 10. Infrastructure
 
 ### Docker Services (Development)
 | Service | Port | Purpose |
@@ -260,10 +292,11 @@ Orchestrates multiple API sources through a singleton `weather_service_manager`.
 | grafana | 3000 | Visualization |
 
 ### Environment Configuration
-- `.envs/.compose` - Docker Compose shared vars
-- `.envs/.postgres` - DB credentials
-- `.envs/.surfhub` - App config (Django settings, API keys)
-- `.envs/.env` - Local overrides (untracked)
+- `.envs/.app.dev` - Dev app config (tracked)
+- `.envs/.secrets.dev` - Dev secrets — API keys, email (untracked)
+- `.envs/.postgres.dev` - Dev DB credentials (tracked)
+- `.envs/.app.prod` - Prod app config (untracked, see `.app.prod.example`)
+- `.envs/.postgres.prod` - Prod DB credentials (untracked, see `.postgres.prod.example`)
 
 ### CI/CD (GitHub Actions)
 - Triggered by version tags (`v*`) or manual dispatch
@@ -278,7 +311,7 @@ Orchestrates multiple API sources through a singleton `weather_service_manager`.
 
 ---
 
-## 10. Development Tooling
+## 11. Development Tooling
 
 ### Per-user tools (installed as `dev` user)
 | Tool | Install method | Location | Purpose |

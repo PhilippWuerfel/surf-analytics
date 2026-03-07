@@ -1,0 +1,49 @@
+# Production Environment Configuration
+# This file contains all production environment variables
+# Make sure to update all CHANGE_ME values before deploying
+
+# Django Core Settings
+DEBUG=0
+DJANGO_SETTINGS_MODULE=surfhub.settings.production
+SECRET_KEY=CHANGE_ME
+DJANGO_ALLOWED_HOSTS=CHANGE_ME
+CSRF_TRUSTED_ORIGINS=CHANGE_ME
+
+# Database Configuration - PostgreSQL (self-hosted in Docker)
+POSTGRES_DB=surfhub_db
+POSTGRES_USER=surfhub
+POSTGRES_PASSWORD=CHANGE_ME
+POSTGRES_HOST=db-postgres
+POSTGRES_PORT=5432
+
+# Redis Configuration - Local Docker Container
+CELERY_BROKER_URL=redis://redis:6379/0
+CELERY_RESULT_BACKEND=redis://redis:6379/0
+
+FLOWER_BASIC_AUTH=CHANGE_ME
+
+# Security Settings (SSL termination handled by nginx reverse proxy)
+SECURE_SSL_REDIRECT=0
+SESSION_COOKIE_SECURE=1
+CSRF_COOKIE_SECURE=1
+SECURE_BROWSER_XSS_FILTER=1
+SECURE_CONTENT_TYPE_NOSNIFF=1
+SECURE_HSTS_SECONDS=300 # increase once everything works fine
+
+# Logging
+DJANGO_LOG_LEVEL=INFO
+DJANGO_DB_LOG_LEVEL=WARNING
+
+# External API Keys
+# OPENMETEO_API_KEY=
+STORMGLASS_API_KEY=CHANGE_ME
+
+# Email Configuration
+EMAIL_BACKEND=CHANGE_ME
+EMAIL_HOST=CHANGE_ME
+EMAIL_PORT=CHANGE_ME
+EMAIL_USE_TLS=CHANGE_ME
+EMAIL_HOST_USER=CHANGE_ME
+EMAIL_HOST_PASSWORD=CHANGE_ME
+EMAIL_TIMEOUT=CHANGE_ME
+DEFAULT_FROM_EMAIL=CHANGE_ME

@@ -38,11 +38,11 @@ POSTGRES_PORT=5432
 ```
 
 **Production Database**:
-To analyze real production data, copy credentials from `.envs/.production`:
+To analyze real production data, copy credentials from `.envs/.app.prod`:
 ```bash
 POSTGRES_DB=postgres
 POSTGRES_USER=postgres.pcqjvfymppoiajyjhhhm
-POSTGRES_PASSWORD=<from .envs/.production>
+POSTGRES_PASSWORD=<from .envs/.app.prod>
 POSTGRES_HOST=aws-0-eu-central-1.pooler.supabase.com
 POSTGRES_PORT=6543
 ```
@@ -191,7 +191,7 @@ from surf.models import SurfSpot
 
 ### "Cannot connect to database"
 - **Local**: Ensure Docker Compose is running (`docker compose up`)
-- **Production**: Verify credentials in `.env.analysis` match `.envs/.production`
+- **Production**: Verify credentials in `.env.analysis` match `.envs/.app.prod`
 - Test connection: `psql -h <host> -U <user> -d <database>`
 
 ### Jupyter kernel issues

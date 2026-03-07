@@ -1,8 +1,10 @@
 {% extends 'base.html' %}
+{% load tz %}
 
 {% block title %}{{ session.title|default:session.surfspot.name }} - {{ block.super }}{% endblock %}
 
 {% block content %}
+{% timezone spot_tz %}
 <div class="px-4 py-6">
     <div class="flex flex-col md:flex-row md:justify-between md:items-start gap-4 mb-6">
         <div>
@@ -73,7 +75,7 @@
                         </div>
                         <div class="flex justify-between">
                             <span class="text-gray-600">Date & Time:</span>
-                            <span class="font-medium">{{ session.datetime|date:"M d, Y g:i A" }}</span>
+                            <span class="font-medium">{{ session.datetime|date:"M d, Y g:i A e" }}</span>
                         </div>
                         {% if session.wave_size %}
                         <div class="flex justify-between">
@@ -265,4 +267,5 @@
     {% endif %}
 
 </div>
+{% endtimezone %}
 {% endblock %}

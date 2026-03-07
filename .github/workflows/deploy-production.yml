@@ -36,7 +36,7 @@ jobs:
           - 6379:6379
 
     env:
-      # Test database configuration (matching .envs/.surfhub)
+      # Test database configuration (matching .envs/.app.dev)
       DEBUG: 1
       SECRET_KEY: foobarfoo
       DJANGO_ALLOWED_HOSTS: localhost 127.0.0.1 [::1] 0.0.0.0
@@ -82,9 +82,9 @@ jobs:
     - name: Run code quality checks
       run: |
         echo "Checking code formatting..."
-        uv run ruff format --check --exclude '**/migrations/' .
+        uv run ruff format --check .
         echo "Running linting checks..."
-        uv run ruff check --exclude '**/migrations/' .
+        uv run ruff check .
 
     - name: Test Docker build
       run: |

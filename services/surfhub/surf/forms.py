@@ -185,6 +185,8 @@ class SurfSpotEditForm(forms.ModelForm):
             "best_swell_direction_max",
             "best_swell_size_min",
             "best_swell_size_max",
+            "best_swell_wave_period_min",
+            "best_swell_wave_period_max",
             "best_wind_direction_min",
             "best_wind_direction_max",
             "best_wind_speed_min",
@@ -274,6 +276,22 @@ class SurfSpotEditForm(forms.ModelForm):
                     "step": "0.1",
                 }
             ),
+            "best_swell_wave_period_min": forms.NumberInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "8",
+                    "min": "0",
+                    "step": "1",
+                }
+            ),
+            "best_swell_wave_period_max": forms.NumberInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "18",
+                    "min": "0",
+                    "step": "1",
+                }
+            ),
             "best_wind_direction_min": forms.NumberInput(
                 attrs={
                     "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
@@ -323,6 +341,8 @@ class SurfSpotEditForm(forms.ModelForm):
             "best_swell_direction_max": "Max Swell Direction (degrees)",
             "best_swell_size_min": "Min Swell Size (meters)",
             "best_swell_size_max": "Max Swell Size (meters)",
+            "best_swell_wave_period_min": "Min Swell Period (seconds)",
+            "best_swell_wave_period_max": "Max Swell Period (seconds)",
             "best_wind_direction_min": "Min Wind Direction (degrees)",
             "best_wind_direction_max": "Max Wind Direction (degrees)",
             "best_wind_speed_min": "Min Wind Speed (km/h)",
@@ -351,6 +371,8 @@ class SurfSpotCreateForm(forms.ModelForm):
             "best_swell_direction_max",
             "best_swell_size_min",
             "best_swell_size_max",
+            "best_swell_wave_period_min",
+            "best_swell_wave_period_max",
             "best_wind_direction_min",
             "best_wind_direction_max",
             "best_wind_speed_min",
@@ -454,6 +476,22 @@ class SurfSpotCreateForm(forms.ModelForm):
                     "step": "0.1",
                 }
             ),
+            "best_swell_wave_period_min": forms.NumberInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "8",
+                    "min": "0",
+                    "step": "1",
+                }
+            ),
+            "best_swell_wave_period_max": forms.NumberInput(
+                attrs={
+                    "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
+                    "placeholder": "18",
+                    "min": "0",
+                    "step": "1",
+                }
+            ),
             "best_wind_direction_min": forms.NumberInput(
                 attrs={
                     "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
@@ -505,6 +543,8 @@ class SurfSpotCreateForm(forms.ModelForm):
             "best_swell_direction_max": "Max Swell Direction (degrees)",
             "best_swell_size_min": "Min Swell Size (meters)",
             "best_swell_size_max": "Max Swell Size (meters)",
+            "best_swell_wave_period_min": "Min Swell Period (seconds)",
+            "best_swell_wave_period_max": "Max Swell Period (seconds)",
             "best_wind_direction_min": "Min Wind Direction (degrees)",
             "best_wind_direction_max": "Max Wind Direction (degrees)",
             "best_wind_speed_min": "Min Wind Speed (km/h)",

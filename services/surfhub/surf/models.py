@@ -92,6 +92,16 @@ class SurfSpot(models.Model):
     best_swell_size_max = models.FloatField(
         null=True, blank=True, help_text="Maximum optimal swell size in meters"
     )
+    best_swell_wave_period_min = models.FloatField(
+        null=True,
+        blank=True,
+        help_text="Minimum optimal swell wave period in seconds",
+    )
+    best_swell_wave_period_max = models.FloatField(
+        null=True,
+        blank=True,
+        help_text="Maximum optimal swell wave period in seconds",
+    )
 
     # Wind preferences (ranges in km/h and degrees)
     best_wind_direction_min = models.FloatField(
@@ -207,6 +217,15 @@ class SurfSpot(models.Model):
             return None  # No range defined
 
         return self.best_wind_speed_min <= speed <= self.best_wind_speed_max
+
+    def is_swell_wave_period_in_range(self, period):
+        """Check if a swell wave period (in seconds) falls within the optimal range."""
+        if not self.best_swell_wave_period_min or not self.best_swell_wave_period_max:
+            return None  # No range defined
+
+        return (
+            self.best_swell_wave_period_min <= period <= self.best_swell_wave_period_max
+        )
 
 
 class SurfSession(models.Model):

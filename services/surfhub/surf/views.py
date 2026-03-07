@@ -8,11 +8,12 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from weather.services import weather_service_manager
+from weather.sun import get_sun_times
 from weather.tasks import fetch_forecast_for_spot
 
 from .forms import CSVUploadForm, SurfSessionForm, SurfSpotCreateForm, SurfSpotEditForm
 from .models import SurfSession, SurfSpot
-from .utils import process_garmin_csv_upload_for_spot
+from .utils import get_spot_timezone, process_garmin_csv_upload_for_spot
 
 User = get_user_model()
 
@@ -205,14 +206,23 @@ def spot_detail(request, spot_id):
             current_conditions = hour_data
     spot_details["current_conditions"] = current_conditions
 
+    # sunrise/sunset for today
+    if spot.latitude and spot.longitude:
+        sun_times = get_sun_times(spot.latitude, spot.longitude, forecast_start.date())
+        spot_details["sunrise"] = sun_times["sunrise"]
+        spot_details["sunset"] = sun_times["sunset"]
+
     # attach related sessions from the user for this spot
     spot_details["sessions"] = spot.sessions.filter(user=request.user).order_by(
         "datetime"
     )
 
+    spot_tz = get_spot_timezone(spot)
+
     context = {
         "spot": spot,
         "spot_details": spot_details,
+        "spot_tz": spot_tz,
         "user": request.user,
         "nav_active": "spots",
     }
@@ -225,17 +235,17 @@ def session_list(request):
     sessions = SurfSession.objects.filter(user=request.user).select_related("surfspot")
 
     # Get filter parameters
+    name_filter = request.GET.get("name", "")
     surf_spot_filter = request.GET.get("surf_spot", "")
-    title_filter = request.GET.get("title", "")
     favorite_filter = request.GET.get("favorite", "")
     sort_by = request.GET.get("sort", "-datetime")  # Default to newest first
 
     # Apply filters
+    if name_filter:
+        sessions = sessions.filter(surfspot__name__icontains=name_filter)
+
     if surf_spot_filter:
         sessions = sessions.filter(surfspot__name__icontains=surf_spot_filter)
-
-    if title_filter:
-        sessions = sessions.filter(title__icontains=title_filter)
 
     if favorite_filter == "true":
         sessions = sessions.filter(favorite=True)
@@ -248,8 +258,6 @@ def session_list(request):
         "-datetime",
         "surfspot__name",
         "-surfspot__name",
-        "title",
-        "-title",
         "favorite",
         "-favorite",
         "personal_rating",
@@ -268,7 +276,7 @@ def session_list(request):
         SurfSpot.objects.filter(sessions__user=request.user).distinct().order_by("name")
     )
 
-    is_filtered = bool(surf_spot_filter or title_filter or favorite_filter)
+    is_filtered = bool(name_filter or surf_spot_filter or favorite_filter)
     filtered_count = sessions.count()
     total_sessions = (
         SurfSession.objects.filter(user=request.user).count()
@@ -282,8 +290,8 @@ def session_list(request):
         "total_sessions": total_sessions,
         "user_surf_spots": user_surf_spots,
         "current_filters": {
+            "name": name_filter,
             "surf_spot": surf_spot_filter,
-            "title": title_filter,
             "favorite": favorite_filter,
             "sort": sort_by,
         },
@@ -374,10 +382,13 @@ def session_detail(request, session_id):
         except Exception:
             pass
 
+    spot_tz = get_spot_timezone(session.surfspot)
+
     context = {
         "session": session,
         "session_weather": session_weather,
         "hourly_weather": hourly_weather,
+        "spot_tz": spot_tz,
         "nav_active": "logbook",
     }
     return render(request, "surf/session_detail.html", context)
@@ -458,8 +469,16 @@ def session_create(request, spot_id):
         form = SurfSessionForm(request.POST)
         if form.is_valid():
             session = form.save(commit=False)
-            session.surfspot = spot  # Assign the spot from URL
-            session.user = request.user  # Assign current user
+            session.surfspot = spot
+            session.user = request.user
+            # User enters local time — convert to true UTC for storage
+            spot_tz = get_spot_timezone(spot)
+            naive_dt = session.datetime.replace(tzinfo=None)
+            from zoneinfo import ZoneInfo
+
+            session.datetime = naive_dt.replace(tzinfo=spot_tz).astimezone(
+                ZoneInfo("UTC")
+            )
             session.save()
             messages.success(request, f"Session added to {spot.name} successfully.")
             return redirect("surf:spot_detail", spot_id=spot.id)
@@ -482,14 +501,25 @@ def session_edit(request, session_id):
         SurfSession.objects.select_related("surfspot"), id=session_id, user=request.user
     )
 
+    spot_tz = get_spot_timezone(session.surfspot)
+
     if request.method == "POST":
         form = SurfSessionForm(request.POST, instance=session)
         if form.is_valid():
-            form.save()
+            obj = form.save(commit=False)
+            # User enters local time — convert to true UTC for storage
+            naive_dt = obj.datetime.replace(tzinfo=None)
+            from zoneinfo import ZoneInfo
+
+            obj.datetime = naive_dt.replace(tzinfo=spot_tz).astimezone(ZoneInfo("UTC"))
+            obj.save()
             messages.success(request, "Session updated successfully.")
             return redirect("surf:session_detail", session_id=session.id)
     else:
         form = SurfSessionForm(instance=session)
+        # Convert stored UTC to spot-local for form display
+        local_dt = session.datetime.astimezone(spot_tz)
+        form.initial["datetime"] = local_dt.strftime("%Y-%m-%dT%H:%M")
 
     context = {
         "form": form,

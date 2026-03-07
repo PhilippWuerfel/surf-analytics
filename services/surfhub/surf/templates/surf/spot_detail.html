@@ -1,9 +1,10 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static tz %}
 
 {% block title %}{{ spot.name }} - {{ block.super }}{% endblock %}
 
 {% block content %}
+{% timezone spot_tz %}
 <div class="px-4 py-6">
     <div class="flex justify-between items-start mb-6">
         <div>
@@ -79,7 +80,7 @@
                     <!-- Current Conditions -->
                     {% with cc=spot_details.current_conditions %}
                     <div class="bg-white rounded-lg shadow-sm border p-6">
-                        <h2 class="text-xl font-semibold mb-4">Current Conditions {% if cc %}<span class="text-sm font-normal text-gray-500" data-utc-time="{{ cc.datetime|date:'c' }}"></span>{% endif %}</h2>
+                        <h2 class="text-xl font-semibold mb-4">Current Conditions {% if cc %}<span class="text-sm font-normal text-gray-500">{{ cc.datetime|date:"H:i e" }}</span>{% endif %}</h2>
                         {% if cc %}
                         <div class="grid grid-cols-2 gap-4">
                             <!-- Wave Conditions -->
@@ -134,6 +135,8 @@
                                     {% if cc.air_temperature %}<div class="flex justify-between"><span class="text-gray-600">Air Temp:</span><span class="font-medium">{{ cc.air_temperature|floatformat:0 }}{{ weather_data_units.air_temperature }}</span></div>{% endif %}
                                     {% if cc.sea_surface_temperature %}<div class="flex justify-between"><span class="text-gray-600">Water Temp:</span><span class="font-medium">{{ cc.sea_surface_temperature|floatformat:0 }}{{ weather_data_units.sea_surface_temperature }}</span></div>{% endif %}
                                     {% if cc.sea_level_height_msl %}<div class="flex justify-between"><span class="text-gray-600">Sea Level:</span><span class="font-medium">{{ cc.sea_level_height_msl|floatformat:2 }}{{ weather_data_units.sea_level_height_msl }}</span></div>{% endif %}
+                                    {% if spot_details.sunrise %}<div class="flex justify-between"><span class="text-gray-600">Sunrise:</span><span class="font-medium">{{ spot_details.sunrise|time:"H:i" }}</span></div>{% endif %}
+                                    {% if spot_details.sunset %}<div class="flex justify-between"><span class="text-gray-600">Sunset:</span><span class="font-medium">{{ spot_details.sunset|time:"H:i" }}</span></div>{% endif %}
                                 </div>
                             </div>
                         </div>
@@ -675,6 +678,9 @@
                                     {% if spot.best_swell_size_min and spot.best_swell_size_max %}
                                         <p>Swell Size: {{ spot.best_swell_size_min|floatformat:1 }}{{ surf_spot_units.best_swell_size_min }} - {{ spot.best_swell_size_max|floatformat:1 }}{{ surf_spot_units.best_swell_size_max }}</p>
                                     {% endif %}
+                                    {% if spot.best_swell_wave_period_min and spot.best_swell_wave_period_max %}
+                                        <p>Swell Period: {{ spot.best_swell_wave_period_min|floatformat:0 }}{{ surf_spot_units.best_swell_wave_period_min }} - {{ spot.best_swell_wave_period_max|floatformat:0 }}{{ surf_spot_units.best_swell_wave_period_max }}</p>
+                                    {% endif %}
                                     {% if spot.best_wind_direction_min and spot.best_wind_direction_max %}
                                         <p>Wind Direction: {{ spot.best_wind_direction_min|floatformat:0 }}° - {{ spot.best_wind_direction_max|floatformat:0 }}°</p>
                                     {% endif %}
@@ -830,12 +836,6 @@
 <script src="{% static 'js/angle-picker.js' %}"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function () {
-        // Convert UTC timestamps to local time
-        document.querySelectorAll('[data-utc-time]').forEach(function(el) {
-            const utc = new Date(el.dataset.utcTime);
-            el.textContent = utc.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        });
-
         // Spot coordinates
         const spotLat = {{ spot.latitude|default:"46.2276" }};
         const spotLng = {{ spot.longitude|default:"2.2137" }};
@@ -895,4 +895,5 @@
     });
 </script>
 
+{% endtimezone %}
 {% endblock %}

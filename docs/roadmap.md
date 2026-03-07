@@ -1,6 +1,6 @@
 # Product Roadmap
 
-Last updated: 2026-03-04
+Last updated: 2026-03-05
 
 ## Vision
 
@@ -49,44 +49,68 @@ A personal surf analytics platform that differentiates from typical surf apps by
 
 ## Phase 2: Smart Recommendations
 
-**Goal**: Replace the stub recommendation service with a multi-factor scoring engine. This is the **core differentiator** - users see today's best spots immediately.
+**Goal**: Replace the stub recommendation service with a session-data-driven scoring engine. Core differentiator -- users see today's best spots, best windows, and can plan trips.
 
-### New Models
+**Status**: Experimentation phase (Jupyter notebooks first, app integration second)
 
-- **`UserPreference`** (in `users/models.py`)
-  - `preferred_regions`, `preferred_countries`, `skill_level` (beginner/intermediate/advanced/expert)
-  - `preferred_wave_height_min/max`, `preferred_wind_speed_max`, `preferred_session_times`
-  - Populated from an extended user settings page
+### Approach: Notebook-First
 
-- **`SpotConditionScore`** (in `surf/models.py`)
-  - `surfspot` (FK), `datetime`, `overall_score` (0-100), `swell_score`, `wind_score`, `tide_score`
-  - `confidence` (0-1 based on data completeness)
-  - Recalculated hourly after forecast refresh
+Validate scoring logic in Jupyter against real data before building into Django.
+- `prototypes/analysis/notebooks/20_recommendation_experiments.ipynb` — Centroid + KNN scoring approaches (completed)
+- `prototypes/analysis/notebooks/21_recommendation_centroid_scoring.ipynb` — Centroid-based actionable recommendations: today/3-day/7-day (current)
 
-### Prerequisites
-- Implement `_analyze_preferred_conditions` in `users/tasks.py` (currently returns hardcoded placeholders) — analyze WeatherData linked to highly-rated sessions to extract user condition preferences
+### Data Reality (as of 2026-03-05, USER_ID=1)
 
-### Scoring Algorithm (in `surf/services.py`)
+- 63 spots, 296 sessions, 336K weather data points
+- **best_* preferences sparse**: 12/63 spots have swell/wind direction, 1 has size, 0 have speed
+- **SurfSpotSessionStats rich**: 71 spots have empirical condition ranges from actual sessions
+- **Garmin metrics = quality signal**: session_time(281), total_waves(295), longest_wave(295), favorite(40)
+- **No user ratings** (personal/condition/crowd all 0) -- quality derived from Garmin data only
 
-For each spot with `best_*` preferences, for each forecast hour:
-- **Swell score (40%)**: Use existing `is_swell_direction_in_range()`, `is_swell_size_in_range()`. Score 100 if in range, degrade linearly outside. Weight by swell period (longer = better quality).
-- **Wind score (30%)**: Use existing `is_wind_direction_in_range()`, `is_wind_speed_in_range()`. Offshore = bonus, onshore = penalty.
-- **Tide score (20%)**: Compare `sea_level_height_msl` against `best_tide`/`best_sea_level_*` fields.
-- **Secondary factors (10%)**: Cloud cover, temperature, crowd rating from session history.
-- **Personalization**: If user has sessions at this spot, bias toward conditions that correlated with high ratings. Use `session_*_avg` fields (already calculated by `update_spot_session_metrics` task).
+### Scoring Strategy (Three Layers)
 
-### Tasks & Views
+1. **Session-Condition Scoring (~60%)** — primary signal
+   - Centroid approach: quality-weighted ideal condition vector per spot from past sessions
+   - Quality = favorite(0.4) + session_time(0.2) + total_waves(0.2) + longest_wave(0.2)
+   - Score = Gaussian similarity between forecast and centroid
+   - Spots with <3 sessions: use SessionStats avg ranges as pseudo-centroid
 
-- New Celery task `calculate_spot_scores` chained after `update_spot_forecasts`
-- Update `home` view: replace stub with `SpotConditionScore` query, filter by user preferences
-- Update `home.html` template: scored recommendation cards with score badge, key conditions, best time window
-- Overlay condition scores on `spot_detail` forecast table (highlight high-score hours)
+2. **Spot Preference Scoring (~25%)** — directional alignment
+   - best_* fields where available (12 spots), SessionStats ranges as fallback (71 spots)
+   - Direction in-range with Gaussian decay, size/speed with linear decay
+
+3. **General Condition Quality (~15%)** — surfability baseline
+   - Swell period bonus (longer = better), wind speed penalty (lighter = cleaner)
+   - Minimum swell height threshold (too small = not surfable)
+
+### Three Use Cases
+
+1. **Today**: Best spots within driving distance, ranked by current/remaining-hours score
+2. **3-Day Windows**: Best consecutive-hour windows across spots for next 3 days
+3. **7-Day Trip Planner**: Day-by-day itinerary per distance tier (1h / 3-5h / >5h drive)
+
+Distance: Haversine + ~50km/h coastal road heuristic. User provides origin coordinates.
+
+### App Integration (after notebook validation)
+
+- `SpotRecommendationService` in `surf/services.py` — replace stub with validated scoring logic
+- Celery task `calculate_spot_scores` chained after `update_spot_forecasts` (hourly)
+- Home page: replace 3 placeholder sections with scored recommendation cards
+- Plan page (`/plan/`): 7-day trip planner with distance tier selector
+- Consider `SpotConditionScore` model for pre-computed scores if on-the-fly is too slow
+
+### Future Enhancements
+- `spot_facing_direction` field for onshore/offshore wind classification (see notebook 20, Section 11)
+- KNN approach for data-rich spots (5+ sessions, captures multiple condition sweet spots)
+- User ratings integration when data becomes available
+- `UserPreference` model for explicit preference capture
 
 ### Builds On
+- `SurfSpotSessionStats` (empirical condition ranges from Celery task)
 - `SurfSpot` range-check helpers (`is_swell_direction_in_range`, etc.)
-- `SurfSpot.session_*_avg` fields (populated by existing Celery tasks)
-- `WeatherServiceManager.get_forecast_from_db()` for condition data
+- `WeatherServiceManager.get_forecast_from_db()` for cached forecast data
 - `recommendation_service` singleton pattern already imported in views
+- Notebook 20 experiments (Centroid, KNN, quality scoring, feature engineering)
 
 ---
 
@@ -120,26 +144,19 @@ For each spot with `best_*` preferences, for each forecast hour:
 
 ---
 
-## Phase 4: Surf Trip Planner
+## Phase 4: Extended Trip Planning
 
-**Goal**: Enable two trip planning scenarios for Atlantic Europe surf trips.
+**Goal**: Extend the forecast-based trip planner (Phase 2) with seasonal patterns and saved trip plans.
 
-### Scenario A: Near Future (1-2 weeks)
+Note: Basic 7-day trip planning (forecast-based, distance tiers) is built in Phase 2. This phase adds longer-horizon and saved planning features.
 
-**Use case**: User is already at the Atlantic coast. Bad conditions in Southern France - should they drive to Asturias, Galicia, or Algarve?
+### Scenario: General Planning (any timeframe)
 
-- Input: Current location (or a spot), date range (1-14 days), target regions/countries
-- Process: Query `SpotConditionScore` for candidate spots across regions. Rank by best scoring time window. Factor in driving distance (Haversine between coordinates).
-- Output: Ranked spot list with score, best day/time window, distance, key condition summary
-- Nowcast + 7-14 day forecast drive the recommendation. Seasonal patterns as secondary factor.
+**Use case**: Planning an Atlantic Europe trip -- which regions are most promising for a given month?
 
-### Scenario B: General Planning (any timeframe)
-
-**Use case**: Planning an Atlantic Europe trip - which regions are most promising for a given month?
-
-- Input: Target month(s) or date range, preferred regions/countries, condition preferences
+- Input: Target month(s) or date range, preferred regions/countries
 - Process: Use `SeasonalPattern` data to rank spots. Blend with forecast when date range overlaps forecast window.
-- Output: Ranked regions/spots with seasonal condition summary, consistency rating, best month
+- Output: Ranked regions/spots with seasonal condition summary, consistency rating
 
 ### New Models
 
@@ -156,12 +173,11 @@ For each spot with `best_*` preferences, for each forecast hour:
 
 - `populate_seasonal_patterns` Celery task (monthly aggregation of historical weather data)
 - Map-based planning UI extending existing Leaflet.js (`spot_map.html` pattern)
-- Trip CRUD views: `trips/`, `trips/plan/`, `trips/<id>/`
+- Saved trip CRUD: `trips/`, `trips/<id>/`
 
 ### Builds On
-- `SpotConditionScore` from Phase 2
+- Phase 2 scoring engine and `/plan/` page
 - `SurfSpot.latitude/longitude` for distance calculation
-- `spot_map.html` with Leaflet.js
 - Open-Meteo supports up to 16-day forecast (`forecast_days` param)
 
 ---
