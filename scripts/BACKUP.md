@@ -25,16 +25,31 @@ Check the output:
 
 ### 2. Set up cron (VPS)
 
+Create the log file (surf user can't create files in `/var/log/`):
+```bash
+sudo touch /var/log/db-backup.log && sudo chown surf:surf /var/log/db-backup.log
+```
+
+Add cron job (daily at 3 AM):
 ```bash
 crontab -e
 ```
-
-Add (daily at 3 AM):
 ```cron
 0 3 * * * /opt/git/surf-analytics/scripts/backup-database.sh >> /var/log/db-backup.log 2>&1
 ```
 
 Verify: `crontab -l`
+
+Optional logrotate (`/etc/logrotate.d/db-backup`):
+```
+/var/log/db-backup.log {
+    weekly
+    rotate 4
+    compress
+    missingok
+    notifempty
+}
+```
 
 ### 3. Off-host sync via rclone (recommended)
 

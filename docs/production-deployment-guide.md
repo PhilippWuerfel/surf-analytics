@@ -180,9 +180,25 @@ git push origin v0.0.0-test
 
 **Script:** `scripts/backup-database.sh` — runs `pg_dump` inside the container via `docker compose exec`. No port exposure or host tools needed.
 
+**Log file setup (one-time):**
+```bash
+sudo touch /var/log/db-backup.log && sudo chown surf:surf /var/log/db-backup.log
+```
+
 **Cron (surf user):**
 ```cron
-0 3 * * * /opt/git/surf-analytics/scripts/backup-database.sh >> /var/log/db-backup.log 2>&1
+0 3 * * * /opt/git/surf-analytics/scripts/backup-database.sh --sync >> /var/log/db-backup.log 2>&1
+```
+
+**Logrotate** (`/etc/logrotate.d/db-backup`):
+```
+/var/log/db-backup.log {
+    weekly
+    rotate 4
+    compress
+    missingok
+    notifempty
+}
 ```
 
 **Manual commands:**
@@ -206,11 +222,8 @@ rclone config   # create "nextcloud" remote with WebDAV URL + app password
 # Add to .envs/.backup
 echo 'RCLONE_REMOTE=nextcloud:backups/surfpulse' >> /opt/git/surf-analytics/.envs/.backup
 
-# Update cron to include --sync
+# Update cron to include --sync (see cron entry above)
 crontab -e
-```
-```cron
-0 3 * * * /opt/git/surf-analytics/scripts/backup-database.sh --sync >> /var/log/db-backup.log 2>&1
 ```
 
 See `scripts/BACKUP.md` for full docs.
