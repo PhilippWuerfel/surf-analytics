@@ -12,6 +12,12 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .models import SurfSession, SurfSpot, SurfSpotSessionStats
+from .services import (
+    _bin_circular,
+    _bin_linear,
+    _mean_angle,
+    get_session_condition_chart_data,
+)
 from .utils import GarminCSVParser
 
 User = get_user_model()
@@ -1674,3 +1680,203 @@ class SpotMapFilterTest(TestCase):
     def test_map_current_filters_in_context(self):
         response = self.client.get(reverse("surf:spot_map"), {"name": "Hossegor"})
         assert response.context["current_filters"]["name"] == "Hossegor"
+
+
+# --- Chart Data Service Tests ---
+
+
+class TestMeanAngle:
+    """Tests for circular mean angle computation."""
+
+    def test_simple_north(self):
+        result = _mean_angle([350, 10])
+        assert 355 <= result <= 5 or result >= 355 or result <= 5
+
+    def test_simple_east(self):
+        result = _mean_angle([80, 100])
+        assert 85 <= result <= 95
+
+    def test_single_value(self):
+        assert _mean_angle([180]) == pytest.approx(180, abs=0.1)
+
+    def test_uniform_distribution(self):
+        # Mean of all directions should be near 0 (undefined, but atan2 returns ~0)
+        result = _mean_angle([0, 90, 180, 270])
+        # With uniform, result is near 0 but implementation-dependent
+        assert 0 <= result < 360
+
+
+class TestBinCircular:
+    """Tests for circular direction binning into compass sectors."""
+
+    def test_basic_binning(self):
+        # Values near North (0 degrees), 10° bins
+        counts = _bin_circular([0, 3, 357])
+        assert counts[0] == 3  # N sector (355-5°)
+        assert sum(counts) == 3
+
+    def test_east_values(self):
+        counts = _bin_circular([90, 88, 92])
+        # E sector is index 9 (90 degrees / 10 = 9)
+        assert counts[9] == 3
+
+    def test_empty_input(self):
+        counts = _bin_circular([])
+        assert counts == [0] * 36
+
+    def test_all_sectors(self):
+        # One value per sector center
+        values = [i * 10 for i in range(36)]
+        counts = _bin_circular(values)
+        assert all(c == 1 for c in counts)
+
+
+class TestBinLinear:
+    """Tests for linear histogram binning."""
+
+    def test_basic_binning(self):
+        values = [0.5, 1.5, 2.5, 3.5, 4.5]
+        centers, counts, v_min, v_max = _bin_linear(values, num_bins=5)
+        assert len(centers) == 5
+        assert sum(counts) == 5
+        assert v_min == 0.5
+        assert v_max == 4.5
+
+    def test_empty_input(self):
+        centers, counts, v_min, v_max = _bin_linear([])
+        assert centers == []
+        assert counts == []
+
+    def test_single_value(self):
+        centers, counts, v_min, v_max = _bin_linear([3.0])
+        assert len(centers) == 1
+        assert counts == [1]
+
+    def test_aligned_bins(self):
+        # Fav bins should align with all bins
+        all_vals = [1, 2, 3, 4, 5]
+        centers1, counts1, v_min, v_max = _bin_linear(all_vals, num_bins=5)
+        fav_vals = [2, 4]
+        centers2, counts2, _, _ = _bin_linear(
+            fav_vals, num_bins=5, bin_min=v_min, bin_max=v_max
+        )
+        assert len(centers1) == len(centers2)
+        assert sum(counts2) == 2
+
+
+class TestGetSessionConditionChartData(TestCase):
+    """Tests for session condition chart data service."""
+
+    def setUp(self):
+        from weather.models import Source, WeatherData
+
+        self.user = User.objects.create_user(
+            email="charttest@example.com", password="test123"
+        )
+        self.spot = SurfSpot.objects.create(
+            name="Test Spot",
+            latitude=37.0,
+            longitude=-8.9,
+            created_by=self.user,
+            best_swell_size_min=1.0,
+            best_swell_size_max=2.5,
+            best_swell_wave_period_min=8,
+            best_swell_wave_period_max=14,
+            best_swell_direction_min=270,
+            best_swell_direction_max=330,
+            best_wind_speed_min=5,
+            best_wind_speed_max=20,
+            best_wind_direction_min=0,
+            best_wind_direction_max=90,
+        )
+        self.source = Source.objects.create(name="test-source")
+        now = timezone.now()
+
+        # Create sessions with weather data
+        for i in range(5):
+            session = SurfSession.objects.create(
+                surfspot=self.spot,
+                user=self.user,
+                datetime=now - timedelta(days=i * 7),
+                favorite=(i < 2),  # First 2 are favorites
+            )
+            # Weather data for each session
+            WeatherData.objects.create(
+                surfspot=self.spot,
+                source=self.source,
+                datetime=session.datetime,
+                swell_wave_height=1.0 + i * 0.3,
+                swell_wave_direction=280 + i * 10,
+                swell_wave_period=9 + i,
+                wind_speed=10 + i * 2,
+                wind_direction=30 + i * 15,
+                gust=15 + i * 3,
+            )
+
+    def test_returns_data_with_sessions(self):
+        data = get_session_condition_chart_data(self.spot, self.user)
+        assert data is not None
+        assert data["session_count"] == 5
+        assert data["fav_count"] == 2
+
+    def test_returns_none_without_sessions(self):
+        other_user = User.objects.create_user(
+            email="other@example.com", password="test123"
+        )
+        data = get_session_condition_chart_data(self.spot, other_user)
+        assert data is None
+
+    def test_histogram_structure(self):
+        data = get_session_condition_chart_data(self.spot, self.user)
+        sh = data["swell_height"]
+        assert sh is not None
+        assert "bin_centers" in sh
+        assert "all_counts" in sh
+        assert "fav_counts" in sh
+        assert sh["best_min"] == 1.0
+        assert sh["best_max"] == 2.5
+        assert sh["unit"] == "m"
+        assert sum(sh["all_counts"]) == 5
+        assert sum(sh["fav_counts"]) == 2
+
+    def test_polar_structure(self):
+        data = get_session_condition_chart_data(self.spot, self.user)
+        sd = data["swell_direction"]
+        assert sd is not None
+        assert len(sd["angles"]) == 36
+        assert len(sd["all_counts"]) == 36
+        assert len(sd["fav_counts"]) == 36
+        assert sum(sd["all_counts"]) == 5
+        assert sd["best_min"] == 270
+        assert sd["best_max"] == 330
+
+    def test_scatter_structure(self):
+        data = get_session_condition_chart_data(self.spot, self.user)
+        sc = data["swell_scatter"]
+        assert sc is not None
+        assert len(sc["all_x"]) == 3  # 3 non-favorites
+        assert len(sc["fav_x"]) == 2  # 2 favorites
+        assert sc["best_rect"] is not None
+        assert sc["best_rect"]["x_min"] == 8
+        assert sc["best_rect"]["y_min"] == 1.0
+
+    def test_wind_charts(self):
+        data = get_session_condition_chart_data(self.spot, self.user)
+        assert data["wind_speed"] is not None
+        assert data["wind_gust"] is not None
+        assert data["wind_direction"] is not None
+        # Wind gust has no best_* range
+        assert data["wind_gust"]["best_min"] is None
+        assert data["wind_gust"]["best_max"] is None
+
+    def test_no_weather_data_returns_none(self):
+        spot2 = SurfSpot.objects.create(
+            name="Empty Spot", latitude=37.1, longitude=-8.8, created_by=self.user
+        )
+        SurfSession.objects.create(
+            surfspot=spot2,
+            user=self.user,
+            datetime=timezone.now(),
+        )
+        data = get_session_condition_chart_data(spot2, self.user)
+        assert data is None

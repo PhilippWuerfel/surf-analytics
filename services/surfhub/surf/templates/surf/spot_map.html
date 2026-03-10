@@ -2,6 +2,10 @@
 
 {% block title %}Surf Spots Map - {{ block.super }}{% endblock %}
 
+{% block extra_head %}
+{% include "includes/leaflet_cdn.html" %}
+{% endblock %}
+
 {% block content %}
 <div class="px-4 py-6">
     <!-- Toolbar -->
