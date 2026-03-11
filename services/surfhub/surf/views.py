@@ -13,6 +13,7 @@ from weather.tasks import fetch_forecast_for_spot
 
 from .forms import CSVUploadForm, SurfSessionForm, SurfSpotCreateForm, SurfSpotEditForm
 from .models import SurfSession, SurfSpot
+from .services import get_session_condition_chart_data
 from .utils import get_spot_timezone, process_garmin_csv_upload_for_spot
 
 User = get_user_model()
@@ -219,10 +220,13 @@ def spot_detail(request, spot_id):
 
     spot_tz = get_spot_timezone(spot)
 
+    chart_data = get_session_condition_chart_data(spot, request.user)
+
     context = {
         "spot": spot,
         "spot_details": spot_details,
         "spot_tz": spot_tz,
+        "chart_data": chart_data,
         "user": request.user,
         "nav_active": "spots",
     }

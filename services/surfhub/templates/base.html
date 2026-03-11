@@ -12,9 +12,7 @@
     <script src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
 
-    <!-- Leaflet.js for interactive maps -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    {% block extra_head %}{% endblock %}
 </head>
 <body class="bg-gray-50 min-h-screen pb-16 sm:pb-0">
     <nav class="{% if user.is_authenticated %}hidden sm:block{% endif %} bg-white shadow-sm border-b">
