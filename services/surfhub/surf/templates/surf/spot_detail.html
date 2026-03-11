@@ -15,13 +15,18 @@
 <div class="px-4 py-6">
     <div class="flex justify-between items-start mb-6">
         <div>
-            <h1 class="text-3xl font-bold text-gray-900">{{ spot.name }}</h1>
+            <div class="flex items-center gap-2">
+                <h1 class="text-3xl font-bold text-gray-900">{{ spot.name }}</h1>
+                {% if spot.visibility == "private" %}
+                    <svg width="16" height="16" class="inline-block text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                {% endif %}
+            </div>
             <p class="text-gray-600 mt-1">
                 {% if spot.country.name %}{{ spot.country.name }}, {% endif %}{% if spot.region %}{{ spot.region }}{% endif %}
             </p>
         </div>
         <div class="flex items-center space-x-4">
-            {% if spot.created_by == request.user %}
+            {% if spot.created_by == request.user or request.user.is_staff %}
             <!-- EDIT     -->
             <a href="{% url 'surf:spot_edit' spot.id %}" class="text-blue-600 hover:text-blue-800 text-lg">
                     ✏️
@@ -155,8 +160,7 @@
 
                     <!-- Spot Location Map -->
                     <div class="bg-white rounded-lg shadow-sm border p-6">
-                        <div id="todayMap" class="h-96 w-full rounded-lg bg-gray-100 flex items-center justify-center">
-                            <div class="text-gray-500 text-sm">Loading map...</div>
+                        <div id="todayMap" class="h-96 w-full rounded-lg bg-gray-100">
                         </div>
                     </div>
                 </div>
@@ -659,10 +663,10 @@
                                 </div>
                             {% endif %}
 
-                            {% if spot.best_tide %}
+                            {% if prefs and prefs.best_tide %}
                                 <div>
                                     <h3 class="font-medium text-gray-900">Best Tide</h3>
-                                    <p class="text-gray-600">{{ spot.get_best_tide_display }}</p>
+                                    <p class="text-gray-600">{{ prefs.get_best_tide_display }}</p>
                                 </div>
                             {% endif %}
 
@@ -671,38 +675,13 @@
                                 <p class="text-gray-600 font-mono">{{ spot.latitude }}, {{ spot.longitude }}</p>
                             </div>
 
-                            <div>
-                                <h3 class="font-medium text-gray-900">Optimal Conditions</h3>
-                                <div class="text-gray-600 space-y-1">
-                                    {% if spot.best_sea_level_any %}
-                                        <p>Sea Level: Any tide</p>
-                                    {% elif spot.best_sea_level_min and spot.best_sea_level_max %}
-                                        <p>Sea Level: {{ spot.best_sea_level_min }}{{ surf_spot_units.best_sea_level_min }} - {{ spot.best_sea_level_max }}{{ surf_spot_units.best_sea_level_max }}</p>
-                                    {% endif %}
-                                    {% if spot.best_swell_direction_min and spot.best_swell_direction_max %}
-                                        <p>Swell Direction: {{ spot.best_swell_direction_min|floatformat:0 }}° - {{ spot.best_swell_direction_max|floatformat:0 }}°</p>
-                                    {% endif %}
-                                    {% if spot.best_swell_size_min and spot.best_swell_size_max %}
-                                        <p>Swell Size: {{ spot.best_swell_size_min|floatformat:1 }}{{ surf_spot_units.best_swell_size_min }} - {{ spot.best_swell_size_max|floatformat:1 }}{{ surf_spot_units.best_swell_size_max }}</p>
-                                    {% endif %}
-                                    {% if spot.best_swell_wave_period_min and spot.best_swell_wave_period_max %}
-                                        <p>Swell Period: {{ spot.best_swell_wave_period_min|floatformat:0 }}{{ surf_spot_units.best_swell_wave_period_min }} - {{ spot.best_swell_wave_period_max|floatformat:0 }}{{ surf_spot_units.best_swell_wave_period_max }}</p>
-                                    {% endif %}
-                                    {% if spot.best_wind_direction_min and spot.best_wind_direction_max %}
-                                        <p>Wind Direction: {{ spot.best_wind_direction_min|floatformat:0 }}° - {{ spot.best_wind_direction_max|floatformat:0 }}°</p>
-                                    {% endif %}
-                                    {% if spot.best_wind_speed_min and spot.best_wind_speed_max %}
-                                        <p>Wind Speed: {{ spot.best_wind_speed_min|floatformat:1 }}{{ surf_spot_units.best_wind_speed_min }} - {{ spot.best_wind_speed_max|floatformat:1 }}{{ surf_spot_units.best_wind_speed_max }}</p>
-                                    {% endif %}
-                                </div>
-                            </div>
+                            {% include "surf/includes/spot_preferences_partial.html" with edit_mode=False %}
                         </div>
                     </div>
 
                     <!-- Spot Location Map -->
                     <div class="bg-white rounded-lg shadow-sm border p-6">
-                        <div id="insightsMap" class="h-96 w-full rounded-lg bg-gray-100 flex items-center justify-center">
-                            <div class="text-gray-500 text-sm">Loading map...</div>
+                        <div id="insightsMap" class="h-96 w-full rounded-lg bg-gray-100">
                         </div>
                     </div>
                 </div>
@@ -762,11 +741,11 @@
                     </div>
                 </div>
                 {% endif %}
-                {% if spot.session_stats %}
+                {% if session_stats %}
                 <!-- Session Condition Stats -->
                 <div class="bg-white rounded-lg shadow-sm border p-6 mt-6">
                     <h2 class="text-xl font-semibold mb-4">Session Condition Stats</h2>
-                    {% with s=spot.session_stats u=session_stats_units %}
+                    {% with s=session_stats u=session_stats_units %}
                     <p class="text-sm text-gray-500 mb-3">Based on {{ s.sessions_count }} session{{ s.sessions_count|pluralize }}</p>
                     <div class="text-gray-600 space-y-1 text-sm">
                         {% if s.swell_direction_true_min and s.swell_direction_true_max %}
@@ -896,10 +875,10 @@
         // Spot coordinates
         const spotLat = {{ spot.latitude|default:"46.2276" }};
         const spotLng = {{ spot.longitude|default:"2.2137" }};
-        const swellMin = {{ spot.best_swell_direction_min|default:"null" }};
-        const swellMax = {{ spot.best_swell_direction_max|default:"null" }};
-        const windMin = {{ spot.best_wind_direction_min|default:"null" }};
-        const windMax = {{ spot.best_wind_direction_max|default:"null" }};
+        const swellMin = {% if prefs.best_swell_direction_min != None %}{{ prefs.best_swell_direction_min }}{% else %}null{% endif %};
+        const swellMax = {% if prefs.best_swell_direction_max != None %}{{ prefs.best_swell_direction_max }}{% else %}null{% endif %};
+        const windMin = {% if prefs.best_wind_direction_min != None %}{{ prefs.best_wind_direction_min }}{% else %}null{% endif %};
+        const windMax = {% if prefs.best_wind_direction_max != None %}{{ prefs.best_wind_direction_max }}{% else %}null{% endif %};
 
         function initMap(containerId) {
             if (typeof L === 'undefined') return;
@@ -929,6 +908,17 @@
                 if (swellMin !== null && swellMax !== null) anglePicker.addSwellWindow(swellMin, swellMax);
                 if (windMin !== null && windMax !== null) anglePicker.addWindWindow(windMin, windMax);
                 anglePicker.setMode('both');
+
+                // Store globally so HTMX preferences partial can switch to editable
+                if (containerId === 'insightsMap') {
+                    window._insightsPicker = anglePicker;
+                }
+            }
+
+            // Store map/center globally for HTMX preferences partial
+            if (containerId === 'insightsMap') {
+                window._insightsMap = map;
+                window._insightsCenter = [spotLat, spotLng];
             }
 
             container.setAttribute('data-map-initialized', 'true');
@@ -944,7 +934,10 @@
             const observer = new MutationObserver(function(mutations) {
                 mutations.forEach(function(mutation) {
                     if (mutation.attributeName === 'style' && insightsTab.style.display !== 'none') {
-                        setTimeout(function() { initMap('insightsMap'); }, 100);
+                        setTimeout(function() {
+                            initMap('insightsMap');
+                            if (window._insightsMap) window._insightsMap.invalidateSize();
+                        }, 100);
                         if (!chartsInitialized && typeof initSessionCharts === 'function') {
                             chartsInitialized = true;
                             setTimeout(function() { initSessionCharts(); }, 200);

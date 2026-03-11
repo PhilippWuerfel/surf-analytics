@@ -18,8 +18,8 @@ _WEATHER_FIELD_MAP = {
 }
 
 
-def _collect_session_weather_stats(spot):
-    """Collect per-session min/max weather values for a spot.
+def _collect_session_weather_stats(spot, user):
+    """Collect per-session min/max weather values for a spot+user.
 
     Returns a dict with keys like 'swell_direction_mins', 'swell_direction_maxs'.
     Each value is a list of per-session min/max values.
@@ -27,7 +27,7 @@ def _collect_session_weather_stats(spot):
     """
     from weather.models import WeatherData
 
-    sessions = spot.sessions.all()
+    sessions = spot.sessions.filter(user=user)
     if not sessions.exists():
         return None
 
@@ -102,39 +102,50 @@ def _compute_stats_defaults(stats):
 
 @shared_task
 def update_spot_session_stats():
-    """Update session-based stats for all surf spots.
+    """Update session-based stats for all spot+user combinations.
 
     Calculates avg min/max and true min/max for swell and wind conditions
-    across all sessions at each spot, storing results in SurfSpotSessionStats.
+    across each user's sessions at each spot, storing results in SurfSpotSessionStats.
     """
     try:
-        from surf.models import SurfSpot, SurfSpotSessionStats
+        from django.contrib.auth import get_user_model
+
+        from surf.models import SurfSession, SurfSpot, SurfSpotSessionStats
+
+        user_model = get_user_model()
 
         logger.info("Starting session metrics update for all spots")
 
-        spots = SurfSpot.objects.all()
+        # Find all unique (spot, user) pairs that have sessions
+        spot_user_pairs = SurfSession.objects.values_list(
+            "surfspot_id", "user_id"
+        ).distinct()
+
         updated_count = 0
         skipped_count = 0
         error_count = 0
 
-        for spot in spots:
+        for spot_id, user_id in spot_user_pairs:
             try:
-                stats = _collect_session_weather_stats(spot)
+                spot = SurfSpot.objects.get(id=spot_id)
+                user = user_model.objects.get(id=user_id)
+
+                stats = _collect_session_weather_stats(spot, user)
                 if stats is None:
                     skipped_count += 1
-                    logger.debug(f"Skipping {spot.name} - no session weather data")
                     continue
 
                 defaults = _compute_stats_defaults(stats)
                 SurfSpotSessionStats.objects.update_or_create(
-                    spot=spot, defaults=defaults
+                    spot=spot, user=user, defaults=defaults
                 )
                 updated_count += 1
-                logger.debug(f"Updated metrics for {spot.name}")
 
             except Exception as e:
                 error_count += 1
-                logger.error(f"Error updating metrics for spot {spot.name}: {str(e)}")
+                logger.error(
+                    f"Error updating metrics for spot={spot_id} user={user_id}: {e}"
+                )
 
         logger.info(
             f"Session metrics update completed: {updated_count} updated, "
@@ -146,7 +157,7 @@ def update_spot_session_stats():
             "updated_count": updated_count,
             "skipped_count": skipped_count,
             "error_count": error_count,
-            "total_spots": spots.count(),
+            "total_pairs": len(spot_user_pairs),
         }
 
     except Exception as e:
@@ -156,30 +167,43 @@ def update_spot_session_stats():
 
 @shared_task
 def update_spot_session_stats_single(spot_id):
-    """Update session-based stats for a single surf spot."""
+    """Update session-based stats for a single surf spot (all users)."""
     try:
-        from surf.models import SurfSpot, SurfSpotSessionStats
+        from django.contrib.auth import get_user_model
+
+        from surf.models import SurfSession, SurfSpot, SurfSpotSessionStats
+
+        user_model = get_user_model()
 
         spot = SurfSpot.objects.get(id=spot_id)
         logger.info(f"Updating session metrics for spot: {spot.name}")
 
-        stats = _collect_session_weather_stats(spot)
-        if stats is None:
-            return {
-                "status": "skipped",
-                "spot_id": spot_id,
-                "message": "No session weather data",
-            }
+        # Find all users with sessions at this spot
+        user_ids = (
+            SurfSession.objects.filter(surfspot=spot)
+            .values_list("user_id", flat=True)
+            .distinct()
+        )
 
-        defaults = _compute_stats_defaults(stats)
-        SurfSpotSessionStats.objects.update_or_create(spot=spot, defaults=defaults)
+        updated_count = 0
+        for user_id in user_ids:
+            user = user_model.objects.get(id=user_id)
+            stats = _collect_session_weather_stats(spot, user)
+            if stats is None:
+                continue
 
-        logger.info(f"Successfully updated metrics for {spot.name}")
+            defaults = _compute_stats_defaults(stats)
+            SurfSpotSessionStats.objects.update_or_create(
+                spot=spot, user=user, defaults=defaults
+            )
+            updated_count += 1
+
+        logger.info(f"Updated metrics for {spot.name}: {updated_count} user(s)")
         return {
             "status": "success",
             "spot_id": spot_id,
             "spot_name": spot.name,
-            "total_sessions": stats["_sessions_with_data"],
+            "users_updated": updated_count,
         }
 
     except SurfSpot.DoesNotExist:

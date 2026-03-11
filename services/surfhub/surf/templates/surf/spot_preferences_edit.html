@@ -1,0 +1,190 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ title }} - {{ block.super }}{% endblock %}
+
+{% block extra_head %}
+{% include "includes/leaflet_cdn.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="px-4 py-8 max-w-4xl mx-auto">
+    <!-- Header -->
+    <div class="mb-6">
+        <a href="{% url 'surf:spot_detail' spot.id %}"
+           class="inline-flex items-center text-sm text-gray-500 hover:text-gray-700 mb-2">
+            ← Back to {{ spot.name }}
+        </a>
+        <h1 class="text-2xl font-bold text-gray-900">My Preferences for {{ spot.name }}</h1>
+        <p class="text-sm text-gray-600 mt-1">Set your optimal condition windows for this spot</p>
+    </div>
+
+    <!-- Form -->
+    <div class="bg-white rounded-lg shadow-sm border">
+        <form method="post" class="p-6">
+            {% csrf_token %}
+
+            <!-- Map with Direction Windows -->
+            <div class="mb-8">
+                <h2 class="text-xl font-semibold text-gray-900 mb-4">Direction Windows</h2>
+                <p class="text-sm text-gray-600 mb-4">Set optimal swell/wind direction windows on the map or enter values manually below</p>
+
+                <script src="{% static 'js/angle-picker.js' %}"></script>
+                {% include "surf/includes/angle_picker.html" with ap_map_id="prefsMap" ap_lat=spot.latitude ap_lng=spot.longitude ap_mode="editable" ap_swell_min=prefs.best_swell_direction_min ap_swell_max=prefs.best_swell_direction_max ap_wind_min=prefs.best_wind_direction_min ap_wind_max=prefs.best_wind_direction_max ap_spot_name=spot.name %}
+            </div>
+
+            <!-- Swell Conditions -->
+            <div class="mb-8">
+                <h2 class="text-xl font-semibold text-gray-900 mb-4">Swell Conditions</h2>
+
+                <!-- Swell Direction Range -->
+                <div class="mb-6">
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">Swell Direction Window</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            {{ form.best_swell_direction_min.label_tag }}
+                            {{ form.best_swell_direction_min }}
+                        </div>
+                        <div>
+                            {{ form.best_swell_direction_max.label_tag }}
+                            {{ form.best_swell_direction_max }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Swell Size Range -->
+                <div class="mb-6">
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">Swell Size</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            {{ form.best_swell_size_min.label_tag }}
+                            {{ form.best_swell_size_min }}
+                        </div>
+                        <div>
+                            {{ form.best_swell_size_max.label_tag }}
+                            {{ form.best_swell_size_max }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Swell Period Range -->
+                <div class="mb-6">
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">Swell Period</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            {{ form.best_swell_wave_period_min.label_tag }}
+                            {{ form.best_swell_wave_period_min }}
+                        </div>
+                        <div>
+                            {{ form.best_swell_wave_period_max.label_tag }}
+                            {{ form.best_swell_wave_period_max }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Wind Conditions -->
+            <div class="mb-8">
+                <h2 class="text-xl font-semibold text-gray-900 mb-4">Wind Conditions</h2>
+
+                <!-- Wind Direction Range -->
+                <div class="mb-6">
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">Wind Direction Window</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            {{ form.best_wind_direction_min.label_tag }}
+                            {{ form.best_wind_direction_min }}
+                        </div>
+                        <div>
+                            {{ form.best_wind_direction_max.label_tag }}
+                            {{ form.best_wind_direction_max }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Wind Speed Range -->
+                <div class="mb-6">
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">Wind Speed</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            {{ form.best_wind_speed_min.label_tag }}
+                            {{ form.best_wind_speed_min }}
+                        </div>
+                        <div>
+                            {{ form.best_wind_speed_max.label_tag }}
+                            {{ form.best_wind_speed_max }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tide & Sea Level -->
+            <div class="mb-8">
+                <h2 class="text-xl font-semibold text-gray-900 mb-4">Tide & Sea Level</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                    <div>
+                        {{ form.best_tide.label_tag }}
+                        {{ form.best_tide }}
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div>
+                        {{ form.best_sea_level_any.label_tag }}
+                        <div class="mt-1">
+                            {{ form.best_sea_level_any }}
+                            <label for="{{ form.best_sea_level_any.id_for_label }}" class="ml-2 text-sm text-gray-700">
+                                Works at any sea level
+                            </label>
+                        </div>
+                    </div>
+                    <div>
+                        {{ form.best_sea_level_min.label_tag }}
+                        {{ form.best_sea_level_min }}
+                    </div>
+                    <div>
+                        {{ form.best_sea_level_max.label_tag }}
+                        {{ form.best_sea_level_max }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Submit Button -->
+            <div class="flex justify-end space-x-4">
+                <a href="{% url 'surf:spot_detail' spot.id %}"
+                   class="px-6 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 transition-colors">
+                    Cancel
+                </a>
+                <button type="submit"
+                        class="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors">
+                    Save Preferences
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Sync AnglePicker drags with form inputs -->
+<script>
+document.getElementById('prefsMap').addEventListener('anglepicker:update', function(e) {
+    const { type, min, max } = e.detail;
+    document.getElementById('id_best_' + type + '_direction_min').value = min;
+    document.getElementById('id_best_' + type + '_direction_max').value = max;
+});
+
+// Sync manual form input changes back to AnglePicker
+['swell', 'wind'].forEach(function(type) {
+    ['min', 'max'].forEach(function(bound) {
+        const input = document.getElementById('id_best_' + type + '_direction_' + bound);
+        if (input) {
+            input.addEventListener('input', function() {
+                const picker = window['prefsMap_picker'];
+                if (!picker) return;
+                const min = parseFloat(document.getElementById('id_best_' + type + '_direction_min').value) || 0;
+                const max = parseFloat(document.getElementById('id_best_' + type + '_direction_max').value) || 0;
+                picker.updateAngles(type, min, max);
+            });
+        }
+    });
+});
+</script>
+{% endblock %}

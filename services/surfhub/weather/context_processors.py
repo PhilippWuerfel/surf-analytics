@@ -2,7 +2,7 @@
 
 from django.db import models
 
-from surf.models import SurfSpot, SurfSpotSessionStats
+from surf.models import SurfSpotSessionStats, UserSurfSpotPreferences
 from surfhub.units import get_units_for_fields
 
 from .models import WeatherData
@@ -24,7 +24,7 @@ def units(request):
 
     return {
         "weather_data_units": WeatherData.get_units(preferred_units),
-        "surf_spot_units": SurfSpot.get_units(preferred_units),
+        "spot_pref_units": UserSurfSpotPreferences.get_units(preferred_units),
         "session_stats_units": get_units_for_fields(
             _SESSION_STATS_FIELDS, preferred_units
         ),

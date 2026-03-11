@@ -23,7 +23,9 @@ class CalculateSessionFrequencyTest(TestCase):
         self.user = User.objects.create_user(
             email="test@example.com", password="testpass123"
         )
-        self.spot = SurfSpot.objects.create(name="Test Spot", country="PT")
+        self.spot = SurfSpot.objects.create(
+            name="Test Spot", country="PT", latitude=39.4158, longitude=-9.4161
+        )
 
     def _create_session(self, days_ago=0):
         return SurfSession.objects.create(

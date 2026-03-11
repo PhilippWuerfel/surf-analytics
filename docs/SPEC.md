@@ -33,11 +33,16 @@ Central source of truth for how the system works. Update this when features chan
 - Owned by `created_by` user (ForeignKey)
 - Unique constraint: one spot per name + coordinates per user
 
-### Condition Preferences
-Each spot has configurable "best conditions" ranges:
+### Visibility
+- `visibility`: `private` (default) or `public`
+- Private spots: only visible to owner. Public spots: visible to all users, editable only by admins (`is_staff`)
+- Public spots created via Django Admin only
+
+### User Condition Preferences (`UserSurfSpotPreferences`)
+Per-user, per-spot preference model (`unique_together = [user, spot]`):
 - **Sea level**: `best_sea_level_min/max` (meters), `best_sea_level_any` (boolean)
 - **Tide**: `best_tide` (low, low-mid, mid, mid-high, high, any)
-- **Swell**: `best_swell_direction_min/max` (degrees 0-360), `best_swell_size_min/max` (meters)
+- **Swell**: `best_swell_direction_min/max` (degrees 0-360), `best_swell_size_min/max` (meters), `best_swell_wave_period_min/max` (seconds)
 - **Wind**: `best_wind_direction_min/max` (degrees 0-360), `best_wind_speed_min/max` (km/h)
 
 Helper methods handle 360-degree wraparound for direction ranges:
@@ -46,8 +51,12 @@ Helper methods handle 360-degree wraparound for direction ranges:
 - `is_swell_size_in_range(size)`
 - `is_wind_speed_in_range(speed)`
 
+Preferences are managed exclusively via the **Insights tab** on spot detail (HTMX inline editing), not on spot create/edit forms.
+
+**Auto-suggest**: `derive_spot_preferences()` service calculates suggested values from session weather data (P10-P90 percentiles + tolerance). Requires minimum 5 sessions. Available as "Auto-suggest from X Sessions" button.
+
 ### Session-Based Stats (`SurfSpotSessionStats`)
-Aggregated condition statistics from all sessions at a spot, stored in a OneToOne `SurfSpotSessionStats` model (related name `session_stats`). Calculated by `update_spot_session_stats` Celery task.
+Aggregated condition statistics per user per spot (`unique_together = [spot, user]`), stored in `SurfSpotSessionStats` model. Calculated by `update_spot_session_stats` Celery task.
 
 5 metrics, each with 4 fields (avg min/max + true min/max):
 - **Swell direction** (degrees): `swell_direction_avg_min/avg_max/true_min/true_max`
@@ -59,11 +68,16 @@ Aggregated condition statistics from all sessions at a spot, stored in a OneToOn
 Plus `sessions_count` and `last_updated`. Avg = mean of per-session extremes. True = global min/max across all sessions. Provides empirical condition ranges from the user's actual sessions.
 
 ### Spot CRUD
-- Create: name, coordinates, region, country, break type, condition preferences
-- Edit: all fields except latitude/longitude (immutable after creation)
+- Create: name, coordinates (interactive map), region, country, break type, description
+- Edit: all fields except latitude/longitude (immutable after creation). No condition preferences — those are managed via Insights tab.
 - Delete: cascades to WeatherData and sessions
-- List: filterable by name, region, country (auto-submit on change); sortable by name, region, country, created_at. List/Map toggle + "+ Add Spot" button in toolbar.
-- Map: interactive Leaflet.js view, same filters as list (no sort). List/Map toggle + "+ Add Spot" in toolbar.
+- List: filterable by name, region, country, visibility (auto-submit on change); sortable by name, region, country, created_at. List/Map toggle + "+ Add Spot" button in toolbar. Private spots show lock icon.
+- Map: interactive Leaflet.js view, same filters as list (no sort). List/Map toggle + "+ Add Spot" in toolbar. Private spots show lock icon in popup.
+
+### Spot Detail — Insights Tab
+- **AnglePicker**: Interactive Leaflet map widget showing swell (red) and wind (blue) direction windows. Readonly in display mode, editable with draggable handles in edit mode. Built-in Leaflet L.Control legend.
+- **My Optimal Conditions**: HTMX inline editing. Display mode shows preference summary + "Edit" link. Edit mode shows AnglePicker + all preference fields. Saves via HTMX POST without page reload.
+- **CTA logic** (no preferences set): <5 sessions → "Set Your Optimal Conditions" button. >=5 sessions → "Auto-suggest from X Sessions" button.
 
 ---
 

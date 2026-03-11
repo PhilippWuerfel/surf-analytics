@@ -25,6 +25,9 @@ class LeafletAnglePicker {
         this.windHandles = { min: null, max: null };
         this.swellAngles = { min: 0, max: 90 };
         this.windAngles = { min: 0, max: 90 };
+        this._legendControl = null;
+        this._hasSwellWindow = false;
+        this._hasWindWindow = false;
     }
 
     /**
@@ -32,7 +35,9 @@ class LeafletAnglePicker {
      */
     addSwellWindow(minAngle, maxAngle) {
         this.swellAngles = { min: minAngle, max: maxAngle };
+        this._hasSwellWindow = true;
         this._refreshSwellOverlay();
+        this._updateLegend();
     }
 
     /**
@@ -40,7 +45,9 @@ class LeafletAnglePicker {
      */
     addWindWindow(minAngle, maxAngle) {
         this.windAngles = { min: minAngle, max: maxAngle };
+        this._hasWindWindow = true;
         this._refreshWindOverlay();
+        this._updateLegend();
     }
 
     /**
@@ -74,9 +81,46 @@ class LeafletAnglePicker {
         if (this.swellHandles.max) this.map.removeLayer(this.swellHandles.max);
         if (this.windHandles.min) this.map.removeLayer(this.windHandles.min);
         if (this.windHandles.max) this.map.removeLayer(this.windHandles.max);
+        if (this._legendControl) {
+            this.map.removeControl(this._legendControl);
+            this._legendControl = null;
+        }
     }
 
     // ========== Private Methods ==========
+
+    _updateLegend() {
+        if (!this._hasSwellWindow && !this._hasWindWindow) return;
+
+        if (this._legendControl) {
+            this.map.removeControl(this._legendControl);
+        }
+
+        const self = this;
+        const Legend = L.Control.extend({
+            options: { position: 'bottomright' },
+            onAdd: function() {
+                const div = L.DomUtil.create('div', 'leaflet-angle-picker-legend');
+                div.style.cssText = 'background:white;padding:6px 10px;border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,0.3);font-size:12px;line-height:1.6;';
+                let html = '';
+                if (self._hasSwellWindow) {
+                    html += '<div style="display:flex;align-items:center;gap:6px;">' +
+                        '<span style="display:inline-block;width:14px;height:14px;border-radius:2px;background:rgba(239,68,68,0.35);border:1px solid ' + self.options.swellColor + ';"></span>' +
+                        '<span>Swell</span></div>';
+                }
+                if (self._hasWindWindow) {
+                    html += '<div style="display:flex;align-items:center;gap:6px;">' +
+                        '<span style="display:inline-block;width:14px;height:14px;border-radius:2px;background:rgba(59,130,246,0.35);border:1px solid ' + self.options.windColor + ';"></span>' +
+                        '<span>Wind</span></div>';
+                }
+                div.innerHTML = html;
+                return div;
+            }
+        });
+
+        this._legendControl = new Legend();
+        this._legendControl.addTo(this.map);
+    }
 
     _refreshSwellOverlay() {
         if (this.swellOverlay) this.map.removeLayer(this.swellOverlay);

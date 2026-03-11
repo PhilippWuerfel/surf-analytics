@@ -89,6 +89,7 @@ Use the right workflow for the size of the change:
 - Be critical and concise
 - Don't add features beyond what's requested
 - Don't refactor surrounding code unless asked
+- **Removing or relocating significant UI components (interactive widgets, map integrations, complex JS features) requires explicit confirmation.** A data model change does not imply the associated UI moves. Describe what will be removed and ask before editing.
 - Run `uv run ruff format . && uv run ruff check .` from `services/surfhub/` after code changes
 - Prefer editing `services/surfhub/` files (the active Django service)
 - Never modify migration files manually - use `python manage.py makemigrations`
@@ -218,8 +219,9 @@ uv run ruff format . && uv run ruff check .
 
 ### Key Models
 - **`CustomUser`**: Email-based auth (`USERNAME_FIELD = "email"`), preferred_units (metric/imperial), email verification
-- **`SurfSpot`**: Coordinates, break type, condition preferences (swell/wind/tide ranges)
-- **`SurfSpotSessionStats`**: OneToOne with SurfSpot, aggregated session condition stats (avg + true min/max for swell direction/size/period, wind direction/speed)
+- **`SurfSpot`**: Coordinates, break type, visibility (private/public). No condition preferences — those live on `UserSurfSpotPreferences`.
+- **`UserSurfSpotPreferences`**: Per-user, per-spot condition preferences (swell/wind direction/size/period/speed ranges, tide, sea level). Managed via Insights tab HTMX inline editing.
+- **`SurfSpotSessionStats`**: Per-user, per-spot aggregated session condition stats (avg + true min/max for swell direction/size/period, wind direction/speed)
 - **`SurfSession`**: Links to spot + user, Garmin data (distance, waves, speed), 3 ratings (crowd/conditions/personal), comments
 - **`WeatherData`**: Comprehensive wave/wind/temperature data, linked to spot + source, created from Open-Meteo or StormGlass APIs
 - **`Source`**: Data source identifier (open-meteo, stormglass)
@@ -332,7 +334,9 @@ Each service has its own `.venv` (managed by uv):
 
 ### Built & Working
 - Email-based user auth with verification
-- Surf spot CRUD with coordinates, condition preferences, interactive map
+- Surf spot CRUD with coordinates, interactive map, public/private visibility
+- Per-user spot preferences with HTMX inline editing on Insights tab (AnglePicker + form fields)
+- Auto-suggest preferences from session weather data (P10-P90 percentiles)
 - Session tracking with Garmin CSV import, manual entry, bulk operations
 - 7-day forecast display with hourly detail and data freshness checking
 - Session detail with historical weather context

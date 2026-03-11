@@ -1,0 +1,217 @@
+{% load static %}
+
+<div x-data="{
+    mode: 'swell',
+    showPicker: true,
+    hasSwell: {% if ap_swell_min != None %}{{ ap_swell_min }}{% else %}null{% endif %} !== null,
+    hasWind: {% if ap_wind_min != None %}{{ ap_wind_min }}{% else %}null{% endif %} !== null,
+    optIn: {{ ap_opt_in|default:'false'|lower }},
+    get hasAny() { return this.hasSwell || this.hasWind; }
+}">
+    {% if ap_mode == "editable" %}
+    <!-- Mode Controls -->
+    <div class="flex items-center justify-between mb-2" x-show="hasAny">
+        <div class="flex gap-2">
+            <button type="button"
+                    @click="mode = 'swell'; window['{{ ap_map_id }}_setMode']('swell')"
+                    :class="mode === 'swell' ? 'bg-red-600 text-white' : 'bg-gray-200 text-gray-700'"
+                    class="px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
+                    x-show="showPicker && hasSwell">
+                Swell
+            </button>
+            <button type="button"
+                    @click="mode = 'wind'; window['{{ ap_map_id }}_setMode']('wind')"
+                    :class="mode === 'wind' ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'"
+                    class="px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
+                    x-show="showPicker && hasWind">
+                Wind
+            </button>
+            <button type="button"
+                    @click="mode = 'both'; window['{{ ap_map_id }}_setMode']('both')"
+                    :class="mode === 'both' ? 'bg-green-600 text-white' : 'bg-gray-200 text-gray-700'"
+                    class="px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
+                    x-show="showPicker && hasSwell && hasWind">
+                Both
+            </button>
+        </div>
+        <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox"
+                   x-model="showPicker"
+                   @change="window['{{ ap_map_id }}_toggle'](showPicker)"
+                   class="w-4 h-4 text-blue-600 rounded focus:ring-2 focus:ring-blue-500"
+                   checked>
+            <span class="text-xs text-gray-500">Show</span>
+        </label>
+    </div>
+    {% endif %}
+
+    <!-- Map Container -->
+    <div class="bg-white rounded-lg border shadow-sm">
+        <div id="{{ ap_map_id }}"
+            class="{{ ap_map_height|default:'h-96' }} w-full rounded-lg bg-gray-100">
+        </div>
+    </div>
+
+    {% if ap_mode == "editable" %}
+    <!-- Opt-in Buttons (when no directions set yet) -->
+    <div class="flex gap-2 mt-3" x-show="optIn && !hasAny">
+        <button type="button"
+                @click="hasSwell = true; window['{{ ap_map_id }}_addSwell'](); mode = 'swell'"
+                class="px-3 py-1.5 bg-red-100 text-red-700 rounded-lg text-sm font-medium hover:bg-red-200 transition-colors">
+            + Set Swell Direction
+        </button>
+        <button type="button"
+                @click="hasWind = true; window['{{ ap_map_id }}_addWind'](); mode = 'wind'"
+                class="px-3 py-1.5 bg-blue-100 text-blue-700 rounded-lg text-sm font-medium hover:bg-blue-200 transition-colors">
+            + Set Wind Direction
+        </button>
+    </div>
+    <!-- Add missing direction after one is set -->
+    <div class="flex gap-2 mt-3" x-show="optIn && hasAny && !(hasSwell && hasWind)">
+        <button type="button" x-show="!hasSwell"
+                @click="hasSwell = true; window['{{ ap_map_id }}_addSwell'](); mode = 'both'"
+                class="px-3 py-1.5 bg-red-100 text-red-700 rounded-lg text-sm font-medium hover:bg-red-200 transition-colors">
+            + Set Swell Direction
+        </button>
+        <button type="button" x-show="!hasWind"
+                @click="hasWind = true; window['{{ ap_map_id }}_addWind'](); mode = 'both'"
+                class="px-3 py-1.5 bg-blue-100 text-blue-700 rounded-lg text-sm font-medium hover:bg-blue-200 transition-colors">
+            + Set Wind Direction
+        </button>
+    </div>
+
+    <p class="mt-2 text-xs text-gray-500" x-show="hasAny">Drag the handles to adjust direction windows.</p>
+    {% endif %}
+</div>
+
+<script>
+(function() {
+    const mapId = '{{ ap_map_id }}';
+    const lat = {{ ap_lat }};
+    const lng = {{ ap_lng }};
+    const mode = '{{ ap_mode|default:"readonly" }}';
+    const swellMin = {% if ap_swell_min != None %}{{ ap_swell_min }}{% else %}null{% endif %};
+    const swellMax = {% if ap_swell_max != None %}{{ ap_swell_max }}{% else %}null{% endif %};
+    const windMin = {% if ap_wind_min != None %}{{ ap_wind_min }}{% else %}null{% endif %};
+    const windMax = {% if ap_wind_max != None %}{{ ap_wind_max }}{% else %}null{% endif %};
+    const showMarker = {{ ap_show_marker|default:"true"|lower }};
+    const spotName = '{{ ap_spot_name|default:""|escapejs }}';
+
+    let picker = null;
+    let currentMode = 'swell';
+    let pickerEnabled = true;
+
+    function init() {
+        if (typeof L === 'undefined') {
+            document.getElementById(mapId).innerHTML = '<div class="p-4 text-center text-red-600">Map library failed to load</div>';
+            return;
+        }
+
+        const container = document.getElementById(mapId);
+        if (!container) return;
+        if (container.hasAttribute('data-map-initialized')) return;
+
+        const map = L.map(mapId, {
+            dragging: true, zoomControl: true, scrollWheelZoom: true,
+            doubleClickZoom: true, touchZoom: true
+        }).setView([lat, lng], 13);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        if (showMarker) {
+            L.marker([lat, lng]).addTo(map).bindPopup(
+                '<div class="text-sm"><strong>' + spotName + '</strong></div>'
+            );
+        }
+
+        picker = new LeafletAnglePicker(map, [lat, lng], {
+            mode: mode,
+            onUpdate: function(type, min, max) {
+                // Dispatch custom event for parent templates to listen to
+                container.dispatchEvent(new CustomEvent('anglepicker:update', {
+                    detail: { type, min, max },
+                    bubbles: true
+                }));
+            }
+        });
+
+        // Add windows if initial values provided
+        if (swellMin !== null && swellMax !== null) {
+            picker.addSwellWindow(swellMin, swellMax);
+        }
+        if (windMin !== null && windMax !== null) {
+            picker.addWindWindow(windMin, windMax);
+        }
+
+        // Set initial mode based on what's available
+        if (swellMin !== null && windMin !== null) {
+            picker.setMode('both');
+        } else if (windMin !== null) {
+            picker.setMode('wind');
+        } else if (swellMin !== null) {
+            picker.setMode('swell');
+        }
+
+        container.setAttribute('data-map-initialized', 'true');
+
+        // Store references for external access
+        window[mapId + '_picker'] = picker;
+        window[mapId + '_map'] = map;
+    }
+
+    // Global functions for Alpine controls
+    window[mapId + '_setMode'] = function(m) {
+        currentMode = m;
+        if (picker && pickerEnabled) picker.setMode(m);
+    };
+
+    window[mapId + '_toggle'] = function(enabled) {
+        pickerEnabled = enabled;
+        if (!picker) return;
+        if (enabled) {
+            picker.setMode(currentMode);
+        } else {
+            picker.destroy();
+            // Re-create without adding to map
+            picker = new LeafletAnglePicker(window[mapId + '_map'], [lat, lng], {
+                mode: mode,
+                onUpdate: function(type, min, max) {
+                    document.getElementById(mapId).dispatchEvent(new CustomEvent('anglepicker:update', {
+                        detail: { type, min, max }, bubbles: true
+                    }));
+                }
+            });
+            window[mapId + '_picker'] = picker;
+        }
+    };
+
+    // Opt-in: add swell/wind window with defaults
+    window[mapId + '_addSwell'] = function() {
+        if (!picker) return;
+        picker.addSwellWindow(315, 45);
+        picker.setMode('swell');
+        // Notify with default values
+        document.getElementById(mapId).dispatchEvent(new CustomEvent('anglepicker:update', {
+            detail: { type: 'swell', min: 315, max: 45 }, bubbles: true
+        }));
+    };
+
+    window[mapId + '_addWind'] = function() {
+        if (!picker) return;
+        picker.addWindWindow(135, 225);
+        picker.setMode('wind');
+        document.getElementById(mapId).dispatchEvent(new CustomEvent('anglepicker:update', {
+            detail: { type: 'wind', min: 135, max: 225 }, bubbles: true
+        }));
+    };
+
+    // Init on DOMContentLoaded or immediately if already loaded
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        setTimeout(init, 50);
+    }
+})();
+</script>

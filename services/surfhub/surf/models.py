@@ -20,18 +20,28 @@ STAR_RATING_CHOICES = [
     (5, "5 Stars"),
 ]
 
+TIDE_CHOICES = [
+    ("low", "Low Tide"),
+    ("low-mid", "Low to Mid Tide"),
+    ("mid", "Mid Tide"),
+    ("mid-high", "Mid to High Tide"),
+    ("high", "High Tide"),
+    ("any", "Any Tide"),
+]
+
+VISIBILITY_CHOICES = [
+    ("private", "Private"),
+    ("public", "Public"),
+]
+
 
 class SurfSpot(models.Model):
     """Model to describe surf spots."""
 
     # Core fields
     name = models.CharField(max_length=200)
-    latitude = models.DecimalField(
-        max_digits=9, decimal_places=6, null=True, blank=True
-    )
-    longitude = models.DecimalField(
-        max_digits=9, decimal_places=6, null=True, blank=True
-    )
+    latitude = models.DecimalField(max_digits=9, decimal_places=6)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6)
     description = models.TextField(blank=True)
     region = models.CharField(
         max_length=100,
@@ -51,32 +61,61 @@ class SurfSpot(models.Model):
         blank=True,
     )
 
-    # Sea level preferences (precise ranges in meters)
+    # Visibility
+    visibility = models.CharField(
+        max_length=10, choices=VISIBILITY_CHOICES, default="private"
+    )
+
+    # Forecast tracking
+    last_forecast_update = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="When forecast data was last successfully fetched for this spot",
+    )
+
+    # Metadata
+    created_by = models.ForeignKey(
+        User, on_delete=models.CASCADE, null=True, blank=True
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["name", "latitude", "longitude"],
+                name="unique_spot_name_location",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.country.name if self.country else 'N/A'})"
+
+
+class UserSurfSpotPreferences(models.Model):
+    """Per-user condition preferences for a surf spot."""
+
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="spot_preferences"
+    )
+    spot = models.ForeignKey(
+        SurfSpot, on_delete=models.CASCADE, related_name="user_preferences"
+    )
+
+    # Sea level preferences (meters)
     best_sea_level_min = models.DecimalField(
         max_digits=5, decimal_places=2, null=True, blank=True
     )
     best_sea_level_max = models.DecimalField(
         max_digits=5, decimal_places=2, null=True, blank=True
     )
-    best_sea_level_any = models.BooleanField(
-        default=False
-    )  # True = works at all sea levels
+    best_sea_level_any = models.BooleanField(default=False)
 
     best_tide = models.CharField(
-        choices=[
-            ("low", "Low Tide"),
-            ("low-mid", "Low to Mid Tide"),
-            ("mid", "Mid Tide"),
-            ("mid-high", "Mid to High Tide"),
-            ("high", "High Tide"),
-            ("any", "Any Tide"),
-        ],
-        max_length=10,
-        null=True,
-        blank=True,
+        choices=TIDE_CHOICES, max_length=10, null=True, blank=True
     )
 
-    # Swell preferences (ranges in meters and degrees)
+    # Swell preferences (degrees and meters)
     best_swell_direction_min = models.FloatField(
         null=True,
         blank=True,
@@ -104,7 +143,7 @@ class SurfSpot(models.Model):
         help_text="Maximum optimal swell wave period in seconds",
     )
 
-    # Wind preferences (ranges in km/h and degrees)
+    # Wind preferences (degrees and km/h)
     best_wind_direction_min = models.FloatField(
         null=True,
         blank=True,
@@ -122,33 +161,11 @@ class SurfSpot(models.Model):
         null=True, blank=True, help_text="Maximum optimal wind speed in km/h"
     )
 
-    # Forecast tracking
-    last_forecast_update = models.DateTimeField(
-        null=True,
-        blank=True,
-        help_text="When forecast data was last successfully fetched for this spot",
-    )
-
-    # Metadata
-    created_by = models.ForeignKey(
-        User, on_delete=models.CASCADE, null=True, blank=True
-    )
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
     class Meta:
-        constraints = [
-            models.UniqueConstraint(
-                fields=["name", "created_by"], name="unique_spot_name_per_user"
-            ),
-            models.UniqueConstraint(
-                fields=["latitude", "longitude", "created_by"],
-                name="unique_coordinates_per_user",
-            ),
-        ]
+        unique_together = ["user", "spot"]
 
     def __str__(self):
-        return f"{self.name} ({self.country.name if self.country else 'N/A'})"
+        return f"{self.user.email} prefs for {self.spot.name}"
 
     @classmethod
     def get_units(cls, unit_system: str = "metric") -> dict:
@@ -178,13 +195,12 @@ class SurfSpot(models.Model):
     def is_swell_direction_in_range(self, direction):
         """Check if a swell direction (in degrees) falls within the optimal range."""
         if not self.best_swell_direction_min or not self.best_swell_direction_max:
-            return None  # No range defined
+            return None
 
         min_dir = self.best_swell_direction_min
         max_dir = self.best_swell_direction_max
 
         if min_dir <= max_dir:
-            # Normal range (e.g., 90° to 180°)
             return min_dir <= direction <= max_dir
         else:
             # Wraparound range (e.g., 315° to 45°)
@@ -193,37 +209,32 @@ class SurfSpot(models.Model):
     def is_wind_direction_in_range(self, direction):
         """Check if a wind direction (in degrees) falls within the optimal range."""
         if not self.best_wind_direction_min or not self.best_wind_direction_max:
-            return None  # No range defined
+            return None
 
         min_dir = self.best_wind_direction_min
         max_dir = self.best_wind_direction_max
 
         if min_dir <= max_dir:
-            # Normal range (e.g., 90° to 180°)
             return min_dir <= direction <= max_dir
         else:
-            # Wraparound range (e.g., 315° to 45°)
             return direction >= min_dir or direction <= max_dir
 
     def is_swell_size_in_range(self, size):
         """Check if a swell size (in meters) falls within the optimal range."""
         if not self.best_swell_size_min or not self.best_swell_size_max:
-            return None  # No range defined
-
+            return None
         return self.best_swell_size_min <= size <= self.best_swell_size_max
 
     def is_wind_speed_in_range(self, speed):
         """Check if a wind speed (in km/h) falls within the optimal range."""
         if not self.best_wind_speed_min or not self.best_wind_speed_max:
-            return None  # No range defined
-
+            return None
         return self.best_wind_speed_min <= speed <= self.best_wind_speed_max
 
     def is_swell_wave_period_in_range(self, period):
         """Check if a swell wave period (in seconds) falls within the optimal range."""
         if not self.best_swell_wave_period_min or not self.best_swell_wave_period_max:
-            return None  # No range defined
-
+            return None
         return (
             self.best_swell_wave_period_min <= period <= self.best_swell_wave_period_max
         )
@@ -319,14 +330,17 @@ class SurfSession(models.Model):
 
 
 class SurfSpotSessionStats(models.Model):
-    """Aggregated condition statistics calculated from all sessions at a spot.
+    """Aggregated condition statistics calculated from user sessions at a spot.
 
     Stores both average ranges (mean of per-session min/max) and true ranges
     (global min/max across all sessions) for swell and wind conditions.
     """
 
-    spot = models.OneToOneField(
-        SurfSpot, on_delete=models.CASCADE, related_name="session_stats"
+    spot = models.ForeignKey(
+        SurfSpot, on_delete=models.CASCADE, related_name="session_stats_set"
+    )
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="spot_session_stats"
     )
 
     # Swell Direction (degrees)
@@ -363,5 +377,8 @@ class SurfSpotSessionStats(models.Model):
     sessions_count = models.PositiveIntegerField(default=0)
     last_updated = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        unique_together = ["spot", "user"]
+
     def __str__(self):
-        return f"Session Stats: {self.spot.name}"
+        return f"Session Stats: {self.spot.name} ({self.user.email})"
