@@ -1,0 +1,12 @@
+<button id="fav-star-{{ spot.id }}"
+        hx-post="{% url 'surf:spot_favorite_toggle' spot.id %}"
+        hx-target="#fav-star-{{ spot.id }}"
+        hx-swap="outerHTML"
+        class="text-lg leading-none focus:outline-none"
+        title="{% if is_favorite %}Remove from favorites{% else %}Add to favorites{% endif %}">
+    {% if is_favorite %}
+        <span class="text-yellow-500">&#9733;</span>
+    {% else %}
+        <span class="text-gray-300 hover:text-yellow-400">&#9734;</span>
+    {% endif %}
+</button>

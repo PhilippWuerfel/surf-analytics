@@ -143,6 +143,9 @@ class UserSurfSpotPreferences(models.Model):
         help_text="Maximum optimal swell wave period in seconds",
     )
 
+    # Favorite
+    is_favorite = models.BooleanField(default=False)
+
     # Personal notes
     notes = models.TextField(blank=True, default="")
 

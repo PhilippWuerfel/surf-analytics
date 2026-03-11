@@ -47,6 +47,11 @@ urlpatterns = [
         name="spot_notes_save",
     ),
     path(
+        "spots/<int:spot_id>/favorite/toggle/",
+        views.spot_favorite_toggle,
+        name="spot_favorite_toggle",
+    ),
+    path(
         "spots/<int:spot_id>/preferences/suggest/",
         views.spot_preferences_suggest,
         name="spot_preferences_suggest",

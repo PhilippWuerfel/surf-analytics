@@ -11,6 +11,12 @@
     </style>
     <script src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script>
+        document.addEventListener('htmx:configRequest', function(e) {
+            var cookie = document.cookie.match('(^|;)\\s*csrftoken=([^;]*)');
+            if (cookie) e.detail.headers['X-CSRFToken'] = cookie[2];
+        });
+    </script>
 
     {% block extra_head %}{% endblock %}
 </head>
