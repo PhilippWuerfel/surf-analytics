@@ -20,12 +20,22 @@
     },
     syncMarkers() {
         if (!window._mapMarkers || !window._map) return;
+        const visible = [];
         this.spots.forEach((s, i) => {
             const m = window._mapMarkers[i];
             if (!m) return;
-            if (this.matches(s) && !window._map.hasLayer(m)) window._map.addLayer(m);
-            if (!this.matches(s) && window._map.hasLayer(m)) window._map.removeLayer(m);
+            if (this.matches(s)) {
+                if (!window._map.hasLayer(m)) window._map.addLayer(m);
+                visible.push(m);
+            } else {
+                if (window._map.hasLayer(m)) window._map.removeLayer(m);
+            }
         });
+        if (visible.length === 1) {
+            window._map.setView(visible[0].getLatLng(), 10);
+        } else if (visible.length > 1) {
+            window._map.fitBounds(L.latLngBounds(visible.map(m => m.getLatLng())).pad(0.1));
+        }
     },
     get visibleCount() {
         return this.spots.filter(s => this.matches(s)).length;
@@ -94,11 +104,11 @@ document.addEventListener('DOMContentLoaded', function() {
         return marker;
     });
 
-    // Auto-fit map to show all spots
+    // Auto-fit map to show all markers
     const validMarkers = window._mapMarkers.filter(m => m !== null);
     if (validMarkers.length > 0) {
-        const group = L.featureGroup(validMarkers);
-        map.fitBounds(group.getBounds().pad(0.1));
+        const bounds = L.latLngBounds(validMarkers.map(m => m.getLatLng()));
+        map.fitBounds(bounds.pad(0.1));
     }
 });
 </script>
