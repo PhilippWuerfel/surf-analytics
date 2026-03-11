@@ -23,23 +23,6 @@
 }">
     {% include "surf/includes/spot_filter_toolbar.html" %}
 
-    <!-- Sort (server-side, triggers reload) -->
-    <div class="flex justify-end mb-2 -mt-4">
-        <form method="get">
-            <select name="sort" onchange="this.form.submit()"
-                    class="border-gray-300 rounded-md shadow-sm text-xs text-gray-500 focus:ring-blue-500 focus:border-blue-500">
-                <option value="name" {% if current_filters.sort == 'name' %}selected{% endif %}>Name (A-Z)</option>
-                <option value="-name" {% if current_filters.sort == '-name' %}selected{% endif %}>Name (Z-A)</option>
-                <option value="region" {% if current_filters.sort == 'region' %}selected{% endif %}>Region (A-Z)</option>
-                <option value="-region" {% if current_filters.sort == '-region' %}selected{% endif %}>Region (Z-A)</option>
-                <option value="country" {% if current_filters.sort == 'country' %}selected{% endif %}>Country (A-Z)</option>
-                <option value="-country" {% if current_filters.sort == '-country' %}selected{% endif %}>Country (Z-A)</option>
-                <option value="-created_at" {% if current_filters.sort == '-created_at' %}selected{% endif %}>Newest First</option>
-                <option value="created_at" {% if current_filters.sort == 'created_at' %}selected{% endif %}>Oldest First</option>
-            </select>
-        </form>
-    </div>
-
     <!-- Spots List -->
     <div class="bg-white rounded-lg shadow-sm border overflow-hidden">
         {% if spots %}
