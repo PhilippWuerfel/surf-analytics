@@ -7,52 +7,38 @@
 {% endblock %}
 
 {% block content %}
-<div class="px-4 py-6">
-    <!-- Toolbar -->
-    <div class="bg-white rounded-lg shadow-sm border p-3 mb-6">
-        <form method="get" class="flex flex-wrap gap-2 items-center">
-            <!-- Name search -->
-            <input type="text"
-                   name="name"
-                   value="{{ current_filters.name }}"
-                   placeholder="Search spots..."
-                   class="flex-1 min-w-32 border-gray-300 rounded-md shadow-sm text-sm focus:ring-blue-500 focus:border-blue-500">
-
-            <!-- Region -->
-            <select name="region" onchange="this.form.submit()"
-                    class="border-gray-300 rounded-md shadow-sm text-sm focus:ring-blue-500 focus:border-blue-500">
-                <option value="">All Regions</option>
-                {% for region in all_regions %}
-                    {% if region %}
-                        <option value="{{ region }}" {% if current_filters.region == region %}selected{% endif %}>{{ region }}</option>
-                    {% endif %}
-                {% endfor %}
-            </select>
-
-            <!-- Country -->
-            <select name="country" onchange="this.form.submit()"
-                    class="border-gray-300 rounded-md shadow-sm text-sm focus:ring-blue-500 focus:border-blue-500">
-                <option value="">All Countries</option>
-                {% for country in all_countries %}
-                    {% if country %}
-                        <option value="{{ country }}" {% if current_filters.country == country %}selected{% endif %}>{{ country }}</option>
-                    {% endif %}
-                {% endfor %}
-            </select>
-
-            <!-- Clear (only when filters active) -->
-            {% if current_filters.name or current_filters.region or current_filters.country %}
-                <a href="{% url 'surf:spot_map' %}"
-                   class="text-sm text-gray-400 hover:text-gray-600 px-1">✕</a>
-            {% endif %}
-
-            <!-- Add Spot -->
-            <a href="{% url 'surf:spot_create' %}"
-               class="ml-4 shrink-0 bg-blue-600 text-white px-4 py-2 rounded-full text-sm font-medium hover:bg-blue-700 transition-colors whitespace-nowrap">
-                + Add Spot
-            </a>
-        </form>
-    </div>
+<div class="px-4 py-6" x-data="{
+    search: '',
+    region: '',
+    country: '',
+    spots: [{% for spot in spots %}{n:'{{ spot.name|lower|escapejs }}',r:'{{ spot.region|default:""|escapejs }}',c:'{{ spot.country|default:""|escapejs }}'}{% if not forloop.last %},{% endif %}{% endfor %}],
+    matches(s) {
+        if (this.search && !s.n.includes(this.search.toLowerCase())) return false;
+        if (this.region && s.r !== this.region) return false;
+        if (this.country && s.c !== this.country) return false;
+        return true;
+    },
+    syncMarkers() {
+        if (!window._mapMarkers || !window._map) return;
+        this.spots.forEach((s, i) => {
+            const m = window._mapMarkers[i];
+            if (!m) return;
+            if (this.matches(s) && !window._map.hasLayer(m)) window._map.addLayer(m);
+            if (!this.matches(s) && window._map.hasLayer(m)) window._map.removeLayer(m);
+        });
+    },
+    get visibleCount() {
+        return this.spots.filter(s => this.matches(s)).length;
+    },
+    get hasFilters() {
+        return this.search || this.region || this.country;
+    }
+}" x-init="
+    $watch('search', () => syncMarkers());
+    $watch('region', () => syncMarkers());
+    $watch('country', () => syncMarkers());
+">
+    {% include "surf/includes/spot_filter_toolbar.html" %}
 
     <!-- Map Container -->
     <div class="bg-white rounded-lg shadow-sm border">
@@ -62,15 +48,13 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // Initialize map
-    const map = L.map('map').setView([46.2276, 2.2137], 6); // Center on France initially
+    const map = L.map('map').setView([46.2276, 2.2137], 6);
+    window._map = map;
 
-    // Add OpenStreetMap tiles
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '© OpenStreetMap contributors'
     }).addTo(map);
 
-    // Spot data from Django
     const spots = [
         {% for spot in spots %}
         {
@@ -81,53 +65,41 @@ document.addEventListener('DOMContentLoaded', function() {
         }{% if not forloop.last %},{% endif %}
         {% endfor %}
     ];
-    let currentSpotId = null;
 
-    // Add markers for each spot
-    spots.forEach(function(spot) {
+    // Create markers and store references for Alpine filtering
+    window._mapMarkers = spots.map(function(spot) {
         const lat = parseFloat(spot.latitude);
         const lng = parseFloat(spot.longitude);
 
-        if (lat && lng) {
-            // Use a default marker color for all spots
-            const markerColor = '#3b82f6'; // blue
+        if (!lat || !lng) return null;
 
-            // Create custom marker
-            const marker = L.circleMarker([lat, lng], {
-                radius: 8,
-                fillColor: markerColor,
-                color: '#ffffff',
-                weight: 2,
-                opacity: 1,
-                fillOpacity: 0.8
-            }).addTo(map);
+        const marker = L.circleMarker([lat, lng], {
+            radius: 8,
+            fillColor: '#3b82f6',
+            color: '#ffffff',
+            weight: 2,
+            opacity: 1,
+            fillOpacity: 0.8
+        }).addTo(map);
 
-            // Add simple popup with spot info
-            const popupContent = `
-                <div class="p-2">
-                    <h4 class="font-semibold text-gray-900">${spot.name}</h4>
-                    <a href="/spots/${spot.id}/" class="mt-2 text-blue-600 hover:text-blue-800 text-sm">
-                        View Details →
-                    </a>
-                </div>
-            `;
+        marker.bindPopup(`
+            <div class="p-2">
+                <h4 class="font-semibold text-gray-900">${spot.name}</h4>
+                <a href="/spots/${spot.id}/" class="mt-2 text-blue-600 hover:text-blue-800 text-sm">
+                    View Details →
+                </a>
+            </div>
+        `);
 
-            marker.bindPopup(popupContent);
-        }
+        return marker;
     });
 
     // Auto-fit map to show all spots
-    if (spots.length > 0) {
-        const validSpots = spots.filter(s => s.latitude && s.longitude);
-        if (validSpots.length > 0) {
-            const group = new L.featureGroup(map._layers);
-            if (Object.keys(group._layers).length > 0) {
-                map.fitBounds(group.getBounds().pad(0.1));
-            }
-        }
+    const validMarkers = window._mapMarkers.filter(m => m !== null);
+    if (validMarkers.length > 0) {
+        const group = L.featureGroup(validMarkers);
+        map.fitBounds(group.getBounds().pad(0.1));
     }
-
-
 });
 </script>
 {% endblock %}
