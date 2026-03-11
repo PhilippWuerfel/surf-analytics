@@ -7,18 +7,20 @@
     search: '',
     region: '',
     country: '',
-    spots: [{% for spot in spots %}{n:'{{ spot.name|lower|escapejs }}',r:'{{ spot.region|default:""|escapejs }}',c:'{{ spot.country|default:""|escapejs }}'}{% if not forloop.last %},{% endif %}{% endfor %}],
+    visibility: '',
+    spots: [{% for spot in spots %}{n:'{{ spot.name|lower|escapejs }}',r:'{{ spot.region|default:""|escapejs }}',c:'{{ spot.country|default:""|escapejs }}',v:'{{ spot.visibility }}'}{% if not forloop.last %},{% endif %}{% endfor %}],
     matches(s) {
         if (this.search && !s.n.includes(this.search.toLowerCase())) return false;
         if (this.region && s.r !== this.region) return false;
         if (this.country && s.c !== this.country) return false;
+        if (this.visibility && s.v !== this.visibility) return false;
         return true;
     },
     get visibleCount() {
         return this.spots.filter(s => this.matches(s)).length;
     },
     get hasFilters() {
-        return this.search || this.region || this.country;
+        return this.search || this.region || this.country || this.visibility;
     }
 }">
     {% include "surf/includes/spot_filter_toolbar.html" %}
@@ -30,13 +32,16 @@
             <div :class="visibleCount > 5 ? 'max-h-96 overflow-y-auto' : ''">
                 {% for spot in spots %}
                     <div data-spot
-                         x-show="matches({n:'{{ spot.name|lower|escapejs }}',r:'{{ spot.region|default:""|escapejs }}',c:'{{ spot.country|default:""|escapejs }}'})"
+                         x-show="matches({n:'{{ spot.name|lower|escapejs }}',r:'{{ spot.region|default:""|escapejs }}',c:'{{ spot.country|default:""|escapejs }}',v:'{{ spot.visibility }}'})"
                          class="border-b border-gray-100 last:border-b-0 hover:bg-gray-50 transition-colors">
                         <a href="{% url 'surf:spot_detail' spot.id %}" class="block px-6 py-4">
                             <div class="flex items-center justify-between">
                                 <div>
                                     <h3 class="text-lg font-semibold text-blue-600 hover:text-blue-700">
                                         {{ spot.name }}
+                                        {% if spot.visibility == "private" %}
+                                            <svg width="14" height="14" class="inline-block align-middle text-gray-400 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                                        {% endif %}
                                     </h3>
                                     <p class="text-sm text-gray-600">
                                         {% if spot.country %}{{ spot.country.name }}{% endif %}{% if spot.country and spot.region %}, {% endif %}{% if spot.region %}{{ spot.region }}{% endif %}
@@ -54,7 +59,7 @@
                 <div class="text-sm text-gray-600 text-center">
                     Showing <span x-text="visibleCount">{{ filtered_count }}</span> of <span x-text="spots.length">{{ total_spots }}</span> spots
                     <template x-if="hasFilters">
-                        <span>• <a href="#" @click.prevent="search = ''; region = ''; country = ''"
+                        <span>• <a href="#" @click.prevent="search = ''; region = ''; country = ''; visibility = ''"
                                class="text-blue-600 hover:text-blue-700">Show all</a></span>
                     </template>
                 </div>
@@ -78,7 +83,7 @@
                 <p class="text-xl mb-2">🏄‍♂️</p>
                 <p>No spots match your filters.</p>
                 <p class="text-sm mt-2">
-                    <a href="#" @click.prevent="search = ''; region = ''; country = ''" class="text-blue-600 hover:text-blue-700">Clear filters</a>
+                    <a href="#" @click.prevent="search = ''; region = ''; country = ''; visibility = ''" class="text-blue-600 hover:text-blue-700">Clear filters</a>
                 </p>
             </div>
         </div>

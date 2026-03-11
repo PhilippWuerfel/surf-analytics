@@ -12,7 +12,7 @@
     <!-- Header -->
     <div class="mb-8">
         <h1 class="text-3xl font-bold text-gray-900 mb-2">
-            📍 Add New Surf Spot
+            Add New Surf Spot
         </h1>
         <p class="text-lg text-gray-600">
             Add a new surf spot to your collection with location and condition details
@@ -85,47 +85,10 @@
                     </div>
                 </div>
 
-                <!-- Interactive Map for GPS Selection & Direction Windows -->
+                <!-- Interactive Map for GPS Selection -->
                 <div class="mt-6">
-                    <h3 class="text-lg font-medium text-gray-900 mb-2">📍 Location & Direction Windows</h3>
-                    <p class="text-sm text-gray-600 mb-4">Click on the map to set coordinates and use the angle picker to set optimal swell/wind direction windows</p>
-
-                    <!-- Map Controls -->
-                    <div class="mb-4" id="anglePickerControls" style="display: none;" x-data="{ mode: 'swell', showPicker: true }">
-                        <div class="flex items-center justify-between mb-2">
-                            <div class="flex gap-2">
-                                <button type="button"
-                                        @click="mode = 'swell'; window.setAnglePickerMode('swell')"
-                                        :class="mode === 'swell' ? 'bg-red-600 text-white' : 'bg-gray-200 text-gray-700'"
-                                        class="px-4 py-2 rounded-lg font-medium transition-colors"
-                                        x-show="showPicker">
-                                    🌊 Swell
-                                </button>
-                                <button type="button"
-                                        @click="mode = 'wind'; window.setAnglePickerMode('wind')"
-                                        :class="mode === 'wind' ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'"
-                                        class="px-4 py-2 rounded-lg font-medium transition-colors"
-                                        x-show="showPicker">
-                                    💨 Wind
-                                </button>
-                                <button type="button"
-                                        @click="mode = 'both'; window.setAnglePickerMode('both')"
-                                        :class="mode === 'both' ? 'bg-green-600 text-white' : 'bg-gray-200 text-gray-700'"
-                                        class="px-4 py-2 rounded-lg font-medium transition-colors"
-                                        x-show="showPicker">
-                                    👁️ Both
-                                </button>
-                            </div>
-                            <label class="flex items-center gap-2 cursor-pointer">
-                                <input type="checkbox"
-                                       x-model="showPicker"
-                                       @change="window.toggleAnglePicker(showPicker)"
-                                       class="w-4 h-4 text-blue-600 rounded focus:ring-2 focus:ring-blue-500"
-                                       checked>
-                                <span class="text-sm text-gray-700">Show Direction Windows</span>
-                            </label>
-                        </div>
-                    </div>
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">Select Location</h3>
+                    <p class="text-sm text-gray-600 mb-4">Click on the map to set coordinates, or enter them manually above</p>
 
                     <!-- Map Container -->
                     <div class="bg-white rounded-lg border shadow-sm">
@@ -137,7 +100,7 @@
                     </div>
 
                     <div class="mt-2 text-sm text-gray-500">
-                        💡 Tip: Click anywhere on the map to set coordinates. Once set, drag the angle picker handles to set direction windows.
+                        Click anywhere on the map to set coordinates. Drag the marker to adjust.
                     </div>
                 </div>
 
@@ -150,126 +113,13 @@
                 </div>
             </div>
 
-            <!-- Surf Conditions -->
+            <!-- Surf Characteristics -->
             <div class="mb-8">
-                <h2 class="text-xl font-semibold text-gray-900 mb-4">Surf Conditions</h2>
-
-                <!-- Swell Direction Range -->
-                <div class="mb-6">
-                    <h3 class="text-lg font-medium text-gray-900 mb-2">Swell Direction Window</h3>
-                    <p class="text-sm text-gray-600 mb-4">Use the interactive map above or enter values manually</p>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div>
-                            {{ form.best_swell_direction_min.label_tag }}
-                            {{ form.best_swell_direction_min }}
-                        </div>
-                        <div>
-                            {{ form.best_swell_direction_max.label_tag }}
-                            {{ form.best_swell_direction_max }}
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Swell Size Range -->
-                <div class="mb-6">
-                    <h3 class="text-lg font-medium text-gray-900 mb-2">Swell Size</h3>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div>
-                            {{ form.best_swell_size_min.label_tag }}
-                            {{ form.best_swell_size_min }}
-                        </div>
-                        <div>
-                            {{ form.best_swell_size_max.label_tag }}
-                            {{ form.best_swell_size_max }}
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Swell Period Range -->
-                <div class="mb-6">
-                    <h3 class="text-lg font-medium text-gray-900 mb-2">Swell Period</h3>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div>
-                            {{ form.best_swell_wave_period_min.label_tag }}
-                            {{ form.best_swell_wave_period_min }}
-                        </div>
-                        <div>
-                            {{ form.best_swell_wave_period_max.label_tag }}
-                            {{ form.best_swell_wave_period_max }}
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Wind Direction Range -->
-                <div class="mb-6">
-                    <h3 class="text-lg font-medium text-gray-900 mb-2">Wind Direction Window</h3>
-                    <p class="text-sm text-gray-600 mb-4">Use the interactive map above or enter values manually</p>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div>
-                            {{ form.best_wind_direction_min.label_tag }}
-                            {{ form.best_wind_direction_min }}
-                        </div>
-                        <div>
-                            {{ form.best_wind_direction_max.label_tag }}
-                            {{ form.best_wind_direction_max }}
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Wind Speed Range -->
-                <div class="mb-6">
-                    <h3 class="text-lg font-medium text-gray-900 mb-2">Wind Speed</h3>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div>
-                            {{ form.best_wind_speed_min.label_tag }}
-                            {{ form.best_wind_speed_min }}
-                        </div>
-                        <div>
-                            {{ form.best_wind_speed_max.label_tag }}
-                            {{ form.best_wind_speed_max }}
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="mb-8">
-                <!-- Break Type and Tide Preferences -->
+                <h2 class="text-xl font-semibold text-gray-900 mb-4">Surf Characteristics</h2>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
                         {{ form.break_type.label_tag }}
                         {{ form.break_type }}
-                    </div>
-
-                    <div>
-                        {{ form.best_tide.label_tag }}
-                        {{ form.best_tide }}
-                    </div>
-                </div>
-            </div>
-            <div class="mb-8">
-                <!-- Sea Level Preferences -->
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <div>
-                        {{ form.best_sea_level_any.label_tag }}
-                        <div class="mt-1">
-                            {{ form.best_sea_level_any }}
-                            <label for="{{ form.best_sea_level_any.id_for_label }}" class="ml-2 text-sm text-gray-700">
-                                Works at any sea level
-                            </label>
-                        </div>
-                    </div>
-
-                    <div>
-                        {{ form.best_sea_level_min.label_tag }}
-                        {{ form.best_sea_level_min }}
-                        <p class="mt-1 text-sm text-gray-500">Minimum sea level (meters)</p>
-                    </div>
-
-                    <div>
-                        {{ form.best_sea_level_max.label_tag }}
-                        {{ form.best_sea_level_max }}
-                        <p class="mt-1 text-sm text-gray-500">Maximum sea level (meters)</p>
                     </div>
                 </div>
             </div>
@@ -289,238 +139,70 @@
     </div>
 </div>
 
-<script src="{% static 'js/angle-picker.js' %}"></script>
 <script>
-    let anglePicker = null;
-    let currentMode = 'swell';
-    let pickerEnabled = true;
-
-    // Mode switcher function
-    window.setAnglePickerMode = function(mode) {
-        currentMode = mode;
-        if (anglePicker && pickerEnabled) {
-            anglePicker.setMode(mode);
-        }
-    };
-
-    // Toggle angle picker visibility
-    window.toggleAnglePicker = function(enabled) {
-        pickerEnabled = enabled;
-        if (anglePicker) {
-            if (enabled) {
-                // Show overlays
-                anglePicker.setMode(currentMode);
-            } else {
-                // Hide all overlays
-                const swellOverlay = anglePicker.swellOverlay;
-                const windOverlay = anglePicker.windOverlay;
-                const swellHandles = anglePicker.swellHandles;
-                const windHandles = anglePicker.windHandles;
-
-                if (swellOverlay && anglePicker.map.hasLayer(swellOverlay)) {
-                    anglePicker.map.removeLayer(swellOverlay);
-                }
-                if (windOverlay && anglePicker.map.hasLayer(windOverlay)) {
-                    anglePicker.map.removeLayer(windOverlay);
-                }
-                if (swellHandles.min && anglePicker.map.hasLayer(swellHandles.min)) {
-                    anglePicker.map.removeLayer(swellHandles.min);
-                }
-                if (swellHandles.max && anglePicker.map.hasLayer(swellHandles.max)) {
-                    anglePicker.map.removeLayer(swellHandles.max);
-                }
-                if (windHandles.min && anglePicker.map.hasLayer(windHandles.min)) {
-                    anglePicker.map.removeLayer(windHandles.min);
-                }
-                if (windHandles.max && anglePicker.map.hasLayer(windHandles.max)) {
-                    anglePicker.map.removeLayer(windHandles.max);
-                }
-            }
-        }
-    };
-
     document.addEventListener('DOMContentLoaded', function () {
-        // Check if Leaflet is available
         if (typeof L === 'undefined') {
-            console.error('Leaflet library is not loaded');
             document.getElementById('locationMap').innerHTML = '<div class="p-4 text-center text-red-600">Map library failed to load</div>';
             return;
         }
 
-        // Check if map container exists
         const mapContainer = document.getElementById('locationMap');
-        if (!mapContainer) {
-            console.error('Map container not found');
-            return;
-        }
+        if (!mapContainer) return;
 
-        console.log('Initializing map...');
+        const map = L.map('locationMap').setView([46.2276, 2.2137], 6);
 
-        // Initialize interactive map for GPS selection
-        const map = L.map('locationMap').setView([46.2276, 2.2137], 6); // Center on France initially
-
-        // Add OpenStreetMap tiles
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '© OpenStreetMap contributors'
+            attribution: '&copy; OpenStreetMap contributors'
         }).addTo(map);
 
-        // Get form input fields
         const latInput = document.getElementById('id_latitude');
         const lngInput = document.getElementById('id_longitude');
-
         let marker = null;
 
-        // Function to add/update marker
         function addMarker(lat, lng) {
-            // Remove existing marker
-            if (marker) {
-                map.removeLayer(marker);
-            }
+            if (marker) map.removeLayer(marker);
 
-            // Add new marker
-            marker = L.marker([lat, lng], {
-                draggable: true
-            }).addTo(map);
-
-            // Update form fields
+            marker = L.marker([lat, lng], { draggable: true }).addTo(map);
             latInput.value = lat.toFixed(6);
             lngInput.value = lng.toFixed(6);
 
-            // Handle marker drag
             marker.on('dragend', function (e) {
                 const position = e.target.getLatLng();
                 latInput.value = position.lat.toFixed(6);
                 lngInput.value = position.lng.toFixed(6);
-
-                // Update angle picker center if it exists
-                if (anglePicker) {
-                    anglePicker.destroy();
-                    initializeAnglePicker(position.lat, position.lng);
-                }
             });
 
-            // Add popup
             marker.bindPopup(`
-            <div class="text-sm">
-                <strong>Selected Location</strong><br>
-                Lat: ${lat.toFixed(6)}<br>
-                Lng: ${lng.toFixed(6)}<br>
-                <em>Drag marker to adjust</em>
-            </div>
-        `).openPopup();
-
-            // Initialize angle picker for this location
-            initializeAnglePicker(lat, lng);
-
-            // Show angle picker controls
-            document.getElementById('anglePickerControls').style.display = 'block';
+                <div class="text-sm">
+                    <strong>Selected Location</strong><br>
+                    Lat: ${lat.toFixed(6)}<br>
+                    Lng: ${lng.toFixed(6)}<br>
+                    <em>Drag marker to adjust</em>
+                </div>
+            `).openPopup();
         }
 
-        // Compute radius as ~15% of the visible map width in km
-        function adaptiveRadius(lat) {
-            const bounds = map.getBounds();
-            const widthKm = (bounds.getEast() - bounds.getWest()) * 111 * Math.cos(lat * Math.PI / 180);
-            return Math.max(0.3, widthKm * 0.15);
-        }
-
-        // Function to initialize angle picker
-        function initializeAnglePicker(lat, lng) {
-            // Clean up existing picker
-            if (anglePicker) {
-                anglePicker.destroy();
-            }
-
-            const r = adaptiveRadius(lat);
-
-            // Initialize angle picker in editable mode
-            anglePicker = new LeafletAnglePicker(map, [lat, lng], {
-                mode: 'editable',
-                swellRadius: r,
-                windRadius: r,
-                onUpdate: (type, min, max) => {
-                    // Update form fields when handles are dragged
-                    document.getElementById(`id_best_${type}_direction_min`).value = min;
-                    document.getElementById(`id_best_${type}_direction_max`).value = max;
-                }
-            });
-
-            // Get initial values from form
-            const swellMin = parseFloat(document.getElementById('id_best_swell_direction_min').value) || 0;
-            const swellMax = parseFloat(document.getElementById('id_best_swell_direction_max').value) || 90;
-            const windMin = parseFloat(document.getElementById('id_best_wind_direction_min').value) || 0;
-            const windMax = parseFloat(document.getElementById('id_best_wind_direction_max').value) || 90;
-
-            // Add windows
-            anglePicker.addSwellWindow(swellMin, swellMax);
-            anglePicker.addWindWindow(windMin, windMax);
-            anglePicker.setMode('swell');
-        }
-
-        // Handle map clicks
         map.on('click', function (e) {
-            const lat = e.latlng.lat;
-            const lng = e.latlng.lng;
-            addMarker(lat, lng);
+            addMarker(e.latlng.lat, e.latlng.lng);
         });
 
-        // Handle manual coordinate input
         function updateMapFromInputs() {
             const lat = parseFloat(latInput.value);
             const lng = parseFloat(lngInput.value);
-
             if (!isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
                 addMarker(lat, lng);
-                map.setView([lat, lng], 12); // Zoom to location
+                map.setView([lat, lng], 12);
             }
         }
 
-        // Listen for input changes
         latInput.addEventListener('input', updateMapFromInputs);
         lngInput.addEventListener('input', updateMapFromInputs);
-
-        // Listen for angle input changes
-        document.getElementById('id_best_swell_direction_min').addEventListener('input', () => {
-            if (anglePicker) {
-                const min = parseFloat(document.getElementById('id_best_swell_direction_min').value) || 0;
-                const max = parseFloat(document.getElementById('id_best_swell_direction_max').value) || 0;
-                anglePicker.updateAngles('swell', min, max);
-            }
-        });
-        document.getElementById('id_best_swell_direction_max').addEventListener('input', () => {
-            if (anglePicker) {
-                const min = parseFloat(document.getElementById('id_best_swell_direction_min').value) || 0;
-                const max = parseFloat(document.getElementById('id_best_swell_direction_max').value) || 0;
-                anglePicker.updateAngles('swell', min, max);
-            }
-        });
-        document.getElementById('id_best_wind_direction_min').addEventListener('input', () => {
-            if (anglePicker) {
-                const min = parseFloat(document.getElementById('id_best_wind_direction_min').value) || 0;
-                const max = parseFloat(document.getElementById('id_best_wind_direction_max').value) || 0;
-                anglePicker.updateAngles('wind', min, max);
-            }
-        });
-        document.getElementById('id_best_wind_direction_max').addEventListener('input', () => {
-            if (anglePicker) {
-                const min = parseFloat(document.getElementById('id_best_wind_direction_min').value) || 0;
-                const max = parseFloat(document.getElementById('id_best_wind_direction_max').value) || 0;
-                anglePicker.updateAngles('wind', min, max);
-            }
-        });
-
-        // Initialize marker if coordinates already exist
         updateMapFromInputs();
 
-        // Try to get user's location (optional)
         if (navigator.geolocation && !latInput.value && !lngInput.value) {
             navigator.geolocation.getCurrentPosition(function (position) {
-                const lat = position.coords.latitude;
-                const lng = position.coords.longitude;
-                map.setView([lat, lng], 10);
-            }, function (error) {
-                // Geolocation failed, keep default view
-                console.log('Geolocation not available or denied');
-            });
+                map.setView([position.coords.latitude, position.coords.longitude], 10);
+            }, function () {});
         }
     });
 </script>

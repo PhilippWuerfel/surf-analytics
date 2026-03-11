@@ -1,14 +1,32 @@
 from django.contrib import admin
 
-from .models import SurfSession, SurfSpot, SurfSpotSessionStats
+from .models import SurfSession, SurfSpot, SurfSpotSessionStats, UserSurfSpotPreferences
 
 
 @admin.register(SurfSpot)
 class SurfSpotAdmin(admin.ModelAdmin):
-    list_display = ["name", "country", "latitude", "longitude", "created_at"]
-    list_filter = ["country", "break_type"]
+    list_display = [
+        "name",
+        "country",
+        "latitude",
+        "longitude",
+        "visibility",
+        "created_at",
+    ]
+    list_filter = ["country", "break_type", "visibility"]
     search_fields = ["name", "description"]
     readonly_fields = ["latitude", "longitude", "created_at", "updated_at"]
+    actions = ["make_public", "make_private"]
+
+    @admin.action(description="Mark selected spots as public")
+    def make_public(self, request, queryset):
+        updated = queryset.update(visibility="public")
+        self.message_user(request, f"{updated} spot(s) marked as public.")
+
+    @admin.action(description="Mark selected spots as private")
+    def make_private(self, request, queryset):
+        updated = queryset.update(visibility="private")
+        self.message_user(request, f"{updated} spot(s) marked as private.")
 
 
 @admin.register(SurfSession)
@@ -35,5 +53,12 @@ class SurfSessionAdmin(admin.ModelAdmin):
 
 @admin.register(SurfSpotSessionStats)
 class SurfSpotSessionStatsAdmin(admin.ModelAdmin):
-    list_display = ["spot", "sessions_count", "last_updated"]
+    list_display = ["spot", "user", "sessions_count", "last_updated"]
     readonly_fields = ["last_updated"]
+
+
+@admin.register(UserSurfSpotPreferences)
+class UserSurfSpotPreferencesAdmin(admin.ModelAdmin):
+    list_display = ["user", "spot"]
+    list_filter = ["spot"]
+    search_fields = ["user__email", "spot__name"]

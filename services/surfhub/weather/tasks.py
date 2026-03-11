@@ -33,13 +33,6 @@ def fetch_forecast_for_spot(spot_id, hours=168):
         spot = SurfSpot.objects.get(id=spot_id)
         logger.info(f"Fetching forecast for spot: {spot.name}")
 
-        if not (spot.latitude and spot.longitude):
-            return {
-                "status": "skipped",
-                "spot_id": spot_id,
-                "message": "Spot has no coordinates",
-            }
-
         # Use WeatherServiceManager to fetch and cache forecast
         weather_service = WeatherServiceManager()
 
@@ -162,10 +155,7 @@ def analyze_historical_data_gaps(self):
         sessions_by_spot = defaultdict(set)
 
         for session in SurfSession.objects.select_related("surfspot").all():
-            # Only consider sessions at spots with coordinates (needed for weather API)
-            if session.surfspot.latitude and session.surfspot.longitude:
-                # Use set to automatically deduplicate multiple sessions on same date
-                sessions_by_spot[session.surfspot.id].add(session.datetime.date())
+            sessions_by_spot[session.surfspot.id].add(session.datetime.date())
 
         # Step 2: Analyze each spot for missing historical weather data
         spots_needing_data = {}

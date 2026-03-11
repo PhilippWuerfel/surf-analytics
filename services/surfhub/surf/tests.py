@@ -11,11 +11,14 @@ from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import SurfSession, SurfSpot, SurfSpotSessionStats
+from .models import SurfSession, SurfSpot, SurfSpotSessionStats, UserSurfSpotPreferences
 from .services import (
     _bin_circular,
     _bin_linear,
+    _circular_percentile,
     _mean_angle,
+    _percentile,
+    derive_spot_preferences,
     get_session_condition_chart_data,
 )
 from .utils import GarminCSVParser
@@ -40,7 +43,6 @@ class SurfSpotModelTest(TestCase):
             latitude=39.4158,
             longitude=-9.4161,
             break_type="beach",
-            best_tide="mid",
         )
 
         assert spot.name == "Test Spot"
@@ -50,14 +52,16 @@ class SurfSpotModelTest(TestCase):
         assert float(spot.latitude) == 39.4158
         assert float(spot.longitude) == -9.4161
         assert spot.break_type == "beach"
-        assert spot.best_tide == "mid"
 
     def test_surf_spot_optional_fields(self):
         """Test surf spot with minimal required fields."""
-        spot = SurfSpot.objects.create(name="Minimal Spot", country="FR")
+        spot = SurfSpot.objects.create(
+            name="Minimal Spot",
+            country="FR",
+            latitude=1.0,
+            longitude=1.0,
+        )
 
-        assert spot.latitude is None
-        assert spot.longitude is None
         assert spot.region == ""  # CharField defaults to empty string
         assert spot.description == ""  # TextField defaults to empty string
 
@@ -65,21 +69,32 @@ class SurfSpotModelTest(TestCase):
         spot = SurfSpot.objects.create(
             name="Period Spot",
             country="PT",
-            best_swell_wave_period_min=8.0,
-            best_swell_wave_period_max=16.0,
+            latitude=39.4158,
+            longitude=-9.4161,
             created_by=self.user,
         )
-        assert spot.is_swell_wave_period_in_range(12.0) is True
-        assert spot.is_swell_wave_period_in_range(8.0) is True
-        assert spot.is_swell_wave_period_in_range(16.0) is True
-        assert spot.is_swell_wave_period_in_range(5.0) is False
-        assert spot.is_swell_wave_period_in_range(20.0) is False
+        prefs = UserSurfSpotPreferences.objects.create(
+            user=self.user,
+            spot=spot,
+            best_swell_wave_period_min=8.0,
+            best_swell_wave_period_max=16.0,
+        )
+        assert prefs.is_swell_wave_period_in_range(12.0) is True
+        assert prefs.is_swell_wave_period_in_range(8.0) is True
+        assert prefs.is_swell_wave_period_in_range(16.0) is True
+        assert prefs.is_swell_wave_period_in_range(5.0) is False
+        assert prefs.is_swell_wave_period_in_range(20.0) is False
 
     def test_is_swell_wave_period_in_range_not_configured(self):
         spot = SurfSpot.objects.create(
-            name="No Period Spot", country="PT", created_by=self.user
+            name="No Period Spot",
+            country="PT",
+            latitude=40.0,
+            longitude=-9.0,
+            created_by=self.user,
         )
-        assert spot.is_swell_wave_period_in_range(10.0) is None
+        prefs = UserSurfSpotPreferences.objects.create(user=self.user, spot=spot)
+        assert prefs.is_swell_wave_period_in_range(10.0) is None
 
 
 @pytest.mark.parametrize(
@@ -94,24 +109,33 @@ class SurfSpotModelTest(TestCase):
 @pytest.mark.django_db
 def test_surf_spot_country_formats(country_input, country_expected):
     """Test surf spot creation with different country input formats."""
-    spot = SurfSpot.objects.create(name="Test Spot", country=country_input)
+    # Each parametrize call gets unique coords via the country_input index mapping
+    lat_map = {"FR": 1.0, "DE": 2.0, "ES": 3.0, "PT": 4.0}
+    spot = SurfSpot.objects.create(
+        name="Test Spot",
+        country=country_input,
+        latitude=lat_map[country_input],
+        longitude=lat_map[country_input],
+    )
 
     assert spot.country.name == country_expected
     assert str(spot.country) == country_input  # Stores the input ISO code
 
 
 @pytest.mark.parametrize(
-    ("spot_name", "country_input", "expected_str"),
+    ("spot_name", "country_input", "expected_str", "lat", "lon"),
     [
-        ("Sagres", "PT", "Sagres (Portugal)"),
-        ("La Gravière", "FR", "La Gravière (France)"),
-        ("Mundaka", "ES", "Mundaka (Spain)"),
+        ("Sagres", "PT", "Sagres (Portugal)", 37.0, -8.9),
+        ("La Gravière", "FR", "La Gravière (France)", 44.0, -1.5),
+        ("Mundaka", "ES", "Mundaka (Spain)", 43.4, -2.7),
     ],
 )
 @pytest.mark.django_db
-def test_surf_spot_str_representation(spot_name, country_input, expected_str):
+def test_surf_spot_str_representation(spot_name, country_input, expected_str, lat, lon):
     """Test string representation of surf spot with different countries."""
-    spot = SurfSpot.objects.create(name=spot_name, country=country_input)
+    spot = SurfSpot.objects.create(
+        name=spot_name, country=country_input, latitude=lat, longitude=lon
+    )
     assert str(spot) == expected_str
 
 
@@ -413,7 +437,6 @@ class SurfViewsTest(TestCase):
             "latitude": 43.3623,
             "longitude": -8.4115,
             "break_type": "beach",
-            "best_tide": "low",
         }
 
         response = self.client.post(reverse("surf:spot_create"), data=form_data)
@@ -428,16 +451,16 @@ class SurfViewsTest(TestCase):
 
 
 @pytest.mark.parametrize(
-    ("spot_name", "country_code", "region", "expected_country_name"),
+    ("spot_name", "country_code", "region", "expected_country_name", "lat", "lon"),
     [
-        ("Ericeira", "PT", "Lisboa", "Portugal"),
-        ("Hossegor", "FR", "Landes", "France"),
-        ("San Sebastian", "ES", "Basque Country", "Spain"),
+        ("Ericeira", "PT", "Lisboa", "Portugal", 39.0, -9.4),
+        ("Hossegor", "FR", "Landes", "France", 43.7, -1.4),
+        ("San Sebastian", "ES", "Basque Country", "Spain", 43.3, -2.0),
     ],
 )
 @pytest.mark.django_db
 def test_spot_creation_different_countries(
-    spot_name, country_code, region, expected_country_name
+    spot_name, country_code, region, expected_country_name, lat, lon
 ):
     """Test creating surf spots from different countries via form submission."""
     from django.contrib.auth import get_user_model
@@ -453,10 +476,9 @@ def test_spot_creation_different_countries(
         "name": spot_name,
         "country": country_code,
         "region": region,
-        "latitude": 40.0,
-        "longitude": -8.0,
+        "latitude": lat,
+        "longitude": lon,
         "break_type": "beach",
-        "best_tide": "mid",
     }
 
     response = client.post(reverse("surf:spot_create"), data=form_data)
@@ -494,52 +516,62 @@ def base_spot_data():
         "latitude": 39.4158,
         "longitude": -9.4161,
         "break_type": "beach",
-        "best_tide": "mid",
     }
 
 
 # UniqueConstraint tests using pytest parametrize
 @pytest.mark.django_db
 class TestSurfSpotUniqueConstraint:
-    """Test UniqueConstraint for name and created_by fields."""
+    """Test UniqueConstraint: name+latitude+longitude must be globally unique."""
 
-    def test_same_user_cannot_create_duplicate_spot_names(self, user1, base_spot_data):
-        """Test that the same user cannot create two spots with the same name."""
-        # Create first spot
+    def test_cannot_create_duplicate_name_and_coordinates(self, user1, base_spot_data):
+        """Same name and coordinates cannot be created twice (globally)."""
         spot1 = SurfSpot.objects.create(**base_spot_data, created_by=user1)
         assert spot1.name == "Test Beach"
-        assert spot1.created_by == user1
 
-        # Try to create second spot with same name for same user
         with pytest.raises(IntegrityError):
             SurfSpot.objects.create(**base_spot_data, created_by=user1)
 
-    def test_different_users_can_create_same_spot_names(
+    def test_different_users_cannot_create_same_name_at_same_location(
         self, user1, user2, base_spot_data
     ):
-        """Test that different users can create spots with the same name."""
-        # Create spot for user1
-        spot1 = SurfSpot.objects.create(**base_spot_data, created_by=user1)
-        assert spot1.name == "Test Beach"
-        assert spot1.created_by == user1
+        """Different users cannot create spots with same name at same coordinates."""
+        SurfSpot.objects.create(**base_spot_data, created_by=user1)
 
-        # Create spot with same name for user2 - should work (same coordinates allowed for different users)
-        spot2 = SurfSpot.objects.create(**base_spot_data, created_by=user2)
-        assert spot2.name == "Test Beach"
-        assert spot2.created_by == user2
+        with pytest.raises(IntegrityError):
+            SurfSpot.objects.create(**base_spot_data, created_by=user2)
+
+    def test_same_name_different_coordinates_is_allowed(self, user1, base_spot_data):
+        """Same name is allowed if coordinates differ."""
+        spot1 = SurfSpot.objects.create(**base_spot_data, created_by=user1)
+
+        different_coords_data = base_spot_data.copy()
+        different_coords_data["latitude"] = 40.0000
+        different_coords_data["longitude"] = -8.0000
+
+        spot2 = SurfSpot.objects.create(**different_coords_data, created_by=user1)
+
+        assert spot1.name == spot2.name == "Test Beach"
         assert spot1.id != spot2.id
 
-    def test_user_can_create_different_spot_names(self, user1, base_spot_data):
-        """Test that the same user can create spots with different names."""
-        # Create first spot
+    def test_same_coordinates_different_name_is_allowed(self, user1, base_spot_data):
+        """Same coordinates are allowed if name differs."""
         spot1 = SurfSpot.objects.create(**base_spot_data, created_by=user1)
 
-        # Create second spot with different name for same user
+        different_name_data = base_spot_data.copy()
+        different_name_data["name"] = "Different Beach"
+
+        spot2 = SurfSpot.objects.create(**different_name_data, created_by=user1)
+
+        assert spot1.id != spot2.id
+
+    def test_user_can_create_different_spots(self, user1, base_spot_data):
+        """The same user can create spots with different names at different locations."""
+        spot1 = SurfSpot.objects.create(**base_spot_data, created_by=user1)
+
         different_spot_data = base_spot_data.copy()
         different_spot_data["name"] = "Different Beach"
-        different_spot_data["latitude"] = (
-            40.0000  # Different coordinates to avoid lat/lng constraint
-        )
+        different_spot_data["latitude"] = 40.0000
         different_spot_data["longitude"] = -8.0000
 
         spot2 = SurfSpot.objects.create(**different_spot_data, created_by=user1)
@@ -550,11 +582,12 @@ class TestSurfSpotUniqueConstraint:
         assert spot1.id != spot2.id
 
     @pytest.mark.parametrize(
-        ("user1_spot_name", "user2_spot_name", "should_succeed"),
+        ("user1_spot_name", "user2_spot_name", "lat2", "lon2", "should_raise"),
         [
-            ("Ericeira", "Ericeira", True),  # Same name, different users - OK
-            ("Sagres", "Sagres", True),  # Same name, different users - OK
-            ("Nazaré", "Nazaré", True),  # Same name, different users - OK
+            # Same name, different users, different coords - OK
+            ("Ericeira", "Ericeira", 40.0, -8.0, False),
+            # Same name, different users, same coords - FAIL
+            ("Sagres", "Sagres", 39.4158, -9.4161, True),
         ],
     )
     def test_multiple_spot_names_different_users(
@@ -564,57 +597,53 @@ class TestSurfSpotUniqueConstraint:
         base_spot_data,
         user1_spot_name,
         user2_spot_name,
-        should_succeed,
+        lat2,
+        lon2,
+        should_raise,
     ):
         """Test various combinations of spot names for different users."""
-        # Create spot for user1
         user1_data = base_spot_data.copy()
         user1_data["name"] = user1_spot_name
-        spot1 = SurfSpot.objects.create(**user1_data, created_by=user1)
+        SurfSpot.objects.create(**user1_data, created_by=user1)
 
-        # Create spot for user2 with potentially same name
         user2_data = base_spot_data.copy()
         user2_data["name"] = user2_spot_name
-        user2_data["latitude"] = (
-            40.0000  # Different coordinates to avoid lat/lng constraint
-        )
-        user2_data["longitude"] = -8.0000
+        user2_data["latitude"] = lat2
+        user2_data["longitude"] = lon2
 
-        if should_succeed:
-            spot2 = SurfSpot.objects.create(**user2_data, created_by=user2)
-            assert spot1.name == user1_spot_name
-            assert spot2.name == user2_spot_name
-            assert spot1.created_by == user1
-            assert spot2.created_by == user2
-        else:
+        if should_raise:
             with pytest.raises(IntegrityError):
                 SurfSpot.objects.create(**user2_data, created_by=user2)
+        else:
+            spot2 = SurfSpot.objects.create(**user2_data, created_by=user2)
+            assert spot2.name == user2_spot_name
+            assert spot2.created_by == user2
 
     @pytest.mark.parametrize(
-        ("first_name", "second_name", "should_fail"),
+        ("first_name", "second_name", "lat2", "lon2", "should_fail"),
         [
-            ("Ericeira", "Ericeira", True),  # Same name, same user - FAIL
-            ("Sagres", "Sagres", True),  # Same name, same user - FAIL
-            ("Nazaré", "Praia da Nazaré", False),  # Different names, same user - OK
-            ("Hossegor", "La Gravière", False),  # Different names, same user - OK
+            # Same name, same coords, same user - FAIL
+            ("Ericeira", "Ericeira", 39.4158, -9.4161, True),
+            # Same name, different coords - OK
+            ("Sagres", "Sagres", 40.0, -8.0, False),
+            # Different names, same coords - OK
+            ("Nazaré", "Praia da Nazaré", 39.4158, -9.4161, False),
+            # Different names, different coords - OK
+            ("Hossegor", "La Gravière", 40.0, -8.0, False),
         ],
     )
     def test_multiple_spot_names_same_user(
-        self, user1, base_spot_data, first_name, second_name, should_fail
+        self, user1, base_spot_data, first_name, second_name, lat2, lon2, should_fail
     ):
         """Test various combinations of spot names for the same user."""
-        # Create first spot
         first_data = base_spot_data.copy()
         first_data["name"] = first_name
         spot1 = SurfSpot.objects.create(**first_data, created_by=user1)
 
-        # Try to create second spot
         second_data = base_spot_data.copy()
         second_data["name"] = second_name
-        second_data["latitude"] = (
-            40.0000  # Different coordinates to avoid lat/lng constraint
-        )
-        second_data["longitude"] = -8.0000
+        second_data["latitude"] = lat2
+        second_data["longitude"] = lon2
 
         if should_fail:
             with pytest.raises(IntegrityError):
@@ -627,76 +656,51 @@ class TestSurfSpotUniqueConstraint:
             assert spot1.id != spot2.id
 
     def test_spot_without_created_by_field(self, base_spot_data):
-        """Test creating spots without created_by (should still work for backwards compatibility)."""
-        # Create spots without created_by
-        spot1 = SurfSpot.objects.create(**base_spot_data)  # created_by=None
+        """Test creating spots without created_by (still subject to name+coords constraint)."""
+        spot1 = SurfSpot.objects.create(**base_spot_data)
         assert spot1.created_by is None
 
-        # Should be able to create another spot with same name if created_by is None
+        # Same name + same coords must fail even without created_by
+        with pytest.raises(IntegrityError):
+            SurfSpot.objects.create(**base_spot_data)
+
+    def test_spot_without_created_by_different_coords(self, base_spot_data):
+        """Spots without created_by can share name if coords differ."""
+        spot1 = SurfSpot.objects.create(**base_spot_data)
+
         different_coords_data = base_spot_data.copy()
         different_coords_data["latitude"] = 40.0000
         different_coords_data["longitude"] = -8.0000
 
-        spot2 = SurfSpot.objects.create(**different_coords_data)  # created_by=None
+        spot2 = SurfSpot.objects.create(**different_coords_data)
         assert spot2.created_by is None
         assert spot1.name == spot2.name == "Test Beach"
 
-    def test_same_user_cannot_create_duplicate_coordinates(self, user1, base_spot_data):
-        """Test that the same user cannot create two spots with the same coordinates."""
-        # Create first spot
-        spot1 = SurfSpot.objects.create(**base_spot_data, created_by=user1)
-        assert spot1.latitude == base_spot_data["latitude"]
-        assert spot1.longitude == base_spot_data["longitude"]
-        assert spot1.created_by == user1
-
-        # Try to create second spot with same coordinates for same user
-        duplicate_coords_data = base_spot_data.copy()
-        duplicate_coords_data["name"] = (
-            "Different Name"  # Different name, same coordinates
-        )
-        with pytest.raises(IntegrityError):
-            SurfSpot.objects.create(**duplicate_coords_data, created_by=user1)
-
-    def test_different_users_can_create_same_coordinates(
-        self, user1, user2, base_spot_data
-    ):
-        """Test that different users can create spots with the same coordinates."""
-        # Create spot for user1
-        spot1 = SurfSpot.objects.create(**base_spot_data, created_by=user1)
-        assert spot1.created_by == user1
-
-        # Create spot with same coordinates for user2 - should work
-        user2_data = base_spot_data.copy()
-        user2_data["name"] = "User2 Spot"  # Different name to avoid name constraint
-        spot2 = SurfSpot.objects.create(**user2_data, created_by=user2)
-        assert spot2.latitude == spot1.latitude
-        assert spot2.longitude == spot1.longitude
-        assert spot2.created_by == user2
-        assert spot1.id != spot2.id
-
     @pytest.mark.parametrize(
-        ("lat1", "lng1", "lat2", "lng2", "should_fail"),
+        ("lat1", "lng1", "lat2", "lng2", "name2", "should_fail"),
         [
-            (39.4158, -9.4161, 39.4158, -9.4161, True),  # Same coordinates - FAIL
-            (39.4158, -9.4161, 40.0000, -8.0000, False),  # Different coordinates - OK
-            (39.4158, -9.4161, 39.4158, -8.0000, False),  # Same lat, different lng - OK
-            (39.4158, -9.4161, 40.0000, -9.4161, False),  # Different lat, same lng - OK
+            # Same name + same coords - FAIL
+            (39.4158, -9.4161, 39.4158, -9.4161, "Test Beach", True),
+            # Same name + different coords - OK
+            (39.4158, -9.4161, 40.0000, -8.0000, "Test Beach", False),
+            # Different name + same coords - OK
+            (39.4158, -9.4161, 39.4158, -9.4161, "Second Spot", False),
+            # Different name + different coords - OK
+            (39.4158, -9.4161, 40.0000, -9.4161, "Second Spot", False),
         ],
     )
     def test_coordinate_constraint_variations(
-        self, user1, base_spot_data, lat1, lng1, lat2, lng2, should_fail
+        self, user1, base_spot_data, lat1, lng1, lat2, lng2, name2, should_fail
     ):
-        """Test various coordinate combinations for the same user."""
-        # Create first spot
+        """Test various coordinate/name combinations for the global constraint."""
         first_data = base_spot_data.copy()
-        first_data["name"] = "First Spot"
+        first_data["name"] = "Test Beach"
         first_data["latitude"] = lat1
         first_data["longitude"] = lng1
         spot1 = SurfSpot.objects.create(**first_data, created_by=user1)
 
-        # Try to create second spot
         second_data = base_spot_data.copy()
-        second_data["name"] = "Second Spot"
+        second_data["name"] = name2
         second_data["latitude"] = lat2
         second_data["longitude"] = lng2
 
@@ -705,8 +709,61 @@ class TestSurfSpotUniqueConstraint:
                 SurfSpot.objects.create(**second_data, created_by=user1)
         else:
             spot2 = SurfSpot.objects.create(**second_data, created_by=user1)
-            assert spot1.created_by == spot2.created_by == user1
             assert spot1.id != spot2.id
+
+
+class SurfSpotVisibilityTest(TestCase):
+    """Test SurfSpot visibility field and public spot access."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="owner@example.com", password="testpass123"
+        )
+        self.other_user = User.objects.create_user(
+            email="other@example.com", password="testpass123"
+        )
+        self.private_spot = SurfSpot.objects.create(
+            name="Private Spot",
+            country="PT",
+            latitude=39.0,
+            longitude=-9.0,
+            created_by=self.user,
+            visibility="private",
+        )
+        self.public_spot = SurfSpot.objects.create(
+            name="Public Spot",
+            country="PT",
+            latitude=40.0,
+            longitude=-9.0,
+            created_by=self.user,
+            visibility="public",
+        )
+
+    def test_default_visibility_is_private(self):
+        spot = SurfSpot.objects.create(
+            name="Default Spot",
+            country="FR",
+            latitude=44.0,
+            longitude=-1.0,
+            created_by=self.user,
+        )
+        assert spot.visibility == "private"
+
+    def test_public_spot_visible_to_other_user(self):
+        """Other user can see public spots via _visible_spots."""
+        from surf.views import _visible_spots
+
+        visible = _visible_spots(self.other_user)
+        assert self.public_spot in visible
+        assert self.private_spot not in visible
+
+    def test_owner_sees_own_private_spot(self):
+        """Owner sees their own private spots."""
+        from surf.views import _visible_spots
+
+        visible = _visible_spots(self.user)
+        assert self.private_spot in visible
+        assert self.public_spot in visible
 
 
 # CSV Parser Tests
@@ -1139,7 +1196,7 @@ class SurfSpotSessionStatsTest(TestCase):
         result = update_spot_session_stats()
         assert result["updated_count"] == 1
 
-        stats = SurfSpotSessionStats.objects.get(spot=self.spot)
+        stats = SurfSpotSessionStats.objects.get(spot=self.spot, user=self.user)
         assert stats.sessions_count == 1
         assert stats.swell_size_avg_min == 1.5
         assert stats.swell_size_true_min == 1.5
@@ -1191,7 +1248,7 @@ class SurfSpotSessionStatsTest(TestCase):
         )
 
         update_spot_session_stats()
-        stats = SurfSpotSessionStats.objects.get(spot=self.spot)
+        stats = SurfSpotSessionStats.objects.get(spot=self.spot, user=self.user)
 
         # True min = smallest min across sessions, true max = largest max
         assert stats.swell_size_true_min == 0.5
@@ -1225,12 +1282,16 @@ class SurfSpotSessionStatsTest(TestCase):
         update_spot_session_stats()
         update_spot_session_stats()
 
-        assert SurfSpotSessionStats.objects.filter(spot=self.spot).count() == 1
+        assert (
+            SurfSpotSessionStats.objects.filter(spot=self.spot, user=self.user).count()
+            == 1
+        )
 
     def test_cascade_delete(self):
         """Deleting spot deletes its stats."""
         SurfSpotSessionStats.objects.create(
             spot=self.spot,
+            user=self.user,
             swell_size_avg_min=1.0,
             swell_size_avg_max=2.0,
             sessions_count=1,
@@ -1244,7 +1305,8 @@ class SurfSpotSessionStatsTest(TestCase):
         from surf.tasks import update_spot_session_stats
 
         result = update_spot_session_stats()
-        assert result["skipped_count"] == 1
+        # No (spot, user) pairs exist, so no pairs are processed at all
+        assert result["updated_count"] == 0
         assert not SurfSpotSessionStats.objects.filter(spot=self.spot).exists()
 
     def test_sessions_without_weather_data(self):
@@ -1282,7 +1344,9 @@ class SurfSpotSessionStatsTest(TestCase):
 
         result = update_spot_session_stats_single(self.spot.id)
         assert result["status"] == "success"
-        assert SurfSpotSessionStats.objects.filter(spot=self.spot).exists()
+        assert SurfSpotSessionStats.objects.filter(
+            spot=self.spot, user=self.user
+        ).exists()
 
     def test_single_spot_task_not_found(self):
         """update_spot_session_stats_single handles missing spot."""
@@ -1367,9 +1431,9 @@ class CentralizedUnitsTest(TestCase):
         assert get_unit_type("best_swell_wave_period_min") == "period"
         assert get_unit_type("best_swell_wave_period_max") == "period"
 
-    def test_surfspot_get_units_includes_preferences(self):
-        """SurfSpot.get_units() returns units for preference fields."""
-        units = SurfSpot.get_units("metric")
+    def test_user_surf_spot_prefs_get_units_includes_preferences(self):
+        """UserSurfSpotPreferences.get_units() returns units for preference fields."""
+        units = UserSurfSpotPreferences.get_units("metric")
         assert "best_swell_size_min" in units
         assert units["best_swell_size_min"] == "m"
         assert "best_wind_speed_max" in units
@@ -1377,27 +1441,33 @@ class CentralizedUnitsTest(TestCase):
         assert "best_swell_wave_period_min" in units
         assert units["best_swell_wave_period_min"] == "s"
 
-    def test_surfspot_get_units_imperial(self):
-        """SurfSpot.get_units('imperial') returns imperial labels."""
-        units = SurfSpot.get_units("imperial")
+    def test_user_surf_spot_prefs_get_units_imperial(self):
+        """UserSurfSpotPreferences.get_units('imperial') returns imperial labels."""
+        units = UserSurfSpotPreferences.get_units("imperial")
         assert units["best_swell_size_min"] == "ft"
         assert units["best_wind_speed_max"] == "mph"
 
-    def test_surfspot_get_as_imperial(self):
-        """SurfSpot.get_as_imperial() converts values correctly."""
+    def test_user_surf_spot_prefs_get_as_imperial(self):
+        """UserSurfSpotPreferences.get_as_imperial() converts values correctly."""
         user = User.objects.create_user(
             email="units@example.com", password="testpass123"
         )
         spot = SurfSpot.objects.create(
             name="Units Spot",
             country="PT",
+            latitude=39.0,
+            longitude=-9.0,
+            created_by=user,
+        )
+        prefs = UserSurfSpotPreferences.objects.create(
+            user=user,
+            spot=spot,
             best_swell_size_min=1.0,
             best_swell_size_max=2.0,
             best_wind_speed_min=10.0,
             best_wind_speed_max=20.0,
-            created_by=user,
         )
-        data = spot.get_as_imperial()
+        data = prefs.get_as_imperial()
         assert data["best_swell_size_min"] == 3.28
         assert data["best_swell_size_max"] == 6.56
         assert data["best_wind_speed_min"] == 6.21
@@ -1471,7 +1541,11 @@ class NavActiveTest(TestCase):
             email="nav@example.com", password="testpass123"
         )
         self.spot = SurfSpot.objects.create(
-            name="Nav Spot", country="FR", created_by=self.user
+            name="Nav Spot",
+            country="FR",
+            latitude=44.0,
+            longitude=-1.0,
+            created_by=self.user,
         )
         self.client.login(email="nav@example.com", password="testpass123")
 
@@ -1538,16 +1612,6 @@ class FetchForecastForSpotTaskTest(TestCase):
         assert result["status"] == "no_data"
         self.spot.refresh_from_db()
         assert self.spot.last_forecast_update is None
-
-    def test_skips_spot_without_coordinates(self):
-        """Spots without coordinates should be skipped."""
-        from weather.tasks import fetch_forecast_for_spot
-
-        spot_no_coords = SurfSpot.objects.create(
-            name="No Coords", country="PT", created_by=self.user
-        )
-        result = fetch_forecast_for_spot(spot_no_coords.id)
-        assert result["status"] == "skipped"
 
 
 class SpotDetailStalenessTest(TestCase):
@@ -1651,10 +1715,20 @@ class SpotMapFilterTest(TestCase):
         self.client = Client()
         self.client.login(email="map@example.com", password="testpass123")
         SurfSpot.objects.create(
-            name="Nazaré", country="PT", region="Leiria", created_by=self.user
+            name="Nazaré",
+            country="PT",
+            region="Leiria",
+            latitude=39.6,
+            longitude=-9.1,
+            created_by=self.user,
         )
         SurfSpot.objects.create(
-            name="Hossegor", country="FR", region="Landes", created_by=self.user
+            name="Hossegor",
+            country="FR",
+            region="Landes",
+            latitude=43.7,
+            longitude=-1.4,
+            created_by=self.user,
         )
 
     def test_map_view_shows_all_spots(self):
@@ -1778,6 +1852,10 @@ class TestGetSessionConditionChartData(TestCase):
             latitude=37.0,
             longitude=-8.9,
             created_by=self.user,
+        )
+        self.prefs = UserSurfSpotPreferences.objects.create(
+            user=self.user,
+            spot=self.spot,
             best_swell_size_min=1.0,
             best_swell_size_max=2.5,
             best_swell_wave_period_min=8,
@@ -1814,7 +1892,7 @@ class TestGetSessionConditionChartData(TestCase):
             )
 
     def test_returns_data_with_sessions(self):
-        data = get_session_condition_chart_data(self.spot, self.user)
+        data = get_session_condition_chart_data(self.spot, self.user, prefs=self.prefs)
         assert data is not None
         assert data["session_count"] == 5
         assert data["fav_count"] == 2
@@ -1827,7 +1905,7 @@ class TestGetSessionConditionChartData(TestCase):
         assert data is None
 
     def test_histogram_structure(self):
-        data = get_session_condition_chart_data(self.spot, self.user)
+        data = get_session_condition_chart_data(self.spot, self.user, prefs=self.prefs)
         sh = data["swell_height"]
         assert sh is not None
         assert "bin_centers" in sh
@@ -1840,7 +1918,7 @@ class TestGetSessionConditionChartData(TestCase):
         assert sum(sh["fav_counts"]) == 2
 
     def test_polar_structure(self):
-        data = get_session_condition_chart_data(self.spot, self.user)
+        data = get_session_condition_chart_data(self.spot, self.user, prefs=self.prefs)
         sd = data["swell_direction"]
         assert sd is not None
         assert len(sd["angles"]) == 36
@@ -1851,7 +1929,7 @@ class TestGetSessionConditionChartData(TestCase):
         assert sd["best_max"] == 330
 
     def test_scatter_structure(self):
-        data = get_session_condition_chart_data(self.spot, self.user)
+        data = get_session_condition_chart_data(self.spot, self.user, prefs=self.prefs)
         sc = data["swell_scatter"]
         assert sc is not None
         assert len(sc["all_x"]) == 3  # 3 non-favorites
@@ -1861,7 +1939,7 @@ class TestGetSessionConditionChartData(TestCase):
         assert sc["best_rect"]["y_min"] == 1.0
 
     def test_wind_charts(self):
-        data = get_session_condition_chart_data(self.spot, self.user)
+        data = get_session_condition_chart_data(self.spot, self.user, prefs=self.prefs)
         assert data["wind_speed"] is not None
         assert data["wind_gust"] is not None
         assert data["wind_direction"] is not None
@@ -1880,3 +1958,188 @@ class TestGetSessionConditionChartData(TestCase):
         )
         data = get_session_condition_chart_data(spot2, self.user)
         assert data is None
+
+
+class CircularPercentileTest(TestCase):
+    """Test _circular_percentile helper."""
+
+    def test_simple_range(self):
+        angles = [10, 20, 30, 40, 50]
+        result = _circular_percentile(angles, 10, 90)
+        assert result is not None
+        lo, hi = result
+        assert lo >= 0
+        assert hi <= 360
+
+    def test_wraparound(self):
+        angles = [350, 355, 0, 5, 10]
+        result = _circular_percentile(angles, 10, 90)
+        assert result is not None
+
+    def test_single_value_returns_none(self):
+        assert _circular_percentile([90], 10, 90) is None
+
+    def test_empty_returns_none(self):
+        assert _circular_percentile([], 10, 90) is None
+
+
+class PercentileTest(TestCase):
+    """Test _percentile helper."""
+
+    def test_basic(self):
+        values = list(range(1, 101))
+        assert _percentile(values, 50) == pytest.approx(50.5, abs=0.5)
+
+    def test_two_values(self):
+        assert _percentile([10, 20], 50) == pytest.approx(15.0)
+
+
+class DeriveSpotPreferencesTest(TestCase):
+    """Test derive_spot_preferences service function."""
+
+    def setUp(self):
+        from weather.models import Source, WeatherData
+
+        self.user = User.objects.create_user(
+            email="derive@example.com", password="testpass123"
+        )
+        self.spot = SurfSpot.objects.create(
+            name="Derive Spot",
+            latitude=43.0,
+            longitude=-1.5,
+            created_by=self.user,
+        )
+        self.source, _ = Source.objects.get_or_create(name="test-source")
+
+        # Create 6 sessions with matching weather data
+        base_time = timezone.now() - timedelta(days=30)
+        for i in range(6):
+            session_dt = base_time + timedelta(days=i)
+            SurfSession.objects.create(
+                surfspot=self.spot,
+                user=self.user,
+                datetime=session_dt,
+            )
+            WeatherData.objects.create(
+                surfspot=self.spot,
+                source=self.source,
+                datetime=session_dt,
+                swell_wave_height=1.0 + i * 0.2,
+                swell_wave_direction=270 + i * 5,
+                swell_wave_period=8 + i * 0.5,
+                wind_speed=10 + i,
+                wind_direction=180 + i * 10,
+            )
+
+    def test_returns_suggestions_with_enough_sessions(self):
+        result = derive_spot_preferences(self.spot, self.user)
+        assert result is not None
+        assert "best_swell_direction_min" in result
+        assert "best_swell_direction_max" in result
+        assert "best_wind_direction_min" in result
+        assert "best_wind_direction_max" in result
+        assert "best_swell_size_min" in result
+        assert "best_swell_size_max" in result
+
+    def test_returns_none_with_few_sessions(self):
+        user2 = User.objects.create_user(
+            email="few@example.com", password="testpass123"
+        )
+        result = derive_spot_preferences(self.spot, user2)
+        assert result is None
+
+
+class SpotPreferencesPartialViewTest(TestCase):
+    """Test HTMX preferences partial views."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="partial@example.com", password="testpass123"
+        )
+        self.spot = SurfSpot.objects.create(
+            name="Partial Spot",
+            latitude=43.0,
+            longitude=-1.5,
+            created_by=self.user,
+        )
+        self.client = Client()
+        self.client.login(email="partial@example.com", password="testpass123")
+
+    def test_partial_display_mode(self):
+        url = reverse("surf:spot_preferences_partial", args=[self.spot.id])
+        response = self.client.get(url)
+        assert response.status_code == 200
+        assert b"My Optimal Conditions" in response.content
+
+    def test_partial_edit_mode(self):
+        url = reverse("surf:spot_preferences_partial", args=[self.spot.id])
+        response = self.client.get(url + "?edit=1")
+        assert response.status_code == 200
+        assert b"Save Preferences" in response.content
+
+    def test_save_preferences(self):
+        url = reverse("surf:spot_preferences_save", args=[self.spot.id])
+        response = self.client.post(
+            url,
+            {
+                "best_swell_direction_min": "270",
+                "best_swell_direction_max": "330",
+                "best_wind_direction_min": "180",
+                "best_wind_direction_max": "225",
+                "best_swell_size_min": "1.0",
+                "best_swell_size_max": "2.5",
+                "best_tide": "mid",
+            },
+        )
+        assert response.status_code == 200
+        prefs = UserSurfSpotPreferences.objects.get(user=self.user, spot=self.spot)
+        assert prefs.best_swell_direction_min == 270.0
+        assert prefs.best_wind_direction_min == 180.0
+        assert prefs.best_swell_size_min == 1.0
+        assert prefs.best_tide == "mid"
+
+    def test_save_clears_empty_fields(self):
+        # First set some values
+        UserSurfSpotPreferences.objects.create(
+            user=self.user,
+            spot=self.spot,
+            best_swell_size_min=1.0,
+            best_swell_size_max=2.0,
+        )
+        url = reverse("surf:spot_preferences_save", args=[self.spot.id])
+        # POST without swell_size fields
+        response = self.client.post(url, {"best_tide": "low"})
+        assert response.status_code == 200
+        prefs = UserSurfSpotPreferences.objects.get(user=self.user, spot=self.spot)
+        assert prefs.best_swell_size_min is None
+        assert prefs.best_tide == "low"
+
+
+class SpotCreateTest(TestCase):
+    """Test spot creation."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="create_dir@example.com", password="testpass123"
+        )
+        self.client = Client()
+        self.client.login(email="create_dir@example.com", password="testpass123")
+
+    @patch("surf.views.fetch_forecast_for_spot")
+    def test_create_spot(self, mock_fetch):
+        mock_fetch.delay = MagicMock()
+        url = reverse("surf:spot_create")
+        response = self.client.post(
+            url,
+            {
+                "name": "New Spot",
+                "country": "PT",
+                "latitude": "43.0",
+                "longitude": "-1.5",
+            },
+        )
+        assert response.status_code == 302
+        spot = SurfSpot.objects.get(name="New Spot")
+        assert not UserSurfSpotPreferences.objects.filter(
+            user=self.user, spot=spot
+        ).exists()

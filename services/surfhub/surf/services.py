@@ -9,7 +9,7 @@ from weather.services import (
     weather_service_manager,
 )
 
-from .models import SurfSpot
+from .models import SurfSpot, UserSurfSpotPreferences
 
 User = get_user_model()
 
@@ -125,15 +125,24 @@ def _collect_session_weather(spot, user):
     return results
 
 
-def get_session_condition_chart_data(spot, user):
+def get_session_condition_chart_data(spot, user, prefs=None):
     """Build chart data for session condition distributions on spot detail.
+
+    Args:
+        spot: SurfSpot instance
+        user: User instance
+        prefs: UserSurfSpotPreferences instance (optional, looked up if not provided)
 
     Returns dict with binned data for histograms, polar charts, and scatter plot.
     Returns None if no sessions have weather data.
+
     """
     session_means = _collect_session_weather(spot, user)
     if not session_means:
         return None
+
+    if prefs is None:
+        prefs = UserSurfSpotPreferences.objects.filter(user=user, spot=spot).first()
 
     fav_count = sum(1 for s in session_means if s["favorite"])
 
@@ -143,6 +152,11 @@ def get_session_condition_chart_data(spot, user):
             for s in session_means
             if s[field] is not None and (not fav_only or s["favorite"])
         ]
+
+    def _pref_val(field_name):
+        if prefs is None:
+            return None
+        return getattr(prefs, field_name, None)
 
     def _build_histogram(field, best_min_field, best_max_field, unit):
         all_vals = _extract(field)
@@ -161,8 +175,8 @@ def get_session_condition_chart_data(spot, user):
             "bin_centers": centers,
             "all_counts": all_counts,
             "fav_counts": fav_counts,
-            "best_min": getattr(spot, best_min_field, None) if best_min_field else None,
-            "best_max": getattr(spot, best_max_field, None) if best_max_field else None,
+            "best_min": _pref_val(best_min_field) if best_min_field else None,
+            "best_max": _pref_val(best_max_field) if best_max_field else None,
             "unit": unit,
         }
 
@@ -176,8 +190,8 @@ def get_session_condition_chart_data(spot, user):
             "angles": angles,
             "all_counts": _bin_circular(all_vals),
             "fav_counts": _bin_circular(fav_vals) if fav_vals else [0] * _NUM_SECTORS,
-            "best_min": getattr(spot, best_min_field, None) if best_min_field else None,
-            "best_max": getattr(spot, best_max_field, None) if best_max_field else None,
+            "best_min": _pref_val(best_min_field) if best_min_field else None,
+            "best_max": _pref_val(best_max_field) if best_max_field else None,
         }
 
     # Scatter plot: swell height (y) vs period (x)
@@ -196,17 +210,20 @@ def get_session_condition_chart_data(spot, user):
                 scatter_fav_y.append(round(s["swell_wave_height"], 2))
 
     best_rect = None
-    if (
-        spot.best_swell_size_min is not None
-        and spot.best_swell_size_max is not None
-        and spot.best_swell_wave_period_min is not None
-        and spot.best_swell_wave_period_max is not None
+    if prefs and all(
+        getattr(prefs, f, None) is not None
+        for f in [
+            "best_swell_size_min",
+            "best_swell_size_max",
+            "best_swell_wave_period_min",
+            "best_swell_wave_period_max",
+        ]
     ):
         best_rect = {
-            "x_min": spot.best_swell_wave_period_min,
-            "x_max": spot.best_swell_wave_period_max,
-            "y_min": spot.best_swell_size_min,
-            "y_max": spot.best_swell_size_max,
+            "x_min": prefs.best_swell_wave_period_min,
+            "x_max": prefs.best_swell_wave_period_max,
+            "y_min": prefs.best_swell_size_min,
+            "y_max": prefs.best_swell_size_max,
         }
 
     swell_scatter = {
@@ -241,6 +258,154 @@ def get_session_condition_chart_data(spot, user):
     }
 
 
+# --- Derive preferences from session history ---
+
+_MIN_SESSIONS_FOR_SUGGEST = 5
+_PERCENTILE_LOW = 10
+_PERCENTILE_HIGH = 90
+_DIRECTION_TOLERANCE_DEG = 15
+_SCALAR_TOLERANCE_FRAC = 0.15
+
+
+def _circular_percentile(angles_deg, low_pct, high_pct):
+    """Percentile range for circular data (degrees 0-360).
+
+    Finds the smallest arc that contains (high_pct - low_pct)% of the data.
+    Returns (start_deg, end_deg) or None if insufficient data.
+    """
+    if len(angles_deg) < 2:
+        return None
+
+    sorted_angles = sorted(a % 360 for a in angles_deg)
+    n = len(sorted_angles)
+    coverage = (high_pct - low_pct) / 100.0
+    window_size = max(1, int(math.ceil(n * coverage)))
+
+    if window_size >= n:
+        return (sorted_angles[0], sorted_angles[-1])
+
+    best_arc = 361
+    best_start = 0
+    best_end = 0
+
+    for i in range(n):
+        j = (i + window_size - 1) % n
+        start = sorted_angles[i]
+        end = sorted_angles[j]
+        arc = (end - start) % 360
+        if arc < best_arc:
+            best_arc = arc
+            best_start = start
+            best_end = end
+
+    return (best_start, best_end)
+
+
+def _percentile(values, pct):
+    """Compute percentile without numpy."""
+    sorted_v = sorted(values)
+    n = len(sorted_v)
+    k = (pct / 100.0) * (n - 1)
+    f = math.floor(k)
+    c = math.ceil(k)
+    if f == c:
+        return sorted_v[int(k)]
+    return sorted_v[f] * (c - k) + sorted_v[c] * (k - f)
+
+
+def derive_spot_preferences(spot, user):
+    """Derive preference suggestions from session weather data using P10-P90 ranges.
+
+    Returns dict of suggested field values, or None if < MIN_SESSIONS sessions.
+    """
+    session_weather = _collect_session_weather(spot, user)
+    if len(session_weather) < _MIN_SESSIONS_FOR_SUGGEST:
+        return None
+
+    prefs = {}
+
+    # Swell direction (circular)
+    swell_dirs = [
+        r["swell_wave_direction"]
+        for r in session_weather
+        if r.get("swell_wave_direction") is not None
+    ]
+    if len(swell_dirs) >= 2:
+        result = _circular_percentile(swell_dirs, _PERCENTILE_LOW, _PERCENTILE_HIGH)
+        if result:
+            lo, hi = result
+            prefs["best_swell_direction_min"] = round(
+                (lo - _DIRECTION_TOLERANCE_DEG) % 360
+            )
+            prefs["best_swell_direction_max"] = round(
+                (hi + _DIRECTION_TOLERANCE_DEG) % 360
+            )
+
+    # Wind direction (circular)
+    wind_dirs = [
+        r["wind_direction"]
+        for r in session_weather
+        if r.get("wind_direction") is not None
+    ]
+    if len(wind_dirs) >= 2:
+        result = _circular_percentile(wind_dirs, _PERCENTILE_LOW, _PERCENTILE_HIGH)
+        if result:
+            lo, hi = result
+            prefs["best_wind_direction_min"] = round(
+                (lo - _DIRECTION_TOLERANCE_DEG) % 360
+            )
+            prefs["best_wind_direction_max"] = round(
+                (hi + _DIRECTION_TOLERANCE_DEG) % 360
+            )
+
+    # Swell size (scalar)
+    swell_sizes = [
+        r["swell_wave_height"]
+        for r in session_weather
+        if r.get("swell_wave_height") is not None
+    ]
+    if len(swell_sizes) >= 2:
+        lo = _percentile(swell_sizes, _PERCENTILE_LOW)
+        hi = _percentile(swell_sizes, _PERCENTILE_HIGH)
+        rng = max(hi - lo, 0.1)
+        prefs["best_swell_size_min"] = round(
+            max(0, lo - rng * _SCALAR_TOLERANCE_FRAC), 2
+        )
+        prefs["best_swell_size_max"] = round(hi + rng * _SCALAR_TOLERANCE_FRAC, 2)
+
+    # Swell period (scalar)
+    swell_periods = [
+        r["swell_wave_period"]
+        for r in session_weather
+        if r.get("swell_wave_period") is not None
+    ]
+    if len(swell_periods) >= 2:
+        lo = _percentile(swell_periods, _PERCENTILE_LOW)
+        hi = _percentile(swell_periods, _PERCENTILE_HIGH)
+        rng = max(hi - lo, 1.0)
+        prefs["best_swell_wave_period_min"] = round(
+            max(0, lo - rng * _SCALAR_TOLERANCE_FRAC), 1
+        )
+        prefs["best_swell_wave_period_max"] = round(
+            hi + rng * _SCALAR_TOLERANCE_FRAC, 1
+        )
+
+    # Wind speed (scalar)
+    wind_speeds = [
+        r["wind_speed"] for r in session_weather if r.get("wind_speed") is not None
+    ]
+    if len(wind_speeds) >= 2:
+        lo = _percentile(wind_speeds, _PERCENTILE_LOW)
+        hi = _percentile(wind_speeds, _PERCENTILE_HIGH)
+        rng = max(hi - lo, 0.5)
+        prefs["best_wind_speed_min"] = round(
+            max(0, lo - rng * _SCALAR_TOLERANCE_FRAC), 1
+        )
+        prefs["best_wind_speed_max"] = round(hi + rng * _SCALAR_TOLERANCE_FRAC, 1)
+
+    return prefs if prefs else None
+
+
 class SpotRecommendationService:
     """Service for recommending surf spots based on conditions and user preferences."""
 
@@ -249,7 +414,11 @@ class SpotRecommendationService:
 
     def get_recommended_spots_for_user(self, user: User, limit: int = 10) -> list[dict]:
         """Get recommended spots for a user. TODO: implement actual scoring."""
-        return SurfSpot.objects.filter(created_by=user)[:limit]
+        from django.db.models import Q
+
+        return SurfSpot.objects.filter(Q(created_by=user) | Q(visibility="public"))[
+            :limit
+        ]
 
 
 # Initialize service instance
