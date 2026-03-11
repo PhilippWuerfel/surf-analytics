@@ -145,7 +145,7 @@ def spot_map(request):
             "country": country_filter,
         },
         "user": request.user,
-        "nav_active": "spots",
+        "nav_active": "map",
     }
     return render(request, "surf/spot_map.html", context)
 
@@ -674,9 +674,3 @@ def about(request):
 def plan(request):
     """Surf planning placeholder page."""
     return render(request, "surf/plan.html", {"nav_active": "plan"})
-
-
-@login_required
-def map_view(request):
-    """Surf map placeholder page."""
-    return render(request, "surf/map.html", {"nav_active": "map"})

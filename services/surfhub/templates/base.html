@@ -28,7 +28,7 @@
                             <a href="{% url 'surf:spot_list' %}" class="px-4 py-2 rounded-md text-sm font-medium transition-colors {% if nav_active == 'spots' %}bg-white shadow-sm text-blue-600{% else %}text-gray-700 hover:bg-white hover:shadow-sm hover:text-blue-600{% endif %}">
                                 📍 Spots
                             </a>
-                            <a href="{% url 'surf:map' %}" class="px-4 py-2 rounded-md text-sm font-medium transition-colors {% if nav_active == 'map' %}bg-white shadow-sm text-blue-600{% else %}text-gray-700 hover:bg-white hover:shadow-sm hover:text-blue-600{% endif %}">
+                            <a href="{% url 'surf:spot_map' %}" class="px-4 py-2 rounded-md text-sm font-medium transition-colors {% if nav_active == 'map' %}bg-white shadow-sm text-blue-600{% else %}text-gray-700 hover:bg-white hover:shadow-sm hover:text-blue-600{% endif %}">
                                 🗺️ Map
                             </a>
                             <a href="{% url 'surf:plan' %}" class="px-4 py-2 rounded-md text-sm font-medium transition-colors {% if nav_active == 'plan' %}bg-white shadow-sm text-blue-600{% else %}text-gray-700 hover:bg-white hover:shadow-sm hover:text-blue-600{% endif %}">
@@ -121,7 +121,7 @@
                 <span class="text-lg">📍</span>
                 <span class="text-xs font-medium">Spots</span>
             </a>
-            <a href="{% url 'surf:map' %}" class="flex flex-col items-center justify-center flex-1 py-1 {% if nav_active == 'map' %}text-blue-600{% else %}text-gray-500{% endif %}">
+            <a href="{% url 'surf:spot_map' %}" class="flex flex-col items-center justify-center flex-1 py-1 {% if nav_active == 'map' %}text-blue-600{% else %}text-gray-500{% endif %}">
                 <span class="text-lg">🗺️</span>
                 <span class="text-xs font-medium">Map</span>
             </a>

@@ -8,7 +8,6 @@ urlpatterns = [
     path("", views.home, name="home"),
     path("spots/", views.spot_list, name="spot_list"),
     path("spots/create/", views.spot_create, name="spot_create"),
-    path("spots/map/", views.spot_map, name="spot_map"),
     path("spots/<int:spot_id>/", views.spot_detail, name="spot_detail"),
     path("spots/<int:spot_id>/edit/", views.spot_edit, name="spot_edit"),
     path("spots/<int:spot_id>/delete/", views.spot_delete, name="spot_delete"),
@@ -28,5 +27,5 @@ urlpatterns = [
     ),
     path("spots/<int:spot_id>/upload/", views.spot_csv_upload, name="spot_csv_upload"),
     path("plan/", views.plan, name="plan"),
-    path("map/", views.map_view, name="map"),
+    path("map/", views.spot_map, name="spot_map"),
 ]
