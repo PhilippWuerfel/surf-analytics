@@ -8,7 +8,8 @@ WAVE_SIZE_CHOICES = [
     ("knee-waist", "Knee to Waist"),
     ("waist-chest", "Waist to Chest"),
     ("chest-head", "Chest to Head"),
-    ("overhead", "Overhead+"),
+    ("overhead", "Overhead"),
+    ("well-overhead", "Well Overhead"),
 ]
 
 STAR_RATING_CHOICES = [
