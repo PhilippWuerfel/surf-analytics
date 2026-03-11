@@ -28,8 +28,8 @@
                             <a href="{% url 'surf:spot_list' %}" class="px-4 py-2 rounded-md text-sm font-medium transition-colors {% if nav_active == 'spots' %}bg-white shadow-sm text-blue-600{% else %}text-gray-700 hover:bg-white hover:shadow-sm hover:text-blue-600{% endif %}">
                                 📍 Spots
                             </a>
-                            <a href="{% url 'surf:session_list' %}" class="px-4 py-2 rounded-md text-sm font-medium transition-colors {% if nav_active == 'logbook' %}bg-white shadow-sm text-blue-600{% else %}text-gray-700 hover:bg-white hover:shadow-sm hover:text-blue-600{% endif %}">
-                                📓 Log
+                            <a href="{% url 'surf:map' %}" class="px-4 py-2 rounded-md text-sm font-medium transition-colors {% if nav_active == 'map' %}bg-white shadow-sm text-blue-600{% else %}text-gray-700 hover:bg-white hover:shadow-sm hover:text-blue-600{% endif %}">
+                                🗺️ Map
                             </a>
                             <a href="{% url 'surf:plan' %}" class="px-4 py-2 rounded-md text-sm font-medium transition-colors {% if nav_active == 'plan' %}bg-white shadow-sm text-blue-600{% else %}text-gray-700 hover:bg-white hover:shadow-sm hover:text-blue-600{% endif %}">
                                 🗓️ Plan
@@ -69,6 +69,13 @@
                                         {{ user.email }}
                                     {% endif %}
                                 </div>
+
+                                <a href="{% url 'surf:session_list' %}" class="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors">
+                                    <svg class="h-4 w-4 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/>
+                                    </svg>
+                                    Log
+                                </a>
 
                                 <a href="/accounts/settings/" class="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors">
                                     <svg class="h-4 w-4 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -114,9 +121,9 @@
                 <span class="text-lg">📍</span>
                 <span class="text-xs font-medium">Spots</span>
             </a>
-            <a href="{% url 'surf:session_list' %}" class="flex flex-col items-center justify-center flex-1 py-1 {% if nav_active == 'logbook' %}text-blue-600{% else %}text-gray-500{% endif %}">
-                <span class="text-lg">📓</span>
-                <span class="text-xs font-medium">Log</span>
+            <a href="{% url 'surf:map' %}" class="flex flex-col items-center justify-center flex-1 py-1 {% if nav_active == 'map' %}text-blue-600{% else %}text-gray-500{% endif %}">
+                <span class="text-lg">🗺️</span>
+                <span class="text-xs font-medium">Map</span>
             </a>
             <a href="{% url 'surf:plan' %}" class="flex flex-col items-center justify-center flex-1 py-1 {% if nav_active == 'plan' %}text-blue-600{% else %}text-gray-500{% endif %}">
                 <span class="text-lg">🗓️</span>
@@ -132,6 +139,7 @@
                     <div class="px-4 py-2 text-sm text-gray-500 border-b border-gray-100">
                         {% if user.first_name %}{{ user.first_name }}{% else %}{{ user.email }}{% endif %}
                     </div>
+                    <a href="{% url 'surf:session_list' %}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">Log</a>
                     <a href="/accounts/settings/" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">Settings</a>
                     <form method="post" action="/accounts/logout/">
                         {% csrf_token %}

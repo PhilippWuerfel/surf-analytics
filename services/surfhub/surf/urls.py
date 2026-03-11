@@ -28,4 +28,5 @@ urlpatterns = [
     ),
     path("spots/<int:spot_id>/upload/", views.spot_csv_upload, name="spot_csv_upload"),
     path("plan/", views.plan, name="plan"),
+    path("map/", views.map_view, name="map"),
 ]
