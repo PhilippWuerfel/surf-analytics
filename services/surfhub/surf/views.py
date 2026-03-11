@@ -145,7 +145,7 @@ def spot_map(request):
             "country": country_filter,
         },
         "user": request.user,
-        "nav_active": "spots",
+        "nav_active": "map",
     }
     return render(request, "surf/spot_map.html", context)
 
