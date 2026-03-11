@@ -185,13 +185,24 @@
     {% if prefs.best_swell_direction_min != None or prefs.best_swell_size_min != None or prefs.best_wind_direction_min != None or prefs.best_wind_speed_min != None or prefs.best_tide or prefs.best_swell_wave_period_min != None %}
     <div class="flex items-center justify-between mb-2">
         <h3 class="font-medium text-gray-900">My Optimal Conditions</h3>
-        <button type="button"
-                hx-get="{% url 'surf:spot_preferences_partial' spot.id %}?edit=1"
-                hx-target="#preferences-section"
-                hx-swap="outerHTML"
-                class="text-blue-600 hover:text-blue-800 text-sm">
-            Edit
-        </button>
+        <div class="flex items-center gap-3">
+            {% if session_count >= 5 %}
+            <button type="button"
+                    hx-get="{% url 'surf:spot_preferences_suggest' spot.id %}"
+                    hx-target="#preferences-section"
+                    hx-swap="outerHTML"
+                    class="text-green-600 hover:text-green-800 text-sm">
+                Auto-suggest
+            </button>
+            {% endif %}
+            <button type="button"
+                    hx-get="{% url 'surf:spot_preferences_partial' spot.id %}?edit=1"
+                    hx-target="#preferences-section"
+                    hx-swap="outerHTML"
+                    class="text-blue-600 hover:text-blue-800 text-sm">
+                Edit
+            </button>
+        </div>
     </div>
     <div class="text-gray-600 text-sm space-y-1">
         {% if prefs.best_swell_direction_min != None and prefs.best_swell_direction_max != None %}
