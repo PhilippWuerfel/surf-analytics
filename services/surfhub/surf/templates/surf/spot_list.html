@@ -3,35 +3,51 @@
 {% block title %}My Spots - {{ block.super }}{% endblock %}
 
 {% block content %}
-<div class="px-4 py-6">
+<div class="px-4 py-6" x-data="{
+    search: '',
+    region: '',
+    country: '',
+    spots: [{% for spot in spots %}{n:'{{ spot.name|lower|escapejs }}',r:'{{ spot.region|default:""|escapejs }}',c:'{{ spot.country|default:""|escapejs }}'}{% if not forloop.last %},{% endif %}{% endfor %}],
+    matches(s) {
+        if (this.search && !s.n.includes(this.search.toLowerCase())) return false;
+        if (this.region && s.r !== this.region) return false;
+        if (this.country && s.c !== this.country) return false;
+        return true;
+    },
+    get visibleCount() {
+        return this.spots.filter(s => this.matches(s)).length;
+    },
+    get hasFilters() {
+        return this.search || this.region || this.country;
+    }
+}">
     <!-- Compact toolbar: toggle + filters + add -->
     <div class="bg-white rounded-lg shadow-sm border p-3 mb-6">
         <form method="get" class="flex flex-wrap gap-2 items-center">
-            <!-- Name search -->
+            <!-- Name search (client-side via Alpine) -->
             <input type="text"
-                   name="name"
-                   value="{{ current_filters.name }}"
+                   x-model="search"
                    placeholder="Search spots..."
                    class="flex-1 min-w-32 border-gray-300 rounded-md shadow-sm text-sm focus:ring-blue-500 focus:border-blue-500">
 
             <!-- Region -->
-            <select name="region" onchange="this.form.submit()"
+            <select x-model="region"
                     class="border-gray-300 rounded-md shadow-sm text-sm focus:ring-blue-500 focus:border-blue-500">
                 <option value="">All Regions</option>
                 {% for region in all_regions %}
                     {% if region %}
-                        <option value="{{ region }}" {% if current_filters.region == region %}selected{% endif %}>{{ region }}</option>
+                        <option value="{{ region }}">{{ region }}</option>
                     {% endif %}
                 {% endfor %}
             </select>
 
             <!-- Country -->
-            <select name="country" onchange="this.form.submit()"
+            <select x-model="country"
                     class="border-gray-300 rounded-md shadow-sm text-sm focus:ring-blue-500 focus:border-blue-500">
                 <option value="">All Countries</option>
                 {% for country in all_countries %}
                     {% if country %}
-                        <option value="{{ country }}" {% if current_filters.country == country %}selected{% endif %}>{{ country }}</option>
+                        <option value="{{ country }}">{{ country }}</option>
                     {% endif %}
                 {% endfor %}
             </select>
@@ -50,10 +66,10 @@
             </select>
 
             <!-- Clear (only when filters active) -->
-            {% if current_filters.name or current_filters.region or current_filters.country %}
-                <a href="{% url 'surf:spot_list' %}"
+            <template x-if="hasFilters">
+                <a href="#" @click.prevent="search = ''; region = ''; country = ''"
                    class="text-sm text-gray-400 hover:text-gray-600 px-1">✕</a>
-            {% endif %}
+            </template>
 
             <!-- Add Spot -->
             <a href="{% url 'surf:spot_create' %}"
@@ -67,9 +83,11 @@
     <div class="bg-white rounded-lg shadow-sm border overflow-hidden">
         {% if spots %}
             <!-- Scrollable Spots Container -->
-            <div class="max-h-96 overflow-y-auto">
+            <div :class="visibleCount > 5 ? 'max-h-96 overflow-y-auto' : ''">
                 {% for spot in spots %}
-                    <div class="border-b border-gray-100 last:border-b-0 hover:bg-gray-50 transition-colors">
+                    <div data-spot
+                         x-show="matches({n:'{{ spot.name|lower|escapejs }}',r:'{{ spot.region|default:""|escapejs }}',c:'{{ spot.country|default:""|escapejs }}'})"
+                         class="border-b border-gray-100 last:border-b-0 hover:bg-gray-50 transition-colors">
                         <a href="{% url 'surf:spot_detail' spot.id %}" class="block px-6 py-4">
                             <div class="flex items-center justify-between">
                                 <div>
@@ -88,30 +106,38 @@
             </div>
 
             <!-- Pagination Info -->
-            <div class="bg-gray-50 px-6 py-3 border-t border-gray-200">
+            <div x-show="visibleCount > 0" class="bg-gray-50 px-6 py-3 border-t border-gray-200">
                 <div class="text-sm text-gray-600 text-center">
-                    Showing {{ filtered_count }} of {{ total_spots }} spots
-                    {% if filtered_count != total_spots %}• <a href="{% url 'surf:spot_list' %}" class="text-blue-600 hover:text-blue-700">Show all</a>{% endif %}
+                    Showing <span x-text="visibleCount">{{ filtered_count }}</span> of <span x-text="spots.length">{{ total_spots }}</span> spots
+                    <template x-if="hasFilters">
+                        <span>• <a href="#" @click.prevent="search = ''; region = ''; country = ''"
+                               class="text-blue-600 hover:text-blue-700">Show all</a></span>
+                    </template>
                 </div>
             </div>
 
         {% else %}
-            <!-- Empty State -->
+            <!-- Empty State (no spots at all) -->
             <div class="text-center py-12">
                 <div class="text-gray-500">
                     <p class="text-xl mb-2">🏄‍♂️</p>
-                    {% if current_filters.name or current_filters.region or current_filters.country %}
-                        <p>No spots match your current filters.</p>
-                        <p class="text-sm mt-2">
-                            <a href="{% url 'surf:spot_list' %}" class="text-blue-600 hover:text-blue-700">Clear filters</a>
-                            to see all spots.
-                        </p>
-                    {% else %}
-                        <p>No surf spots yet.</p>
-                        <p class="text-sm mt-2">Add some spots to get started!</p>
-                    {% endif %}
+                    <p>No surf spots yet.</p>
+                    <p class="text-sm mt-2">Add some spots to get started!</p>
                 </div>
             </div>
+        {% endif %}
+
+        <!-- Client-side empty state (when search hides all spots) -->
+        {% if spots %}
+        <div x-show="visibleCount === 0 && hasFilters" x-cloak class="text-center py-12">
+            <div class="text-gray-500">
+                <p class="text-xl mb-2">🏄‍♂️</p>
+                <p>No spots match your filters.</p>
+                <p class="text-sm mt-2">
+                    <a href="#" @click.prevent="search = ''; region = ''; country = ''" class="text-blue-600 hover:text-blue-700">Clear filters</a>
+                </p>
+            </div>
+        </div>
         {% endif %}
     </div>
 </div>
