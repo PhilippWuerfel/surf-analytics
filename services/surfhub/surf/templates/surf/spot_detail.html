@@ -22,7 +22,7 @@
                 {% endif %}
             </div>
             <p class="text-gray-600 mt-1">
-                {% if spot.country.name %}{{ spot.country.name }}, {% endif %}{% if spot.region %}{{ spot.region }}{% endif %}
+                {% if spot.country.name %}{{ spot.country.name }}, {% endif %}{% if spot.region %}{{ spot.region }}{% endif %}{% if spot.break_type %} &middot; {{ spot.get_break_type_display }}{% endif %}
             </p>
         </div>
         <div class="flex items-center space-x-4">
@@ -642,26 +642,10 @@
                         <h2 class="text-xl font-semibold mb-4">Spot Information</h2>
 
                         <div class="space-y-4">
-                            <div>
-                                <h3 class="font-medium text-gray-900">Location</h3>
-                                <p class="text-gray-600">
-                                    {% if spot.country.name %}{{ spot.country.name }}, {% endif %}{% if spot.region %}{{ spot.region }}{% endif %}
-                                </p>
+                            <!-- My Notes (inline editable) -->
+                            <div id="spot-notes-section">
+                                {% include "surf/includes/spot_notes_partial.html" %}
                             </div>
-
-                            {% if spot.description %}
-                                <div>
-                                    <h3 class="font-medium text-gray-900">Description</h3>
-                                    <p class="text-gray-600">{{ spot.description }}</p>
-                                </div>
-                            {% endif %}
-
-                            {% if spot.break_type %}
-                                <div>
-                                    <h3 class="font-medium text-gray-900">Break Type</h3>
-                                    <p class="text-gray-600 capitalize">{{ spot.get_break_type_display }}</p>
-                                </div>
-                            {% endif %}
 
                             {% if prefs and prefs.best_tide %}
                                 <div>
@@ -669,11 +653,6 @@
                                     <p class="text-gray-600">{{ prefs.get_best_tide_display }}</p>
                                 </div>
                             {% endif %}
-
-                            <div>
-                                <h3 class="font-medium text-gray-900">Coordinates</h3>
-                                <p class="text-gray-600 font-mono">{{ spot.latitude }}, {{ spot.longitude }}</p>
-                            </div>
 
                             {% include "surf/includes/spot_preferences_partial.html" with edit_mode=False %}
                         </div>

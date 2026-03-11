@@ -143,6 +143,9 @@ class UserSurfSpotPreferences(models.Model):
         help_text="Maximum optimal swell wave period in seconds",
     )
 
+    # Personal notes
+    notes = models.TextField(blank=True, default="")
+
     # Wind preferences (degrees and km/h)
     best_wind_direction_min = models.FloatField(
         null=True,

@@ -750,6 +750,23 @@ def spot_preferences_partial(request, spot_id):
 
 @login_required
 @require_http_methods(["POST"])
+def spot_notes_save(request, spot_id):
+    """HTMX endpoint: save user notes for a spot and return display partial."""
+    spot = get_object_or_404(SurfSpot, id=spot_id)
+    prefs, _ = UserSurfSpotPreferences.objects.get_or_create(
+        user=request.user, spot=spot
+    )
+    prefs.notes = request.POST.get("notes", "").strip()
+    prefs.save(update_fields=["notes"])
+    return render(
+        request,
+        "surf/includes/spot_notes_partial.html",
+        {"spot": spot, "prefs": prefs},
+    )
+
+
+@login_required
+@require_http_methods(["POST"])
 def spot_preferences_save(request, spot_id):
     """HTMX endpoint: save preferences and return display partial."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
