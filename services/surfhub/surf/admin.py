@@ -41,6 +41,7 @@ class SurfSessionAdmin(admin.ModelAdmin):
         "personal_rating",
     ]
     list_filter = [
+        "user",
         "surfspot",
         "crowd_rating",
         "surf_condition_rating",
