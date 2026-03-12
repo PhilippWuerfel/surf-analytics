@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+{% load tz %}
+
+{% block title %}Spot Check - {{ check.surfspot.name }} - {{ block.super }}{% endblock %}
+
+{% block content %}
+{% timezone spot_tz %}
+<div class="px-4 py-6">
+    <div class="flex flex-col md:flex-row md:justify-between md:items-start gap-4 mb-6">
+        <div>
+            <h1 class="text-3xl font-bold text-gray-900">Spot Check</h1>
+            <p class="text-gray-600 mt-1">{{ check.surfspot.name }} · {{ check.datetime|date:"M d, Y g:i A e" }}</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <a href="{% url 'surf:spot_detail' check.surfspot.id %}" class="text-blue-600 hover:text-blue-800 py-2">
+                ← Back to {{ check.surfspot.name }}
+            </a>
+            <a href="{% url 'surf:convert_check_to_session' check.id %}"
+               class="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700 text-sm">
+                Convert to Session
+            </a>
+            <a href="{% url 'surf:check_edit' check.id %}"
+               class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 text-sm">
+                Edit
+            </a>
+            <form method="post" action="{% url 'surf:check_delete' check.id %}"
+                  class="inline"
+                  onsubmit="return confirm('Delete this spot check?');">
+                {% csrf_token %}
+                <button type="submit"
+                        class="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 text-sm">
+                    Delete
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Check Overview -->
+    <div class="bg-white rounded-lg shadow-sm border p-6 mb-8">
+        <h2 class="text-xl font-semibold mb-6">Check Overview</h2>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <!-- Ratings -->
+            <div class="space-y-4">
+                <h3 class="font-semibold text-gray-900">Ratings</h3>
+                <div class="grid grid-cols-2 gap-3 text-center">
+                    {% if check.surf_condition_rating %}
+                        <div class="p-3 bg-blue-50 rounded-lg">
+                            <div class="text-xl font-bold text-blue-600">{{ check.surf_condition_rating }}/5</div>
+                            <div class="text-xs text-gray-600">Conditions</div>
+                        </div>
+                    {% endif %}
+
+                    {% if check.crowd_rating %}
+                        <div class="p-3 bg-yellow-50 rounded-lg">
+                            <div class="text-xl font-bold text-yellow-600">{{ check.crowd_rating }}/5</div>
+                            <div class="text-xs text-gray-600">Crowd</div>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Details -->
+            <div class="space-y-4">
+                <h3 class="font-semibold text-gray-900">Details</h3>
+                <div class="space-y-2 text-sm">
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Location:</span>
+                        <span class="font-medium">{{ check.surfspot.name }}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Date & Time:</span>
+                        <span class="font-medium">{{ check.datetime|date:"M d, Y g:i A e" }}</span>
+                    </div>
+                    {% if check.wave_size %}
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Wave Size:</span>
+                        <span class="inline-block px-2 py-0.5 text-xs font-medium bg-blue-100 text-blue-700 rounded-full">{{ check.get_wave_size_display }}</span>
+                    </div>
+                    {% endif %}
+                    {% if check.comment %}
+                    <div class="pt-2">
+                        <span class="text-gray-600 block">Notes:</span>
+                        <span class="font-medium text-sm">{{ check.comment }}</span>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% with description="Weather conditions around the time of your spot check" %}
+    {% include "surf/includes/weather_timeline.html" %}
+    {% endwith %}
+
+</div>
+{% endtimezone %}
+{% endblock %}

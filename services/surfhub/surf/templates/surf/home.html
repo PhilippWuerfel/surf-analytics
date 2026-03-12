@@ -5,12 +5,28 @@
 {% block content %}
 <div class="px-4 py-6">
 
-    <!-- Today's Top Spots — placeholder -->
+    <!-- Quick Spot Check -->
     <section class="mb-6">
-        <div class="bg-gray-50 rounded-lg border border-dashed border-gray-300 p-4">
-            <h2 class="text-sm font-medium text-gray-700 mb-1">Looking Good Today</h2>
-            <p class="text-sm text-gray-500">Coming soon: see which of your spots have conditions matching your preferences right now. Set up spot preferences to get the most out of this.</p>
-        </div>
+        {% if quick_check_spots %}
+            <h2 class="text-sm font-medium text-gray-700 mb-2">Quick Spot Check</h2>
+            <div class="flex space-x-3 overflow-x-auto pb-2">
+                {% for spot in quick_check_spots %}
+                    <a href="{% url 'surf:check_create' spot.id %}"
+                       class="flex-shrink-0 bg-white rounded-lg shadow-sm border border-amber-200 hover:border-amber-400 hover:bg-amber-50 transition-colors p-3 min-w-36">
+                        <div class="font-medium text-gray-900 text-sm">{{ spot.name }}</div>
+                        <div class="text-xs text-gray-500 mt-0.5">
+                            {% if spot.country.name %}{{ spot.country.name }}{% endif %}
+                            {% if spot.region %}, {{ spot.region }}{% endif %}
+                        </div>
+                    </a>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="bg-gray-50 rounded-lg border border-dashed border-gray-300 p-4">
+                <h2 class="text-sm font-medium text-gray-700 mb-1">Quick Spot Check</h2>
+                <p class="text-sm text-gray-500">Add spots and mark them as favorites to enable quick spot checks from here.</p>
+            </div>
+        {% endif %}
     </section>
 
     <!-- Best Windows Next 3 Days — placeholder -->
@@ -32,37 +48,59 @@
     <!-- Recent Activity — real data -->
     <section>
         <h2 class="text-lg font-semibold text-gray-900 mb-3">Recent Activity</h2>
-        {% if recent_sessions %}
+        {% if recent_activity %}
             <div class="bg-white rounded-lg shadow-sm border overflow-hidden">
-                {% for session in recent_sessions %}
-                    <a href="{% url 'surf:session_detail' session.id %}" class="block border-b border-gray-100 last:border-b-0 hover:bg-gray-50 transition-colors">
-                        <div class="px-4 py-3">
-                            <div class="flex items-center justify-between">
-                                <div>
-                                    <div class="font-medium text-gray-900">
-                                        {{ session.surfspot.name }} · {{ session.datetime|date:"M d, Y" }}
+                {% for entry in recent_activity %}
+                    {% if entry.type == "session" %}
+                        <a href="{% url 'surf:session_detail' entry.obj.id %}" class="block border-b border-gray-100 last:border-b-0 hover:bg-gray-50 transition-colors">
+                            <div class="px-4 py-3">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <div class="font-medium text-gray-900">
+                                            {{ entry.obj.surfspot.name }} · {{ entry.obj.datetime|date:"M d, Y" }}
+                                        </div>
+                                        <div class="text-sm text-gray-500">
+                                            {% if entry.obj.title %}{{ entry.obj.title }} · {% endif %}{{ entry.obj.datetime|date:"g:i A e" }}
+                                            {% if entry.obj.wave_size %}<span class="inline-block ml-1 px-2 py-0.5 text-xs font-medium bg-blue-100 text-blue-700 rounded-full">{{ entry.obj.get_wave_size_display }}</span>{% endif %}
+                                        </div>
                                     </div>
-                                    <div class="text-sm text-gray-500">
-                                        {% if session.title %}{{ session.title }} · {% endif %}{{ session.datetime|date:"g:i A e" }}
-                                        {% if session.wave_size %}<span class="inline-block ml-1 px-2 py-0.5 text-xs font-medium bg-blue-100 text-blue-700 rounded-full">{{ session.get_wave_size_display }}</span>{% endif %}
+                                    <div class="flex items-center space-x-2 text-sm">
+                                        {% if entry.obj.personal_rating %}
+                                            <span class="text-green-600 font-medium">{{ entry.obj.personal_rating }}/5</span>
+                                        {% endif %}
+                                        {% if entry.obj.favorite %}
+                                            <span class="text-yellow-500">&#11088;</span>
+                                        {% endif %}
                                     </div>
-                                </div>
-                                <div class="flex items-center space-x-2 text-sm">
-                                    {% if session.personal_rating %}
-                                        <span class="text-green-600 font-medium">{{ session.personal_rating }}/5</span>
-                                    {% endif %}
-                                    {% if session.favorite %}
-                                        <span class="text-yellow-500">&#11088;</span>
-                                    {% endif %}
                                 </div>
                             </div>
-                        </div>
-                    </a>
+                        </a>
+                    {% elif entry.type == "check" %}
+                        <a href="{% url 'surf:check_detail' entry.obj.id %}" class="block border-b border-gray-100 last:border-b-0 hover:bg-amber-50 transition-colors border-l-4 border-l-amber-400">
+                            <div class="px-4 py-3">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <div class="font-medium text-gray-900">
+                                            <span class="inline-block mr-1 px-2 py-0.5 text-xs font-medium bg-amber-200 text-amber-800 rounded-full">Check</span>
+                                            {{ entry.obj.surfspot.name }} · {{ entry.obj.datetime|date:"M d, Y" }}
+                                        </div>
+                                        <div class="text-sm text-gray-500">
+                                            {{ entry.obj.datetime|date:"g:i A e" }}
+                                            {% if entry.obj.wave_size %}<span class="inline-block ml-1 px-2 py-0.5 text-xs font-medium bg-blue-100 text-blue-700 rounded-full">{{ entry.obj.get_wave_size_display }}</span>{% endif %}
+                                        </div>
+                                    </div>
+                                    <div class="text-sm text-gray-600">
+                                        {% if entry.obj.surf_condition_rating %}{{ entry.obj.surf_condition_rating }}/5{% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </a>
+                    {% endif %}
                 {% endfor %}
             </div>
         {% else %}
             <div class="bg-white rounded-lg shadow-sm border p-4">
-                <p class="text-sm text-gray-500">No sessions yet. <a href="{% url 'surf:spot_list' %}" class="text-blue-600 hover:text-blue-700">Go to your spots</a> to log a session.</p>
+                <p class="text-sm text-gray-500">No activity yet. <a href="{% url 'surf:spot_list' %}" class="text-blue-600 hover:text-blue-700">Go to your spots</a> to log a session or do a spot check.</p>
             </div>
         {% endif %}
     </section>

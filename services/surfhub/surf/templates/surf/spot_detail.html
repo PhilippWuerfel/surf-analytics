@@ -15,12 +15,16 @@
 <div class="px-4 py-6">
     <div class="flex justify-between items-start mb-6">
         <div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
                 <h1 class="text-3xl font-bold text-gray-900">{{ spot.name }}</h1>
                 {% if spot.visibility == "private" %}
                     <svg width="16" height="16" class="inline-block text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
                 {% endif %}
                 {% include "surf/includes/spot_favorite_star.html" with is_favorite=prefs.is_favorite %}
+                <a href="{% url 'surf:check_create' spot.id %}"
+                   class="bg-amber-100 text-amber-800 border border-amber-300 px-3 py-1 rounded-full hover:bg-amber-200 text-xs font-medium whitespace-nowrap">
+                    Spot Check
+                </a>
             </div>
             <p class="text-gray-600 mt-1">
                 {% if spot.country.name %}{{ spot.country.name }}, {% endif %}{% if spot.region %}{{ spot.region }}{% endif %}{% if spot.break_type %} &middot; {{ spot.get_break_type_display }}{% endif %}
@@ -811,6 +815,51 @@
                         {% else %}
                             <div class="text-center py-8 text-gray-500">
                                 <p>No sessions recorded for this spot yet</p>
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Spot Checks -->
+                    <div class="bg-white rounded-lg shadow-sm border p-6">
+                        <div class="flex justify-between items-center mb-4">
+                            <h2 class="text-xl font-semibold">Spot Checks at {{ spot.name }}</h2>
+                            <a href="{% url 'surf:check_create' spot.id %}" class="bg-amber-500 text-white px-4 py-2 rounded-lg hover:bg-amber-600 text-sm font-medium">
+                                + Spot Check
+                            </a>
+                        </div>
+
+                        {% if spot_details.checks %}
+                            <div class="space-y-3">
+                                {% for check in spot_details.checks %}
+                                    <div class="relative p-3 bg-amber-50 rounded-lg border-l-4 border-amber-400 hover:bg-amber-100 cursor-pointer transition-colors"
+                                         onclick="window.location.href='{% url 'surf:check_detail' check.id %}'">
+                                        <div class="flex items-center justify-between">
+                                            <div>
+                                                <div class="flex items-center gap-2">
+                                                    <span class="inline-block px-2 py-0.5 text-xs font-medium bg-amber-200 text-amber-800 rounded-full">Check</span>
+                                                    <p class="font-medium">{{ check.datetime|date:"M d, Y g:i A" }}</p>
+                                                </div>
+                                                {% if check.wave_size %}
+                                                    <span class="inline-block mt-1 px-2 py-0.5 text-xs font-medium bg-blue-100 text-blue-700 rounded-full">{{ check.get_wave_size_display }}</span>
+                                                {% endif %}
+                                            </div>
+                                            <div class="flex items-center space-x-4">
+                                                <div class="text-right text-sm">
+                                                    {% if check.surf_condition_rating %}
+                                                        <div>Conditions: {{ check.surf_condition_rating }}/5</div>
+                                                    {% endif %}
+                                                    {% if check.crowd_rating %}
+                                                        <div>Crowd: {{ check.crowd_rating }}/5</div>
+                                                    {% endif %}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <div class="text-center py-8 text-gray-500">
+                                <p>No spot checks recorded yet</p>
                             </div>
                         {% endif %}
                     </div>

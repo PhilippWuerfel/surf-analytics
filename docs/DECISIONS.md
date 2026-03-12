@@ -2,7 +2,7 @@
 
 Log of significant technical decisions. Each entry captures what was decided, why, and what alternatives were considered.
 
-Last updated: 2026-03-04
+Last updated: 2026-03-12
 
 ---
 
@@ -186,34 +186,36 @@ Last updated: 2026-03-04
 
 ---
 
-## ADR-012: Navigation restructure to Home/Spots/Log/Plan
+## ADR-012: Navigation restructure to Home/Spots/Map/Plan
 
 **Date**: 2026-03-04
-**Status**: Active
+**Status**: Active (updated 2026-03-11)
 
-**Decision**: Replace 3-item nav (Home/Spots/Sessions) with 4-item nav (Home/Spots/Log/Plan). Desktop uses inline tabs at sm: breakpoint (640px+). Mobile uses fixed bottom tab bar instead of hamburger menu.
+**Decision**: 4-item nav: Home / Spots / Map / Plan. Desktop uses inline pill tabs at sm: breakpoint (640px+). Mobile uses fixed bottom tab bar with a 5th Account item (dropdown with Log, Settings, Logout).
 
-**Rationale**: The old nav lacked active state highlighting and had no mobile adaptation. "Sessions" renamed to "Log" for brevity. "Plan" added as placeholder for upcoming surf trip planner (Phase 4). Bottom tab bar is standard mobile UX pattern, providing always-visible navigation without requiring extra taps.
+**History**: Originally Home/Spots/Log/Plan. Later, Map was promoted from an in-page toggle on the spots page to a first-class nav item, replacing Log. Log moved to Account dropdown (mobile) and remains accessible via `/sessions/`.
+
+**Rationale**: Map deserves top-level access — it's a primary browsing mode, not a sub-view of spots. Separating list and map into distinct nav items removes the need for an in-page toggle and simplifies each page.
 
 **Alternatives considered**:
 - Hamburger menu on mobile: Tested first, but hides navigation behind a tap. Bottom tab bar keeps all items visible.
 - md: breakpoint (768px) for desktop nav: Broke at 150% browser zoom. sm: (640px) is more resilient.
-- "Feed" as home page name: Too opinionated for a page that currently shows placeholders. "Home" is clearer.
-- "Logbook" vs "Log": "Log" is shorter, fits better in the tab bar.
+- Keep List/Map toggle on spots page: Replaced by promoting Map to nav — simpler, more discoverable.
+- "Logbook" vs "Log": "Log" is shorter; now lives in Account dropdown rather than main nav.
 
 ## ADR-013: Spot list/map toolbar with auto-submit filters
 
 **Date**: 2026-03-05
-**Status**: Active
+**Status**: Active (updated 2026-03-11)
 
-**Decision**: Replace separate filter card + Apply button + floating action buttons with a single compact toolbar card. Filters auto-submit on change (Region/Country/Sort via `onchange`, Spot Name on Enter). List/Map toggle and "+ Add Spot" pill button embedded in the same toolbar. Conditional ✕ clear link shown only when filters are active.
+**Decision**: Single compact toolbar card on both spot list and map pages. Filters auto-submit on change via Alpine.js client-side filtering. "+ Add Spot" pill button embedded in the toolbar. Conditional clear link shown only when filters are active. Visibility dropdown includes Favorites filter.
 
-**Rationale**: Reduces UI chrome. Auto-submit is faster than requiring an Apply click. Embedding toggle + add in the same card eliminates redundant floating buttons and makes the page feel cohesive. Applied consistently to both list and map views.
+**Rationale**: Reduces UI chrome. Client-side filtering via Alpine.js is instant (no server round-trip). Embedding add button in the toolbar eliminates redundant floating buttons. Same toolbar shared between list and map views via `spot_filter_toolbar.html` include.
 
 **Alternatives considered**:
 - Keep explicit Apply button: Required extra tap with no benefit since filters are simple selects.
 - FAB (floating action button) for Add Spot: Discarded in favor of inline pill button to reduce visual noise.
-- Separate toggle above the card: Moved into toolbar to save vertical space.
+- Server-side filtering: Replaced with Alpine.js client-side filtering for instant response.
 
 ---
 
@@ -269,3 +271,36 @@ This caused weather timelines to misalign with session times, and session times 
 - HTMX preferences partial: display/edit modes, inline save without page reload
 - `derive_spot_preferences()`: auto-suggest from session weather data (P10-P90 + tolerance, min 5 sessions)
 - `LeafletAnglePicker`: reusable JS class with built-in Leaflet L.Control legend
+
+---
+
+## ADR-016: Staggered per-spot forecast dispatch
+
+**Date**: 2026-03-11
+**Status**: Active
+
+**Decision**: Replace synchronous forecast loop in `update_spot_forecasts()` with individual `fetch_forecast_for_spot` tasks dispatched via `apply_async` with 2-second staggered countdown intervals.
+
+**Rationale**: The old approach fetched all spot forecasts in rapid succession within a single task, risking Open-Meteo API rate limiting at scale and providing no per-spot visibility in Flower. Staggered dispatch spreads API load (2s between requests) and gives each spot its own Celery task entry for monitoring and retry.
+
+**Alternatives considered**:
+- Synchronous loop with sleep: Blocks the worker for the entire duration, no individual task visibility
+- Rate limiter middleware: More complex, doesn't solve the monitoring problem
+
+---
+
+## ADR-017: SurfLogBase abstract model + SurfSpotCheck
+
+**Date**: 2026-03-12
+**Status**: Active
+
+**Decision**: Introduce `SurfLogBase` abstract model as shared base for `SurfSession` and new `SurfSpotCheck` model. Each child keeps its own `surfspot` and `user` FK fields (preserving existing `related_name` values). `SurfSpotCheck` captures quick spot observations without a surf session.
+
+**Rationale**: Surfers frequently check spots without surfing. Capturing these observations provides "negative data" (bad conditions observed) valuable for future ML recommendations and enriches spot insights. The abstract base avoids field duplication across models while producing zero SQL changes to the existing `surf_surfsession` table — only a new `surf_surfspotcheck` table is created.
+
+**Alternatives considered**:
+- Single model with `is_check` boolean: Simpler but pollutes session data with non-sessions, makes queries awkward, and prevents model-specific fields
+- Concrete base table (multi-table inheritance): Adds JOIN overhead on every query and complicates the migration
+- No shared base: Would duplicate 6+ field definitions and drift over time
+
+**Trade-off**: Abstract inheritance means no shared DB table for cross-type queries. Mitigated by combining querysets in Python (e.g., home page recent activity merges sessions + checks, sorted by datetime).
