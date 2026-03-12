@@ -339,7 +339,7 @@ Legacy data had local-as-UTC bugs (Garmin local times stored as UTC, OpenMeteo w
 - `/spots/` - Spot list (filterable)
 - `/spots/create/` - Create spot
 - `/map/` - Interactive spot map (top-level nav item)
-- `/spots/<id>/` - Spot detail. Tabs: Today's Forecast (Current Conditions + hourly), 7-Day Forecast, Insights (Spot Info + Session Stats), Log (sessions + upload)
+- `/spots/<id>/` - Spot detail. Tabs: Today's Forecast (time slider + compass + sparklines), 7-Day Forecast, Insights (Spot Info + Session Stats), Log (sessions + upload)
 - `/spots/<id>/edit/` - Edit spot
 - `/spots/<id>/delete/` - Delete spot (POST)
 - `/spots/<id>/upload/` - CSV upload

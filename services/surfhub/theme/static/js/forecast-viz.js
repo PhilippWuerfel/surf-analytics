@@ -1,0 +1,548 @@
+/**
+ * Forecast visualization component for the Today's Forecast tab.
+ * Time slider with tide curve, SVG compass, bar charts, and sparkline charts.
+ * All driven by Alpine.js reactivity.
+ *
+ * Color conventions (matching angle-picker.js and session-charts.js):
+ *   Swell arrow:     #ef4444 (red)     — matches angle-picker swell wedge
+ *   Swell best range: rgba(239,68,68)  — matches angle-picker + session-charts bestLine
+ *   Wind arrow:      #3b82f6 (blue)    — matches angle-picker wind wedge
+ *   Wind best range: rgba(59,130,246)  — matches angle-picker wind color
+ *   Secondary swell: #f87171 (red-400) — lighter variant of swell
+ */
+
+// Centralized color constants matching angle-picker.js and session-charts.js
+const FC = {
+    swell:       '#ef4444',
+    swellLight:  'rgba(239, 68, 68, 0.35)',
+    swellFill:   'rgba(239, 68, 68, 0.12)',
+    swellBorder: 'rgba(239, 68, 68, 0.5)',
+    swell2nd:    '#f87171',
+    wind:        '#3b82f6',
+    windLight:   'rgba(59, 130, 246, 0.35)',
+    windFill:    'rgba(59, 130, 246, 0.12)',
+    windBorder:  'rgba(59, 130, 246, 0.5)',
+    bestLine:    'rgba(239, 68, 68, 0.7)',
+    bestFill:    'rgba(239, 68, 68, 0.1)',
+    gray:        '#9ca3af',
+};
+
+/* eslint-disable no-unused-vars */
+function forecastViz(rawData) {
+    return {
+        data: rawData,
+        sliderHour: Math.min(23, Math.max(0, Math.round(rawData.now_hour || 12))),
+        dragging: false,
+        _hourMap: null,
+
+        // --- Computed ---
+
+        _getHourMap() {
+            if (!this._hourMap) {
+                this._hourMap = {};
+                for (const h of this.data.hours) {
+                    this._hourMap[h.hour] = h;
+                }
+            }
+            return this._hourMap;
+        },
+
+        get currentHour() {
+            const hr = Math.max(0, Math.min(23, this.sliderHour));
+            return this._getHourMap()[hr] || this.data.hours[0] || {};
+        },
+
+        get currentTimeLabel() {
+            return this.currentHour.time_label || '--:--';
+        },
+
+        get currentTemp() {
+            const t = this.currentHour.air_temperature;
+            return t != null ? Math.round(t) + '°' : '';
+        },
+
+        get currentSeaLevel() {
+            const s = this.currentHour.sea_level;
+            return s != null ? s.toFixed(2) + 'm' : '';
+        },
+
+        // High/low tide info
+        get tideInfo() {
+            const hrs = this.data.hours;
+            let highVal = -Infinity, lowVal = Infinity;
+            let highHour = null, lowHour = null;
+            for (const h of hrs) {
+                if (h.sea_level == null) continue;
+                if (h.sea_level > highVal) { highVal = h.sea_level; highHour = h; }
+                if (h.sea_level < lowVal) { lowVal = h.sea_level; lowHour = h; }
+            }
+            return {
+                high: highHour ? `${highVal.toFixed(2)}m @ ${highHour.time_label}` : '',
+                low: lowHour ? `${lowVal.toFixed(2)}m @ ${lowHour.time_label}` : '',
+            };
+        },
+
+
+        // --- Init ---
+
+        init() {
+            this.$nextTick(() => {
+                this.renderTimeSlider();
+                this.renderCompass();
+                this.renderSparklines();
+            });
+            this.$watch('sliderHour', () => {
+                this.updateSliderPosition();
+                this.renderCompass();
+                this.updateSparklineCursor();
+            });
+        },
+
+        // ===================
+        // TIME SLIDER
+        // ===================
+
+        _tidePointsByHour: null,
+
+        renderTimeSlider() {
+            const svg = this.$refs.timeSlider;
+            if (!svg) return;
+
+            const W = 600, H = 100;
+            const PAD_TOP = 10, PAD_BOT = 25;
+            const PLOT_H = H - PAD_TOP - PAD_BOT;
+            const hrs = this.data.hours;
+            const srH = this.data.sunrise_hour;
+            const ssH = this.data.sunset_hour;
+
+            const hourMap = this._getHourMap();
+            const levels = [];
+            for (let i = 0; i < 24; i++) {
+                const h = hourMap[i];
+                levels.push(h && h.sea_level != null ? h.sea_level : 0);
+            }
+            const minLvl = Math.min(...levels);
+            const maxLvl = Math.max(...levels);
+            const range = maxLvl - minLvl || 1;
+
+            // x: map hour 0-23 into drawable area
+            const PAD_X = 25;
+            const hourToX = (hour) => PAD_X + (hour / 23) * (W - 2 * PAD_X);
+
+            // Build tide points indexed by hour (0-23)
+            this._tidePointsByHour = {};
+            const sortedPoints = [];
+            for (let i = 0; i < 24; i++) {
+                const pt = {
+                    x: hourToX(i),
+                    y: PAD_TOP + PLOT_H * (1 - (levels[i] - minLvl) / range),
+                };
+                this._tidePointsByHour[i] = pt;
+                sortedPoints.push(pt);
+            }
+
+            const srX = hourToX(srH);
+            const ssX = hourToX(ssH);
+
+            let html = '<defs>';
+            html += `<linearGradient id="daylightGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.2"/>
+                <stop offset="100%" stop-color="#fbbf24" stop-opacity="0.03"/>
+            </linearGradient>`;
+            html += '</defs>';
+
+            // Night regions
+            html += `<rect x="0" y="0" width="${srX}" height="${H - PAD_BOT}" fill="#1e293b" opacity="0.06" rx="3"/>`;
+            html += `<rect x="${ssX}" y="0" width="${W - ssX}" height="${H - PAD_BOT}" fill="#1e293b" opacity="0.06" rx="3"/>`;
+
+            // Daylight fill
+            html += `<rect x="${srX}" y="0" width="${ssX - srX}" height="${H - PAD_BOT}" fill="url(#daylightGrad)"/>`;
+
+            // Tide curve (sorted by hour 0-23)
+            const pathD = this._smoothPath(sortedPoints);
+
+            // Fill under curve in daylight zone
+            html += `<clipPath id="daylightClip"><rect x="${srX}" y="0" width="${ssX - srX}" height="${H}"/></clipPath>`;
+            const lastPt = sortedPoints[sortedPoints.length - 1];
+            const firstPt = sortedPoints[0];
+            html += `<path d="${pathD} L ${lastPt.x},${H - PAD_BOT} L ${firstPt.x},${H - PAD_BOT} Z" fill="#fbbf24" opacity="0.1" clip-path="url(#daylightClip)"/>`;
+
+            // Tide curve line
+            html += `<path d="${pathD}" fill="none" stroke="${FC.gray}" stroke-width="1.5" opacity="0.4"/>`;
+
+            // X-axis: hour ticks
+            for (let i = 0; i < 24; i += 3) {
+                const x = hourToX(i);
+                html += `<line x1="${x}" y1="${H - PAD_BOT}" x2="${x}" y2="${H - PAD_BOT + 4}" stroke="#d1d5db" stroke-width="0.5"/>`;
+                html += `<text x="${x}" y="${H - 8}" text-anchor="middle" fill="#9ca3af" font-size="8">${String(i).padStart(2, '0')}</text>`;
+            }
+
+            // Sunrise icon + time (below axis, left)
+            html += `<g transform="translate(${srX}, ${H - PAD_BOT + 5})">`;
+            html += `<circle cx="0" cy="5" r="3.5" fill="none" stroke="#d97706" stroke-width="1.2"/>`;
+            for (let a = 0; a < 360; a += 45) {
+                const rad = a * Math.PI / 180;
+                html += `<line x1="${Math.cos(rad)*5}" y1="${5+Math.sin(rad)*5}" x2="${Math.cos(rad)*7}" y2="${5+Math.sin(rad)*7}" stroke="#d97706" stroke-width="0.8"/>`;
+            }
+            html += `<line x1="-9" y1="10" x2="9" y2="10" stroke="#d97706" stroke-width="0.8"/>`;
+            html += `<text x="0" y="20" text-anchor="middle" fill="#d97706" font-size="7" font-weight="600">${this.data.sunrise_label}</text>`;
+            html += '</g>';
+
+            // Sunset icon + time (below axis, right)
+            html += `<g transform="translate(${ssX}, ${H - PAD_BOT + 5})">`;
+            html += `<circle cx="0" cy="5" r="3.5" fill="#d97706" stroke="#d97706" stroke-width="1.2"/>`;
+            html += `<line x1="-9" y1="10" x2="9" y2="10" stroke="#d97706" stroke-width="0.8"/>`;
+            html += `<text x="0" y="20" text-anchor="middle" fill="#d97706" font-size="7" font-weight="600">${this.data.sunset_label}</text>`;
+            html += '</g>';
+
+            // Sun indicator
+            html += `<circle id="sunDot" cx="0" cy="0" r="10" fill="#fbbf24" stroke="#f59e0b" stroke-width="2" style="cursor:grab; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.15));"/>`;
+
+            svg.innerHTML = html;
+            this.updateSliderPosition();
+        },
+
+        updateSliderPosition() {
+            const sun = this.$refs.timeSlider?.querySelector('#sunDot');
+            if (!sun || !this._tidePointsByHour) return;
+
+            const hr = Math.max(0, Math.min(23, this.sliderHour));
+            const pt = this._tidePointsByHour[hr];
+            if (pt) {
+                sun.setAttribute('cx', pt.x);
+                sun.setAttribute('cy', pt.y);
+            }
+        },
+
+        startDrag(e) {
+            this.dragging = true;
+            e.target.setPointerCapture?.(e.pointerId);
+            this._dragUpdate(e);
+        },
+
+        onDrag(e) {
+            if (!this.dragging) return;
+            this._dragUpdate(e);
+        },
+
+        endDrag() {
+            this.dragging = false;
+        },
+
+        _dragUpdate(e) {
+            const svg = this.$refs.timeSlider;
+            if (!svg) return;
+            const rect = svg.getBoundingClientRect();
+            const PAD_X = 25, W = 600;
+            const svgX = ((e.clientX - rect.left) / rect.width) * W;
+            const hour = Math.round((svgX - PAD_X) / (W - 2 * PAD_X) * 23);
+            this.sliderHour = Math.max(0, Math.min(23, hour));
+        },
+
+        snapToNow() {
+            this.sliderHour = Math.round(this.data.now_hour || 12);
+        },
+
+        _smoothPath(points) {
+            if (points.length < 2) return '';
+            let d = `M ${points[0].x},${points[0].y}`;
+            for (let i = 0; i < points.length - 1; i++) {
+                const p0 = points[Math.max(0, i - 1)];
+                const p1 = points[i];
+                const p2 = points[Math.min(points.length - 1, i + 1)];
+                const p3 = points[Math.min(points.length - 1, i + 2)];
+                const cp1x = p1.x + (p2.x - p0.x) / 6;
+                const cp1y = p1.y + (p2.y - p0.y) / 6;
+                const cp2x = p2.x - (p3.x - p1.x) / 6;
+                const cp2y = p2.y - (p3.y - p1.y) / 6;
+                d += ` C ${cp1x},${cp1y} ${cp2x},${cp2y} ${p2.x},${p2.y}`;
+            }
+            return d;
+        },
+
+        // ===================
+        // SVG COMPASS
+        // ===================
+
+        renderCompass() {
+            const svg = this.$refs.compassSvg;
+            if (!svg) return;
+
+            const CX = 200, CY = 200, R = 140;
+            const h = this.currentHour;
+            const p = this.data.prefs || {};
+
+            let html = '';
+
+            // Outer circle + grid rings
+            html += `<circle cx="${CX}" cy="${CY}" r="${R}" fill="none" stroke="#e5e7eb" stroke-width="1"/>`;
+            html += `<circle cx="${CX}" cy="${CY}" r="${R * 0.66}" fill="none" stroke="#f3f4f6" stroke-width="0.5"/>`;
+            html += `<circle cx="${CX}" cy="${CY}" r="${R * 0.33}" fill="none" stroke="#f3f4f6" stroke-width="0.5"/>`;
+
+            // Tick marks every 30 degrees
+            for (let deg = 0; deg < 360; deg += 30) {
+                const rad = (deg - 90) * Math.PI / 180;
+                const x1 = CX + Math.cos(rad) * (R - 4);
+                const y1 = CY + Math.sin(rad) * (R - 4);
+                const x2 = CX + Math.cos(rad) * (R + 2);
+                const y2 = CY + Math.sin(rad) * (R + 2);
+                html += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#d1d5db" stroke-width="1"/>`;
+            }
+
+            // Cardinal labels
+            const labels = [{d: 0, l: 'N'}, {d: 90, l: 'E'}, {d: 180, l: 'S'}, {d: 270, l: 'W'}];
+            for (const {d, l} of labels) {
+                const rad = (d - 90) * Math.PI / 180;
+                const x = CX + Math.cos(rad) * (R + 16);
+                const y = CY + Math.sin(rad) * (R + 16);
+                html += `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" fill="#6b7280" font-size="13" font-weight="600">${l}</text>`;
+            }
+
+            // Best range wedges
+            if (p.swell_dir_min != null && p.swell_dir_max != null) {
+                html += this._svgWedge(CX, CY, R * 0.9, p.swell_dir_min, p.swell_dir_max,
+                    FC.swellFill, FC.swellBorder);
+            }
+            if (p.wind_dir_min != null && p.wind_dir_max != null) {
+                html += this._svgWedge(CX, CY, R * 0.9, p.wind_dir_min, p.wind_dir_max,
+                    FC.windFill, FC.windBorder);
+            }
+
+            // Formatting helpers
+            const fmtV = (v, d) => v != null ? (Number.isInteger(v) ? v : v.toFixed(d || 1)) : '—';
+
+            // Collect arrow info, then resolve label collisions
+            const arrows = [];
+            if (h.swell_direction != null) {
+                html += this._svgArrow(CX, CY, R * 0.85, h.swell_direction, FC.swell, 2.5);
+                arrows.push({
+                    deg: h.swell_direction, color: FC.swell,
+                    lines: [`${Math.round(h.swell_direction)}°`, `${fmtV(h.swell_height)}m · ${fmtV(h.swell_period)}s`],
+                });
+            }
+            if (h.secondary_swell_direction != null) {
+                html += this._svgArrow(CX, CY, R * 0.6, h.secondary_swell_direction, FC.swell2nd, 1.5);
+                arrows.push({
+                    deg: h.secondary_swell_direction, color: FC.swell2nd,
+                    lines: [`${Math.round(h.secondary_swell_direction)}°`, `${fmtV(h.secondary_swell_height)}m · ${fmtV(h.secondary_swell_period)}s`],
+                });
+            }
+            if (h.wind_direction != null) {
+                html += this._svgArrow(CX, CY, R * 0.75, h.wind_direction, FC.wind, 2);
+                const wLines = [`${Math.round(h.wind_direction)}°`, `${fmtV(h.wind_speed)} km/h`];
+                if (h.gust != null) wLines.push(`\u21E1 ${fmtV(h.gust)} km/h`);
+                arrows.push({ deg: h.wind_direction, color: FC.wind, lines: wLines });
+            }
+
+            // Offset overlapping labels (push further out if angles are close)
+            arrows.forEach((a, i) => { a.labelR = R + 32; });
+            for (let i = 0; i < arrows.length; i++) {
+                for (let j = i + 1; j < arrows.length; j++) {
+                    let diff = Math.abs(arrows[i].deg - arrows[j].deg);
+                    if (diff > 180) diff = 360 - diff;
+                    if (diff < 30) {
+                        arrows[j].labelR += 36;
+                    }
+                }
+            }
+            for (const a of arrows) {
+                html += this._arrowLabel(CX, CY, a.labelR, a.deg, a.lines, a.color);
+            }
+
+            // Center dot
+            html += `<circle cx="${CX}" cy="${CY}" r="3" fill="#6b7280"/>`;
+
+            svg.innerHTML = html;
+        },
+
+        // Multi-line label placed outside compass ring at the arrow's angle
+        _arrowLabel(cx, cy, labelR, deg, lines, color) {
+            const rad = (deg - 90) * Math.PI / 180;
+            let lx = cx + Math.cos(rad) * labelR;
+            let ly = cy + Math.sin(rad) * labelR;
+
+            // Clamp within viewBox (400x450) with padding
+            const totalH = lines.length * 12;
+            lx = Math.max(5, Math.min(395, lx));
+            ly = Math.max(10, Math.min(440 - totalH, ly));
+
+            // Text anchor based on which side of compass
+            const normDeg = ((deg % 360) + 360) % 360;
+            let anchor = 'middle';
+            if (normDeg > 20 && normDeg < 160) anchor = 'start';
+            else if (normDeg > 200 && normDeg < 340) anchor = 'end';
+
+            let html = '';
+            lines.forEach((line, i) => {
+                const fontSize = i === 0 ? 11 : 9;
+                const weight = i === 0 ? 600 : 400;
+                const opacity = i === 0 ? 1 : 0.8;
+                html += `<text x="${lx}" y="${ly + i * 12}" text-anchor="${anchor}" dominant-baseline="central" fill="${color}" font-size="${fontSize}" font-weight="${weight}" opacity="${opacity}">${line}</text>`;
+            });
+            return html;
+        },
+
+        _svgWedge(cx, cy, r, startDeg, endDeg, fill, stroke) {
+            let start = startDeg;
+            let end = endDeg;
+            if (start > end) end += 360;
+
+            const points = [`${cx},${cy}`];
+            for (let d = start; d <= end; d += 2) {
+                const rad = ((d % 360) - 90) * Math.PI / 180;
+                points.push(`${cx + Math.cos(rad) * r},${cy + Math.sin(rad) * r}`);
+            }
+            const radEnd = ((end % 360) - 90) * Math.PI / 180;
+            points.push(`${cx + Math.cos(radEnd) * r},${cy + Math.sin(radEnd) * r}`);
+            points.push(`${cx},${cy}`);
+
+            return `<polygon points="${points.join(' ')}" fill="${fill}" stroke="${stroke}" stroke-width="1" stroke-dasharray="4 2"/>`;
+        },
+
+        _svgArrow(cx, cy, length, deg, color, width) {
+            const rad = (deg - 90) * Math.PI / 180;
+            const tipX = cx;
+            const tipY = cy;
+            const tailX = cx + Math.cos(rad) * length;
+            const tailY = cy + Math.sin(rad) * length;
+
+            const headLen = 8;
+            const headAngle = 25 * Math.PI / 180;
+            const dx = tipX - tailX;
+            const dy = tipY - tailY;
+            const angle = Math.atan2(dy, dx);
+            const h1x = tipX - headLen * Math.cos(angle - headAngle);
+            const h1y = tipY - headLen * Math.sin(angle - headAngle);
+            const h2x = tipX - headLen * Math.cos(angle + headAngle);
+            const h2y = tipY - headLen * Math.sin(angle + headAngle);
+
+            let html = `<line x1="${tailX}" y1="${tailY}" x2="${tipX}" y2="${tipY}" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/>`;
+            html += `<polygon points="${tipX},${tipY} ${h1x},${h1y} ${h2x},${h2y}" fill="${color}"/>`;
+            return html;
+        },
+
+        // ===================
+        // SPARKLINE CHARTS
+        // ===================
+
+        renderSparklines() {
+            const container = this.$refs.sparklines;
+            if (!container) return;
+
+            const hrs = this.data.hours;
+            const p = this.data.prefs || {};
+            if (!hrs.length) return;
+
+            const charts = [
+                { field: 'swell_height', label: 'Swell Height', unit: 'm', color: FC.swell, prefMin: p.swell_size_min, prefMax: p.swell_size_max },
+                { field: 'swell_period', label: 'Swell Period', unit: 's', color: FC.swell, prefMin: p.swell_period_min, prefMax: p.swell_period_max },
+                { field: 'secondary_swell_height', label: '2nd Swell', unit: 'm', color: FC.swell2nd, prefMin: null, prefMax: null },
+                { field: 'secondary_swell_period', label: '2nd Period', unit: 's', color: FC.swell2nd, prefMin: null, prefMax: null },
+                { field: 'wind_speed', label: 'Wind Speed', unit: 'km/h', color: FC.wind, prefMin: p.wind_speed_min, prefMax: p.wind_speed_max },
+                { field: 'gust', label: 'Gusts', unit: 'km/h', color: FC.wind, prefMin: null, prefMax: null },
+            ];
+
+            const LABEL_W = 80, ROW_H = 50;
+            // Use actual container width for 1:1 pixel mapping
+            const W = container.clientWidth || 600;
+            const PLOT_L = LABEL_W, PLOT_W = W - LABEL_W;
+            const hourToX = (h) => PLOT_L + (h / 23) * PLOT_W;
+            const totalH = charts.length * ROW_H;
+
+            let html = '';
+
+            charts.forEach((chart, ci) => {
+                const yOff = ci * ROW_H;
+                const vals = hrs.map(h => h[chart.field]).map(v => v != null ? v : 0);
+                const maxV = Math.max(...vals, 0.1) * 1.15;
+                const valToY = (v) => yOff + ROW_H - 6 - ((v / maxV) * (ROW_H - 12));
+
+                // Row label (inside SVG)
+                html += `<text x="4" y="${yOff + ROW_H / 2}" dominant-baseline="central" fill="${chart.color}" font-size="10" font-weight="500">${chart.label}</text>`;
+
+                // Best range band (clamped to row bounds)
+                if (chart.prefMin != null && chart.prefMax != null) {
+                    const y1 = Math.max(yOff, valToY(chart.prefMax));
+                    const y2 = Math.min(yOff + ROW_H, valToY(chart.prefMin));
+                    if (y2 > y1) {
+                        html += `<rect x="${PLOT_L}" y="${y1}" width="${PLOT_W}" height="${y2 - y1}" fill="${FC.bestFill}" rx="1"/>`;
+                        html += `<line x1="${PLOT_L}" y1="${y1}" x2="${W}" y2="${y1}" stroke="${FC.bestLine}" stroke-width="0.5" stroke-dasharray="3 2"/>`;
+                        html += `<line x1="${PLOT_L}" y1="${y2}" x2="${W}" y2="${y2}" stroke="${FC.bestLine}" stroke-width="0.5" stroke-dasharray="3 2"/>`;
+                    }
+                }
+
+                // Separator line
+                if (ci > 0) {
+                    html += `<line x1="0" y1="${yOff}" x2="${W}" y2="${yOff}" stroke="#e5e7eb" stroke-width="0.5"/>`;
+                }
+
+                // Area fill + line
+                const points = hrs.map((h, i) => ({
+                    x: hourToX(h.hour),
+                    y: valToY(vals[i]),
+                }));
+                const linePath = this._smoothPath(points);
+                const lastPt = points[points.length - 1];
+                const firstPt = points[0];
+                html += `<path d="${linePath} L ${lastPt.x},${yOff + ROW_H - 6} L ${firstPt.x},${yOff + ROW_H - 6} Z" fill="${chart.color}" opacity="0.08"/>`;
+                html += `<path d="${linePath}" fill="none" stroke="${chart.color}" stroke-width="1.5" opacity="0.7"/>`;
+            });
+
+            // Time cursor (vertical line over plot area)
+            html += `<line id="sparkCursor" x1="${PLOT_L}" y1="0" x2="${PLOT_L}" y2="${totalH}" stroke="#374151" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/>`;
+
+            // Value dots + labels group (updated by updateSparklineCursor)
+            html += '<g id="sparkValues"></g>';
+
+            // Store chart metadata for cursor updates
+            this._sparkMeta = { charts, LABEL_W, ROW_H };
+
+            container.setAttribute('viewBox', `0 0 ${W} ${totalH}`);
+            container.innerHTML = html;
+
+            this.updateSparklineCursor();
+        },
+
+        updateSparklineCursor() {
+            const container = this.$refs.sparklines;
+            const cursor = container?.querySelector('#sparkCursor');
+            if (!cursor) return;
+            const LABEL_W = 80;
+            const W = container.clientWidth || 600;
+            const PLOT_L = LABEL_W, PLOT_W = W - LABEL_W;
+            const x = PLOT_L + (this.sliderHour / 23) * PLOT_W;
+            cursor.setAttribute('x1', x);
+            cursor.setAttribute('x2', x);
+
+            // Update value dots + labels
+            const valuesGroup = container.querySelector('#sparkValues');
+            if (!valuesGroup || !this._sparkMeta) return;
+
+            const meta = this._sparkMeta;
+            const hrs = this.data.hours;
+            const hourMap = this._getHourMap();
+            const curHour = hourMap[this.sliderHour];
+            const fmtV = (v, d) => v != null ? (Number.isInteger(v) ? v : v.toFixed(d || 1)) : '—';
+
+            let vhtml = '';
+            meta.charts.forEach((chart, ci) => {
+                const yOff = ci * meta.ROW_H;
+                const vals = hrs.map(h => h[chart.field]).map(v => v != null ? v : 0);
+                const maxV = Math.max(...vals, 0.1) * 1.15;
+                const valToY = (v) => yOff + meta.ROW_H - 6 - ((v / maxV) * (meta.ROW_H - 12));
+
+                const rawVal = curHour ? curHour[chart.field] : null;
+                const v = rawVal != null ? rawVal : 0;
+                const dotY = valToY(v);
+
+                // Dot on curve
+                vhtml += `<circle cx="${x}" cy="${dotY}" r="3" fill="${chart.color}" stroke="white" stroke-width="1.5"/>`;
+
+                // Value label to right of cursor
+                const label = fmtV(rawVal) + ' ' + chart.unit;
+                vhtml += `<text x="${x + 6}" y="${dotY}" dominant-baseline="central" fill="${chart.color}" font-size="9" font-weight="600">${label}</text>`;
+            });
+            valuesGroup.innerHTML = vhtml;
+        },
+    };
+}

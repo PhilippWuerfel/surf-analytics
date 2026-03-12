@@ -1,3 +1,4 @@
+import json
 from datetime import timedelta
 
 from django.contrib import messages
@@ -8,6 +9,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
+from surfhub.units import convert_value
 from weather.services import weather_service_manager
 from weather.sun import get_sun_times
 from weather.tasks import fetch_forecast_for_spot
@@ -279,6 +281,62 @@ def spot_map(request):
     return render(request, "surf/spot_map.html", context)
 
 
+def _serialize_nowcast_json(nowcast, prefs, sunrise, sunset, spot_tz, unit_system):
+    """Serialize today's hourly forecast + preferences for the forecast JS component."""
+    hours = []
+    for wd in nowcast:
+        local_dt = wd.datetime.astimezone(spot_tz)
+        hours.append(
+            {
+                "hour": local_dt.hour,
+                "time_label": local_dt.strftime("%H:%M"),
+                "swell_height": wd.swell_wave_height,
+                "swell_direction": wd.swell_wave_direction,
+                "swell_period": wd.swell_wave_period,
+                "secondary_swell_height": wd.secondary_swell_wave_height,
+                "secondary_swell_direction": wd.secondary_swell_wave_direction,
+                "secondary_swell_period": wd.secondary_swell_wave_period,
+                "wind_speed": wd.wind_speed,
+                "wind_direction": wd.wind_direction,
+                "gust": wd.gust,
+                "air_temperature": wd.air_temperature,
+                "water_temperature": wd.sea_surface_temperature,
+                "sea_level": wd.sea_level_height_msl,
+            }
+        )
+
+    sr_local = sunrise.astimezone(spot_tz) if sunrise else None
+    ss_local = sunset.astimezone(spot_tz) if sunset else None
+
+    # Convert prefs to user's unit system (prefs are always stored metric)
+    def _pref(field_name, value):
+        if value is None:
+            return None
+        return convert_value(float(value), field_name, unit_system)
+
+    hours.sort(key=lambda h: h["hour"])
+
+    return {
+        "hours": hours,
+        "prefs": {
+            "swell_dir_min": prefs.best_swell_direction_min,
+            "swell_dir_max": prefs.best_swell_direction_max,
+            "swell_size_min": _pref("swell_size", prefs.best_swell_size_min),
+            "swell_size_max": _pref("swell_size", prefs.best_swell_size_max),
+            "swell_period_min": prefs.best_swell_wave_period_min,
+            "swell_period_max": prefs.best_swell_wave_period_max,
+            "wind_dir_min": prefs.best_wind_direction_min,
+            "wind_dir_max": prefs.best_wind_direction_max,
+            "wind_speed_min": _pref("wind_speed", prefs.best_wind_speed_min),
+            "wind_speed_max": _pref("wind_speed", prefs.best_wind_speed_max),
+        },
+        "sunrise_hour": (sr_local.hour + sr_local.minute / 60 if sr_local else 6),
+        "sunset_hour": (ss_local.hour + ss_local.minute / 60 if ss_local else 20),
+        "sunrise_label": sr_local.strftime("%H:%M") if sr_local else "",
+        "sunset_label": ss_local.strftime("%H:%M") if ss_local else "",
+    }
+
+
 @login_required
 def spot_detail(request, spot_id):
     """Display surf spot details with weather data."""
@@ -364,6 +422,18 @@ def spot_detail(request, spot_id):
 
     session_count = spot.sessions.filter(user=request.user).count()
 
+    # Serialize today's forecast as JSON for the interactive forecast component
+    now_local = timezone.now().astimezone(spot_tz)
+    nowcast_data = _serialize_nowcast_json(
+        spot_details["nowcast"],
+        prefs,
+        spot_details.get("sunrise"),
+        spot_details.get("sunset"),
+        spot_tz,
+        request.user.preferred_units,
+    )
+    nowcast_data["now_hour"] = now_local.hour + now_local.minute / 60
+
     context = {
         "spot": spot,
         "spot_details": spot_details,
@@ -372,6 +442,7 @@ def spot_detail(request, spot_id):
         "session_stats": session_stats,
         "session_count": session_count,
         "chart_data": chart_data,
+        "nowcast_json": json.dumps(nowcast_data),
         "user": request.user,
         "nav_active": "spots",
     }
