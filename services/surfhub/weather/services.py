@@ -669,7 +669,7 @@ class WeatherServiceManager:
         return forecast_data
 
     def fetch_and_save_forecast(self, surfspot, hours: int = 72) -> int:
-        """Fetch forecast from external API and save to database.
+        """Fetch forecast from external open_meteo API and save to database.
 
         Exceptions propagate to callers for proper error handling.
 
@@ -697,7 +697,6 @@ class WeatherServiceManager:
 
         from weather.models import WeatherData
 
-        # TODO save to database should depend on the current_service, here we just expect to use open_meteo
         WeatherData.create_from_open_meteo(surfspot, raw_data)
 
         surfspot.last_forecast_update = timezone.now()
