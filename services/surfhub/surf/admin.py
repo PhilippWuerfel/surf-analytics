@@ -11,6 +11,7 @@ class SurfSpotAdmin(admin.ModelAdmin):
         "latitude",
         "longitude",
         "visibility",
+        "last_forecast_update",
         "created_at",
     ]
     list_filter = ["visibility", "created_by", "break_type", "country"]

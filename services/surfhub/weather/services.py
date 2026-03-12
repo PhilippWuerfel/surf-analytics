@@ -668,35 +668,42 @@ class WeatherServiceManager:
                         setattr(data, field_name, imperial_value)
         return forecast_data
 
-    def fetch_and_save_forecast(self, surfspot, hours: int = 72) -> None:
+    def fetch_and_save_forecast(self, surfspot, hours: int = 72) -> int:
         """Fetch forecast from external API and save to database.
 
-        This method is designed for Celery tasks - it only fetches from APIs and saves to database.
-        It does not return data for immediate use by views.
+        Exceptions propagate to callers for proper error handling.
 
         Args:
             surfspot: SurfSpot model instance with coordinates
             hours: Number of hours of forecast data to fetch (default: 72)
 
+        Returns:
+            int: Number of hourly records fetched and saved
+
+        Raises:
+            ValueError: If API returned no data for the spot
+            Exception: Any API or database errors propagate directly
+
         """
-        try:
-            # Get raw forecast data from API
-            raw_data = self.current_service.get_raw_data(
-                float(surfspot.latitude), float(surfspot.longitude), hours=hours
+        raw_data = self.current_service.get_raw_data(
+            float(surfspot.latitude), float(surfspot.longitude), hours=hours
+        )
+
+        if not raw_data:
+            raise ValueError(
+                f"No forecast data returned for {surfspot.name} "
+                f"({surfspot.latitude}, {surfspot.longitude})"
             )
 
-            if raw_data:
-                # Save to database using existing method
-                from weather.models import WeatherData
+        from weather.models import WeatherData
 
-                # TODO save to database should depend on the current_service, here we just expect to use open_meteo
-                WeatherData.create_from_open_meteo(surfspot, raw_data)
+        # TODO save to database should depend on the current_service, here we just expect to use open_meteo
+        WeatherData.create_from_open_meteo(surfspot, raw_data)
 
-        except Exception as e:
-            import logging
+        surfspot.last_forecast_update = timezone.now()
+        surfspot.save(update_fields=["last_forecast_update"])
 
-            logger = logging.getLogger(__name__)
-            logger.error(f"Failed to fetch and save forecast for {surfspot.name}: {e}")
+        return len(raw_data)
 
 
 # Initialize global service manager

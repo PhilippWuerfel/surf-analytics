@@ -3,7 +3,6 @@
 import logging
 
 from celery import shared_task
-from django.utils import timezone
 
 from .services import WeatherServiceManager
 
@@ -37,30 +36,17 @@ def fetch_forecast_for_spot(spot_id, hours=168):
         weather_service = WeatherServiceManager()
 
         # Fetch fresh 7-day forecast (168 hours) from API and save to database
-        weather_service.fetch_and_save_forecast(spot, hours=hours)
+        saved_count = weather_service.fetch_and_save_forecast(spot, hours=hours)
 
-        # Return database count for reporting
-        forecast_data = weather_service.get_forecast_from_db(spot, hours=hours)
-
-        if forecast_data:
-            spot.last_forecast_update = timezone.now()
-            spot.save(update_fields=["last_forecast_update"])
-            logger.info(
-                f"Successfully fetched forecast for spot {spot.name} ({len(forecast_data)} hours)"
-            )
-            return {
-                "status": "success",
-                "spot_id": spot_id,
-                "spot_name": spot.name,
-                "forecast_hours": len(forecast_data),
-            }
-        else:
-            logger.warning(f"No forecast data available for spot {spot.name}")
-            return {
-                "status": "no_data",
-                "spot_id": spot_id,
-                "message": "No forecast data available",
-            }
+        logger.info(
+            f"Successfully fetched forecast for spot {spot.name} ({saved_count} hours)"
+        )
+        return {
+            "status": "success",
+            "spot_id": spot_id,
+            "spot_name": spot.name,
+            "forecast_hours": saved_count,
+        }
 
     except SurfSpot.DoesNotExist:
         logger.error(f"Spot {spot_id} does not exist")
@@ -95,24 +81,12 @@ def update_spot_forecasts():
 
         for spot in spots:
             try:
-                # Fetch fresh 7-day forecast (168 hours) from API and save to database
-                weather_service.fetch_and_save_forecast(spot, hours=168)
-
-                # Check if data was saved successfully
-                weather_data = weather_service.get_forecast_from_db(spot, hours=168)
-
-                if weather_data:
-                    updated_count += 1
-                    logger.debug(
-                        f"Updated forecast for spot {spot.name} ({len(weather_data)} hours)"
-                    )
-                else:
-                    error_count += 1
-                    logger.warning(f"Failed to update forecast for spot {spot.name}")
-
+                saved_count = weather_service.fetch_and_save_forecast(spot, hours=168)
+                updated_count += 1
+                logger.debug(f"Updated forecast for {spot.name} ({saved_count} hours)")
             except Exception as e:
                 error_count += 1
-                logger.error(f"Error updating forecast for spot {spot.name}: {str(e)}")
+                logger.error(f"Error updating forecast for {spot.name}: {e}")
 
         logger.info(
             f"Forecast update completed: {updated_count} updated, {error_count} errors"
