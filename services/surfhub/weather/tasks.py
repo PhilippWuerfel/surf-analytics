@@ -56,51 +56,47 @@ def fetch_forecast_for_spot(spot_id, hours=168):
         return {"status": "error", "spot_id": spot_id, "message": str(e)}
 
 
+FORECAST_DELAY_SECONDS = (
+    2  # Delay between per-spot forecast fetches to avoid API throttling
+)
+
+
 @shared_task
 def update_spot_forecasts():
-    """Update weather forecasts for all active surf spots.
+    """Dispatch forecast fetch tasks for all surf spots with staggered delays.
 
-    This task should be run periodically (e.g., every hour) to keep
-    forecast data fresh for all surf spots in the system.
+    Orchestrator task run periodically (e.g., every hour). Dispatches individual
+    fetch_forecast_for_spot tasks with incremental countdown to avoid bursting
+    the Open-Meteo API.
 
     Returns:
-        dict: Summary of the forecast update operation
+        dict: Number of tasks dispatched
 
     """
     try:
         from surf.models import SurfSpot
 
-        logger.info("Starting periodic forecast update for all spots")
-
-        # Get all active surf spots
         spots = SurfSpot.objects.all()
-        weather_service = WeatherServiceManager()
+        spot_ids = list(spots.values_list("id", flat=True))
 
-        updated_count = 0
-        error_count = 0
-
-        for spot in spots:
-            try:
-                saved_count = weather_service.fetch_and_save_forecast(spot, hours=168)
-                updated_count += 1
-                logger.debug(f"Updated forecast for {spot.name} ({saved_count} hours)")
-            except Exception as e:
-                error_count += 1
-                logger.error(f"Error updating forecast for {spot.name}: {e}")
+        for i, spot_id in enumerate(spot_ids):
+            fetch_forecast_for_spot.apply_async(
+                args=[spot_id],
+                countdown=i * FORECAST_DELAY_SECONDS,
+            )
 
         logger.info(
-            f"Forecast update completed: {updated_count} updated, {error_count} errors"
+            f"Dispatched {len(spot_ids)} forecast fetch tasks "
+            f"(~{len(spot_ids) * FORECAST_DELAY_SECONDS}s total spread)"
         )
 
         return {
-            "status": "completed",
-            "updated_count": updated_count,
-            "error_count": error_count,
-            "total_spots": spots.count(),
+            "status": "dispatched",
+            "tasks_created": len(spot_ids),
         }
 
     except Exception as e:
-        logger.error(f"Error in periodic forecast update: {str(e)}")
+        logger.error(f"Error dispatching forecast updates: {e}")
         return {"status": "error", "message": str(e)}
 
 
