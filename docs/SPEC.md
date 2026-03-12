@@ -126,6 +126,40 @@ Plus `sessions_count` and `last_updated`. Avg = mean of per-session extremes. Tr
 - List: filterable by spot, title, favorite; sortable by datetime, spot, title, ratings
 - Detail: shows session data + hourly weather context (1h before session to session end, max 5h display)
 
+### SurfLogBase (Abstract Model)
+- Shared abstract base for `SurfSession` and `SurfSpotCheck`
+- Common fields: `datetime`, `crowd_rating`, `surf_condition_rating`, `wave_size`, `comment`, `created_at`, `updated_at`
+- `SurfSession` and `SurfSpotCheck` each define their own `surfspot` and `user` FKs (preserves existing `related_name` values)
+- Abstract = code-only refactor, no SQL changes to existing `surf_surfsession` table
+
+## 3b. Spot Checks
+
+### SurfSpotCheck Model (`surf/models.py`)
+- Inherits from `SurfLogBase` (shared fields: datetime, ratings, wave_size, comment)
+- Links to `surfspot` (FK, related_name=`"checks"`) and `user` (FK, related_name=`"spot_checks"`)
+- Unique constraint: one check per (surfspot, datetime, user)
+- No extra fields beyond the base for MVP
+
+### Spot Check CRUD
+- Create: from spot detail (Quick Check button) or home page quick-check cards
+- Form fields: datetime (pre-filled with now in spot-local tz), wave_size, surf_condition_rating, crowd_rating, comment
+- Detail: check overview + hourly weather context (+-1h around check time)
+- Edit/Delete: owner only; delete redirects to HTTP_REFERER (fallback: spot_detail)
+- Convert to session: pre-fills SurfSessionForm with check data, creates session + deletes check on POST
+
+### UX Entry Points
+- **Home page**: horizontal scrollable quick-check spot cards (favorites first, then recent session spots)
+- **Spot detail**: "Quick Check" amber pill button alongside spot title (always visible)
+- **Session list**: separate "Spot Checks" section below sessions
+- **Spot detail Log tab**: "Spot Checks" section below sessions list
+
+### Spot Check URLs
+- `/spots/<id>/checks/create/` - Create check for spot
+- `/checks/<id>/` - Check detail + weather
+- `/checks/<id>/edit/` - Edit check
+- `/checks/<id>/delete/` - Delete check (POST)
+- `/checks/<id>/convert/` - Convert check to session
+
 ---
 
 ## 4. Weather Data
@@ -281,6 +315,12 @@ Legacy data had local-as-UTC bugs (Garmin local times stored as UTC, OpenMeteo w
 - `search_fields`: user email, spot name, comment
 - `date_hierarchy`: datetime
 
+### SurfSpotCheck Admin
+- `list_display`: user, surfspot, datetime, surf_condition_rating, crowd_rating, wave_size
+- `list_filter`: user, surfspot, wave_size
+- `search_fields`: user email, spot name, comment
+- `date_hierarchy`: datetime
+
 ---
 
 ## 10. Views & URL Structure
@@ -295,7 +335,7 @@ Legacy data had local-as-UTC bugs (Garmin local times stored as UTC, OpenMeteo w
 4-item nav: Home / Spots / Map / Plan. Desktop: inline pill tabs in top bar (sm: breakpoint, 640px+). Mobile: fixed bottom tab bar with emoji icons + Account (👤) as 5th item (dropdown with Log, Settings, Logout). Active state via `nav_active` context variable set in each view.
 
 ### Surf App URLs (`/`)
-- `/` - Home (placeholder sections for upcoming features + recent 3 sessions)
+- `/` - Home (quick-check spot cards + mixed recent activity: sessions + checks)
 - `/spots/` - Spot list (filterable)
 - `/spots/create/` - Create spot
 - `/map/` - Interactive spot map (top-level nav item)

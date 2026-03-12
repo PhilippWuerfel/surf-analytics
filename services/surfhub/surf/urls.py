@@ -56,6 +56,20 @@ urlpatterns = [
         views.spot_preferences_suggest,
         name="spot_preferences_suggest",
     ),
+    # Spot checks
+    path(
+        "spots/<int:spot_id>/checks/create/",
+        views.check_create,
+        name="check_create",
+    ),
+    path("checks/<int:check_id>/", views.check_detail, name="check_detail"),
+    path("checks/<int:check_id>/edit/", views.check_edit, name="check_edit"),
+    path("checks/<int:check_id>/delete/", views.check_delete, name="check_delete"),
+    path(
+        "checks/<int:check_id>/convert/",
+        views.convert_check_to_session,
+        name="convert_check_to_session",
+    ),
     path("plan/", views.plan, name="plan"),
     path("map/", views.spot_map, name="spot_map"),
 ]

@@ -1,8 +1,10 @@
 from django import forms
 from django.core.exceptions import ValidationError
 
-from .models import SurfSession, SurfSpot, UserSurfSpotPreferences
+from .models import SurfSession, SurfSpot, SurfSpotCheck, UserSurfSpotPreferences
 from .widgets import SearchableCountryWidget
+
+_FORM_INPUT = "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
 
 
 class CSVUploadForm(forms.Form):
@@ -163,6 +165,47 @@ class SurfSessionForm(forms.ModelForm):
             "crowd_rating": "How was the crowd?",
             "comment": "Session notes",
             "favorite": "Mark as favorite session",
+        }
+
+
+class SurfSpotCheckForm(forms.ModelForm):
+    """Form for quick spot check observations."""
+
+    class Meta:
+        model = SurfSpotCheck
+        fields = [
+            "datetime",
+            "wave_size",
+            "surf_condition_rating",
+            "crowd_rating",
+            "comment",
+        ]
+        widgets = {
+            "datetime": forms.DateTimeInput(
+                attrs={
+                    "class": _FORM_INPUT,
+                    "type": "datetime-local",
+                    "step": "60",
+                },
+                format="%Y-%m-%dT%H:%M",
+            ),
+            "wave_size": forms.Select(attrs={"class": _FORM_INPUT}),
+            "surf_condition_rating": forms.Select(attrs={"class": _FORM_INPUT}),
+            "crowd_rating": forms.Select(attrs={"class": _FORM_INPUT}),
+            "comment": forms.Textarea(
+                attrs={
+                    "class": _FORM_INPUT,
+                    "rows": 2,
+                    "placeholder": "Quick notes...",
+                }
+            ),
+        }
+        labels = {
+            "datetime": "When",
+            "wave_size": "Wave size",
+            "surf_condition_rating": "Conditions",
+            "crowd_rating": "Crowd",
+            "comment": "Notes",
         }
 
 

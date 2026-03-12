@@ -11,7 +11,13 @@ from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import SurfSession, SurfSpot, SurfSpotSessionStats, UserSurfSpotPreferences
+from .models import (
+    SurfSession,
+    SurfSpot,
+    SurfSpotCheck,
+    SurfSpotSessionStats,
+    UserSurfSpotPreferences,
+)
 from .services import (
     _bin_circular,
     _bin_linear,
@@ -2150,3 +2156,370 @@ class SpotCreateTest(TestCase):
         assert not UserSurfSpotPreferences.objects.filter(
             user=self.user, spot=spot
         ).exists()
+
+
+class SurfSpotCheckModelTest(TestCase):
+    """Test SurfSpotCheck model functionality."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="check@example.com", password="testpass123"
+        )
+        self.spot = SurfSpot.objects.create(
+            name="Check Spot",
+            country="PT",
+            latitude=39.4158,
+            longitude=-9.4161,
+            created_by=self.user,
+        )
+
+    def test_check_creation(self):
+        check = SurfSpotCheck.objects.create(
+            user=self.user,
+            surfspot=self.spot,
+            datetime=timezone.now(),
+            wave_size="chest-head",
+            surf_condition_rating=4,
+            crowd_rating=2,
+            comment="Looks good",
+        )
+        assert check.user == self.user
+        assert check.surfspot == self.spot
+        assert check.wave_size == "chest-head"
+        assert check.surf_condition_rating == 4
+        assert check.crowd_rating == 2
+        assert check.comment == "Looks good"
+
+    def test_check_minimal_creation(self):
+        check = SurfSpotCheck.objects.create(
+            user=self.user,
+            surfspot=self.spot,
+            datetime=timezone.now(),
+        )
+        assert check.wave_size == ""
+        assert check.surf_condition_rating is None
+        assert check.crowd_rating is None
+        assert check.comment is None
+
+    def test_check_str_representation(self):
+        dt = timezone.now()
+        check = SurfSpotCheck.objects.create(
+            user=self.user, surfspot=self.spot, datetime=dt
+        )
+        assert str(check) == f"Check: check@example.com - Check Spot ({dt.date()})"
+
+    def test_check_uniqueness_constraint(self):
+        dt = timezone.now()
+        SurfSpotCheck.objects.create(user=self.user, surfspot=self.spot, datetime=dt)
+        with pytest.raises(IntegrityError):
+            SurfSpotCheck.objects.create(
+                user=self.user, surfspot=self.spot, datetime=dt
+            )
+
+    def test_check_ordering(self):
+        now = timezone.now()
+        c1 = SurfSpotCheck.objects.create(
+            user=self.user, surfspot=self.spot, datetime=now - timedelta(hours=2)
+        )
+        c2 = SurfSpotCheck.objects.create(
+            user=self.user, surfspot=self.spot, datetime=now
+        )
+        checks = list(SurfSpotCheck.objects.all())
+        assert checks == [c2, c1]  # newest first
+
+
+class SurfSpotCheckFormTest(TestCase):
+    """Test SurfSpotCheckForm."""
+
+    def test_valid_form(self):
+        from .forms import SurfSpotCheckForm
+
+        data = {
+            "datetime": "2025-06-15T10:00",
+            "wave_size": "chest-head",
+            "surf_condition_rating": 4,
+            "crowd_rating": 2,
+            "comment": "Clean and fun",
+        }
+        form = SurfSpotCheckForm(data)
+        assert form.is_valid()
+
+    def test_minimal_form(self):
+        from .forms import SurfSpotCheckForm
+
+        data = {"datetime": "2025-06-15T10:00"}
+        form = SurfSpotCheckForm(data)
+        assert form.is_valid()
+
+    def test_missing_datetime(self):
+        from .forms import SurfSpotCheckForm
+
+        data = {"wave_size": "overhead"}
+        form = SurfSpotCheckForm(data)
+        assert not form.is_valid()
+        assert "datetime" in form.errors
+
+
+class SurfSpotCheckViewsTest(TestCase):
+    """Test spot check CRUD views."""
+
+    def setUp(self):
+        self.client = Client()
+        self.user = User.objects.create_user(
+            email="checkview@example.com", password="testpass123"
+        )
+        self.other_user = User.objects.create_user(
+            email="other@example.com", password="testpass123"
+        )
+        self.spot = SurfSpot.objects.create(
+            name="View Spot",
+            country="PT",
+            latitude=39.4158,
+            longitude=-9.4161,
+            created_by=self.user,
+        )
+        self.check = SurfSpotCheck.objects.create(
+            user=self.user,
+            surfspot=self.spot,
+            datetime=timezone.now(),
+            wave_size="waist-chest",
+            surf_condition_rating=3,
+        )
+
+    def _login(self):
+        self.client.login(email="checkview@example.com", password="testpass123")
+
+    # -- check_create --
+
+    def test_check_create_requires_login(self):
+        url = reverse("surf:check_create", args=[self.spot.id])
+        response = self.client.get(url)
+        assert response.status_code == 302
+
+    def test_check_create_get(self):
+        self._login()
+        url = reverse("surf:check_create", args=[self.spot.id])
+        response = self.client.get(url)
+        assert response.status_code == 200
+        self.assertContains(response, "Spot Check")
+        self.assertContains(response, "View Spot")
+
+    def test_check_create_post(self):
+        self._login()
+        url = reverse("surf:check_create", args=[self.spot.id])
+        response = self.client.post(
+            url,
+            {
+                "datetime": "2025-07-01T08:00",
+                "wave_size": "overhead",
+                "surf_condition_rating": 5,
+                "crowd_rating": 1,
+                "comment": "Epic morning",
+            },
+        )
+        assert response.status_code == 302
+        check = SurfSpotCheck.objects.get(comment="Epic morning")
+        assert check.surfspot == self.spot
+        assert check.user == self.user
+        assert check.wave_size == "overhead"
+
+    # -- check_detail --
+
+    def test_check_detail_requires_login(self):
+        url = reverse("surf:check_detail", args=[self.check.id])
+        response = self.client.get(url)
+        assert response.status_code == 302
+
+    @patch("surf.views._get_hourly_weather")
+    def test_check_detail(self, mock_weather):
+        mock_weather.return_value = (None, [])
+        self._login()
+        url = reverse("surf:check_detail", args=[self.check.id])
+        response = self.client.get(url)
+        assert response.status_code == 200
+        self.assertContains(response, "View Spot")
+
+    @patch("surf.views._get_hourly_weather")
+    def test_check_detail_other_user_denied(self, mock_weather):
+        mock_weather.return_value = (None, [])
+        self.client.login(email="other@example.com", password="testpass123")
+        url = reverse("surf:check_detail", args=[self.check.id])
+        response = self.client.get(url)
+        assert response.status_code == 404
+
+    # -- check_edit --
+
+    def test_check_edit_get(self):
+        self._login()
+        url = reverse("surf:check_edit", args=[self.check.id])
+        response = self.client.get(url)
+        assert response.status_code == 200
+        self.assertContains(response, "Edit Spot Check")
+
+    def test_check_edit_post(self):
+        self._login()
+        url = reverse("surf:check_edit", args=[self.check.id])
+        response = self.client.post(
+            url,
+            {
+                "datetime": "2025-07-01T09:00",
+                "wave_size": "overhead",
+                "surf_condition_rating": 5,
+                "crowd_rating": 1,
+                "comment": "Updated check",
+            },
+        )
+        assert response.status_code == 302
+        self.check.refresh_from_db()
+        assert self.check.comment == "Updated check"
+        assert self.check.wave_size == "overhead"
+
+    def test_check_edit_other_user_denied(self):
+        self.client.login(email="other@example.com", password="testpass123")
+        url = reverse("surf:check_edit", args=[self.check.id])
+        response = self.client.get(url)
+        assert response.status_code == 404
+
+    # -- check_delete --
+
+    def test_check_delete_post(self):
+        self._login()
+        url = reverse("surf:check_delete", args=[self.check.id])
+        response = self.client.post(url)
+        assert response.status_code == 302
+        assert not SurfSpotCheck.objects.filter(id=self.check.id).exists()
+
+    def test_check_delete_get_not_allowed(self):
+        self._login()
+        url = reverse("surf:check_delete", args=[self.check.id])
+        response = self.client.get(url)
+        assert response.status_code == 405
+
+    def test_check_delete_other_user_denied(self):
+        self.client.login(email="other@example.com", password="testpass123")
+        url = reverse("surf:check_delete", args=[self.check.id])
+        response = self.client.post(url)
+        assert response.status_code == 404
+
+    # -- convert_check_to_session --
+
+    def test_convert_get_prefills_form(self):
+        self._login()
+        url = reverse("surf:convert_check_to_session", args=[self.check.id])
+        response = self.client.get(url)
+        assert response.status_code == 200
+        self.assertContains(response, "Convert")
+
+    def test_convert_post_creates_session_deletes_check(self):
+        self._login()
+        check_id = self.check.id
+        url = reverse("surf:convert_check_to_session", args=[check_id])
+        response = self.client.post(
+            url,
+            {
+                "datetime": "2025-07-01T08:00",
+                "wave_size": "waist-chest",
+                "surf_condition_rating": 3,
+                "crowd_rating": 2,
+                "comment": "Decided to surf",
+            },
+        )
+        assert response.status_code == 302
+        # Session created
+        session = SurfSession.objects.get(comment="Decided to surf")
+        assert session.surfspot == self.spot
+        assert session.user == self.user
+        # Check deleted
+        assert not SurfSpotCheck.objects.filter(id=check_id).exists()
+
+    def test_convert_other_user_denied(self):
+        self.client.login(email="other@example.com", password="testpass123")
+        url = reverse("surf:convert_check_to_session", args=[self.check.id])
+        response = self.client.get(url)
+        assert response.status_code == 404
+
+
+class HomeQuickCheckTest(TestCase):
+    """Test home page quick-check cards and mixed recent activity."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="homecheck@example.com", password="testpass123"
+        )
+        self.spot = SurfSpot.objects.create(
+            name="Fav Spot",
+            country="PT",
+            latitude=39.0,
+            longitude=-9.0,
+            created_by=self.user,
+        )
+
+    def _login(self):
+        self.client.login(email="homecheck@example.com", password="testpass123")
+
+    def test_home_shows_favorite_spots_as_quick_check(self):
+        UserSurfSpotPreferences.objects.create(
+            user=self.user, spot=self.spot, is_favorite=True
+        )
+        self._login()
+        response = self.client.get(reverse("surf:home"))
+        assert response.status_code == 200
+        self.assertContains(response, "Quick Spot Check")
+        self.assertContains(response, "Fav Spot")
+
+    def test_home_shows_recent_session_spots(self):
+        SurfSession.objects.create(
+            user=self.user,
+            surfspot=self.spot,
+            datetime=timezone.now(),
+            title="Test Session",
+        )
+        self._login()
+        response = self.client.get(reverse("surf:home"))
+        self.assertContains(response, "Fav Spot")
+        assert self.spot in response.context["quick_check_spots"]
+
+    def test_home_recent_activity_includes_checks(self):
+        SurfSpotCheck.objects.create(
+            user=self.user,
+            surfspot=self.spot,
+            datetime=timezone.now(),
+            comment="Morning check",
+        )
+        self._login()
+        response = self.client.get(reverse("surf:home"))
+        self.assertContains(response, "Check")
+        assert any(e["type"] == "check" for e in response.context["recent_activity"])
+
+    def test_home_empty_quick_check(self):
+        self._login()
+        response = self.client.get(reverse("surf:home"))
+        self.assertContains(response, "Add spots and mark them as favorites")
+
+
+class SessionListChecksTest(TestCase):
+    """Test that session_list includes checks section."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="listcheck@example.com", password="testpass123"
+        )
+        self.spot = SurfSpot.objects.create(
+            name="List Spot",
+            country="PT",
+            latitude=39.0,
+            longitude=-9.0,
+            created_by=self.user,
+        )
+
+    def test_session_list_shows_checks(self):
+        SurfSpotCheck.objects.create(
+            user=self.user,
+            surfspot=self.spot,
+            datetime=timezone.now(),
+        )
+        self.client.login(email="listcheck@example.com", password="testpass123")
+        response = self.client.get(reverse("surf:session_list"))
+        assert response.status_code == 200
+        self.assertContains(response, "Spot Checks")
+        assert len(response.context["checks"]) == 1

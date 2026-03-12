@@ -251,24 +251,10 @@ class UserSurfSpotPreferences(models.Model):
         )
 
 
-class SurfSession(models.Model):
-    """Model to describe surf sessions.
+class SurfLogBase(models.Model):
+    """Abstract base for surf log entries (sessions and spot checks)."""
 
-    Stores session-level data from Garmin activities including performance metrics,
-    ratings, and condition context. Individual wave tracking was removed for MVP
-    simplicity - all surf metrics are aggregated at the session level.
-    """
-
-    # Core fields
-    surfspot = models.ForeignKey(
-        SurfSpot, on_delete=models.CASCADE, related_name="sessions"
-    )
-    user = models.ForeignKey(
-        User, on_delete=models.CASCADE, related_name="surf_sessions"
-    )
     datetime = models.DateTimeField()
-
-    # Rating system
     crowd_rating = models.IntegerField(
         choices=STAR_RATING_CHOICES,
         null=True,
@@ -281,18 +267,38 @@ class SurfSession(models.Model):
         blank=True,
         help_text="How good were the surf conditions?",
     )
+    wave_size = models.CharField(
+        max_length=20,
+        choices=WAVE_SIZE_CHOICES,
+        blank=True,
+        help_text="Estimated wave size",
+    )
+    comment = models.CharField(max_length=500, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        abstract = True
+        ordering = ["-datetime"]
+
+
+class SurfSession(SurfLogBase):
+    """Surf session with performance metrics from Garmin/smartwatch data."""
+
+    # Core FKs (not in base to preserve existing related_name values)
+    surfspot = models.ForeignKey(
+        SurfSpot, on_delete=models.CASCADE, related_name="sessions"
+    )
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="surf_sessions"
+    )
+
+    # Session-specific rating
     personal_rating = models.IntegerField(
         choices=STAR_RATING_CHOICES,
         null=True,
         blank=True,
         help_text="How was your personal session?",
-    )
-    comment = models.CharField(max_length=500, null=True, blank=True)
-    wave_size = models.CharField(
-        max_length=20,
-        choices=WAVE_SIZE_CHOICES,
-        blank=True,
-        help_text="Estimated wave size during the session",
     )
 
     # Garmin/Smartwatch data fields
@@ -328,10 +334,6 @@ class SurfSession(models.Model):
         null=True, blank=True, help_text="Total duration of the session (inlc. breaks)"
     )
 
-    # Metadata
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
     class Meta:
         ordering = ["-datetime"]
         constraints = [
@@ -343,6 +345,29 @@ class SurfSession(models.Model):
 
     def __str__(self):
         return f"{self.user.email} - {self.surfspot.name} ({self.datetime.date()})"
+
+
+class SurfSpotCheck(SurfLogBase):
+    """Quick spot observation without surfing."""
+
+    surfspot = models.ForeignKey(
+        SurfSpot, on_delete=models.CASCADE, related_name="checks"
+    )
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="spot_checks")
+
+    class Meta:
+        ordering = ["-datetime"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["surfspot", "datetime", "user"],
+                name="unique_check_per_spot_time_user",
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f"Check: {self.user.email} - {self.surfspot.name} ({self.datetime.date()})"
+        )
 
 
 class SurfSpotSessionStats(models.Model):
