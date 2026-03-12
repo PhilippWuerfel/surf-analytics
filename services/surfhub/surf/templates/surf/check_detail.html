@@ -11,26 +11,21 @@
             <h1 class="text-3xl font-bold text-gray-900">Spot Check</h1>
             <p class="text-gray-600 mt-1">{{ check.surfspot.name }} · {{ check.datetime|date:"M d, Y g:i A e" }}</p>
         </div>
-        <div class="flex flex-wrap gap-2">
-            <a href="{% url 'surf:spot_detail' check.surfspot.id %}" class="text-blue-600 hover:text-blue-800 py-2">
-                ← Back to {{ check.surfspot.name }}
+        <div class="flex flex-wrap items-center gap-2">
+            {% url 'surf:spot_detail' check.surfspot.id as spot_url %}
+            {% url 'surf:convert_check_to_session' check.id as convert_url %}
+            {% url 'surf:check_edit' check.id as edit_url %}
+            <a href="{{ spot_url }}" class="inline-flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" /></svg>
+                {{ check.surfspot.name }}
             </a>
-            <a href="{% url 'surf:convert_check_to_session' check.id %}"
-               class="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700 text-sm">
-                Convert to Session
-            </a>
-            <a href="{% url 'surf:check_edit' check.id %}"
-               class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 text-sm">
-                Edit
-            </a>
+            {% include "components/button.html" with variant="accent" tag="a" href=convert_url icon="swap" label="Convert to Session" size="sm" %}
+            {% include "components/button.html" with variant="ghost" tag="a" href=edit_url icon="pencil" title="Edit" size="sm" %}
             <form method="post" action="{% url 'surf:check_delete' check.id %}"
                   class="inline"
                   onsubmit="return confirm('Delete this spot check?');">
                 {% csrf_token %}
-                <button type="submit"
-                        class="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 text-sm">
-                    Delete
-                </button>
+                {% include "components/button.html" with variant="ghost" type="submit" icon="trash" title="Delete" size="sm" %}
             </form>
         </div>
     </div>
@@ -75,7 +70,7 @@
                     {% if check.wave_size %}
                     <div class="flex justify-between">
                         <span class="text-gray-600">Wave Size:</span>
-                        <span class="inline-block px-2 py-0.5 text-xs font-medium bg-blue-100 text-blue-700 rounded-full">{{ check.get_wave_size_display }}</span>
+                        {% include "components/badge.html" with label=check.get_wave_size_display variant="info" %}
                     </div>
                     {% endif %}
                     {% if check.comment %}

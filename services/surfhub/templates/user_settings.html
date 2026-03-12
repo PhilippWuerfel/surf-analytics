@@ -108,9 +108,7 @@
 
                 <!-- Submit Button -->
                 <div class="mt-8 flex justify-end">
-                    <button type="submit" class="bg-blue-600 text-white px-6 py-2 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors">
-                        Save Changes
-                    </button>
+                    {% include "components/button.html" with variant="primary" type="submit" label="Save Changes" %}
                 </div>
             </form>
         </div>
@@ -121,39 +119,8 @@
             <p class="text-gray-600 mb-4">
                 Change your password to keep your account secure
             </p>
-            <a href="/accounts/password_change/" class="bg-gray-600 text-white px-4 py-2 rounded-md hover:bg-gray-700 transition-colors">
-                Change Password
-            </a>
+            {% include "components/button.html" with variant="secondary" tag="a" href="/accounts/password_change/" label="Change Password" %}
         </div>
     </div>
 </div>
-
-<style>
-    /* Style form fields */
-    input[type="email"], input[type="text"], select {
-        appearance: none;
-        border: 1px solid #d1d5db;
-        border-radius: 0.375rem;
-        padding: 0.5rem 0.75rem;
-        font-size: 0.875rem;
-        line-height: 1.25rem;
-        width: 100%;
-        background-color: white;
-        transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
-    }
-
-    input[type="email"]:focus, input[type="text"]:focus, select:focus {
-        outline: none;
-        border-color: #3b82f6;
-        box-shadow: 0 0 0 1px #3b82f6;
-    }
-
-    select {
-        background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
-        background-position: right 0.5rem center;
-        background-repeat: no-repeat;
-        background-size: 1.5em 1.5em;
-        padding-right: 2.5rem;
-    }
-</style>
 {% endblock %}

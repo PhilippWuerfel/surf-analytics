@@ -12,21 +12,19 @@
                 {% if session.title %}{{ session.title }}{% else %}{{ session.surfspot.name }}{% endif %}
             </h1>
         </div>
-        <div class="flex flex-wrap gap-2">
-            <a href="{% url 'surf:session_list' %}" class="text-blue-600 hover:text-blue-800 py-2">
-                ← Back to sessions
+        <div class="flex flex-wrap items-center gap-2">
+            {% url 'surf:spot_detail' session.surfspot.id as spot_url %}
+            {% url 'surf:session_edit' session.id as edit_url %}
+            <a href="{{ spot_url }}" class="inline-flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" /></svg>
+                {{ session.surfspot.name }}
             </a>
-            <a href="{% url 'surf:session_edit' session.id %}" class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 text-sm">
-                Edit Session
-            </a>
+            {% include "components/button.html" with variant="ghost" tag="a" href=edit_url icon="pencil" title="Edit session" size="sm" %}
             <form method="post" action="{% url 'surf:session_delete' session.id %}"
                   class="inline"
                   onsubmit="return confirm('Are you sure you want to delete this session? This action cannot be undone.');">
                 {% csrf_token %}
-                <button type="submit"
-                        class="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 text-sm">
-                    Delete Session
-                </button>
+                {% include "components/button.html" with variant="ghost" type="submit" icon="trash" title="Delete session" size="sm" %}
             </form>
         </div>
     </div>
@@ -80,7 +78,7 @@
                         {% if session.wave_size %}
                         <div class="flex justify-between">
                             <span class="text-gray-600">Wave Size:</span>
-                            <span class="inline-block px-2 py-0.5 text-xs font-medium bg-blue-100 text-blue-700 rounded-full">{{ session.get_wave_size_display }}</span>
+                            {% include "components/badge.html" with label=session.get_wave_size_display variant="info" %}
                         </div>
                         {% endif %}
                         {% if session.favorite %}

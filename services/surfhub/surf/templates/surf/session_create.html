@@ -182,15 +182,14 @@
                 </div>
 
                 <!-- Submit Buttons -->
+                {% url 'surf:spot_detail' spot.id as spot_detail_url %}
                 <div class="flex justify-end space-x-4">
-                    <a href="{% url 'surf:spot_detail' spot.id %}"
-                       class="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 border border-gray-300 rounded-md hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
-                        Cancel
-                    </a>
-                    <button type="submit"
-                            class="px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
-                        {% if is_conversion %}Convert to Session{% else %}Add Session{% endif %}
-                    </button>
+                    {% include "components/button.html" with variant="secondary" tag="a" href=spot_detail_url label="Cancel" %}
+                    {% if is_conversion %}
+                        {% include "components/button.html" with variant="primary" type="submit" label="Convert to Session" %}
+                    {% else %}
+                        {% include "components/button.html" with variant="primary" type="submit" label="Add Session" %}
+                    {% endif %}
                 </div>
             </form>
         </div>

@@ -1,0 +1,91 @@
+{% comment %}
+Button component — standardized button styling across the app.
+
+Usage:
+  {% include "components/button.html" with variant="primary" label="Save" %}
+  {% include "components/button.html" with variant="danger" label="Delete" icon="trash" size="sm" %}
+  {% include "components/button.html" with variant="ghost" icon="pencil" title="Edit" %}
+  {% include "components/button.html" with variant="secondary" label="Cancel" tag="a" href="/back/" %}
+
+Parameters:
+  variant  — primary | secondary | danger | accent | ghost (default: primary)
+  label    — button text (optional if icon-only)
+  icon     — heroicon name: pencil | trash | plus | arrow-left | check | x (optional)
+  size     — sm | md (default: md)
+  tag      — button | a | submit (default: button)
+  href     — URL for tag="a"
+  type     — HTML type attr (default: button, or submit for tag="submit")
+  title    — tooltip / aria-label for icon-only buttons
+  class    — extra classes to append
+  id       — element id
+  disabled — if "true", disables the button
+  hx_*     — pass htmx attrs via data-* (use hx_post, hx_target etc.)
+{% endcomment %}
+
+{% with tag=tag|default:"button" variant=variant|default:"primary" size=size|default:"md" %}
+
+{% if tag == "a" %}<a{% else %}<button{% endif %}
+
+  {% if tag == "a" %} href="{{ href }}"{% endif %}
+  {% if tag != "a" %} type="{{ type|default:'button' }}"{% endif %}
+  {% if id %} id="{{ id }}"{% endif %}
+  {% if title %} title="{{ title }}" aria-label="{{ title }}"{% endif %}
+  {% if disabled == "true" %} disabled{% endif %}
+
+  class="
+
+    {# Base styles — all buttons #}
+    inline-flex items-center justify-center font-medium rounded-md
+    transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2
+    disabled:opacity-50 disabled:cursor-not-allowed
+
+    {# Size #}
+    {% if size == 'sm' %}
+      px-3 py-1.5 text-xs gap-1.5
+    {% else %}
+      px-4 py-2 text-sm gap-2
+    {% endif %}
+
+    {# Variant #}
+    {% if variant == 'primary' %}
+      bg-primary text-white hover:bg-primary-hover focus:ring-primary-ring
+    {% elif variant == 'secondary' %}
+      bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 focus:ring-primary-ring
+    {% elif variant == 'danger' %}
+      bg-danger text-white hover:bg-danger-hover focus:ring-red-500
+    {% elif variant == 'accent' %}
+      bg-accent-light text-amber-800 border border-accent-border hover:bg-amber-100 focus:ring-amber-500
+    {% elif variant == 'ghost' %}
+      text-gray-500 hover:text-gray-700 hover:bg-gray-100 focus:ring-primary-ring
+    {% endif %}
+
+    {# Extra classes #}
+    {{ class }}
+  "
+>
+
+  {# Icon (before label) #}
+  {% if icon == "pencil" %}
+    <svg class="{% if size == 'sm' %}w-3.5 h-3.5{% else %}w-4 h-4{% endif %} shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10" /></svg>
+  {% elif icon == "trash" %}
+    <svg class="{% if size == 'sm' %}w-3.5 h-3.5{% else %}w-4 h-4{% endif %} shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" /></svg>
+  {% elif icon == "plus" %}
+    <svg class="{% if size == 'sm' %}w-3.5 h-3.5{% else %}w-4 h-4{% endif %} shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+  {% elif icon == "arrow-left" %}
+    <svg class="{% if size == 'sm' %}w-3.5 h-3.5{% else %}w-4 h-4{% endif %} shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" /></svg>
+  {% elif icon == "check" %}
+    <svg class="{% if size == 'sm' %}w-3.5 h-3.5{% else %}w-4 h-4{% endif %} shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" /></svg>
+  {% elif icon == "x" %}
+    <svg class="{% if size == 'sm' %}w-3.5 h-3.5{% else %}w-4 h-4{% endif %} shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+  {% elif icon == "upload" %}
+    <svg class="{% if size == 'sm' %}w-3.5 h-3.5{% else %}w-4 h-4{% endif %} shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" /></svg>
+  {% elif icon == "swap" %}
+    <svg class="{% if size == 'sm' %}w-3.5 h-3.5{% else %}w-4 h-4{% endif %} shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" /></svg>
+  {% endif %}
+
+  {# Label text #}
+  {% if label %}{{ label }}{% endif %}
+
+{% if tag == "a" %}</a>{% else %}</button>{% endif %}
+
+{% endwith %}
