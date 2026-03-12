@@ -26,7 +26,7 @@ from weather.models import WeatherData
 
 logger = logging.getLogger(__name__)
 
-PROXIMITY_THRESHOLD_M = 500
+PROXIMITY_THRESHOLD_M = 250
 
 
 class Command(BaseCommand):
