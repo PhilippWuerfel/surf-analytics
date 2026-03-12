@@ -46,11 +46,8 @@ def home(request):
         .select_related("surfspot")
         .order_by("-datetime")[:3]
     )
-    has_spots = _visible_spots(request.user).exists()
-
     context = {
         "recent_sessions": recent_sessions,
-        "has_spots": has_spots,
         "nav_active": "home",
     }
     return render(request, "surf/home.html", context)
