@@ -11,11 +11,9 @@
 <div class="px-4 py-8 max-w-4xl mx-auto">
     <!-- Header -->
     <div class="mb-6">
-        <a href="{% url 'surf:spot_detail' spot.id %}"
-           class="inline-flex items-center text-sm text-gray-500 hover:text-gray-700 mb-2">
-            ← Back to {{ spot.name }}
-        </a>
-        <h1 class="text-2xl font-bold text-gray-900">My Preferences for {{ spot.name }}</h1>
+        {% url 'surf:spot_detail' spot.id as back_url %}
+        {% include "components/button.html" with variant="ghost" tag="a" href=back_url icon="arrow-left" label=spot.name size="sm" %}
+        <h1 class="text-2xl font-bold text-gray-900 mt-2">My Preferences for {{ spot.name }}</h1>
         <p class="text-sm text-gray-600 mt-1">Set your optimal condition windows for this spot</p>
     </div>
 
@@ -149,15 +147,10 @@
             </div>
 
             <!-- Submit Button -->
+            {% url 'surf:spot_detail' spot.id as spot_detail_url %}
             <div class="flex justify-end space-x-4">
-                <a href="{% url 'surf:spot_detail' spot.id %}"
-                   class="px-6 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 transition-colors">
-                    Cancel
-                </a>
-                <button type="submit"
-                        class="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors">
-                    Save Preferences
-                </button>
+                {% include "components/button.html" with variant="secondary" tag="a" href=spot_detail_url label="Cancel" %}
+                {% include "components/button.html" with variant="primary" type="submit" label="Save Preferences" %}
             </div>
         </form>
     </div>

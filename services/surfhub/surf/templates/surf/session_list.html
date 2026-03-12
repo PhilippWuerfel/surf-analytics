@@ -6,17 +6,17 @@
 <div class="px-4 py-6">
     <!-- Compact toolbar: filters -->
     <div class="bg-white rounded-lg shadow-sm border p-3 mb-6">
-        <form method="get" class="flex flex-wrap gap-2 items-center">
+        <form method="get" class="toolbar flex flex-wrap gap-2 items-center">
             <!-- Spot name search -->
             <input type="text"
                    name="name"
                    value="{{ current_filters.name }}"
                    placeholder="Search spots..."
-                   class="flex-1 min-w-32 border-gray-300 rounded-md shadow-sm text-sm focus:ring-blue-500 focus:border-blue-500">
+                   class="flex-1 min-w-32 border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary focus:border-primary">
 
             <!-- Spot dropdown -->
             <select name="surf_spot" onchange="this.form.submit()"
-                    class="border-gray-300 rounded-md shadow-sm text-sm focus:ring-blue-500 focus:border-blue-500">
+                    class="border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary focus:border-primary">
                 <option value="">All Spots</option>
                 {% for spot in user_surf_spots %}
                     <option value="{{ spot.name }}" {% if current_filters.surf_spot == spot.name %}selected{% endif %}>
@@ -27,7 +27,7 @@
 
             <!-- Favorites -->
             <select name="favorite" onchange="this.form.submit()"
-                    class="border-gray-300 rounded-md shadow-sm text-sm focus:ring-blue-500 focus:border-blue-500">
+                    class="border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary focus:border-primary">
                 <option value="">All Sessions</option>
                 <option value="true" {% if current_filters.favorite == 'true' %}selected{% endif %}>Favorites Only</option>
                 <option value="false" {% if current_filters.favorite == 'false' %}selected{% endif %}>Non-Favorites</option>
@@ -35,7 +35,7 @@
 
             <!-- Sort -->
             <select name="sort" onchange="this.form.submit()"
-                    class="border-gray-300 rounded-md shadow-sm text-sm focus:ring-blue-500 focus:border-blue-500">
+                    class="border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary focus:border-primary">
                 <option value="-datetime" {% if current_filters.sort == '-datetime' %}selected{% endif %}>Newest First</option>
                 <option value="datetime" {% if current_filters.sort == 'datetime' %}selected{% endif %}>Oldest First</option>
                 <option value="surfspot__name" {% if current_filters.sort == 'surfspot__name' %}selected{% endif %}>Spot (A-Z)</option>
@@ -48,7 +48,9 @@
             <!-- Clear (only when filters active) -->
             {% if current_filters.name or current_filters.surf_spot or current_filters.favorite %}
                 <a href="{% url 'surf:session_list' %}"
-                   class="text-sm text-gray-400 hover:text-gray-600 px-1">✕</a>
+                   class="inline-flex items-center justify-center w-6 h-6 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-full transition-colors" title="Clear filters">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+                </a>
             {% endif %}
         </form>
     </div>
@@ -147,10 +149,7 @@
                               }
                           ">
                         {% csrf_token %}
-                        <button type="submit"
-                                class="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 text-sm font-medium">
-                            Delete Selected
-                        </button>
+                        {% include "components/button.html" with variant="danger" type="submit" icon="trash" label="Delete Selected" size="sm" %}
                     </form>
                 </div>
             </div>
