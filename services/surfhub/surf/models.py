@@ -168,7 +168,12 @@ class UserSurfSpotPreferences(models.Model):
     )
 
     class Meta:
-        unique_together = ["user", "spot"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "spot"],
+                name="unique_user_spot_preferences",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.user.email} prefs for {self.spot.name}"
@@ -329,7 +334,12 @@ class SurfSession(models.Model):
 
     class Meta:
         ordering = ["-datetime"]
-        unique_together = ["surfspot", "datetime", "user"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["surfspot", "datetime", "user"],
+                name="unique_session_per_spot_time_user",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.user.email} - {self.surfspot.name} ({self.datetime.date()})"
@@ -384,7 +394,12 @@ class SurfSpotSessionStats(models.Model):
     last_updated = models.DateTimeField(auto_now=True)
 
     class Meta:
-        unique_together = ["spot", "user"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["spot", "user"],
+                name="unique_spot_user_session_stats",
+            ),
+        ]
 
     def __str__(self):
         return f"Session Stats: {self.spot.name} ({self.user.email})"
