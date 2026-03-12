@@ -359,7 +359,49 @@ Legacy data had local-as-UTC bugs (Garmin local times stored as UTC, OpenMeteo w
 
 ---
 
-## 11. Infrastructure
+## 11. UI Design System
+
+### Design Tokens (`theme/static_src/src/styles.css`)
+All tokens defined in Tailwind v4 `@theme` directive. Single source of truth for visual identity.
+
+| Category | Tokens | Maps to |
+|----------|--------|---------|
+| Fonts | `--font-sans`, `--font-mono` | Inter + system fallback, monospace stack |
+| Text | `--color-text`, `-secondary`, `-muted`, `-placeholder` | gray-900, 600, 500, 400 |
+| Primary | `--color-primary`, `-hover`, `-light`, `-ring` | blue-600, 700, 50, 500 |
+| Danger | `--color-danger`, `-hover`, `-light` | red-600, 700, 50 |
+| Success | `--color-success`, `-hover` | green-600, 700 |
+| Accent | `--color-accent`, `-hover`, `-light`, `-border` | amber-500, 600, 50, 300 |
+
+### Component Library (`templates/components/`)
+
+**Button** (`button.html`): `{% include "components/button.html" with variant="primary" label="Save" %}`
+- Variants: `primary`, `secondary`, `danger`, `accent`, `ghost`
+- Sizes: `sm` (px-3 py-1.5 text-xs), `md` (px-4 py-2 text-sm, default)
+- Icons: `pencil`, `trash`, `plus`, `arrow-left`, `check`, `x`, `upload`, `swap`
+- Supports `tag="a"` for link buttons, `type="submit"` for form buttons
+
+**Badge** (`badge.html`): `{% include "components/badge.html" with label="Text" variant="info" %}`
+- Variants: `info`, `accent`, `success`, `warning`, `danger`, `muted`
+- Sizes: `sm`, `md` (default)
+
+### UI Patterns
+
+| Pattern | Implementation | Used in |
+|---------|---------------|---------|
+| Back navigation | Ghost button with `arrow-left` icon | All form/edit pages |
+| Delete confirmation | Alpine.js modal (`x-data="{ showDelete: false }"`) | spot_detail, session_detail, check_detail |
+| Edit/Delete actions | Ghost icon buttons (pencil, trash) in action bar | Detail pages |
+| Filter toolbar | `<form class="toolbar">` exempts from full-width input styles | session_list, spot_list, map |
+| Form inputs | Auto `block w-full` inside `<form>` via base CSS layer | All form pages |
+
+### Icon Set
+Heroicons (outline, inline SVG). Standard mappings:
+- Edit = pencil, Delete = trash, Add = plus, Back = arrow-left, Favorite = star (emoji), Close = x
+
+---
+
+## 12. Infrastructure
 
 ### Docker Services (Development)
 | Service | Port | Purpose |
@@ -395,7 +437,7 @@ Legacy data had local-as-UTC bugs (Garmin local times stored as UTC, OpenMeteo w
 
 ---
 
-## 12. Development Tooling
+## 13. Development Tooling
 
 ### Per-user tools (installed as `dev` user)
 | Tool | Install method | Location | Purpose |

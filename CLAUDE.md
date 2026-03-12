@@ -100,11 +100,25 @@ Use the right workflow for the size of the change:
 - Don't add docstrings, comments, or type annotations to code you didn't change
 
 ### Frontend
-- Stack: **HTMX + Alpine.js + Tailwind CSS** with server-rendered Django templates
+- Stack: **HTMX + Alpine.js + Tailwind CSS v4** with server-rendered Django templates
 - Do NOT suggest React, Next.js, Vue, or SPA patterns
 - Mobile-first responsive design using Tailwind utility classes
 - HTMX for server communication (partial page updates), Alpine.js for client-side state
-- Tailwind CSS built via django-tailwind (`theme/` app)
+- Tailwind CSS built via `npx @tailwindcss/cli` (config in `theme/static_src/src/styles.css`)
+
+#### Design System (`theme/static_src/src/styles.css`)
+- **Design tokens** defined via Tailwind v4 `@theme` directive (not JS config)
+- **Colors**: Use semantic tokens (`bg-primary`, `text-danger`, `bg-accent`) not raw Tailwind colors (`bg-blue-600`). Tokens: `primary`, `danger`, `success`, `accent` with `-hover`/`-light` variants
+- **Text colors**: `text-text`, `text-text-secondary`, `text-text-muted`, `text-text-placeholder` (adopt incrementally when touching templates)
+- **Fonts**: `--font-sans` (Inter + system fallback), `--font-mono` — change in one place
+- **Form inputs**: Base styles in `@layer base`. Inputs in `<form>` get `block w-full` automatically. Filter toolbars use `class="toolbar"` on `<form>` to opt out
+
+#### Component System (`templates/components/`)
+- **Buttons** (`button.html`): Use `{% include "components/button.html" with variant="primary" label="Save" %}`. Variants: `primary`, `secondary`, `danger`, `accent`, `ghost`. Sizes: `sm`, `md`. Icons: `pencil`, `trash`, `plus`, `arrow-left`, `check`, `x`, `upload`, `swap`. Supports `tag="a"` for links
+- **Badges** (`badge.html`): Use `{% include "components/badge.html" with label="Text" variant="info" %}`. Variants: `info`, `accent`, `success`, `warning`, `danger`, `muted`
+- **Delete confirmation**: Use Alpine.js modal pattern (see `spot_detail.html`), not `onsubmit="return confirm(...)"`
+- **Back links**: Use `{% include "components/button.html" with variant="ghost" tag="a" href=url icon="arrow-left" label="Back" size="sm" %}`
+- **Icons**: Heroicons (inline SVG) — pencil for edit, trash for delete, plus for add, arrow-left for back
 
 ## Commands
 
