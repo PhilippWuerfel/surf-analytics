@@ -61,7 +61,10 @@ Use the right workflow for the size of the change:
 - `docs/DECISIONS.md`: Architecture decision records (what was decided, why, what alternatives were considered)
 - `docs/plans/`: Design specs written before implementation of large features
 - `docs/roadmap.md`: Product roadmap (5 phases)
+- `README.md`: Project overview for external readers
 - Comments in code explain _why_, not _what_. Code should be self-documenting. Add brief comments to complex logic to help human developers learn.
+- **Before starting medium/large changes**: Read `CLAUDE.md`, `docs/SPEC.md`, `docs/DECISIONS.md`, and `README.md` to understand current state and flag conflicts with the planned change.
+- **After completing medium/large changes**: Update `CLAUDE.md`, `docs/SPEC.md`, `docs/DECISIONS.md`, and `README.md` to reflect what changed. Add a new ADR in `DECISIONS.md` if an architectural choice was made.
 
 ### Code Style
 - Python 3.12+, Django 5.2
@@ -220,7 +223,7 @@ uv run ruff format . && uv run ruff check .
 ### Key Models
 - **`CustomUser`**: Email-based auth (`USERNAME_FIELD = "email"`), preferred_units (metric/imperial), email verification
 - **`SurfSpot`**: Coordinates, break type, visibility (private/public). No condition preferences — those live on `UserSurfSpotPreferences`.
-- **`UserSurfSpotPreferences`**: Per-user, per-spot condition preferences (swell/wind direction/size/period/speed ranges, tide, sea level). Managed via Insights tab HTMX inline editing.
+- **`UserSurfSpotPreferences`**: Per-user, per-spot condition preferences (swell/wind direction/size/period/speed ranges, tide, sea level) + `is_favorite` flag. Managed via Insights tab HTMX inline editing.
 - **`SurfSpotSessionStats`**: Per-user, per-spot aggregated session condition stats (avg + true min/max for swell direction/size/period, wind direction/speed)
 - **`SurfSession`**: Links to spot + user, Garmin data (distance, waves, speed), 3 ratings (crowd/conditions/personal), comments
 - **`WeatherData`**: Comprehensive wave/wind/temperature data, linked to spot + source, created from Open-Meteo or StormGlass APIs
@@ -313,10 +316,11 @@ Each service has its own `.venv` (managed by uv):
 ### Background Tasks
 | Task | Schedule | Description |
 |------|----------|-------------|
-| `update_spot_forecasts` | Hourly | Refresh Open-Meteo forecasts for all spots |
-| `fetch_forecast_for_spot` | On-demand | Fetch 7-day forecast for single spot |
+| `update_spot_forecasts` | Hourly | Orchestrator: dispatches per-spot tasks with 2s staggered countdown |
+| `fetch_forecast_for_spot` | On-demand / dispatched | Fetch 7-day forecast for single spot |
 | `analyze_historical_data_gaps` | Manual | Find sessions missing historical weather data |
 | `fetch_historical_conditions_date_range` | On-demand | StormGlass historical fetch with retry (3x, 15min delay) |
+| `merge_spots` | Management cmd | `manage.py merge_spots <src> <tgt> [--apply] [--keep-weather]` — merge duplicate spots |
 | `update_spot_session_stats` | Manual | Recalculate session condition stats (avg + true min/max) for all spots |
 
 ### Observability
@@ -334,8 +338,9 @@ Each service has its own `.venv` (managed by uv):
 
 ### Built & Working
 - Email-based user auth with verification
-- Surf spot CRUD with coordinates, interactive map, public/private visibility
+- Surf spot CRUD with coordinates, interactive map, public/private visibility, user favorites
 - Per-user spot preferences with HTMX inline editing on Insights tab (AnglePicker + form fields)
+- Spot merge command for consolidating duplicates (`merge_spots`)
 - Auto-suggest preferences from session weather data (P10-P90 percentiles)
 - Session tracking with Garmin CSV import, manual entry, bulk operations
 - 7-day forecast display with hourly detail and data freshness checking

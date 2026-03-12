@@ -1,6 +1,6 @@
 # System Specification
 
-Last updated: 2026-03-05
+Last updated: 2026-03-12
 
 Central source of truth for how the system works. Update this when features change system behavior or data models.
 
@@ -40,6 +40,7 @@ Central source of truth for how the system works. Update this when features chan
 
 ### User Condition Preferences (`UserSurfSpotPreferences`)
 Per-user, per-spot preference model (`unique_together = [user, spot]`):
+- **Favorite**: `is_favorite` (boolean, default False) — marks spot as user favorite
 - **Sea level**: `best_sea_level_min/max` (meters), `best_sea_level_any` (boolean)
 - **Tide**: `best_tide` (low, low-mid, mid, mid-high, high, any)
 - **Swell**: `best_swell_direction_min/max` (degrees 0-360), `best_swell_size_min/max` (meters), `best_swell_wave_period_min/max` (seconds)
@@ -67,12 +68,18 @@ Aggregated condition statistics per user per spot (`unique_together = [spot, use
 
 Plus `sessions_count` and `last_updated`. Avg = mean of per-session extremes. True = global min/max across all sessions. Provides empirical condition ranges from the user's actual sessions.
 
+### Spot Favorites
+- Toggle via star icon (HTMX POST to `spot_favorite_toggle`), stored as `UserSurfSpotPreferences.is_favorite`
+- Shown in spot list, spot map, and spot detail header
+- Favorites sorted to top in spot list (client-side via Alpine.js)
+- Visibility filter dropdown includes "Favorites" option (client-side filtering)
+
 ### Spot CRUD
 - Create: name, coordinates (interactive map), region, country, break type, description
 - Edit: all fields except latitude/longitude (immutable after creation). No condition preferences — those are managed via Insights tab.
 - Delete: cascades to WeatherData and sessions
-- List: filterable by name, region, country, visibility (auto-submit on change); sortable by name, region, country, created_at. List/Map toggle + "+ Add Spot" button in toolbar. Private spots show lock icon.
-- Map: interactive Leaflet.js view, same filters as list (no sort). List/Map toggle + "+ Add Spot" in toolbar. Private spots show lock icon in popup.
+- List: filterable by name, region, country, visibility/favorites (Alpine.js client-side); favorites sorted to top. "+ Add Spot" button in toolbar. Private spots show lock icon.
+- Map (`/map/`): top-level nav item, interactive Leaflet.js view, same filters as list. "+ Add Spot" in toolbar. Private spots show lock icon in popup.
 
 ### Spot Detail — Insights Tab
 - **AnglePicker**: Interactive Leaflet map widget showing swell (red) and wind (blue) direction windows. Readonly in display mode, editable with draggable handles in edit mode. Built-in Leaflet L.Control legend.
@@ -227,8 +234,8 @@ Legacy data had local-as-UTC bugs (Garmin local times stored as UTC, OpenMeteo w
 ### Weather Tasks (`weather/tasks.py`)
 | Task | Trigger | Description |
 |------|---------|-------------|
-| `fetch_forecast_for_spot(spot_id, hours=168)` | On-demand (spot create, manual refresh) | 7-day forecast for single spot |
-| `update_spot_forecasts()` | Hourly (Celery Beat) | Refresh forecasts for all spots |
+| `fetch_forecast_for_spot(spot_id, hours=168)` | On-demand (spot create, manual refresh, dispatched by orchestrator) | 7-day forecast for single spot |
+| `update_spot_forecasts()` | Hourly (Celery Beat) | Orchestrator: dispatches `fetch_forecast_for_spot` per spot with 2s staggered countdown to avoid API bursting |
 | `analyze_historical_data_gaps()` | Manual | Find sessions missing weather, queue fetch tasks |
 | `fetch_historical_conditions_date_range(spot_id, start, end)` | Queued by gap analysis | StormGlass historical fetch, 3 retries, 15min delay |
 
@@ -252,9 +259,31 @@ Legacy data had local-as-UTC bugs (Garmin local times stored as UTC, OpenMeteo w
 - Stored in PostgreSQL via django-celery-beat
 - Managed via Django Admin: `/admin/django_celery_beat/periodictask/`
 
+### Management Commands
+| Command | Description |
+|---------|-------------|
+| `setup_periodic_tasks` | Initialize default Celery Beat schedules |
+| `merge_spots <source_id> <target_id> [--apply] [--keep-weather]` | Merge duplicate spots. Moves sessions, preferences (skips conflicts), deletes stats. Weather deleted by default, `--keep-weather` migrates unique records. Aborts if spots >250m apart. Dry-run without `--apply`. Atomic transaction. |
+
 ---
 
-## 9. Views & URL Structure
+## 9. Django Admin
+
+### SurfSpot Admin
+- `list_display`: name, country, latitude, longitude, visibility, last_forecast_update, created_at
+- `list_filter`: visibility, created_by, break_type, country
+- `search_fields`: name, description
+- Bulk actions: `make_public`, `make_private`
+
+### SurfSession Admin
+- `list_display`: user, surfspot, datetime, crowd_rating, surf_condition_rating, personal_rating
+- `list_filter`: user, surfspot, ratings, datetime
+- `search_fields`: user email, spot name, comment
+- `date_hierarchy`: datetime
+
+---
+
+## 10. Views & URL Structure
 
 ### Root URLs
 - `/health/` - Health check (JSON)
@@ -263,17 +292,18 @@ Legacy data had local-as-UTC bugs (Garmin local times stored as UTC, OpenMeteo w
 - `/about/`, `/imprint/`, `/privacy/` - Static pages
 
 ### Navigation
-4-item nav: Home / Spots / Log / Plan. Desktop: inline tabs in top bar (sm: breakpoint, 640px+). Mobile: fixed bottom tab bar with emoji icons + Account (👤) as 5th item (settings/logout popup). Active state via `nav_active` context variable set in each view.
+4-item nav: Home / Spots / Map / Plan. Desktop: inline pill tabs in top bar (sm: breakpoint, 640px+). Mobile: fixed bottom tab bar with emoji icons + Account (👤) as 5th item (dropdown with Log, Settings, Logout). Active state via `nav_active` context variable set in each view.
 
 ### Surf App URLs (`/`)
 - `/` - Home (placeholder sections for upcoming features + recent 3 sessions)
-- `/spots/` - Spot list (filterable, sortable)
+- `/spots/` - Spot list (filterable)
 - `/spots/create/` - Create spot
-- `/spots/map/` - Interactive map
+- `/map/` - Interactive spot map (top-level nav item)
 - `/spots/<id>/` - Spot detail. Tabs: Today's Forecast (Current Conditions + hourly), 7-Day Forecast, Insights (Spot Info + Session Stats), Log (sessions + upload)
 - `/spots/<id>/edit/` - Edit spot
 - `/spots/<id>/delete/` - Delete spot (POST)
 - `/spots/<id>/upload/` - CSV upload
+- `/spots/<id>/favorite/toggle/` - Toggle spot favorite (HTMX POST)
 - `/sessions/` - Log / session list (filterable, sortable)
 - `/sessions/<id>/` - Session detail + hourly weather
 - `/spots/<id>/sessions/create/` - Create session for spot
@@ -289,7 +319,7 @@ Legacy data had local-as-UTC bugs (Garmin local times stored as UTC, OpenMeteo w
 
 ---
 
-## 10. Infrastructure
+## 11. Infrastructure
 
 ### Docker Services (Development)
 | Service | Port | Purpose |
@@ -325,7 +355,7 @@ Legacy data had local-as-UTC bugs (Garmin local times stored as UTC, OpenMeteo w
 
 ---
 
-## 11. Development Tooling
+## 12. Development Tooling
 
 ### Per-user tools (installed as `dev` user)
 | Tool | Install method | Location | Purpose |
