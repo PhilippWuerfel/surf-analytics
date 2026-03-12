@@ -11,11 +11,12 @@ class SurfSpotAdmin(admin.ModelAdmin):
         "latitude",
         "longitude",
         "visibility",
+        "last_forecast_update",
         "created_at",
     ]
-    list_filter = ["country", "break_type", "visibility"]
+    list_filter = ["visibility", "created_by", "break_type", "country"]
     search_fields = ["name", "description"]
-    readonly_fields = ["latitude", "longitude", "created_at", "updated_at"]
+    readonly_fields = ["created_at", "updated_at"]
     actions = ["make_public", "make_private"]
 
     @admin.action(description="Mark selected spots as public")
@@ -40,6 +41,7 @@ class SurfSessionAdmin(admin.ModelAdmin):
         "personal_rating",
     ]
     list_filter = [
+        "user",
         "surfspot",
         "crowd_rating",
         "surf_condition_rating",

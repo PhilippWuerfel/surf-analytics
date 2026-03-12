@@ -1579,13 +1579,20 @@ class FetchForecastForSpotTaskTest(TestCase):
 
     @patch("weather.tasks.WeatherServiceManager")
     def test_sets_last_forecast_update_on_success(self, mock_wsm_class):
-        """After successful fetch, spot.last_forecast_update should be set."""
+        """After successful fetch, spot.last_forecast_update should be set.
+
+        last_forecast_update is set inside fetch_and_save_forecast (service layer).
+        """
         from weather.tasks import fetch_forecast_for_spot
 
         mock_wsm = mock_wsm_class.return_value
-        mock_wsm.fetch_and_save_forecast.return_value = None
-        # Return non-empty list to simulate successful forecast data
-        mock_wsm.get_forecast_from_db.return_value = [MagicMock()] * 168
+
+        def side_effect_set_timestamp(spot, hours=168):
+            spot.last_forecast_update = timezone.now()
+            spot.save(update_fields=["last_forecast_update"])
+            return 168
+
+        mock_wsm.fetch_and_save_forecast.side_effect = side_effect_set_timestamp
 
         assert self.spot.last_forecast_update is None
 
@@ -1594,22 +1601,22 @@ class FetchForecastForSpotTaskTest(TestCase):
         after = timezone.now()
 
         assert result["status"] == "success"
+        assert result["forecast_hours"] == 168
         self.spot.refresh_from_db()
         assert self.spot.last_forecast_update is not None
         assert before <= self.spot.last_forecast_update <= after
 
     @patch("weather.tasks.WeatherServiceManager")
-    def test_no_update_when_no_forecast_data(self, mock_wsm_class):
-        """When no forecast data returned, last_forecast_update stays None."""
+    def test_error_when_no_forecast_data(self, mock_wsm_class):
+        """When fetch_and_save_forecast raises, task returns error status."""
         from weather.tasks import fetch_forecast_for_spot
 
         mock_wsm = mock_wsm_class.return_value
-        mock_wsm.fetch_and_save_forecast.return_value = None
-        mock_wsm.get_forecast_from_db.return_value = []
+        mock_wsm.fetch_and_save_forecast.side_effect = ValueError("No forecast data")
 
         result = fetch_forecast_for_spot(self.spot.id, hours=168)
 
-        assert result["status"] == "no_data"
+        assert result["status"] == "error"
         self.spot.refresh_from_db()
         assert self.spot.last_forecast_update is None
 

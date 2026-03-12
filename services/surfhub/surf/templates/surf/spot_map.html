@@ -12,12 +12,13 @@
     region: '',
     country: '',
     visibility: '',
-    spots: [{% for spot in spots %}{n:'{{ spot.name|lower|escapejs }}',r:'{{ spot.region|default:""|escapejs }}',c:'{{ spot.country|default:""|escapejs }}',v:'{{ spot.visibility }}'}{% if not forloop.last %},{% endif %}{% endfor %}],
+    spots: [{% for spot in spots %}{n:'{{ spot.name|lower|escapejs }}',r:'{{ spot.region|default:""|escapejs }}',c:'{{ spot.country|default:""|escapejs }}',v:'{{ spot.visibility }}',f:{% if spot.is_favorite %}true{% else %}false{% endif %}}{% if not forloop.last %},{% endif %}{% endfor %}],
     matches(s) {
         if (this.search && !s.n.includes(this.search.toLowerCase())) return false;
         if (this.region && s.r !== this.region) return false;
         if (this.country && s.c !== this.country) return false;
-        if (this.visibility && s.v !== this.visibility) return false;
+        if (this.visibility === 'favorite') { if (!s.f) return false; }
+        else if (this.visibility && s.v !== this.visibility) return false;
         return true;
     },
     syncMarkers() {

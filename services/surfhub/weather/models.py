@@ -113,7 +113,12 @@ class WeatherData(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        unique_together = ["surfspot", "source", "datetime"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["surfspot", "source", "datetime"],
+                name="unique_weather_per_spot_source_time",
+            ),
+        ]
         ordering = ["-datetime"]
 
     def __str__(self):

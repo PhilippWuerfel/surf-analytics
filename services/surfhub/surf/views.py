@@ -3,7 +3,7 @@ from datetime import timedelta
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
@@ -46,11 +46,8 @@ def home(request):
         .select_related("surfspot")
         .order_by("-datetime")[:3]
     )
-    has_spots = _visible_spots(request.user).exists()
-
     context = {
         "recent_sessions": recent_sessions,
-        "has_spots": has_spots,
         "nav_active": "home",
     }
     return render(request, "surf/home.html", context)
@@ -95,6 +92,15 @@ def spot_list(request):
         spots = spots.order_by(sort_by)
     else:
         spots = spots.order_by("name")
+
+    # Annotate favorite status in a single query via subquery
+    spots = spots.annotate(
+        is_favorite=Exists(
+            UserSurfSpotPreferences.objects.filter(
+                spot=OuterRef("pk"), user=request.user, is_favorite=True
+            )
+        )
+    )
 
     # Get all surf spot regions and countries for filter dropdowns
     all_visible = _visible_spots(request.user)
@@ -146,6 +152,14 @@ def spot_map(request):
         spots = spots.filter(region__icontains=region_filter)
     if country_filter:
         spots = spots.filter(country__icontains=country_filter)
+
+    spots = spots.annotate(
+        is_favorite=Exists(
+            UserSurfSpotPreferences.objects.filter(
+                spot=OuterRef("pk"), user=request.user, is_favorite=True
+            )
+        )
+    )
 
     all_visible = _visible_spots(request.user)
     all_regions = (
@@ -745,6 +759,23 @@ def spot_preferences_partial(request, spot_id):
             "session_count": session_count,
             "edit_mode": edit_mode,
         },
+    )
+
+
+@login_required
+@require_http_methods(["POST"])
+def spot_favorite_toggle(request, spot_id):
+    """HTMX endpoint: toggle favorite status for a spot."""
+    spot = get_object_or_404(SurfSpot, id=spot_id)
+    prefs, _ = UserSurfSpotPreferences.objects.get_or_create(
+        user=request.user, spot=spot
+    )
+    prefs.is_favorite = not prefs.is_favorite
+    prefs.save(update_fields=["is_favorite"])
+    return render(
+        request,
+        "surf/includes/spot_favorite_star.html",
+        {"spot": spot, "is_favorite": prefs.is_favorite},
     )
 
 

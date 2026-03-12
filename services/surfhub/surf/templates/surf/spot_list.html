@@ -8,13 +8,17 @@
     region: '',
     country: '',
     visibility: '',
-    spots: [{% for spot in spots %}{n:'{{ spot.name|lower|escapejs }}',r:'{{ spot.region|default:""|escapejs }}',c:'{{ spot.country|default:""|escapejs }}',v:'{{ spot.visibility }}'}{% if not forloop.last %},{% endif %}{% endfor %}],
+    spots: [{% for spot in spots %}{id:{{ spot.id }},n:'{{ spot.name|lower|escapejs }}',r:'{{ spot.region|default:""|escapejs }}',c:'{{ spot.country|default:""|escapejs }}',v:'{{ spot.visibility }}',f:{% if spot.is_favorite %}true{% else %}false{% endif %}}{% if not forloop.last %},{% endif %}{% endfor %}],
     matches(s) {
         if (this.search && !s.n.includes(this.search.toLowerCase())) return false;
         if (this.region && s.r !== this.region) return false;
         if (this.country && s.c !== this.country) return false;
-        if (this.visibility && s.v !== this.visibility) return false;
+        if (this.visibility === 'favorite') { if (!s.f) return false; }
+        else if (this.visibility && s.v !== this.visibility) return false;
         return true;
+    },
+    sortOrder(s) {
+        return s.f ? 0 : 1;
     },
     get visibleCount() {
         return this.spots.filter(s => this.matches(s)).length;
@@ -29,27 +33,32 @@
     <div class="bg-white rounded-lg shadow-sm border overflow-hidden">
         {% if spots %}
             <!-- Scrollable Spots Container -->
-            <div :class="visibleCount > 5 ? 'max-h-96 overflow-y-auto' : ''">
+            <div :class="visibleCount > 5 ? 'max-h-96 overflow-y-auto' : ''" class="flex flex-col">
                 {% for spot in spots %}
-                    <div data-spot
-                         x-show="matches({n:'{{ spot.name|lower|escapejs }}',r:'{{ spot.region|default:""|escapejs }}',c:'{{ spot.country|default:""|escapejs }}',v:'{{ spot.visibility }}'})"
+                    <div data-spot data-spot-id="{{ spot.id }}"
+                         x-show="matches({n:'{{ spot.name|lower|escapejs }}',r:'{{ spot.region|default:""|escapejs }}',c:'{{ spot.country|default:""|escapejs }}',v:'{{ spot.visibility }}',f:{% if spot.is_favorite %}true{% else %}false{% endif %}})"
+                         :style="'order:' + sortOrder({f:{% if spot.is_favorite %}true{% else %}false{% endif %}})"
                          class="border-b border-gray-100 last:border-b-0 hover:bg-gray-50 transition-colors">
-                        <a href="{% url 'surf:spot_detail' spot.id %}" class="block px-6 py-4">
-                            <div class="flex items-center justify-between">
-                                <div>
-                                    <h3 class="text-lg font-semibold text-blue-600 hover:text-blue-700">
-                                        {{ spot.name }}
-                                        {% if spot.visibility == "private" %}
-                                            <svg width="14" height="14" class="inline-block align-middle text-gray-400 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                                        {% endif %}
-                                    </h3>
-                                    <p class="text-sm text-gray-600">
-                                        {% if spot.country %}{{ spot.country.name }}{% endif %}{% if spot.country and spot.region %}, {% endif %}{% if spot.region %}{{ spot.region }}{% endif %}
-                                    </p>
-                                    <p class="text-xs text-gray-400 font-mono mt-1">{{ spot.latitude }}, {{ spot.longitude }}</p>
-                                </div>
+                        <div class="flex items-center px-6 py-4">
+                            <div class="mr-3">
+                                {% include "surf/includes/spot_favorite_star.html" with is_favorite=spot.is_favorite %}
                             </div>
-                        </a>
+                            <a href="{% url 'surf:spot_detail' spot.id %}" class="flex-1 min-w-0">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <h3 class="text-lg font-semibold text-blue-600 hover:text-blue-700">
+                                            {{ spot.name }}
+                                            {% if spot.visibility == "private" %}
+                                                <svg width="14" height="14" class="inline-block align-middle text-gray-400 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                                            {% endif %}
+                                        </h3>
+                                        <p class="text-sm text-gray-600">
+                                            {% if spot.country %}{{ spot.country.name }}{% endif %}{% if spot.country and spot.region %}, {% endif %}{% if spot.region %}{{ spot.region }}{% endif %}
+                                        </p>
+                                    </div>
+                                </div>
+                            </a>
+                        </div>
                     </div>
                 {% endfor %}
             </div>
