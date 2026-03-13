@@ -223,14 +223,38 @@ function forecastViz(rawData) {
             this.dragging = false;
         },
 
+        // Convert pointer x position to hour (0-23) within an SVG element
+        // padFrac: horizontal padding as fraction of element width (0-1)
+        _pointerToHour(e, el, padFrac) {
+            const rect = el.getBoundingClientRect();
+            const frac = (e.clientX - rect.left) / rect.width;
+            return Math.max(0, Math.min(23, Math.round((frac - padFrac) / (1 - 2 * padFrac) * 23)));
+        },
+
         _dragUpdate(e) {
             const svg = this.$refs.timeSlider;
             if (!svg) return;
-            const rect = svg.getBoundingClientRect();
-            const PAD_X = 25, W = 600;
-            const svgX = ((e.clientX - rect.left) / rect.width) * W;
-            const hour = Math.round((svgX - PAD_X) / (W - 2 * PAD_X) * 23);
-            this.sliderHour = Math.max(0, Math.min(23, hour));
+            this.sliderHour = this._pointerToHour(e, svg, 25 / 600);
+        },
+
+        // Sparkline cursor drag — syncs with time slider
+        sparkDragStart(e) {
+            this._sparkDragging = true;
+            e.target.setPointerCapture?.(e.pointerId);
+            this._sparkDragUpdate(e);
+        },
+        sparkDrag(e) {
+            if (!this._sparkDragging) return;
+            this._sparkDragUpdate(e);
+        },
+        sparkDragEnd() {
+            this._sparkDragging = false;
+        },
+        _sparkDragUpdate(e) {
+            const svg = this.$refs.sparklines;
+            if (!svg) return;
+            const pad = (this._sparkMeta?.PAD || 4) / (svg.clientWidth || 600);
+            this.sliderHour = this._pointerToHour(e, svg, pad);
         },
 
         snapToNow() {
@@ -481,22 +505,20 @@ function forecastViz(rawData) {
             const charts = [
                 { field: 'swell_height', label: 'Swell Height', unit: 'm', color: FC.swell, prefMin: p.swell_size_min, prefMax: p.swell_size_max, bestFill: WC.bestSwellFill, bestLine: WC.bestSwellLine },
                 { field: 'swell_period', label: 'Swell Period', unit: 's', color: FC.swell, prefMin: p.swell_period_min, prefMax: p.swell_period_max, bestFill: WC.bestSwellFill, bestLine: WC.bestSwellLine },
-                { field: 'swell_direction', label: 'Swell Dir', type: 'direction', color: FC.swell, zeroField: 'swell_height' },
+                { field: 'swell_direction', label: 'Swell Direction', type: 'direction', color: FC.swell, zeroField: 'swell_height' },
                 { section: 'Secondary', color: FC.swell2nd },
                 { field: 'secondary_swell_height', label: 'Swell Height', unit: 'm', color: FC.swell2nd, prefMin: null, prefMax: null },
                 { field: 'secondary_swell_period', label: 'Swell Period', unit: 's', color: FC.swell2nd, prefMin: null, prefMax: null },
-                { field: 'secondary_swell_direction', label: 'Swell Dir', type: 'direction', color: FC.swell2nd, zeroField: 'secondary_swell_height' },
+                { field: 'secondary_swell_direction', label: 'Swell Direction', type: 'direction', color: FC.swell2nd, zeroField: 'secondary_swell_height' },
                 { field: 'wind_speed', label: 'Wind Speed', unit: 'km/h', color: FC.wind, prefMin: p.wind_speed_min, prefMax: p.wind_speed_max, bestFill: WC.bestWindFill, bestLine: WC.bestWindLine },
                 { field: 'gust', label: 'Gusts', unit: 'km/h', color: FC.wind, prefMin: null, prefMax: null },
-                { field: 'wind_direction', label: 'Wind Dir', type: 'direction', color: FC.wind, zeroField: 'wind_speed' },
+                { field: 'wind_direction', label: 'Wind Direction', type: 'direction', color: FC.wind, zeroField: 'wind_speed' },
             ];
 
-            const ROW_H = 50, SECTION_H = 24;
-            // Use actual container width for 1:1 pixel mapping
+            const LABEL_H = 16, PLOT_H = 34, ROW_H = LABEL_H + PLOT_H, SECTION_H = 24;
+            const PAD = 4;
             const W = container.clientWidth || 600;
-            const LABEL_W = W < 400 ? 48 : 80;
-            const PLOT_L = LABEL_W, PLOT_W = W - LABEL_W;
-            const hourToX = (h) => PLOT_L + (h / 23) * PLOT_W;
+            const hourToX = (h) => PAD + (h / 23) * (W - 2 * PAD);
             const totalH = charts.reduce((sum, c) => sum + (c.section ? SECTION_H : ROW_H), 0);
 
             let html = '';
@@ -506,7 +528,7 @@ function forecastViz(rawData) {
                 // Section header row
                 if (chart.section) {
                     html += `<line x1="0" y1="${yOff}" x2="${W}" y2="${yOff}" stroke="#e5e7eb" stroke-width="0.5"/>`;
-                    html += `<text x="4" y="${yOff + SECTION_H / 2}" dominant-baseline="central" fill="${chart.color}" font-size="${W < 400 ? 9 : 12}" font-weight="600">${chart.section}</text>`;
+                    html += `<text x="${PAD}" y="${yOff + SECTION_H / 2}" dominant-baseline="central" fill="${chart.color}" font-size="10" font-weight="500">${chart.section}</text>`;
                     yOff += SECTION_H;
                     return;
                 }
@@ -516,15 +538,13 @@ function forecastViz(rawData) {
                     html += `<line x1="0" y1="${yOff}" x2="${W}" y2="${yOff}" stroke="#e5e7eb" stroke-width="0.5"/>`;
                 }
 
-                // Row label + day range (inside SVG)
-                const labelSize = W < 400 ? 8 : 10;
-                const rangeSize = W < 400 ? 7 : 8;
-                html += `<text x="4" y="${yOff + ROW_H / 2 - 6}" dominant-baseline="central" fill="${chart.color}" font-size="${labelSize}" font-weight="500">${chart.label}</text>`;
+                // Label row: name + day range on same line
+                const plotTop = yOff + LABEL_H;
+                const plotBot = yOff + ROW_H;
+                html += `<text x="${PAD}" y="${yOff + LABEL_H / 2}" dominant-baseline="central" fill="${chart.color}" font-size="10" font-weight="500">${chart.label}</text>`;
 
                 if (chart.type === 'direction') {
-                    // Direction row: small arrows per hour, sized to fit
-                    const hourStep = PLOT_W / 23;
-                    const arrowLen = Math.min(13, hourStep * 0.55);
+                    // Range label next to name
                     const dirVals = hrs.filter(h => {
                         const mag = h[chart.zeroField];
                         return mag != null && mag !== 0 && h[chart.field] != null;
@@ -532,14 +552,17 @@ function forecastViz(rawData) {
                     if (dirVals.length) {
                         const minD = Math.round(Math.min(...dirVals));
                         const maxD = Math.round(Math.max(...dirVals));
-                        html += `<text x="4" y="${yOff + ROW_H / 2 + 7}" dominant-baseline="central" fill="${chart.color}" font-size="${rangeSize}" opacity="0.6">${minD} - ${maxD}°</text>`;
+                        html += `<text x="${W - PAD}" y="${yOff + LABEL_H / 2}" dominant-baseline="central" text-anchor="end" fill="${chart.color}" font-size="10" font-weight="500">${minD} - ${maxD}°</text>`;
                     }
+                    // Direction arrows
+                    const hourStep = (W - 2 * PAD) / 23;
+                    const arrowLen = Math.min(13, hourStep * 0.55);
                     for (const h of hrs) {
                         const mag = h[chart.zeroField];
                         const dir = h[chart.field];
                         if (mag == null || mag === 0 || dir == null) continue;
                         const cx = hourToX(h.hour);
-                        const cy = yOff + ROW_H / 2;
+                        const cy = plotTop + PLOT_H / 2;
                         html += this._svgMiniArrow(cx, cy, arrowLen, dir, chart.color, 0.55);
                     }
                 } else {
@@ -547,24 +570,24 @@ function forecastViz(rawData) {
                     const rawVals = hrs.map(h => h[chart.field]).filter(v => v != null);
                     const vals = hrs.map(h => h[chart.field]).map(v => v != null ? v : 0);
                     const maxV = Math.max(...vals, 0.1) * 1.15;
-                    const valToY = (v) => yOff + ROW_H - 6 - ((v / maxV) * (ROW_H - 12));
+                    const valToY = (v) => plotBot - 4 - ((v / maxV) * (PLOT_H - 8));
 
-                    // Day min-max range label
+                    // Range label next to name
                     if (rawVals.length) {
                         const fmtR = (v) => Number.isInteger(v) ? v : v.toFixed(1);
                         const lo = fmtR(Math.min(...rawVals));
                         const hi = fmtR(Math.max(...rawVals));
-                        html += `<text x="4" y="${yOff + ROW_H / 2 + 7}" dominant-baseline="central" fill="${chart.color}" font-size="${rangeSize}" opacity="0.6">${lo} - ${hi}${chart.unit}</text>`;
+                        html += `<text x="${W - PAD}" y="${yOff + LABEL_H / 2}" dominant-baseline="central" text-anchor="end" fill="${chart.color}" font-size="10" font-weight="500">${lo} - ${hi}${chart.unit}</text>`;
                     }
 
-                    // Best range band (clamped to row bounds)
+                    // Best range band
                     if (chart.prefMin != null && chart.prefMax != null) {
-                        const y1 = Math.max(yOff, valToY(chart.prefMax));
-                        const y2 = Math.min(yOff + ROW_H, valToY(chart.prefMin));
+                        const y1 = Math.max(plotTop, valToY(chart.prefMax));
+                        const y2 = Math.min(plotBot, valToY(chart.prefMin));
                         if (y2 > y1) {
-                            html += `<rect x="${PLOT_L}" y="${y1}" width="${PLOT_W}" height="${y2 - y1}" fill="${chart.bestFill}" rx="1"/>`;
-                            html += `<line x1="${PLOT_L}" y1="${y1}" x2="${W}" y2="${y1}" stroke="${chart.bestLine}" stroke-width="0.5" stroke-dasharray="3 2"/>`;
-                            html += `<line x1="${PLOT_L}" y1="${y2}" x2="${W}" y2="${y2}" stroke="${chart.bestLine}" stroke-width="0.5" stroke-dasharray="3 2"/>`;
+                            html += `<rect x="${PAD}" y="${y1}" width="${W - 2 * PAD}" height="${y2 - y1}" fill="${chart.bestFill}" rx="1"/>`;
+                            html += `<line x1="${PAD}" y1="${y1}" x2="${W - PAD}" y2="${y1}" stroke="${chart.bestLine}" stroke-width="0.5" stroke-dasharray="3 2"/>`;
+                            html += `<line x1="${PAD}" y1="${y2}" x2="${W - PAD}" y2="${y2}" stroke="${chart.bestLine}" stroke-width="0.5" stroke-dasharray="3 2"/>`;
                         }
                     }
 
@@ -576,22 +599,37 @@ function forecastViz(rawData) {
                     const linePath = this._smoothPath(points);
                     const lastPt = points[points.length - 1];
                     const firstPt = points[0];
-                    html += `<path d="${linePath} L ${lastPt.x},${yOff + ROW_H - 6} L ${firstPt.x},${yOff + ROW_H - 6} Z" fill="${chart.color}" opacity="0.08"/>`;
+                    html += `<path d="${linePath} L ${lastPt.x},${plotBot - 4} L ${firstPt.x},${plotBot - 4} Z" fill="${chart.color}" opacity="0.08"/>`;
                     html += `<path d="${linePath}" fill="none" stroke="${chart.color}" stroke-width="1.5" opacity="0.7"/>`;
                 }
                 yOff += ROW_H;
             });
 
-            // Time cursor (vertical line over plot area)
-            html += `<line id="sparkCursor" x1="${PLOT_L}" y1="0" x2="${PLOT_L}" y2="${totalH}" stroke="#374151" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/>`;
+            // Time cursor (vertical line, full height)
+            html += `<line id="sparkCursor" x1="${PAD}" y1="0" x2="${PAD}" y2="${totalH}" stroke="#374151" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/>`;
 
             // Value dots + labels group (updated by updateSparklineCursor)
             html += '<g id="sparkValues"></g>';
 
-            // Store chart metadata for cursor updates
-            this._sparkMeta = { charts, LABEL_W, ROW_H, SECTION_H };
+            // Pre-compute per-chart valToY for cursor updates (avoids recalculating on every drag)
+            const chartMeta = [];
+            let metaYOff = 0;
+            for (const chart of charts) {
+                if (chart.section) { chartMeta.push({ section: true }); metaYOff += SECTION_H; continue; }
+                const entry = { chart, yOff: metaYOff };
+                if (!chart.type) {
+                    const vals = hrs.map(h => h[chart.field]).map(v => v != null ? v : 0);
+                    const maxV = Math.max(...vals, 0.1) * 1.15;
+                    const plotBot = metaYOff + ROW_H;
+                    entry.valToY = (v) => plotBot - 4 - ((v / maxV) * (PLOT_H - 8));
+                }
+                chartMeta.push(entry);
+                metaYOff += ROW_H;
+            }
+            this._sparkMeta = { chartMeta, ROW_H, LABEL_H, PLOT_H, SECTION_H, PAD };
 
             container.setAttribute('viewBox', `0 0 ${W} ${totalH}`);
+            container.setAttribute('height', totalH);
             container.innerHTML = html;
 
             this.updateSparklineCursor();
@@ -602,9 +640,8 @@ function forecastViz(rawData) {
             const cursor = container?.querySelector('#sparkCursor');
             if (!cursor) return;
             const W = container.clientWidth || 600;
-            const LABEL_W = W < 400 ? 48 : 80;
-            const PLOT_L = LABEL_W, PLOT_W = W - LABEL_W;
-            const x = PLOT_L + (this.sliderHour / 23) * PLOT_W;
+            const PAD = this._sparkMeta?.PAD || 4;
+            const x = PAD + (this.sliderHour / 23) * (W - 2 * PAD);
             cursor.setAttribute('x1', x);
             cursor.setAttribute('x2', x);
 
@@ -613,47 +650,45 @@ function forecastViz(rawData) {
             if (!valuesGroup || !this._sparkMeta) return;
 
             const meta = this._sparkMeta;
-            const hrs = this.data.hours;
             const hourMap = this._getHourMap();
             const curHour = hourMap[this.sliderHour];
             const fmtV = (v, d) => v != null ? (Number.isInteger(v) ? v : v.toFixed(d || 1)) : '—';
 
-            let vhtml = '';
-            let yOff = 0;
-            meta.charts.forEach((chart) => {
-                if (chart.section) { yOff += meta.SECTION_H; return; }
+            // Flip label side when cursor is near the right edge
+            const flipLabel = x > W * 0.75;
+            const labelX = flipLabel ? x - 6 : x + 6;
+            const anchor = flipLabel ? 'end' : 'start';
+
+            // Time label above cursor line
+            const timeStr = `${String(this.sliderHour).padStart(2, '0')}:00`;
+            let vhtml = `<text x="${labelX}" y="${-2}" text-anchor="${anchor}" dominant-baseline="auto" fill="#374151" font-size="9" font-weight="600">${timeStr}</text>`;
+            for (const cm of meta.chartMeta) {
+                if (cm.section) continue;
+                const { chart, yOff } = cm;
+                const plotTop = yOff + meta.LABEL_H;
 
                 if (chart.type === 'direction') {
-                    // Direction row: show degree + compass label
                     const mag = curHour ? curHour[chart.zeroField] : null;
                     const dir = curHour ? curHour[chart.field] : null;
-                    const cy = yOff + meta.ROW_H / 2;
+                    const cy = plotTop + meta.PLOT_H / 2;
                     let label;
                     if (mag == null || mag === 0 || dir == null) {
                         label = '–';
                     } else {
                         label = `${Math.round(dir)}° ${this._dirLabel(dir)}`;
                     }
-                    vhtml += `<text x="${x + 6}" y="${cy}" dominant-baseline="central" fill="${chart.color}" font-size="9" font-weight="600">${label}</text>`;
+                    vhtml += `<text x="${labelX}" y="${cy}" text-anchor="${anchor}" dominant-baseline="central" fill="${chart.color}" font-size="9" font-weight="600">${label}</text>`;
                 } else {
-                    // Standard sparkline row
-                    const vals = hrs.map(h => h[chart.field]).map(v => v != null ? v : 0);
-                    const maxV = Math.max(...vals, 0.1) * 1.15;
-                    const valToY = (v) => yOff + meta.ROW_H - 6 - ((v / maxV) * (meta.ROW_H - 12));
-
                     const rawVal = curHour ? curHour[chart.field] : null;
                     const v = rawVal != null ? rawVal : 0;
-                    const dotY = valToY(v);
+                    const dotY = cm.valToY(v);
 
-                    // Dot on curve
                     vhtml += `<circle cx="${x}" cy="${dotY}" r="3" fill="${chart.color}" stroke="white" stroke-width="1.5"/>`;
-
-                    // Value label to right of cursor
                     const label = fmtV(rawVal) + ' ' + chart.unit;
-                    vhtml += `<text x="${x + 6}" y="${dotY}" dominant-baseline="central" fill="${chart.color}" font-size="9" font-weight="600">${label}</text>`;
+                    const labelAtY = Math.max(plotTop + 4, dotY - 10);
+                    vhtml += `<text x="${labelX}" y="${labelAtY}" text-anchor="${anchor}" dominant-baseline="central" fill="${chart.color}" font-size="9" font-weight="600">${label}</text>`;
                 }
-                yOff += meta.ROW_H;
-            });
+            }
             valuesGroup.innerHTML = vhtml;
         },
     };
