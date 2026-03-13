@@ -331,19 +331,42 @@ function forecastViz(rawData) {
                 arrows.push({ deg: h.wind_direction, color: FC.wind, lines: wLines });
             }
 
-            // Offset overlapping labels (push further out if angles are close)
-            arrows.forEach((a, i) => { a.labelR = R + 32; });
-            for (let i = 0; i < arrows.length; i++) {
-                for (let j = i + 1; j < arrows.length; j++) {
-                    let diff = Math.abs(arrows[i].deg - arrows[j].deg);
-                    if (diff > 180) diff = 360 - diff;
-                    if (diff < 30) {
-                        arrows[j].labelR += 36;
+            // Position labels outside compass, then resolve overlaps by shifting vertically
+            const labelH = 12; // line height
+            const labelW = 80; // estimated max text width
+            arrows.forEach(a => {
+                a.labelR = R + 32;
+                const rad = (a.deg - 90) * Math.PI / 180;
+                a.lx = CX + Math.cos(rad) * a.labelR;
+                a.ly = CY + Math.sin(rad) * a.labelR;
+                a.totalH = a.lines.length * labelH;
+            });
+            // Iteratively push overlapping labels apart vertically
+            for (let pass = 0; pass < 5; pass++) {
+                for (let i = 0; i < arrows.length; i++) {
+                    for (let j = i + 1; j < arrows.length; j++) {
+                        const a = arrows[i], b = arrows[j];
+                        // Check vertical overlap (with 4px gap)
+                        const overlapY = !(a.ly + a.totalH + 4 < b.ly || b.ly + b.totalH + 4 < a.ly);
+                        // Check horizontal proximity — labels on same side overlap
+                        const overlapX = Math.abs(a.lx - b.lx) < labelW;
+                        if (overlapY && overlapX) {
+                            // Push apart: move upper label up, lower label down
+                            const mid = (a.ly + b.ly) / 2;
+                            const halfSpan = (a.totalH + b.totalH) / 2 + 6;
+                            if (a.ly <= b.ly) {
+                                a.ly = mid - halfSpan;
+                                b.ly = mid + 6;
+                            } else {
+                                b.ly = mid - halfSpan;
+                                a.ly = mid + 6;
+                            }
+                        }
                     }
                 }
             }
             for (const a of arrows) {
-                html += this._arrowLabel(CX, CY, a.labelR, a.deg, a.lines, a.color);
+                html += this._arrowLabel(CX, a.lx, a.ly, a.lines, a.color);
             }
 
             // Center dot
@@ -352,22 +375,24 @@ function forecastViz(rawData) {
             svg.innerHTML = html;
         },
 
-        // Multi-line label placed outside compass ring at the arrow's angle
-        _arrowLabel(cx, cy, labelR, deg, lines, color) {
-            const rad = (deg - 90) * Math.PI / 180;
-            let lx = cx + Math.cos(rad) * labelR;
-            let ly = cy + Math.sin(rad) * labelR;
-
-            // Clamp within viewBox (400x450) with padding
-            const totalH = lines.length * 12;
-            lx = Math.max(5, Math.min(395, lx));
-            ly = Math.max(10, Math.min(440 - totalH, ly));
-
-            // Text anchor based on which side of compass
-            const normDeg = ((deg % 360) + 360) % 360;
+        // Multi-line label at pre-computed position, clamped within viewBox
+        _arrowLabel(cx, lx, ly, lines, color) {
+            // Text anchor based on which side of compass center
             let anchor = 'middle';
-            if (normDeg > 20 && normDeg < 160) anchor = 'start';
-            else if (normDeg > 200 && normDeg < 340) anchor = 'end';
+            if (lx > cx + 20) anchor = 'start';
+            else if (lx < cx - 20) anchor = 'end';
+
+            // Clamp within viewBox (400x450) accounting for text anchor direction
+            const totalH = lines.length * 12;
+            const textW = 80;
+            if (anchor === 'end') {
+                lx = Math.max(textW + 5, Math.min(395, lx));
+            } else if (anchor === 'start') {
+                lx = Math.max(5, Math.min(395 - textW, lx));
+            } else {
+                lx = Math.max(textW / 2 + 5, Math.min(395 - textW / 2, lx));
+            }
+            ly = Math.max(10, Math.min(440 - totalH, ly));
 
             let html = '';
             lines.forEach((line, i) => {
