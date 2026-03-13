@@ -482,20 +482,21 @@ function forecastViz(rawData) {
             if (!hrs.length) return;
 
             const charts = [
-                { field: 'swell_height', label: 'Swell Height', unit: 'm', color: FC.swell, prefMin: p.swell_size_min, prefMax: p.swell_size_max, bestFill: WC.bestSwellFill, bestLine: WC.bestSwellLine },
-                { field: 'swell_period', label: 'Swell Period', unit: 's', color: FC.swell, prefMin: p.swell_period_min, prefMax: p.swell_period_max, bestFill: WC.bestSwellFill, bestLine: WC.bestSwellLine },
-                { field: 'swell_direction', label: 'Swell Dir', type: 'direction', color: FC.swell, zeroField: 'swell_height' },
-                { field: 'secondary_swell_height', label: '2nd Swell', unit: 'm', color: FC.swell2nd, prefMin: null, prefMax: null },
-                { field: 'secondary_swell_period', label: '2nd Period', unit: 's', color: FC.swell2nd, prefMin: null, prefMax: null },
-                { field: 'secondary_swell_direction', label: '2nd Dir', type: 'direction', color: FC.swell2nd, zeroField: 'secondary_swell_height' },
-                { field: 'wind_speed', label: 'Wind Speed', unit: 'km/h', color: FC.wind, prefMin: p.wind_speed_min, prefMax: p.wind_speed_max, bestFill: WC.bestWindFill, bestLine: WC.bestWindLine },
-                { field: 'gust', label: 'Gusts', unit: 'km/h', color: FC.wind, prefMin: null, prefMax: null },
-                { field: 'wind_direction', label: 'Wind Dir', type: 'direction', color: FC.wind, zeroField: 'wind_speed' },
+                { field: 'swell_height', label: 'Swell Height', shortLabel: 'Swell', unit: 'm', color: FC.swell, prefMin: p.swell_size_min, prefMax: p.swell_size_max, bestFill: WC.bestSwellFill, bestLine: WC.bestSwellLine },
+                { field: 'swell_period', label: 'Swell Period', shortLabel: 'Period', unit: 's', color: FC.swell, prefMin: p.swell_period_min, prefMax: p.swell_period_max, bestFill: WC.bestSwellFill, bestLine: WC.bestSwellLine },
+                { field: 'swell_direction', label: 'Swell Dir', shortLabel: 'Dir', type: 'direction', color: FC.swell, zeroField: 'swell_height' },
+                { field: 'secondary_swell_height', label: '2nd Swell', shortLabel: '2nd', unit: 'm', color: FC.swell2nd, prefMin: null, prefMax: null },
+                { field: 'secondary_swell_period', label: '2nd Period', shortLabel: '2nd Per', unit: 's', color: FC.swell2nd, prefMin: null, prefMax: null },
+                { field: 'secondary_swell_direction', label: '2nd Dir', shortLabel: '2nd Dir', type: 'direction', color: FC.swell2nd, zeroField: 'secondary_swell_height' },
+                { field: 'wind_speed', label: 'Wind Speed', shortLabel: 'Wind', unit: 'km/h', color: FC.wind, prefMin: p.wind_speed_min, prefMax: p.wind_speed_max, bestFill: WC.bestWindFill, bestLine: WC.bestWindLine },
+                { field: 'gust', label: 'Gusts', shortLabel: 'Gusts', unit: 'km/h', color: FC.wind, prefMin: null, prefMax: null },
+                { field: 'wind_direction', label: 'Wind Dir', shortLabel: 'Dir', type: 'direction', color: FC.wind, zeroField: 'wind_speed' },
             ];
 
-            const LABEL_W = 80, ROW_H = 50;
+            const ROW_H = 50;
             // Use actual container width for 1:1 pixel mapping
             const W = container.clientWidth || 600;
+            const LABEL_W = W < 400 ? 55 : 80;
             const PLOT_L = LABEL_W, PLOT_W = W - LABEL_W;
             const hourToX = (h) => PLOT_L + (h / 23) * PLOT_W;
             const totalH = charts.length * ROW_H;
@@ -511,11 +512,15 @@ function forecastViz(rawData) {
                 }
 
                 // Row label + day range (inside SVG)
-                html += `<text x="4" y="${yOff + ROW_H / 2 - 6}" dominant-baseline="central" fill="${chart.color}" font-size="10" font-weight="500">${chart.label}</text>`;
+                const labelSize = W < 400 ? 8 : 10;
+                const rangeSize = W < 400 ? 7 : 8;
+                const shortLabel = W < 400 ? (chart.shortLabel || chart.label) : chart.label;
+                html += `<text x="4" y="${yOff + ROW_H / 2 - 6}" dominant-baseline="central" fill="${chart.color}" font-size="${labelSize}" font-weight="500">${shortLabel}</text>`;
 
                 if (chart.type === 'direction') {
-                    // Direction row: small arrows per hour
-                    const arrowLen = 11;
+                    // Direction row: small arrows per hour, sized to fit
+                    const hourStep = PLOT_W / 23;
+                    const arrowLen = Math.min(11, hourStep * 0.45);
                     const dirVals = hrs.filter(h => {
                         const mag = h[chart.zeroField];
                         return mag != null && mag !== 0 && h[chart.field] != null;
@@ -523,7 +528,7 @@ function forecastViz(rawData) {
                     if (dirVals.length) {
                         const minD = Math.round(Math.min(...dirVals));
                         const maxD = Math.round(Math.max(...dirVals));
-                        html += `<text x="4" y="${yOff + ROW_H / 2 + 7}" dominant-baseline="central" fill="${chart.color}" font-size="8" opacity="0.6">${minD} - ${maxD}°</text>`;
+                        html += `<text x="4" y="${yOff + ROW_H / 2 + 7}" dominant-baseline="central" fill="${chart.color}" font-size="${rangeSize}" opacity="0.6">${minD} - ${maxD}°</text>`;
                     }
                     for (const h of hrs) {
                         const mag = h[chart.zeroField];
@@ -545,7 +550,7 @@ function forecastViz(rawData) {
                         const fmtR = (v) => Number.isInteger(v) ? v : v.toFixed(1);
                         const lo = fmtR(Math.min(...rawVals));
                         const hi = fmtR(Math.max(...rawVals));
-                        html += `<text x="4" y="${yOff + ROW_H / 2 + 7}" dominant-baseline="central" fill="${chart.color}" font-size="8" opacity="0.6">${lo} - ${hi}${chart.unit}</text>`;
+                        html += `<text x="4" y="${yOff + ROW_H / 2 + 7}" dominant-baseline="central" fill="${chart.color}" font-size="${rangeSize}" opacity="0.6">${lo} - ${hi}${chart.unit}</text>`;
                     }
 
                     // Best range band (clamped to row bounds)
@@ -591,8 +596,8 @@ function forecastViz(rawData) {
             const container = this.$refs.sparklines;
             const cursor = container?.querySelector('#sparkCursor');
             if (!cursor) return;
-            const LABEL_W = 80;
             const W = container.clientWidth || 600;
+            const LABEL_W = W < 400 ? 55 : 80;
             const PLOT_L = LABEL_W, PLOT_W = W - LABEL_W;
             const x = PLOT_L + (this.sliderHour / 23) * PLOT_W;
             cursor.setAttribute('x1', x);
