@@ -55,7 +55,7 @@ function forecastViz(rawData) {
 
         get currentTemp() {
             const t = this.currentHour.air_temperature;
-            return t != null ? Math.round(t) + '°' : '';
+            return t != null ? Math.round(t) + '°C' : '';
         },
 
         get currentSeaLevel() {
@@ -63,20 +63,35 @@ function forecastViz(rawData) {
             return s != null ? s.toFixed(2) + 'm' : '';
         },
 
-        // High/low tide info
-        get tideInfo() {
-            const hrs = this.data.hours;
-            let highVal = -Infinity, lowVal = Infinity;
-            let highHour = null, lowHour = null;
-            for (const h of hrs) {
-                if (h.sea_level == null) continue;
-                if (h.sea_level > highVal) { highVal = h.sea_level; highHour = h; }
-                if (h.sea_level < lowVal) { lowVal = h.sea_level; lowHour = h; }
+        // All tide extremes (local maxima + minima in sea_level)
+        get tideExtremes() {
+            const hrs = this.data.hours.filter(h => h.sea_level != null);
+            if (hrs.length < 2) return [];
+            const levels = hrs.map(h => h.sea_level);
+            const extremes = [];
+            for (let i = 0; i < levels.length; i++) {
+                const prev = i > 0 ? levels[i - 1] : null;
+                const next = i < levels.length - 1 ? levels[i + 1] : null;
+                let type = null;
+                if (prev === null) {
+                    // First point: extreme if next moves away
+                    type = next > levels[i] ? 'low' : next < levels[i] ? 'high' : null;
+                } else if (next === null) {
+                    // Last point: extreme if prev moved toward
+                    type = prev > levels[i] ? 'low' : prev < levels[i] ? 'high' : null;
+                } else if (levels[i] >= prev && levels[i] >= next && levels[i] !== prev) {
+                    type = 'high';
+                } else if (levels[i] <= prev && levels[i] <= next && levels[i] !== prev) {
+                    type = 'low';
+                }
+                if (type) {
+                    extremes.push({
+                        type,
+                        label: `${levels[i].toFixed(2)}m @ ${hrs[i].time_label}`,
+                    });
+                }
             }
-            return {
-                high: highHour ? `${highVal.toFixed(2)}m @ ${highHour.time_label}` : '',
-                low: lowHour ? `${lowVal.toFixed(2)}m @ ${lowHour.time_label}` : '',
-            };
+            return extremes;
         },
 
 
@@ -105,8 +120,8 @@ function forecastViz(rawData) {
             const svg = this.$refs.timeSlider;
             if (!svg) return;
 
-            const W = 600, H = 100;
-            const PAD_TOP = 10, PAD_BOT = 25;
+            const W = 600, H = 80;
+            const PAD_TOP = 10, PAD_BOT = 18;
             const PLOT_H = H - PAD_TOP - PAD_BOT;
             const hrs = this.data.hours;
             const srH = this.data.sunrise_hour;
@@ -173,24 +188,6 @@ function forecastViz(rawData) {
                 html += `<line x1="${x}" y1="${H - PAD_BOT}" x2="${x}" y2="${H - PAD_BOT + 4}" stroke="#d1d5db" stroke-width="0.5"/>`;
                 html += `<text x="${x}" y="${H - 8}" text-anchor="middle" fill="#9ca3af" font-size="8">${String(i).padStart(2, '0')}</text>`;
             }
-
-            // Sunrise icon + time (below axis, left)
-            html += `<g transform="translate(${srX}, ${H - PAD_BOT + 5})">`;
-            html += `<circle cx="0" cy="5" r="3.5" fill="none" stroke="#d97706" stroke-width="1.2"/>`;
-            for (let a = 0; a < 360; a += 45) {
-                const rad = a * Math.PI / 180;
-                html += `<line x1="${Math.cos(rad)*5}" y1="${5+Math.sin(rad)*5}" x2="${Math.cos(rad)*7}" y2="${5+Math.sin(rad)*7}" stroke="#d97706" stroke-width="0.8"/>`;
-            }
-            html += `<line x1="-9" y1="10" x2="9" y2="10" stroke="#d97706" stroke-width="0.8"/>`;
-            html += `<text x="0" y="20" text-anchor="middle" fill="#d97706" font-size="7" font-weight="600">${this.data.sunrise_label}</text>`;
-            html += '</g>';
-
-            // Sunset icon + time (below axis, right)
-            html += `<g transform="translate(${ssX}, ${H - PAD_BOT + 5})">`;
-            html += `<circle cx="0" cy="5" r="3.5" fill="#d97706" stroke="#d97706" stroke-width="1.2"/>`;
-            html += `<line x1="-9" y1="10" x2="9" y2="10" stroke="#d97706" stroke-width="0.8"/>`;
-            html += `<text x="0" y="20" text-anchor="middle" fill="#d97706" font-size="7" font-weight="600">${this.data.sunset_label}</text>`;
-            html += '</g>';
 
             // Sun indicator
             html += `<circle id="sunDot" cx="0" cy="0" r="10" fill="#fbbf24" stroke="#f59e0b" stroke-width="2" style="cursor:grab; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.15));"/>`;

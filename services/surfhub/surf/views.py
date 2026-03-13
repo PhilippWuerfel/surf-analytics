@@ -433,6 +433,9 @@ def spot_detail(request, spot_id):
         request.user.preferred_units,
     )
     nowcast_data["now_hour"] = now_local.hour + now_local.minute / 60
+    nowcast_data["day_label"] = now_local.strftime("%a - %d.%m")
+    nowcast_data["tz_label"] = now_local.strftime("%Z") or str(spot_tz)
+    nowcast_data["now_time_label"] = now_local.strftime("%H:%M")
 
     context = {
         "spot": spot,
