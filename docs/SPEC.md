@@ -82,7 +82,7 @@ Plus `sessions_count` and `last_updated`. Avg = mean of per-session extremes. Tr
 - Map (`/map/`): top-level nav item, interactive Leaflet.js view, same filters as list. "+ Add Spot" in toolbar. Private spots show lock icon in popup.
 
 ### Spot Detail — Insights Tab
-- **AnglePicker**: Interactive Leaflet map widget showing swell (red) and wind (blue) direction windows. Readonly in display mode, editable with draggable handles in edit mode. Built-in Leaflet L.Control legend.
+- **AnglePicker**: Interactive Leaflet map widget showing swell (blue) and wind (teal) direction windows. Readonly in display mode, editable with draggable handles in edit mode. Built-in Leaflet L.Control legend.
 - **My Optimal Conditions**: HTMX inline editing. Display mode shows preference summary + "Edit" link. Edit mode shows AnglePicker + all preference fields. Saves via HTMX POST without page reload.
 - **CTA logic** (no preferences set): <5 sessions → "Set Your Optimal Conditions" button. >=5 sessions → "Auto-suggest from X Sessions" button.
 
@@ -372,6 +372,10 @@ All tokens defined in Tailwind v4 `@theme` directive. Single source of truth for
 | Danger | `--color-danger`, `-hover`, `-light` | red-600, 700, 50 |
 | Success | `--color-success`, `-hover` | green-600, 700 |
 | Accent | `--color-accent`, `-hover`, `-light`, `-border` | amber-500, 600, 50, 300 |
+| Swell | `--color-swell`, `--color-swell-2nd` | blue-500, blue-300 |
+| Wind | `--color-wind` | teal-500 |
+
+Weather colors: JS visualizations use `weather-colors.js` (WC global, hardcoded hex), templates use Tailwind utilities (`bg-swell`, `bg-wind`, `text-swell`, etc.). Best-range colors are variable-specific (blue for swell, teal for wind).
 
 ### Component Library (`templates/components/`)
 

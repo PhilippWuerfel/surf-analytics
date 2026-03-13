@@ -2,7 +2,7 @@
 
 Log of significant technical decisions. Each entry captures what was decided, why, and what alternatives were considered.
 
-Last updated: 2026-03-12
+Last updated: 2026-03-13
 
 ---
 
@@ -354,3 +354,25 @@ This caused weather timelines to misalign with session times, and session times 
 - Keep Leaflet map on Today tab: Redundant with Map page and Insights tab
 
 **File**: `theme/static/js/forecast-viz.js` (~550 lines, Alpine.js component)
+
+---
+
+## ADR-020: Centralized weather data color tokens
+
+**Date**: 2026-03-13
+**Status**: Active
+
+**Decision**: Define weather variable colors in two parallel sources: CSS custom properties in `styles.css` @theme (`--color-swell`, `--color-swell-2nd`, `--color-wind`) for template classes, and `weather-colors.js` (WC global) with hardcoded hex values for JS visualizations. All visualizations reference `WC.*` instead of scattered hex/rgba values. Best-range highlight colors are variable-specific (blue tint for swell, teal tint for wind).
+
+**Color mapping**:
+- Swell: blue-500 (`#3b82f6`) — industry standard (Surfline, Windy, NOAA use blue for ocean/wave)
+- Secondary swell: blue-300 (`#93c5fd`) — same hue, lighter
+- Wind/gusts: teal-500 (`#14b8a6`) — distinct from blue, reads as "air"
+- Best ranges: variable-colored at low opacity, not a separate color
+
+**Rationale**: Colors were scattered across 3 JS files and templates with two conflicting schemes (forecast-viz: red swell + blue wind; session-charts: blue swell + teal wind). CSS tokens serve templates (`bg-swell`, `text-wind`), JS helper serves visualizations. Hex values are hardcoded in JS rather than read via `getComputedStyle` because Tailwind v4 compiles to oklch format which requires complex parsing. Variable-colored best ranges eliminate ambiguity in mixed plots (polar chart had two red ranges for swell and wind).
+
+**Alternatives considered**:
+- JS-only module: Templates can't import it, creates two sources of truth
+- Keep red for swell: Goes against surf/meteo industry convention (blue = water/ocean)
+- Single red for all best ranges: Ambiguous in mixed plots (which range is swell vs wind?)

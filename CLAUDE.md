@@ -109,6 +109,7 @@ Use the right workflow for the size of the change:
 #### Design System (`theme/static_src/src/styles.css`)
 - **Design tokens** defined via Tailwind v4 `@theme` directive (not JS config)
 - **Colors**: Use semantic tokens (`bg-primary`, `text-danger`, `bg-accent`) not raw Tailwind colors (`bg-blue-600`). Tokens: `primary`, `danger`, `success`, `accent` with `-hover`/`-light` variants
+- **Weather colors**: `swell` (blue-500), `swell-2nd` (blue-300), `wind` (teal-500). Use `bg-swell`, `text-wind` etc. in templates. JS reads via `WC.*` global from `weather-colors.js`. Best ranges are variable-colored (blue for swell, teal for wind).
 - **Text colors**: `text-text`, `text-text-secondary`, `text-text-muted`, `text-text-placeholder` (adopt incrementally when touching templates)
 - **Fonts**: `--font-sans` (Inter + system fallback), `--font-mono` — change in one place
 - **Form inputs**: Base styles in `@layer base`. Inputs in `<form>` get `block w-full` automatically. Filter toolbars use `class="toolbar"` on `<form>` to opt out

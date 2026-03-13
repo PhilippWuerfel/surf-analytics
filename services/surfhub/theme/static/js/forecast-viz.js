@@ -3,27 +3,24 @@
  * Time slider with tide curve, SVG compass, bar charts, and sparkline charts.
  * All driven by Alpine.js reactivity.
  *
- * Color conventions (matching angle-picker.js and session-charts.js):
- *   Swell arrow:     #ef4444 (red)     — matches angle-picker swell wedge
- *   Swell best range: rgba(239,68,68)  — matches angle-picker + session-charts bestLine
- *   Wind arrow:      #3b82f6 (blue)    — matches angle-picker wind wedge
- *   Wind best range: rgba(59,130,246)  — matches angle-picker wind color
- *   Secondary swell: #f87171 (red-400) — lighter variant of swell
+ * Colors from weather-colors.js (WC) — CSS tokens defined in styles.css @theme:
+ *   Swell:     blue-500  — primary swell data
+ *   2nd Swell: blue-300  — secondary swell
+ *   Wind:      teal-500  — wind / gusts
+ *   Best ranges are variable-colored (blue for swell, teal for wind)
  */
 
-// Centralized color constants matching angle-picker.js and session-charts.js
+// Color constants from centralized weather tokens (WC global from weather-colors.js)
 const FC = {
-    swell:       '#ef4444',
-    swellLight:  'rgba(239, 68, 68, 0.35)',
-    swellFill:   'rgba(239, 68, 68, 0.12)',
-    swellBorder: 'rgba(239, 68, 68, 0.5)',
-    swell2nd:    '#f87171',
-    wind:        '#3b82f6',
-    windLight:   'rgba(59, 130, 246, 0.35)',
-    windFill:    'rgba(59, 130, 246, 0.12)',
-    windBorder:  'rgba(59, 130, 246, 0.5)',
-    bestLine:    'rgba(239, 68, 68, 0.7)',
-    bestFill:    'rgba(239, 68, 68, 0.1)',
+    swell:       WC.swell,
+    swellLight:  WC.swellLight,
+    swellFill:   WC.swellFill,
+    swellBorder: WC.swellBorder,
+    swell2nd:    WC.swell2nd,
+    wind:        WC.wind,
+    windLight:   WC.windLight,
+    windFill:    WC.windFill,
+    windBorder:  WC.windBorder,
     gray:        '#9ca3af',
 };
 
@@ -434,11 +431,11 @@ function forecastViz(rawData) {
             if (!hrs.length) return;
 
             const charts = [
-                { field: 'swell_height', label: 'Swell Height', unit: 'm', color: FC.swell, prefMin: p.swell_size_min, prefMax: p.swell_size_max },
-                { field: 'swell_period', label: 'Swell Period', unit: 's', color: FC.swell, prefMin: p.swell_period_min, prefMax: p.swell_period_max },
+                { field: 'swell_height', label: 'Swell Height', unit: 'm', color: FC.swell, prefMin: p.swell_size_min, prefMax: p.swell_size_max, bestFill: WC.bestSwellFill, bestLine: WC.bestSwellLine },
+                { field: 'swell_period', label: 'Swell Period', unit: 's', color: FC.swell, prefMin: p.swell_period_min, prefMax: p.swell_period_max, bestFill: WC.bestSwellFill, bestLine: WC.bestSwellLine },
                 { field: 'secondary_swell_height', label: '2nd Swell', unit: 'm', color: FC.swell2nd, prefMin: null, prefMax: null },
                 { field: 'secondary_swell_period', label: '2nd Period', unit: 's', color: FC.swell2nd, prefMin: null, prefMax: null },
-                { field: 'wind_speed', label: 'Wind Speed', unit: 'km/h', color: FC.wind, prefMin: p.wind_speed_min, prefMax: p.wind_speed_max },
+                { field: 'wind_speed', label: 'Wind Speed', unit: 'km/h', color: FC.wind, prefMin: p.wind_speed_min, prefMax: p.wind_speed_max, bestFill: WC.bestWindFill, bestLine: WC.bestWindLine },
                 { field: 'gust', label: 'Gusts', unit: 'km/h', color: FC.wind, prefMin: null, prefMax: null },
             ];
 
@@ -465,9 +462,9 @@ function forecastViz(rawData) {
                     const y1 = Math.max(yOff, valToY(chart.prefMax));
                     const y2 = Math.min(yOff + ROW_H, valToY(chart.prefMin));
                     if (y2 > y1) {
-                        html += `<rect x="${PLOT_L}" y="${y1}" width="${PLOT_W}" height="${y2 - y1}" fill="${FC.bestFill}" rx="1"/>`;
-                        html += `<line x1="${PLOT_L}" y1="${y1}" x2="${W}" y2="${y1}" stroke="${FC.bestLine}" stroke-width="0.5" stroke-dasharray="3 2"/>`;
-                        html += `<line x1="${PLOT_L}" y1="${y2}" x2="${W}" y2="${y2}" stroke="${FC.bestLine}" stroke-width="0.5" stroke-dasharray="3 2"/>`;
+                        html += `<rect x="${PLOT_L}" y="${y1}" width="${PLOT_W}" height="${y2 - y1}" fill="${chart.bestFill}" rx="1"/>`;
+                        html += `<line x1="${PLOT_L}" y1="${y1}" x2="${W}" y2="${y1}" stroke="${chart.bestLine}" stroke-width="0.5" stroke-dasharray="3 2"/>`;
+                        html += `<line x1="${PLOT_L}" y1="${y2}" x2="${W}" y2="${y2}" stroke="${chart.bestLine}" stroke-width="0.5" stroke-dasharray="3 2"/>`;
                     }
                 }
 

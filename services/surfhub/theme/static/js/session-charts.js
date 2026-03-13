@@ -6,15 +6,18 @@
  * Lazy-initializes when Insights tab becomes visible.
  */
 
+// Weather colors from centralized tokens (WC global from weather-colors.js)
 const COLORS = {
-    swellAll: 'rgba(59, 130, 246, 0.6)',
-    swellBorder: 'rgba(59, 130, 246, 1)',
-    windAll: 'rgba(20, 184, 166, 0.6)',
-    windBorder: 'rgba(20, 184, 166, 1)',
+    swellAll: WC.rgba(WC.swell, 0.6),
+    swellBorder: WC.swell,
+    windAll: WC.rgba(WC.wind, 0.6),
+    windBorder: WC.wind,
     fav: 'rgba(245, 158, 11, 0.85)',
     favBorder: 'rgba(245, 158, 11, 1)',
-    bestLine: 'rgba(239, 68, 68, 0.7)',
-    bestFill: 'rgba(239, 68, 68, 0.1)',
+    bestSwellLine: WC.bestSwellLine,
+    bestSwellFill: WC.bestSwellFill,
+    bestWindLine: WC.bestWindLine,
+    bestWindFill: WC.bestWindFill,
 };
 
 const PLOTLY_CONFIG = {
@@ -38,7 +41,7 @@ const BASE_LAYOUT = {
 };
 
 
-function createHistogram(elementId, data, fillColor, borderColor) {
+function createHistogram(elementId, data, fillColor, borderColor, bestLine, bestFill) {
     if (!data) return;
     const el = document.getElementById(elementId);
     if (!el) return;
@@ -71,7 +74,7 @@ function createHistogram(elementId, data, fillColor, borderColor) {
             type: 'line',
             x0: data.best_min, x1: data.best_min,
             y0: 0, y1: 1, yref: 'paper',
-            line: { color: COLORS.bestLine, width: 2, dash: 'dash' },
+            line: { color: bestLine, width: 2, dash: 'dash' },
         });
     }
     if (data.best_max != null) {
@@ -79,7 +82,7 @@ function createHistogram(elementId, data, fillColor, borderColor) {
             type: 'line',
             x0: data.best_max, x1: data.best_max,
             y0: 0, y1: 1, yref: 'paper',
-            line: { color: COLORS.bestLine, width: 2, dash: 'dash' },
+            line: { color: bestLine, width: 2, dash: 'dash' },
         });
     }
     if (data.best_min != null && data.best_max != null) {
@@ -87,7 +90,7 @@ function createHistogram(elementId, data, fillColor, borderColor) {
             type: 'rect',
             x0: data.best_min, x1: data.best_max,
             y0: 0, y1: 1, yref: 'paper',
-            fillcolor: COLORS.bestFill,
+            fillcolor: bestFill,
             line: { width: 0 },
         });
     }
@@ -111,7 +114,7 @@ function createHistogram(elementId, data, fillColor, borderColor) {
 }
 
 
-function createPolarChart(elementId, data, fillColor, borderColor) {
+function createPolarChart(elementId, data, fillColor, borderColor, bestLine, bestFill) {
     if (!data) return;
     const el = document.getElementById(elementId);
     if (!el) return;
@@ -145,7 +148,7 @@ function createPolarChart(elementId, data, fillColor, borderColor) {
     // Build best_* range highlight as a filled scatterpolar trace
     if (data.best_min != null && data.best_max != null) {
         const arcTrace = _buildArcTrace(data.best_min, data.best_max,
-            Math.max(...data.all_counts) * 1.15);
+            Math.max(...data.all_counts) * 1.15, bestFill, bestLine);
         traces.push(arcTrace);
     }
 
@@ -183,7 +186,7 @@ function createPolarChart(elementId, data, fillColor, borderColor) {
 }
 
 
-function createScatterChart(elementId, data) {
+function createScatterChart(elementId, data, bestLine, bestFill) {
     if (!data) return;
     const el = document.getElementById(elementId);
     if (!el) return;
@@ -227,8 +230,8 @@ function createScatterChart(elementId, data) {
             x1: data.best_rect.x_max,
             y0: data.best_rect.y_min,
             y1: data.best_rect.y_max,
-            line: { color: COLORS.bestLine, width: 2, dash: 'dash' },
-            fillcolor: COLORS.bestFill,
+            line: { color: bestLine, width: 2, dash: 'dash' },
+            fillcolor: bestFill,
         });
     }
 
@@ -288,7 +291,7 @@ function _buildPolarStepOutline(angles, counts, sectorWidth) {
 }
 
 
-function _buildArcTrace(minDeg, maxDeg, rMax) {
+function _buildArcTrace(minDeg, maxDeg, rMax, fillcolor, linecolor) {
     // Build a filled scatterpolar trace representing the best_* direction arc.
     const theta = [0];  // start at center
     const r = [0];
@@ -317,8 +320,8 @@ function _buildArcTrace(minDeg, maxDeg, rMax) {
         theta: theta,
         mode: 'lines',
         fill: 'toself',
-        fillcolor: 'rgba(239, 68, 68, 0.12)',
-        line: { color: 'rgba(239, 68, 68, 0.4)', width: 1, dash: 'dash' },
+        fillcolor: fillcolor,
+        line: { color: linecolor, width: 1, dash: 'dash' },
         name: 'Best range',
         showlegend: true,
         hoverinfo: 'none',
@@ -333,14 +336,15 @@ function initSessionCharts() {
     const data = JSON.parse(dataEl.textContent);
 
     createHistogram('chart-swell-height', data.swell_height,
-        COLORS.swellAll, COLORS.swellBorder);
+        COLORS.swellAll, COLORS.swellBorder, COLORS.bestSwellLine, COLORS.bestSwellFill);
     createPolarChart('chart-swell-direction', data.swell_direction,
-        COLORS.swellAll, COLORS.swellBorder);
-    createScatterChart('chart-swell-scatter', data.swell_scatter);
+        COLORS.swellAll, COLORS.swellBorder, COLORS.bestSwellLine, COLORS.bestSwellFill);
+    createScatterChart('chart-swell-scatter', data.swell_scatter,
+        COLORS.bestSwellLine, COLORS.bestSwellFill);
     createHistogram('chart-wind-speed', data.wind_speed,
-        COLORS.windAll, COLORS.windBorder);
+        COLORS.windAll, COLORS.windBorder, COLORS.bestWindLine, COLORS.bestWindFill);
     createHistogram('chart-wind-gust', data.wind_gust,
-        COLORS.windAll, COLORS.windBorder);
+        COLORS.windAll, COLORS.windBorder, COLORS.bestWindLine, COLORS.bestWindFill);
     createPolarChart('chart-wind-direction', data.wind_direction,
-        COLORS.windAll, COLORS.windBorder);
+        COLORS.windAll, COLORS.windBorder, COLORS.bestWindLine, COLORS.bestWindFill);
 }
