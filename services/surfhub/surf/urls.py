@@ -10,6 +10,11 @@ urlpatterns = [
     path("spots/create/", views.spot_create, name="spot_create"),
     path("spots/<int:spot_id>/", views.spot_detail, name="spot_detail"),
     path("spots/<int:spot_id>/edit/", views.spot_edit, name="spot_edit"),
+    path(
+        "spots/<int:spot_id>/forecast/day/<str:day_date>/",
+        views.spot_forecast_day,
+        name="spot_forecast_day",
+    ),
     path("spots/<int:spot_id>/delete/", views.spot_delete, name="spot_delete"),
     path("sessions/", views.session_list, name="session_list"),
     path("sessions/<int:session_id>/", views.session_detail, name="session_detail"),

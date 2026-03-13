@@ -1,5 +1,6 @@
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -281,11 +282,15 @@ def spot_map(request):
     return render(request, "surf/spot_map.html", context)
 
 
-def _serialize_nowcast_json(nowcast, prefs, sunrise, sunset, spot_tz, unit_system):
-    """Serialize today's hourly forecast + preferences for the forecast JS component."""
+def _serialize_day_forecast_json(
+    forecast_hours, prefs, spot, spot_tz, unit_system, target_date
+):
+    """Serialize a single day's hourly forecast + preferences for the forecastViz JS component."""
     hours = []
-    for wd in nowcast:
+    for wd in forecast_hours:
         local_dt = wd.datetime.astimezone(spot_tz)
+        if local_dt.date() != target_date:
+            continue
         hours.append(
             {
                 "hour": local_dt.hour,
@@ -305,6 +310,9 @@ def _serialize_nowcast_json(nowcast, prefs, sunrise, sunset, spot_tz, unit_syste
             }
         )
 
+    sun_times = get_sun_times(spot.latitude, spot.longitude, target_date)
+    sunrise = sun_times.get("sunrise")
+    sunset = sun_times.get("sunset")
     sr_local = sunrise.astimezone(spot_tz) if sunrise else None
     ss_local = sunset.astimezone(spot_tz) if sunset else None
 
@@ -316,8 +324,16 @@ def _serialize_nowcast_json(nowcast, prefs, sunrise, sunset, spot_tz, unit_syste
 
     hours.sort(key=lambda h: h["hour"])
 
-    return {
+    now_local = timezone.now().astimezone(spot_tz)
+    is_today = target_date == now_local.date()
+
+    result = {
         "hours": hours,
+        "is_today": is_today,
+        "day_label": target_date.strftime("%a - %d.%m"),
+        "tz_label": now_local.strftime("%Z") or str(spot_tz),
+        "now_hour": (now_local.hour + now_local.minute / 60) if is_today else 12,
+        "now_time_label": now_local.strftime("%H:%M") if is_today else "",
         "prefs": {
             "swell_dir_min": prefs.best_swell_direction_min,
             "swell_dir_max": prefs.best_swell_direction_max,
@@ -335,6 +351,7 @@ def _serialize_nowcast_json(nowcast, prefs, sunrise, sunset, spot_tz, unit_syste
         "sunrise_label": sr_local.strftime("%H:%M") if sr_local else "",
         "sunset_label": ss_local.strftime("%H:%M") if ss_local else "",
     }
+    return result
 
 
 @login_required
@@ -347,68 +364,51 @@ def spot_detail(request, spot_id):
         messages.error(request, "You do not have permission to view this spot.")
         return redirect("surf:spot_list")
 
-    # Align to today's midnight so start hourly data at 00:00
-    forecast_start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
-    hours = 168
+    spot_tz = get_spot_timezone(spot)
+    now_local = timezone.now().astimezone(spot_tz)
+    today = now_local.date()
+
+    # Fetch only today's forecast (24h) for initial render
+    day_start_local = datetime(today.year, today.month, today.day, tzinfo=spot_tz)
+    day_start_utc = day_start_local.astimezone(ZoneInfo("UTC"))
 
     spot_details = {}
-    # Get 7-day forecast from database starting at midnight (today 00:00 until next 168 hours)
-    forecast = weather_service_manager.get_forecast_from_db(
+    today_forecast = weather_service_manager.get_forecast_from_db(
         spot,
-        forecast_start=forecast_start,
-        hours=hours,
+        forecast_start=day_start_utc,
+        hours=24,
         start_midnight=False,
         units=request.user.preferred_units,
     )
 
-    # checking quality criteria (completeness, freshness)
-    # if not good quality: trigger fresh background fetch for this spot
+    # Check staleness — trigger 7-day background fetch if needed
     data_age_limit = timezone.now() - timedelta(hours=2)
     is_stale = (
         not spot.last_forecast_update or spot.last_forecast_update < data_age_limit
     )
-    if not forecast or len(forecast) < hours or is_stale:
+    if not today_forecast or len(today_forecast) < 24 or is_stale:
         messages.warning(
             request,
             "Weather forecast data is incomplete or missing. "
             "A background task has been triggered to fetch the latest forecast. "
             "Please check back later.",
         )
-        # Trigger background fetch for this spot
-        fetch_forecast_for_spot.delay(spot.id, hours=hours)
+        fetch_forecast_for_spot.delay(spot.id, hours=168)
 
-    # attach full 7-day forecast
-    spot_details["forecast"] = forecast
+    spot_details["nowcast"] = today_forecast
 
-    # attach today forcast (nowcast) based on response of previous dbs query for 7-day forecast
-    # if most_recent forecast is older than 2 hours trigger background fetch for this spot
-    now_cast_hours = []
-    for hour_data in forecast:
-        # Everything for today (00:00 to 23:00) goes into nowcast
-        if hour_data.datetime.date() == forecast_start.date():
-            now_cast_hours.append(hour_data)
-    spot_details["nowcast"] = now_cast_hours
-
-    # find current hour's conditions (closest to now)
-    now = timezone.now()
+    # Find current hour's conditions (closest to now)
     current_conditions = None
-    for hour_data in now_cast_hours:
-        if hour_data.datetime.hour <= now.hour:
+    for hour_data in today_forecast:
+        if hour_data.datetime.hour <= now_local.hour:
             current_conditions = hour_data
     spot_details["current_conditions"] = current_conditions
 
-    # sunrise/sunset for today
-    sun_times = get_sun_times(spot.latitude, spot.longitude, forecast_start.date())
-    spot_details["sunrise"] = sun_times["sunrise"]
-    spot_details["sunset"] = sun_times["sunset"]
-
-    # attach related sessions and checks from the user for this spot
+    # Sessions and checks
     spot_details["sessions"] = spot.sessions.filter(user=request.user).order_by(
         "datetime"
     )
     spot_details["checks"] = spot.checks.filter(user=request.user).order_by("-datetime")
-
-    spot_tz = get_spot_timezone(spot)
 
     # Lazy-create user preferences for this spot
     prefs, _created = UserSurfSpotPreferences.objects.get_or_create(
@@ -422,20 +422,25 @@ def spot_detail(request, spot_id):
 
     session_count = spot.sessions.filter(user=request.user).count()
 
-    # Serialize today's forecast as JSON for the interactive forecast component
-    now_local = timezone.now().astimezone(spot_tz)
-    nowcast_data = _serialize_nowcast_json(
-        spot_details["nowcast"],
+    # Serialize today's forecast for the interactive viz component
+    forecast_json = _serialize_day_forecast_json(
+        today_forecast,
         prefs,
-        spot_details.get("sunrise"),
-        spot_details.get("sunset"),
+        spot,
         spot_tz,
         request.user.preferred_units,
+        today,
     )
-    nowcast_data["now_hour"] = now_local.hour + now_local.minute / 60
-    nowcast_data["day_label"] = now_local.strftime("%a - %d.%m")
-    nowcast_data["tz_label"] = now_local.strftime("%Z") or str(spot_tz)
-    nowcast_data["now_time_label"] = now_local.strftime("%H:%M")
+
+    # Generate day pills for the 7-day selector
+    forecast_days = []
+    for i in range(7):
+        d = today + timedelta(days=i)
+        if i == 0:
+            label = "Today"
+        else:
+            label = d.strftime("%a %-d")
+        forecast_days.append({"iso": d.isoformat(), "label": label, "is_today": i == 0})
 
     context = {
         "spot": spot,
@@ -445,11 +450,66 @@ def spot_detail(request, spot_id):
         "session_stats": session_stats,
         "session_count": session_count,
         "chart_data": chart_data,
-        "nowcast_json": json.dumps(nowcast_data),
+        "forecast_json": json.dumps(forecast_json),
+        "forecast_days": forecast_days,
+        "today_iso": today.isoformat(),
         "user": request.user,
         "nav_active": "spots",
     }
     return render(request, "surf/spot_detail.html", context)
+
+
+@login_required
+def spot_forecast_day(request, spot_id, day_date):
+    """HTMX endpoint: return forecast visualization partial for a specific day."""
+    spot = get_object_or_404(SurfSpot, id=spot_id)
+
+    if spot.created_by != request.user and spot.visibility != "public":
+        return render(
+            request,
+            "surf/includes/forecast_day_partial.html",
+            {
+                "forecast_json": "{}",
+                "has_data": False,
+            },
+        )
+
+    target_date = datetime.strptime(day_date, "%Y-%m-%d").date()
+    spot_tz = get_spot_timezone(spot)
+
+    # Fetch 24h of weather data for the target day
+    day_start_local = datetime(
+        target_date.year,
+        target_date.month,
+        target_date.day,
+        tzinfo=spot_tz,
+    )
+    day_start_utc = day_start_local.astimezone(ZoneInfo("UTC"))
+
+    forecast = weather_service_manager.get_forecast_from_db(
+        spot,
+        forecast_start=day_start_utc,
+        hours=24,
+        start_midnight=False,
+        units=request.user.preferred_units,
+    )
+
+    prefs, _ = UserSurfSpotPreferences.objects.get_or_create(
+        user=request.user, spot=spot
+    )
+
+    forecast_json = _serialize_day_forecast_json(
+        forecast, prefs, spot, spot_tz, request.user.preferred_units, target_date
+    )
+
+    return render(
+        request,
+        "surf/includes/forecast_day_partial.html",
+        {
+            "forecast_json": json.dumps(forecast_json),
+            "has_data": bool(forecast),
+        },
+    )
 
 
 @login_required

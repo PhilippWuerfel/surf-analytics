@@ -1644,24 +1644,40 @@ class SpotDetailStalenessTest(TestCase):
             created_by=self.user,
         )
 
+    def _make_mock_hours(self, count=24):
+        """Create mock WeatherData objects with proper datetime attributes."""
+        now = timezone.now()
+        mocks = []
+        for i in range(count):
+            m = MagicMock()
+            m.datetime = now.replace(hour=i % 24, minute=0, second=0, microsecond=0)
+            mocks.append(m)
+        return mocks
+
+    @patch("surf.views._serialize_day_forecast_json", return_value={})
     @patch("surf.views.render")
     @patch("surf.views.fetch_forecast_for_spot")
     @patch("surf.views.weather_service_manager")
-    def test_triggers_fetch_when_never_updated(self, mock_wsm, mock_task, mock_render):
+    def test_triggers_fetch_when_never_updated(
+        self, mock_wsm, mock_task, mock_render, mock_serialize
+    ):
         """Spot with last_forecast_update=None triggers background fetch."""
-        mock_wsm.get_forecast_from_db.return_value = [MagicMock()] * 168
+        mock_wsm.get_forecast_from_db.return_value = self._make_mock_hours(24)
         mock_render.return_value = HttpResponse()
 
         self.client.get(reverse("surf:spot_detail", args=[self.spot.id]))
 
         mock_task.delay.assert_called_once_with(self.spot.id, hours=168)
 
+    @patch("surf.views._serialize_day_forecast_json", return_value={})
     @patch("surf.views.render")
     @patch("surf.views.fetch_forecast_for_spot")
     @patch("surf.views.weather_service_manager")
-    def test_triggers_fetch_when_stale(self, mock_wsm, mock_task, mock_render):
+    def test_triggers_fetch_when_stale(
+        self, mock_wsm, mock_task, mock_render, mock_serialize
+    ):
         """Spot updated >2h ago triggers background fetch."""
-        mock_wsm.get_forecast_from_db.return_value = [MagicMock()] * 168
+        mock_wsm.get_forecast_from_db.return_value = self._make_mock_hours(24)
         mock_render.return_value = HttpResponse()
         self.spot.last_forecast_update = timezone.now() - timedelta(hours=3)
         self.spot.save(update_fields=["last_forecast_update"])
@@ -1670,12 +1686,15 @@ class SpotDetailStalenessTest(TestCase):
 
         mock_task.delay.assert_called_once_with(self.spot.id, hours=168)
 
+    @patch("surf.views._serialize_day_forecast_json", return_value={})
     @patch("surf.views.render")
     @patch("surf.views.fetch_forecast_for_spot")
     @patch("surf.views.weather_service_manager")
-    def test_no_fetch_when_recently_updated(self, mock_wsm, mock_task, mock_render):
+    def test_no_fetch_when_recently_updated(
+        self, mock_wsm, mock_task, mock_render, mock_serialize
+    ):
         """Spot updated <2h ago with full forecast does NOT trigger fetch."""
-        mock_wsm.get_forecast_from_db.return_value = [MagicMock()] * 168
+        mock_wsm.get_forecast_from_db.return_value = self._make_mock_hours(24)
         mock_render.return_value = HttpResponse()
         self.spot.last_forecast_update = timezone.now() - timedelta(minutes=30)
         self.spot.save(update_fields=["last_forecast_update"])

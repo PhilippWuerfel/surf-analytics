@@ -58,26 +58,21 @@
     </div>
 
     <!-- Tab Navigation -->
-    <div class="mb-6" x-data="{ activeTab: 'today' }">
+    <div class="mb-6" x-data="{ activeTab: 'forecast', selectedDay: '{{ today_iso }}' }">
         <div class="border-b border-gray-200">
             <nav class="-mb-px flex space-x-8">
-                <button @click="activeTab = 'today'"
-                        :class="activeTab === 'today' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                <button @click="activeTab = 'forecast'"
+                        :class="activeTab === 'forecast' ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
                         class="py-2 px-1 border-b-2 font-medium text-sm">
-                    Today's Forecast
-                </button>
-                <button @click="activeTab = 'week'"
-                        :class="activeTab === 'week' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
-                        class="py-2 px-1 border-b-2 font-medium text-sm">
-                    7-Day Forecast
+                    Forecast
                 </button>
                 <button @click="activeTab = 'insights'"
-                        :class="activeTab === 'insights' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                        :class="activeTab === 'insights' ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
                         class="py-2 px-1 border-b-2 font-medium text-sm">
                     Insights
                 </button>
                 <button @click="activeTab = 'log'"
-                        :class="activeTab === 'log' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                        :class="activeTab === 'log' ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
                         class="py-2 px-1 border-b-2 font-medium text-sm">
                     Log
                 </button>
@@ -86,366 +81,40 @@
 
         <!-- Tab Content -->
         <div class="mt-6">
-            <!-- Today's Forecast Tab -->
-            <div x-show="activeTab === 'today'"
-                 x-data="forecastViz({{ nowcast_json }})"
-                 x-init="init()" x-cloak>
-
-                {% if spot_details.nowcast %}
-                <!-- Today's Forecast: controls left, sparklines right on desktop -->
-                <div class="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-4">
-                    <!-- Left column: Time Slider + Polar Plot -->
-                    <div class="flex flex-col gap-4">
-                        <!-- Time Slider -->
-                        <div class="bg-white rounded-lg shadow-sm border p-4">
-                            <!-- Header row -->
-                            <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm mb-2">
-                                <!-- Component 1: day, time, sunrise/sunset -->
-                                <div class="flex items-center gap-3 shrink-0">
-                                    <span class="font-bold text-gray-900" x-text="data.day_label"></span>
-                                    <span class="text-xs text-gray-500" x-text="data.now_time_label + ' ' + data.tz_label"></span>
-                                    <div class="flex items-center gap-2 text-xs text-amber-600 font-medium">
-                                        <span class="flex items-center gap-1">
-                                            <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="8" r="3.5"/><line x1="10" y1="1" x2="10" y2="3" stroke-linecap="round"/><line x1="10" y1="13" x2="10" y2="15" stroke-linecap="round"/><line x1="3" y1="8" x2="5" y2="8" stroke-linecap="round"/><line x1="15" y1="8" x2="17" y2="8" stroke-linecap="round"/><line x1="5.05" y1="3.05" x2="6.46" y2="4.46" stroke-linecap="round"/><line x1="13.54" y1="11.54" x2="14.95" y2="12.95" stroke-linecap="round"/><line x1="5.05" y1="12.95" x2="6.46" y2="11.54" stroke-linecap="round"/><line x1="13.54" y1="4.46" x2="14.95" y2="3.05" stroke-linecap="round"/><line x1="2" y1="16" x2="18" y2="16" stroke-linecap="round"/></svg>
-                                            <span x-text="data.sunrise_label"></span>
-                                        </span>
-                                        <span class="flex items-center gap-1">
-                                            <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="8" r="3.5"/><line x1="2" y1="16" x2="18" y2="16" stroke-linecap="round"/></svg>
-                                            <span x-text="data.sunset_label"></span>
-                                        </span>
-                                    </div>
-                                </div>
-                                <!-- Component 2: Now button + readout (wraps to 2nd row if needed) -->
-                                <div class="flex items-center gap-3">
-                                    <button @click="snapToNow()"
-                                            class="text-xs px-2.5 py-1 bg-primary-light text-primary rounded-full hover:bg-blue-100 font-medium transition-colors">
-                                        Now
-                                    </button>
-                                    <span class="font-semibold text-gray-900" x-text="currentTimeLabel"></span>
-                                    <template x-if="currentTemp">
-                                        <span class="text-gray-500"><span x-text="currentTemp"></span></span>
-                                    </template>
-                                    <template x-if="currentSeaLevel">
-                                        <span class="text-gray-400 text-xs">&#12316; <span x-text="currentSeaLevel"></span></span>
-                                    </template>
-                                </div>
-                            </div>
-                            <!-- SVG tide/daylight arc -->
-                            <div class="relative select-none touch-none"
-                                 @pointerdown="startDrag($event)"
-                                 @pointermove="onDrag($event)"
-                                 @pointerup="endDrag($event)">
-                                <svg x-ref="timeSlider" viewBox="0 0 600 80" class="w-full"
-                                     style="height: 80px;"
-                                     preserveAspectRatio="xMidYMid meet"
-                                     xmlns="http://www.w3.org/2000/svg">
-                                </svg>
-                            </div>
-                            <!-- Tide extremes -->
-                            <div class="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-gray-500 mt-1">
-                                <template x-for="t in tideExtremes" :key="t.label">
-                                    <span class="flex items-center gap-0.5">
-                                        <svg x-show="t.type === 'high'" class="w-3 h-3 text-blue-500" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 10.5 12 3l7.5 7.5" /></svg>
-                                        <svg x-show="t.type === 'low'" class="w-3 h-3 text-blue-500" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 13.5 12 21l-7.5-7.5" /></svg>
-                                        <span x-text="t.label"></span>
-                                    </span>
-                                </template>
-                            </div>
-                        </div>
-
-                        <!-- Polar Plot (conditions shown as labels on arrows) -->
-                        <div class="bg-white rounded-lg shadow-sm border p-4 flex-1 flex flex-col justify-center">
-                            <svg x-ref="compassSvg" viewBox="0 0 400 400" class="w-full max-w-[400px] mx-auto"
-                                 xmlns="http://www.w3.org/2000/svg">
-                            </svg>
-                            <!-- Legend (mobile only — on desktop the sparkline labels serve this role) -->
-                            <div class="flex justify-center gap-4 mt-2 text-xs text-gray-600 lg:hidden">
-                                <span class="flex items-center gap-1.5">
-                                    <span class="w-3 h-3 rounded-sm inline-block bg-swell"></span> Swell
-                                </span>
-                                <span class="flex items-center gap-1.5">
-                                    <span class="w-3 h-3 rounded-sm inline-block bg-swell-2nd"></span> 2nd Swell
-                                </span>
-                                <span class="flex items-center gap-1.5">
-                                    <span class="w-3 h-3 rounded-sm inline-block bg-wind"></span> Wind
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Right column: Sparkline Charts -->
-                    <div class="bg-white rounded-lg shadow-sm border p-4">
-                        <h3 class="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-3">Day Overview</h3>
-                        <!-- SVG sparklines (labels rendered inside SVG for alignment) -->
-                        <div class="select-none touch-none"
-                             @pointerdown="sparkDragStart($event)"
-                             @pointermove="sparkDrag($event)"
-                             @pointerup="sparkDragEnd()">
-                            <svg x-ref="sparklines" class="w-full block" style="overflow: visible;"
-                                 xmlns="http://www.w3.org/2000/svg">
-                            </svg>
-                        </div>
-                    </div>
+            <!-- Forecast Tab -->
+            <div x-show="activeTab === 'forecast'">
+                <!-- Day selector pills -->
+                <div class="flex gap-2 overflow-x-auto pb-3 mb-4">
+                    {% for day in forecast_days %}
+                    <button
+                        class="shrink-0 px-3 py-1.5 rounded-full text-sm font-medium transition-colors"
+                        :class="selectedDay === '{{ day.iso }}'
+                            ? 'bg-primary text-white'
+                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
+                        @click="selectedDay = '{{ day.iso }}';
+                                let el = document.getElementById('forecast-day-{{ day.iso }}');
+                                if (!el.dataset.loaded) {
+                                    htmx.ajax('GET', '{% url 'surf:spot_forecast_day' spot.id day.iso %}', {target: '#forecast-day-{{ day.iso }}', swap: 'innerHTML'}).then(() => {
+                                        el.dataset.loaded = 'true';
+                                    });
+                                }"
+                    >
+                        {{ day.label }}
+                    </button>
+                    {% endfor %}
                 </div>
-                {% else %}
-                <div class="text-center py-8 text-gray-500">
-                    <p>No hourly forecast available for today</p>
-                    <p class="text-sm mt-2">Weather data may be loading in the background.</p>
-                </div>
-                {% endif %}
-            </div>
 
-            <!-- 7-Day Forecast Tab -->
-            <div x-show="activeTab === 'week'" x-data="{ openDays: {}, openHours: {} }">
-                <div class="bg-white rounded-lg shadow-sm border p-6">
-                    <h2 class="text-xl font-semibold mb-4">7-Day Forecast</h2>
-                    {% if spot_details.forecast %}
-                        <div class="space-y-3">
-                            <!-- Group forecast by day -->
-                            {% regroup spot_details.forecast by datetime.date as forecast_by_day %}
-                            {% for day in forecast_by_day %}
-                                <div class="border border-gray-200 rounded-lg overflow-hidden">
-                                    <!-- Day Header (Clickable) -->
-                                    <div class="bg-gray-50 hover:bg-gray-100 cursor-pointer p-4 border-b border-gray-200 transition-colors"
-                                         @click="openDays['day{{ forloop.counter }}'] = !openDays['day{{ forloop.counter }}']">
-                                        <div class="flex justify-between items-center">
-                                            <h3 class="text-lg font-semibold text-gray-900">
-                                                {{ day.grouper|date:"D - d.m" }}
-                                                {% if day.grouper == today %}(Today){% endif %}
-                                            </h3>
-                                            <div class="flex items-center space-x-4">
-                                                <span class="text-sm text-gray-500">{{ day.list|length }} hours</span>
-                                                <svg class="w-5 h-5 text-gray-400 transform transition-transform duration-200"
-                                                     :class="openDays['day{{ forloop.counter }}'] ? 'rotate-180' : ''"
-                                                     fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-                                                </svg>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <!-- Day Content (Collapsible) -->
-                                    <div x-show="openDays['day{{ forloop.counter }}']"
-                                         x-transition:enter="transition ease-out duration-200"
-                                         x-transition:enter-start="opacity-0 transform scale-95"
-                                         x-transition:enter-end="opacity-100 transform scale-100"
-                                         x-transition:leave="transition ease-in duration-150"
-                                         x-transition:leave-start="opacity-100 transform scale-100"
-                                         x-transition:leave-end="opacity-0 transform scale-95"
-                                         class="bg-white">
-
-                                        <!-- Hours List -->
-                                        <div class="divide-y divide-gray-100">
-                                            {% for hour_forecast in day.list %}
-                                                <div class="hover:bg-gray-50">
-                                                    <!-- Hour Header (Clickable) -->
-                                                    <div class="cursor-pointer p-3 transition-colors"
-                                                         @click="openHours['day{{ forloop.parentloop.counter }}_hour{{ forloop.counter }}'] = !openHours['day{{ forloop.parentloop.counter }}_hour{{ forloop.counter }}']">
-                                                        <div class="flex justify-between items-center">
-                                                            <div class="flex items-center space-x-4">
-                                                                <span class="font-semibold text-gray-900">{{ hour_forecast.datetime|date:"H:i" }}</span>
-                                                                <!-- Quick preview -->
-                                                                <div class="flex flex-wrap items-center gap-2 text-sm text-gray-600">
-                                                                    {% if hour_forecast.swell_wave_height and hour_forecast.swell_wave_direction and hour_forecast.swell_wave_period %}
-                                                                        <span>🌊 {{ hour_forecast.swell_wave_height|floatformat:1 }}{{ weather_data_units.swell_wave_height }}</span>
-                                                                        <span>➡️ {{ hour_forecast.swell_wave_direction|floatformat:0 }}°{% if hour_forecast.swell_wave_direction_display %} {{ hour_forecast.swell_wave_direction_display }}{% endif %}</span>
-                                                                        <span>⏱️ {{ hour_forecast.swell_wave_period|floatformat:0 }}s</span>
-                                                                    {% endif %}
-                                                                    {% if hour_forecast.wind_speed and hour_forecast.wind_direction %}
-                                                                        <span>💨 {{ hour_forecast.wind_speed|floatformat:0 }}{{ weather_data_units.wind_speed }}</span>
-                                                                        <span>➡️ {{ hour_forecast.wind_direction|floatformat:0 }}°{% if hour_forecast.wind_direction_display %} {{ hour_forecast.wind_direction_display }}{% endif %}</span>
-                                                                    {% endif %}
-                                                                    {% if hour_forecast.sea_level_height_msl %}
-                                                                        <span>〰️ {{ hour_forecast.sea_level_height_msl|floatformat:2 }}{{ weather_data_units.sea_level_height_msl }}</span>
-                                                                    {% endif %}
-                                                                </div>
-                                                            </div>
-                                                            <svg class="w-4 h-4 text-gray-400 transform transition-transform duration-200"
-                                                                 :class="openHours['day{{ forloop.parentloop.counter }}_hour{{ forloop.counter }}'] ? 'rotate-180' : ''"
-                                                                 fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-                                                            </svg>
-                                                        </div>
-                                                    </div>
-
-                                                    <!-- Hour Details (Collapsible) -->
-                                                    <div x-show="openHours['day{{ forloop.parentloop.counter }}_hour{{ forloop.counter }}']"
-                                                         x-transition:enter="transition ease-out duration-200"
-                                                         x-transition:enter-start="opacity-0"
-                                                         x-transition:enter-end="opacity-100"
-                                                         x-transition:leave="transition ease-in duration-150"
-                                                         x-transition:leave-start="opacity-100"
-                                                         x-transition:leave-end="opacity-0"
-                                                         class="px-6 pb-4 bg-gray-50">
-
-                                                        <!-- Complete Weather Data Grid -->
-                                                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-
-                                                            <!-- Wave Conditions -->
-                                                            <div>
-                                                                <h4 class="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">Wave Conditions</h4>
-                                                                <div class="space-y-1 text-sm">
-                                                                    {% if hour_forecast.wave_height %}
-                                                                        <div class="flex justify-between">
-                                                                            <span class="text-gray-600">Height:</span>
-                                                                            <span class="font-medium">{{ hour_forecast.wave_height|floatformat:1 }}{{ weather_data_units.wave_height }}</span>
-                                                                        </div>
-                                                                    {% endif %}
-                                                                    {% if hour_forecast.wave_direction %}
-                                                                        <div class="flex justify-between">
-                                                                            <span class="text-gray-600">Direction:</span>
-                                                                            <span class="font-medium">{{ hour_forecast.wave_direction|floatformat:0 }}°</span>
-                                                                        </div>
-                                                                    {% endif %}
-                                                                    {% if hour_forecast.wave_period %}
-                                                                        <div class="flex justify-between">
-                                                                            <span class="text-gray-600">Period:</span>
-                                                                            <span class="font-medium">{{ hour_forecast.wave_period|floatformat:0 }}s</span>
-                                                                        </div>
-                                                                    {% endif %}
-                                                                </div>
-                                                            </div>
-
-                                                            <!-- Wind Waves -->
-                                                            <div>
-                                                                <h4 class="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">Wind Waves</h4>
-                                                                <div class="space-y-1 text-sm">
-                                                                    {% if hour_forecast.wind_wave_height %}
-                                                                        <div class="flex justify-between">
-                                                                            <span class="text-gray-600">Height:</span>
-                                                                            <span class="font-medium">{{ hour_forecast.wind_wave_height|floatformat:1 }}{{ weather_data_units.wind_wave_height }}</span>
-                                                                        </div>
-                                                                    {% endif %}
-                                                                    {% if hour_forecast.wind_wave_direction %}
-                                                                        <div class="flex justify-between">
-                                                                            <span class="text-gray-600">Direction:</span>
-                                                                            <span class="font-medium">{{ hour_forecast.wind_wave_direction|floatformat:0 }}°</span>
-                                                                        </div>
-                                                                    {% endif %}
-                                                                    {% if hour_forecast.wind_wave_period %}
-                                                                        <div class="flex justify-between">
-                                                                            <span class="text-gray-600">Period:</span>
-                                                                            <span class="font-medium">{{ hour_forecast.wind_wave_period|floatformat:0 }}s</span>
-                                                                        </div>
-                                                                    {% endif %}
-                                                                </div>
-                                                            </div>
-
-                                                            <!-- Primary Swell -->
-                                                            <div>
-                                                                <h4 class="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">Primary Swell</h4>
-                                                                <div class="space-y-1 text-sm">
-                                                                    {% if hour_forecast.swell_wave_height %}
-                                                                        <div class="flex justify-between">
-                                                                            <span class="text-gray-600">Height:</span>
-                                                                            <span class="font-medium">{{ hour_forecast.swell_wave_height|floatformat:1 }}{{ weather_data_units.swell_wave_height }}</span>
-                                                                        </div>
-                                                                    {% endif %}
-                                                                    {% if hour_forecast.swell_wave_direction %}
-                                                                        <div class="flex justify-between">
-                                                                            <span class="text-gray-600">Direction:</span>
-                                                                            <span class="font-medium">{{ hour_forecast.swell_wave_direction|floatformat:0 }}°</span>
-                                                                        </div>
-                                                                    {% endif %}
-                                                                    {% if hour_forecast.swell_wave_period %}
-                                                                        <div class="flex justify-between">
-                                                                            <span class="text-gray-600">Period:</span>
-                                                                            <span class="font-medium">{{ hour_forecast.swell_wave_period|floatformat:0 }}s</span>
-                                                                        </div>
-                                                                    {% endif %}
-                                                                </div>
-                                                            </div>
-
-                                                            <!-- Secondary Swell -->
-                                                            <div>
-                                                                <h4 class="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">Secondary Swell</h4>
-                                                                <div class="space-y-1 text-sm">
-                                                                    {% if hour_forecast.secondary_swell_wave_height %}
-                                                                        <div class="flex justify-between">
-                                                                            <span class="text-gray-600">Height:</span>
-                                                                            <span class="font-medium">{{ hour_forecast.secondary_swell_wave_height|floatformat:1 }}{{ weather_data_units.secondary_swell_wave_height }}</span>
-                                                                        </div>
-                                                                    {% endif %}
-                                                                    {% if hour_forecast.secondary_swell_wave_direction %}
-                                                                        <div class="flex justify-between">
-                                                                            <span class="text-gray-600">Direction:</span>
-                                                                            <span class="font-medium">{{ hour_forecast.secondary_swell_wave_direction|floatformat:0 }}°</span>
-                                                                        </div>
-                                                                    {% endif %}
-                                                                    {% if hour_forecast.secondary_swell_wave_period %}
-                                                                        <div class="flex justify-between">
-                                                                            <span class="text-gray-600">Period:</span>
-                                                                            <span class="font-medium">{{ hour_forecast.secondary_swell_wave_period|floatformat:0 }}s</span>
-                                                                        </div>
-                                                                    {% endif %}
-                                                                </div>
-                                                            </div>
-
-                                                            <!-- Wind -->
-                                                            <div>
-                                                                <h4 class="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">Wind</h4>
-                                                                <div class="space-y-1 text-sm">
-                                                                    {% if hour_forecast.wind_speed %}
-                                                                        <div class="flex justify-between">
-                                                                            <span class="text-gray-600">Speed:</span>
-                                                                            <span class="font-medium">{{ hour_forecast.wind_speed|floatformat:0 }} {{ weather_data_units.wind_speed }}</span>
-                                                                        </div>
-                                                                    {% endif %}
-                                                                    {% if hour_forecast.wind_direction %}
-                                                                        <div class="flex justify-between">
-                                                                            <span class="text-gray-600">Direction:</span>
-                                                                            <span class="font-medium">{{ hour_forecast.wind_direction|floatformat:0 }}°</span>
-                                                                        </div>
-                                                                    {% endif %}
-                                                                    {% if hour_forecast.gust %}
-                                                                        <div class="flex justify-between">
-                                                                            <span class="text-gray-600">Gusts:</span>
-                                                                            <span class="font-medium">{{ hour_forecast.gust|floatformat:0 }} {{ weather_data_units.gust }}</span>
-                                                                        </div>
-                                                                    {% endif %}
-                                                                </div>
-                                                            </div>
-
-                                                            <!-- Environment -->
-                                                            <div>
-                                                                <h4 class="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">Environment</h4>
-                                                                <div class="space-y-1 text-sm">
-                                                                    {% if hour_forecast.air_temperature %}
-                                                                        <div class="flex justify-between">
-                                                                            <span class="text-gray-600">Air Temp:</span>
-                                                                            <span class="font-medium">{{ hour_forecast.air_temperature|floatformat:0 }}{{ weather_data_units.air_temperature }}</span>
-                                                                        </div>
-                                                                    {% endif %}
-                                                                    {% if hour_forecast.sea_surface_temperature %}
-                                                                        <div class="flex justify-between">
-                                                                            <span class="text-gray-600">Water Temp:</span>
-                                                                            <span class="font-medium">{{ hour_forecast.sea_surface_temperature|floatformat:0 }}{{ weather_data_units.sea_surface_temperature }}</span>
-                                                                        </div>
-                                                                    {% endif %}
-                                                                    {% if hour_forecast.sea_level_height_msl %}
-                                                                        <div class="flex justify-between">
-                                                                            <span class="text-gray-600">Sea Level:</span>
-                                                                            <span class="font-medium">{{ hour_forecast.sea_level_height_msl|floatformat:2 }}{{ weather_data_units.sea_level_height_msl }}</span>
-                                                                        </div>
-                                                                    {% endif %}
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            {% endfor %}
-                                        </div>
-                                    </div>
-                                </div>
-                            {% endfor %}
-                        </div>
+                <!-- Day containers: today is pre-rendered, others load via HTMX -->
+                {% for day in forecast_days %}
+                <div x-show="selectedDay === '{{ day.iso }}'" id="forecast-day-{{ day.iso }}"
+                     {% if day.is_today %}data-loaded="true"{% endif %}>
+                    {% if day.is_today %}
+                    {% include "surf/includes/forecast_day_partial.html" with forecast_json=forecast_json has_data=spot_details.nowcast %}
                     {% else %}
-                        <div class="text-center py-8 text-gray-500">
-                            <p>No 7-day forecast available</p>
-                            <p class="text-sm mt-2">Weather data may be loading in the background.</p>
-                        </div>
+                    {% include "components/spinner.html" with label="Loading forecast..." %}
                     {% endif %}
                 </div>
+                {% endfor %}
             </div>
 
             <!-- Insights Tab -->
@@ -775,6 +444,13 @@
             });
             observer.observe(insightsTab, { attributes: true, attributeFilter: ['style'] });
         }
+
+        // Ensure Alpine re-initializes forecastViz after HTMX swaps new day partials
+        document.body.addEventListener('htmx:afterSwap', function(e) {
+            if (e.detail.target && e.detail.target.id && e.detail.target.id.startsWith('forecast-day-')) {
+                Alpine.initTree(e.detail.target);
+            }
+        });
     });
 </script>
 
