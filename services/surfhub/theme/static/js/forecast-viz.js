@@ -457,14 +457,14 @@ function forecastViz(rawData) {
             // Arrow points toward center (where swell/wind comes FROM)
             const tailX = cx + Math.cos(rad) * len;
             const tailY = cy + Math.sin(rad) * len;
-            const headLen = 4;
+            const headLen = Math.max(3, len * 0.4);
             const dx = cx - tailX, dy = cy - tailY;
             const angle = Math.atan2(dy, dx);
-            const h1x = cx - headLen * Math.cos(angle - 0.5);
-            const h1y = cy - headLen * Math.sin(angle - 0.5);
-            const h2x = cx - headLen * Math.cos(angle + 0.5);
-            const h2y = cy - headLen * Math.sin(angle + 0.5);
-            let html = `<line x1="${tailX}" y1="${tailY}" x2="${cx}" y2="${cy}" stroke="${color}" stroke-width="1.8" stroke-linecap="round" opacity="${opacity}"/>`;
+            const h1x = cx - headLen * Math.cos(angle - 0.4);
+            const h1y = cy - headLen * Math.sin(angle - 0.4);
+            const h2x = cx - headLen * Math.cos(angle + 0.4);
+            const h2y = cy - headLen * Math.sin(angle + 0.4);
+            let html = `<line x1="${tailX}" y1="${tailY}" x2="${cx}" y2="${cy}" stroke="${color}" stroke-width="2" stroke-linecap="round" opacity="${opacity}"/>`;
             html += `<polygon points="${cx},${cy} ${h1x},${h1y} ${h2x},${h2y}" fill="${color}" opacity="${opacity}"/>`;
             return html;
         },
@@ -482,29 +482,37 @@ function forecastViz(rawData) {
             if (!hrs.length) return;
 
             const charts = [
-                { field: 'swell_height', label: 'Swell Height', shortLabel: 'Swell', unit: 'm', color: FC.swell, prefMin: p.swell_size_min, prefMax: p.swell_size_max, bestFill: WC.bestSwellFill, bestLine: WC.bestSwellLine },
-                { field: 'swell_period', label: 'Swell Period', shortLabel: 'Period', unit: 's', color: FC.swell, prefMin: p.swell_period_min, prefMax: p.swell_period_max, bestFill: WC.bestSwellFill, bestLine: WC.bestSwellLine },
-                { field: 'swell_direction', label: 'Swell Dir', shortLabel: 'Dir', type: 'direction', color: FC.swell, zeroField: 'swell_height' },
-                { field: 'secondary_swell_height', label: '2nd Swell', shortLabel: '2nd', unit: 'm', color: FC.swell2nd, prefMin: null, prefMax: null },
-                { field: 'secondary_swell_period', label: '2nd Period', shortLabel: '2nd Per', unit: 's', color: FC.swell2nd, prefMin: null, prefMax: null },
-                { field: 'secondary_swell_direction', label: '2nd Dir', shortLabel: '2nd Dir', type: 'direction', color: FC.swell2nd, zeroField: 'secondary_swell_height' },
-                { field: 'wind_speed', label: 'Wind Speed', shortLabel: 'Wind', unit: 'km/h', color: FC.wind, prefMin: p.wind_speed_min, prefMax: p.wind_speed_max, bestFill: WC.bestWindFill, bestLine: WC.bestWindLine },
-                { field: 'gust', label: 'Gusts', shortLabel: 'Gusts', unit: 'km/h', color: FC.wind, prefMin: null, prefMax: null },
-                { field: 'wind_direction', label: 'Wind Dir', shortLabel: 'Dir', type: 'direction', color: FC.wind, zeroField: 'wind_speed' },
+                { field: 'swell_height', label: 'Swell Height', unit: 'm', color: FC.swell, prefMin: p.swell_size_min, prefMax: p.swell_size_max, bestFill: WC.bestSwellFill, bestLine: WC.bestSwellLine },
+                { field: 'swell_period', label: 'Swell Period', unit: 's', color: FC.swell, prefMin: p.swell_period_min, prefMax: p.swell_period_max, bestFill: WC.bestSwellFill, bestLine: WC.bestSwellLine },
+                { field: 'swell_direction', label: 'Swell Dir', type: 'direction', color: FC.swell, zeroField: 'swell_height' },
+                { section: 'Secondary', color: FC.swell2nd },
+                { field: 'secondary_swell_height', label: 'Swell Height', unit: 'm', color: FC.swell2nd, prefMin: null, prefMax: null },
+                { field: 'secondary_swell_period', label: 'Swell Period', unit: 's', color: FC.swell2nd, prefMin: null, prefMax: null },
+                { field: 'secondary_swell_direction', label: 'Swell Dir', type: 'direction', color: FC.swell2nd, zeroField: 'secondary_swell_height' },
+                { field: 'wind_speed', label: 'Wind Speed', unit: 'km/h', color: FC.wind, prefMin: p.wind_speed_min, prefMax: p.wind_speed_max, bestFill: WC.bestWindFill, bestLine: WC.bestWindLine },
+                { field: 'gust', label: 'Gusts', unit: 'km/h', color: FC.wind, prefMin: null, prefMax: null },
+                { field: 'wind_direction', label: 'Wind Dir', type: 'direction', color: FC.wind, zeroField: 'wind_speed' },
             ];
 
-            const ROW_H = 50;
+            const ROW_H = 50, SECTION_H = 24;
             // Use actual container width for 1:1 pixel mapping
             const W = container.clientWidth || 600;
-            const LABEL_W = W < 400 ? 55 : 80;
+            const LABEL_W = W < 400 ? 48 : 80;
             const PLOT_L = LABEL_W, PLOT_W = W - LABEL_W;
             const hourToX = (h) => PLOT_L + (h / 23) * PLOT_W;
-            const totalH = charts.length * ROW_H;
+            const totalH = charts.reduce((sum, c) => sum + (c.section ? SECTION_H : ROW_H), 0);
 
             let html = '';
+            let yOff = 0;
 
             charts.forEach((chart, ci) => {
-                const yOff = ci * ROW_H;
+                // Section header row
+                if (chart.section) {
+                    html += `<line x1="0" y1="${yOff}" x2="${W}" y2="${yOff}" stroke="#e5e7eb" stroke-width="0.5"/>`;
+                    html += `<text x="4" y="${yOff + SECTION_H / 2}" dominant-baseline="central" fill="${chart.color}" font-size="${W < 400 ? 9 : 12}" font-weight="600">${chart.section}</text>`;
+                    yOff += SECTION_H;
+                    return;
+                }
 
                 // Separator line
                 if (ci > 0) {
@@ -514,13 +522,12 @@ function forecastViz(rawData) {
                 // Row label + day range (inside SVG)
                 const labelSize = W < 400 ? 8 : 10;
                 const rangeSize = W < 400 ? 7 : 8;
-                const shortLabel = W < 400 ? (chart.shortLabel || chart.label) : chart.label;
-                html += `<text x="4" y="${yOff + ROW_H / 2 - 6}" dominant-baseline="central" fill="${chart.color}" font-size="${labelSize}" font-weight="500">${shortLabel}</text>`;
+                html += `<text x="4" y="${yOff + ROW_H / 2 - 6}" dominant-baseline="central" fill="${chart.color}" font-size="${labelSize}" font-weight="500">${chart.label}</text>`;
 
                 if (chart.type === 'direction') {
                     // Direction row: small arrows per hour, sized to fit
                     const hourStep = PLOT_W / 23;
-                    const arrowLen = Math.min(11, hourStep * 0.45);
+                    const arrowLen = Math.min(13, hourStep * 0.55);
                     const dirVals = hrs.filter(h => {
                         const mag = h[chart.zeroField];
                         return mag != null && mag !== 0 && h[chart.field] != null;
@@ -575,6 +582,7 @@ function forecastViz(rawData) {
                     html += `<path d="${linePath} L ${lastPt.x},${yOff + ROW_H - 6} L ${firstPt.x},${yOff + ROW_H - 6} Z" fill="${chart.color}" opacity="0.08"/>`;
                     html += `<path d="${linePath}" fill="none" stroke="${chart.color}" stroke-width="1.5" opacity="0.7"/>`;
                 }
+                yOff += ROW_H;
             });
 
             // Time cursor (vertical line over plot area)
@@ -584,7 +592,7 @@ function forecastViz(rawData) {
             html += '<g id="sparkValues"></g>';
 
             // Store chart metadata for cursor updates
-            this._sparkMeta = { charts, LABEL_W, ROW_H };
+            this._sparkMeta = { charts, LABEL_W, ROW_H, SECTION_H };
 
             container.setAttribute('viewBox', `0 0 ${W} ${totalH}`);
             container.innerHTML = html;
@@ -597,7 +605,7 @@ function forecastViz(rawData) {
             const cursor = container?.querySelector('#sparkCursor');
             if (!cursor) return;
             const W = container.clientWidth || 600;
-            const LABEL_W = W < 400 ? 55 : 80;
+            const LABEL_W = W < 400 ? 48 : 80;
             const PLOT_L = LABEL_W, PLOT_W = W - LABEL_W;
             const x = PLOT_L + (this.sliderHour / 23) * PLOT_W;
             cursor.setAttribute('x1', x);
@@ -614,8 +622,9 @@ function forecastViz(rawData) {
             const fmtV = (v, d) => v != null ? (Number.isInteger(v) ? v : v.toFixed(d || 1)) : '—';
 
             let vhtml = '';
-            meta.charts.forEach((chart, ci) => {
-                const yOff = ci * meta.ROW_H;
+            let yOff = 0;
+            meta.charts.forEach((chart) => {
+                if (chart.section) { yOff += meta.SECTION_H; return; }
 
                 if (chart.type === 'direction') {
                     // Direction row: show degree + compass label
@@ -646,6 +655,7 @@ function forecastViz(rawData) {
                     const label = fmtV(rawVal) + ' ' + chart.unit;
                     vhtml += `<text x="${x + 6}" y="${dotY}" dominant-baseline="central" fill="${chart.color}" font-size="9" font-weight="600">${label}</text>`;
                 }
+                yOff += meta.ROW_H;
             });
             valuesGroup.innerHTML = vhtml;
         },
