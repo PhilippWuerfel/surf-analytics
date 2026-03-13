@@ -13,12 +13,10 @@
 // Color constants from centralized weather tokens (WC global from weather-colors.js)
 const FC = {
     swell:       WC.swell,
-    swellLight:  WC.swellLight,
     swellFill:   WC.swellFill,
     swellBorder: WC.swellBorder,
     swell2nd:    WC.swell2nd,
     wind:        WC.wind,
-    windLight:   WC.windLight,
     windFill:    WC.windFill,
     windBorder:  WC.windBorder,
     gray:        '#9ca3af',
@@ -626,7 +624,7 @@ function forecastViz(rawData) {
                 chartMeta.push(entry);
                 metaYOff += ROW_H;
             }
-            this._sparkMeta = { chartMeta, ROW_H, LABEL_H, PLOT_H, SECTION_H, PAD };
+            this._sparkMeta = { chartMeta, LABEL_H, PAD };
 
             container.setAttribute('viewBox', `0 0 ${W} ${totalH}`);
             container.setAttribute('height', totalH);
@@ -645,7 +643,7 @@ function forecastViz(rawData) {
             cursor.setAttribute('x1', x);
             cursor.setAttribute('x2', x);
 
-            // Update value dots + labels
+            // Update value dots + labels (fixed center position)
             const valuesGroup = container.querySelector('#sparkValues');
             if (!valuesGroup || !this._sparkMeta) return;
 
@@ -653,31 +651,26 @@ function forecastViz(rawData) {
             const hourMap = this._getHourMap();
             const curHour = hourMap[this.sliderHour];
             const fmtV = (v, d) => v != null ? (Number.isInteger(v) ? v : v.toFixed(d || 1)) : '—';
+            const centerX = W / 2;
 
-            // Flip label side when cursor is near the right edge
-            const flipLabel = x > W * 0.75;
-            const labelX = flipLabel ? x - 6 : x + 6;
-            const anchor = flipLabel ? 'end' : 'start';
-
-            // Time label above cursor line
+            // Time label centered above chart
             const timeStr = `${String(this.sliderHour).padStart(2, '0')}:00`;
-            let vhtml = `<text x="${labelX}" y="${-2}" text-anchor="${anchor}" dominant-baseline="auto" fill="#374151" font-size="9" font-weight="600">${timeStr}</text>`;
+            let vhtml = `<text x="${centerX}" y="${-2}" text-anchor="middle" dominant-baseline="auto" fill="#374151" font-size="9" font-weight="600" paint-order="stroke" stroke="white" stroke-width="3">${timeStr}</text>`;
             for (const cm of meta.chartMeta) {
                 if (cm.section) continue;
                 const { chart, yOff } = cm;
-                const plotTop = yOff + meta.LABEL_H;
+                const labelY = yOff + meta.LABEL_H / 2;
 
                 if (chart.type === 'direction') {
                     const mag = curHour ? curHour[chart.zeroField] : null;
                     const dir = curHour ? curHour[chart.field] : null;
-                    const cy = plotTop + meta.PLOT_H / 2;
                     let label;
                     if (mag == null || mag === 0 || dir == null) {
                         label = '–';
                     } else {
                         label = `${Math.round(dir)}° ${this._dirLabel(dir)}`;
                     }
-                    vhtml += `<text x="${labelX}" y="${cy}" text-anchor="${anchor}" dominant-baseline="central" fill="${chart.color}" font-size="9" font-weight="600">${label}</text>`;
+                    vhtml += `<text x="${centerX}" y="${labelY}" text-anchor="middle" dominant-baseline="central" fill="${chart.color}" font-size="9" font-weight="600" paint-order="stroke" stroke="white" stroke-width="3">${label}</text>`;
                 } else {
                     const rawVal = curHour ? curHour[chart.field] : null;
                     const v = rawVal != null ? rawVal : 0;
@@ -685,8 +678,7 @@ function forecastViz(rawData) {
 
                     vhtml += `<circle cx="${x}" cy="${dotY}" r="3" fill="${chart.color}" stroke="white" stroke-width="1.5"/>`;
                     const label = fmtV(rawVal) + ' ' + chart.unit;
-                    const labelAtY = Math.max(plotTop + 4, dotY - 10);
-                    vhtml += `<text x="${labelX}" y="${labelAtY}" text-anchor="${anchor}" dominant-baseline="central" fill="${chart.color}" font-size="9" font-weight="600">${label}</text>`;
+                    vhtml += `<text x="${centerX}" y="${labelY}" text-anchor="middle" dominant-baseline="central" fill="${chart.color}" font-size="9" font-weight="600" paint-order="stroke" stroke="white" stroke-width="3">${label}</text>`;
                 }
             }
             valuesGroup.innerHTML = vhtml;
