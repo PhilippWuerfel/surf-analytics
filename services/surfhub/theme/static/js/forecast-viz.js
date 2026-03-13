@@ -382,7 +382,7 @@ function forecastViz(rawData) {
             if (lx > cx + 20) anchor = 'start';
             else if (lx < cx - 20) anchor = 'end';
 
-            // Clamp within viewBox (400x450) accounting for text anchor direction
+            // Clamp within viewBox (400x400) accounting for text anchor direction
             const totalH = lines.length * 12;
             const textW = 80;
             if (anchor === 'end') {
@@ -392,7 +392,7 @@ function forecastViz(rawData) {
             } else {
                 lx = Math.max(textW / 2 + 5, Math.min(395 - textW / 2, lx));
             }
-            ly = Math.max(10, Math.min(440 - totalH, ly));
+            ly = Math.max(10, Math.min(390 - totalH, ly));
 
             let html = '';
             lines.forEach((line, i) => {
@@ -510,12 +510,21 @@ function forecastViz(rawData) {
                     html += `<line x1="0" y1="${yOff}" x2="${W}" y2="${yOff}" stroke="#e5e7eb" stroke-width="0.5"/>`;
                 }
 
-                // Row label (inside SVG)
-                html += `<text x="4" y="${yOff + ROW_H / 2}" dominant-baseline="central" fill="${chart.color}" font-size="10" font-weight="500">${chart.label}</text>`;
+                // Row label + day range (inside SVG)
+                html += `<text x="4" y="${yOff + ROW_H / 2 - 6}" dominant-baseline="central" fill="${chart.color}" font-size="10" font-weight="500">${chart.label}</text>`;
 
                 if (chart.type === 'direction') {
                     // Direction row: small arrows per hour
                     const arrowLen = 11;
+                    const dirVals = hrs.filter(h => {
+                        const mag = h[chart.zeroField];
+                        return mag != null && mag !== 0 && h[chart.field] != null;
+                    }).map(h => h[chart.field]);
+                    if (dirVals.length) {
+                        const minD = Math.round(Math.min(...dirVals));
+                        const maxD = Math.round(Math.max(...dirVals));
+                        html += `<text x="4" y="${yOff + ROW_H / 2 + 7}" dominant-baseline="central" fill="${chart.color}" font-size="8" opacity="0.6">${minD} - ${maxD}°</text>`;
+                    }
                     for (const h of hrs) {
                         const mag = h[chart.zeroField];
                         const dir = h[chart.field];
@@ -526,9 +535,18 @@ function forecastViz(rawData) {
                     }
                 } else {
                     // Standard sparkline row
+                    const rawVals = hrs.map(h => h[chart.field]).filter(v => v != null);
                     const vals = hrs.map(h => h[chart.field]).map(v => v != null ? v : 0);
                     const maxV = Math.max(...vals, 0.1) * 1.15;
                     const valToY = (v) => yOff + ROW_H - 6 - ((v / maxV) * (ROW_H - 12));
+
+                    // Day min-max range label
+                    if (rawVals.length) {
+                        const fmtR = (v) => Number.isInteger(v) ? v : v.toFixed(1);
+                        const lo = fmtR(Math.min(...rawVals));
+                        const hi = fmtR(Math.max(...rawVals));
+                        html += `<text x="4" y="${yOff + ROW_H / 2 + 7}" dominant-baseline="central" fill="${chart.color}" font-size="8" opacity="0.6">${lo} - ${hi}${chart.unit}</text>`;
+                    }
 
                     // Best range band (clamped to row bounds)
                     if (chart.prefMin != null && chart.prefMax != null) {
