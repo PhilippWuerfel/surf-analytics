@@ -24,7 +24,7 @@
                 {% url 'surf:check_create' spot.id as check_url %}
                 {% include "components/button.html" with variant="accent" tag="a" href=check_url label="Spot Check" size="sm" %}
                 {% url 'surf:session_create' spot.id as session_url %}
-                {% include "components/button.html" with variant="secondary" tag="a" href=session_url label="Add Session" icon="plus" size="sm" %}
+                {% include "components/button.html" with variant="secondary" tag="a" href=session_url label="Session Log" size="sm" %}
             </div>
             <p class="text-gray-600 mt-1">
                 {% if spot.country.name %}{{ spot.country.name }}, {% endif %}{% if spot.region %}{{ spot.region }}{% endif %}{% if spot.break_type %} &middot; {{ spot.get_break_type_display }}{% endif %}
