@@ -70,7 +70,7 @@
                     <div class="flex items-center space-x-3">
                         <input type="checkbox"
                                x-model="selectAll"
-                               class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                               class="rounded border-gray-300 text-primary focus:ring-primary-ring">
                         <span class="text-sm font-medium text-gray-700">Select All</span>
                     </div>
                     <div class="text-sm text-gray-500">
@@ -88,7 +88,7 @@
                                 <!-- Selection Checkbox -->
                                 <input type="checkbox"
                                        value="{{ session.id }}"
-                                       class="session-checkbox rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                       class="session-checkbox rounded border-gray-300 text-primary focus:ring-primary-ring"
                                        @change="
                                            if ($event.target.checked) {
                                                selectedSessions.push({{ session.id }});
@@ -106,7 +106,7 @@
                                         <div class="flex items-center space-x-3">
                                             <!-- Spot + Date (Primary) -->
                                             <div>
-                                                <h3 class="text-lg font-semibold text-blue-600 hover:text-blue-700">
+                                                <h3 class="text-lg font-semibold text-primary hover:text-primary-hover">
                                                     {{ session.surfspot.name }} &middot; {{ session.datetime|date:"M d, Y" }}
                                                 </h3>
                                                 <p class="text-sm text-gray-600">
@@ -158,7 +158,7 @@
             <div class="bg-gray-50 px-6 py-3 border-t border-gray-200">
                 <div class="text-sm text-gray-600 text-center">
                     Showing {{ filtered_count }} of {{ total_sessions }} sessions
-                    {% if filtered_count != total_sessions %}• <a href="{% url 'surf:session_list' %}" class="text-blue-600 hover:text-blue-700">Show all</a>{% endif %}
+                    {% if filtered_count != total_sessions %}• <a href="{% url 'surf:session_list' %}" class="text-primary hover:text-primary-hover">Show all</a>{% endif %}
                 </div>
             </div>
 
@@ -170,13 +170,13 @@
                     {% if current_filters.name or current_filters.surf_spot or current_filters.favorite %}
                         <p>No sessions match your current filters.</p>
                         <p class="text-sm mt-2">
-                            <a href="{% url 'surf:session_list' %}" class="text-blue-600 hover:text-blue-700">Clear filters</a>
+                            <a href="{% url 'surf:session_list' %}" class="text-primary hover:text-primary-hover">Clear filters</a>
                             to see all sessions.
                         </p>
                     {% else %}
                         <p>No surf sessions yet.</p>
                         <p class="text-sm mt-2">
-                            <a href="{% url 'surf:spot_list' %}" class="text-blue-600 hover:text-blue-700">Go to your spots</a>
+                            <a href="{% url 'surf:spot_list' %}" class="text-primary hover:text-primary-hover">Go to your spots</a>
                             to log a session or upload Garmin data.
                         </p>
                     {% endif %}
