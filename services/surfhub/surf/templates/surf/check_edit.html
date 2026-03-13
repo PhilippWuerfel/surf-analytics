@@ -3,7 +3,7 @@
 {% block title %}Edit Spot Check - {{ spot.name }} - {{ block.super }}{% endblock %}
 
 {% block content %}
-<div class="px-4 py-6">
+<div class="px-4 py-8">
     <div class="max-w-lg mx-auto">
         <div class="flex justify-between items-center mb-6">
             <h1 class="text-2xl font-bold text-gray-900">Edit Spot Check</h1>
@@ -34,7 +34,7 @@
                 {% csrf_token %}
 
                 <div>
-                    <label for="{{ form.datetime.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-1">
+                    <label for="{{ form.datetime.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
                         {{ form.datetime.label }}
                     </label>
                     {{ form.datetime }}
@@ -44,7 +44,7 @@
                 </div>
 
                 <div>
-                    <label for="{{ form.wave_size.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-1">
+                    <label for="{{ form.wave_size.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
                         {{ form.wave_size.label }}
                     </label>
                     {{ form.wave_size }}
@@ -55,7 +55,7 @@
 
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label for="{{ form.surf_condition_rating.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-1">
+                        <label for="{{ form.surf_condition_rating.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
                             {{ form.surf_condition_rating.label }}
                         </label>
                         {{ form.surf_condition_rating }}
@@ -64,7 +64,7 @@
                         {% endif %}
                     </div>
                     <div>
-                        <label for="{{ form.crowd_rating.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-1">
+                        <label for="{{ form.crowd_rating.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
                             {{ form.crowd_rating.label }}
                         </label>
                         {{ form.crowd_rating }}
@@ -75,7 +75,7 @@
                 </div>
 
                 <div>
-                    <label for="{{ form.comment.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-1">
+                    <label for="{{ form.comment.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
                         {{ form.comment.label }}
                     </label>
                     {{ form.comment }}
@@ -85,7 +85,7 @@
                 </div>
 
                 {% url 'surf:check_detail' check.id as check_detail_url %}
-                <div class="flex justify-end space-x-3 pt-2">
+                <div class="flex justify-end gap-3 pt-2">
                     {% include "components/button.html" with variant="secondary" tag="a" href=check_detail_url label="Cancel" %}
                     {% include "components/button.html" with variant="primary" type="submit" label="Save Changes" %}
                 </div>

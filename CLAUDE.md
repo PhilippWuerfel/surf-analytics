@@ -114,6 +114,28 @@ Use the right workflow for the size of the change:
 - **Fonts**: `--font-sans` (Inter + system fallback), `--font-mono` — change in one place
 - **Form inputs**: Base styles in `@layer base`. Inputs in `<form>` get `block w-full` automatically. Filter toolbars use `class="toolbar"` on `<form>` to opt out
 
+#### Spacing Conventions
+
+Standard Tailwind classes — no CSS custom properties for spacing.
+
+| Context | Class | Value |
+|---------|-------|-------|
+| **Page wrapper** (list/detail pages) | `px-4 py-6` | 16px / 24px |
+| **Page wrapper** (full-page forms: spot create/edit, preferences, settings) | `px-4 py-8` | 16px / 32px |
+| **Auth pages** (login, signup, password) | `py-12 px-4` centered | 48px / 16px |
+| **Card padding** (compact: forecast, chart, banner) | `p-4` | 16px |
+| **Card padding** (full: form, overview, panel) | `p-6` | 24px |
+| **Toolbar padding** (filter bars) | `p-3` | 12px |
+| **Grid/flex gap** (cards in a grid) | `gap-4` | 16px |
+| **Grid/flex gap** (form field groups, 2-col layouts) | `gap-6` | 24px |
+| **Section separation** (between page sections) | `mb-6` | 24px |
+| **Section separation** (between card groups, form fieldsets) | `mb-8` | 32px |
+| **List item spacing** | `space-y-3` | 12px |
+| **Form field spacing** | `space-y-6` | 24px |
+| **Form field labels** | `mb-2` | 8px |
+| **Submit button row** | `gap-3` | 12px |
+| **Table/list row padding** | `px-6 py-4` (body) / `px-6 py-3` (header/footer) | |
+
 #### Component System (`templates/components/`)
 - **Buttons** (`button.html`): Use `{% include "components/button.html" with variant="primary" label="Save" %}`. Variants: `primary`, `secondary`, `danger`, `accent`, `ghost`. Sizes: `sm`, `md`. Icons: `pencil`, `trash`, `plus`, `arrow-left`, `check`, `x`, `upload`, `swap`. Supports `tag="a"` for links
 - **Badges** (`badge.html`): Use `{% include "components/badge.html" with label="Text" variant="info" %}`. Variants: `info`, `accent`, `success`, `warning`, `danger`, `muted`

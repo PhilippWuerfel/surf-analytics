@@ -148,7 +148,7 @@
 
             <!-- Submit Button -->
             {% url 'surf:spot_detail' spot.id as spot_detail_url %}
-            <div class="flex justify-end space-x-4">
+            <div class="flex justify-end gap-3">
                 {% include "components/button.html" with variant="secondary" tag="a" href=spot_detail_url label="Cancel" %}
                 {% include "components/button.html" with variant="primary" type="submit" label="Save Preferences" %}
             </div>
