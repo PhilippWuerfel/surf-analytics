@@ -418,6 +418,32 @@ function forecastViz(rawData) {
             return html;
         },
 
+        // Compass label from degrees (JS port of Python get_direction_display)
+        _dirLabel(deg) {
+            const dirs = [[0,'N'],[45,'NE'],[90,'E'],[135,'SE'],
+                          [180,'S'],[225,'SW'],[270,'W'],[315,'NW']];
+            const n = ((deg % 360) + 360) % 360;
+            return dirs.reduce((a, b) => Math.abs(b[0] - n) < Math.abs(a[0] - n) ? b : a)[1];
+        },
+
+        // Small directional arrow for sparkline direction rows
+        _svgMiniArrow(cx, cy, len, deg, color, opacity) {
+            const rad = (deg - 90) * Math.PI / 180;
+            // Arrow points toward center (where swell/wind comes FROM)
+            const tailX = cx + Math.cos(rad) * len;
+            const tailY = cy + Math.sin(rad) * len;
+            const headLen = 4;
+            const dx = cx - tailX, dy = cy - tailY;
+            const angle = Math.atan2(dy, dx);
+            const h1x = cx - headLen * Math.cos(angle - 0.5);
+            const h1y = cy - headLen * Math.sin(angle - 0.5);
+            const h2x = cx - headLen * Math.cos(angle + 0.5);
+            const h2y = cy - headLen * Math.sin(angle + 0.5);
+            let html = `<line x1="${tailX}" y1="${tailY}" x2="${cx}" y2="${cy}" stroke="${color}" stroke-width="1.8" stroke-linecap="round" opacity="${opacity}"/>`;
+            html += `<polygon points="${cx},${cy} ${h1x},${h1y} ${h2x},${h2y}" fill="${color}" opacity="${opacity}"/>`;
+            return html;
+        },
+
         // ===================
         // SPARKLINE CHARTS
         // ===================
@@ -433,10 +459,13 @@ function forecastViz(rawData) {
             const charts = [
                 { field: 'swell_height', label: 'Swell Height', unit: 'm', color: FC.swell, prefMin: p.swell_size_min, prefMax: p.swell_size_max, bestFill: WC.bestSwellFill, bestLine: WC.bestSwellLine },
                 { field: 'swell_period', label: 'Swell Period', unit: 's', color: FC.swell, prefMin: p.swell_period_min, prefMax: p.swell_period_max, bestFill: WC.bestSwellFill, bestLine: WC.bestSwellLine },
+                { field: 'swell_direction', label: 'Swell Dir', type: 'direction', color: FC.swell, zeroField: 'swell_height' },
                 { field: 'secondary_swell_height', label: '2nd Swell', unit: 'm', color: FC.swell2nd, prefMin: null, prefMax: null },
                 { field: 'secondary_swell_period', label: '2nd Period', unit: 's', color: FC.swell2nd, prefMin: null, prefMax: null },
+                { field: 'secondary_swell_direction', label: '2nd Dir', type: 'direction', color: FC.swell2nd, zeroField: 'secondary_swell_height' },
                 { field: 'wind_speed', label: 'Wind Speed', unit: 'km/h', color: FC.wind, prefMin: p.wind_speed_min, prefMax: p.wind_speed_max, bestFill: WC.bestWindFill, bestLine: WC.bestWindLine },
                 { field: 'gust', label: 'Gusts', unit: 'km/h', color: FC.wind, prefMin: null, prefMax: null },
+                { field: 'wind_direction', label: 'Wind Dir', type: 'direction', color: FC.wind, zeroField: 'wind_speed' },
             ];
 
             const LABEL_W = 80, ROW_H = 50;
@@ -450,39 +479,54 @@ function forecastViz(rawData) {
 
             charts.forEach((chart, ci) => {
                 const yOff = ci * ROW_H;
-                const vals = hrs.map(h => h[chart.field]).map(v => v != null ? v : 0);
-                const maxV = Math.max(...vals, 0.1) * 1.15;
-                const valToY = (v) => yOff + ROW_H - 6 - ((v / maxV) * (ROW_H - 12));
-
-                // Row label (inside SVG)
-                html += `<text x="4" y="${yOff + ROW_H / 2}" dominant-baseline="central" fill="${chart.color}" font-size="10" font-weight="500">${chart.label}</text>`;
-
-                // Best range band (clamped to row bounds)
-                if (chart.prefMin != null && chart.prefMax != null) {
-                    const y1 = Math.max(yOff, valToY(chart.prefMax));
-                    const y2 = Math.min(yOff + ROW_H, valToY(chart.prefMin));
-                    if (y2 > y1) {
-                        html += `<rect x="${PLOT_L}" y="${y1}" width="${PLOT_W}" height="${y2 - y1}" fill="${chart.bestFill}" rx="1"/>`;
-                        html += `<line x1="${PLOT_L}" y1="${y1}" x2="${W}" y2="${y1}" stroke="${chart.bestLine}" stroke-width="0.5" stroke-dasharray="3 2"/>`;
-                        html += `<line x1="${PLOT_L}" y1="${y2}" x2="${W}" y2="${y2}" stroke="${chart.bestLine}" stroke-width="0.5" stroke-dasharray="3 2"/>`;
-                    }
-                }
 
                 // Separator line
                 if (ci > 0) {
                     html += `<line x1="0" y1="${yOff}" x2="${W}" y2="${yOff}" stroke="#e5e7eb" stroke-width="0.5"/>`;
                 }
 
-                // Area fill + line
-                const points = hrs.map((h, i) => ({
-                    x: hourToX(h.hour),
-                    y: valToY(vals[i]),
-                }));
-                const linePath = this._smoothPath(points);
-                const lastPt = points[points.length - 1];
-                const firstPt = points[0];
-                html += `<path d="${linePath} L ${lastPt.x},${yOff + ROW_H - 6} L ${firstPt.x},${yOff + ROW_H - 6} Z" fill="${chart.color}" opacity="0.08"/>`;
-                html += `<path d="${linePath}" fill="none" stroke="${chart.color}" stroke-width="1.5" opacity="0.7"/>`;
+                // Row label (inside SVG)
+                html += `<text x="4" y="${yOff + ROW_H / 2}" dominant-baseline="central" fill="${chart.color}" font-size="10" font-weight="500">${chart.label}</text>`;
+
+                if (chart.type === 'direction') {
+                    // Direction row: small arrows per hour
+                    const arrowLen = 11;
+                    for (const h of hrs) {
+                        const mag = h[chart.zeroField];
+                        const dir = h[chart.field];
+                        if (mag == null || mag === 0 || dir == null) continue;
+                        const cx = hourToX(h.hour);
+                        const cy = yOff + ROW_H / 2;
+                        html += this._svgMiniArrow(cx, cy, arrowLen, dir, chart.color, 0.55);
+                    }
+                } else {
+                    // Standard sparkline row
+                    const vals = hrs.map(h => h[chart.field]).map(v => v != null ? v : 0);
+                    const maxV = Math.max(...vals, 0.1) * 1.15;
+                    const valToY = (v) => yOff + ROW_H - 6 - ((v / maxV) * (ROW_H - 12));
+
+                    // Best range band (clamped to row bounds)
+                    if (chart.prefMin != null && chart.prefMax != null) {
+                        const y1 = Math.max(yOff, valToY(chart.prefMax));
+                        const y2 = Math.min(yOff + ROW_H, valToY(chart.prefMin));
+                        if (y2 > y1) {
+                            html += `<rect x="${PLOT_L}" y="${y1}" width="${PLOT_W}" height="${y2 - y1}" fill="${chart.bestFill}" rx="1"/>`;
+                            html += `<line x1="${PLOT_L}" y1="${y1}" x2="${W}" y2="${y1}" stroke="${chart.bestLine}" stroke-width="0.5" stroke-dasharray="3 2"/>`;
+                            html += `<line x1="${PLOT_L}" y1="${y2}" x2="${W}" y2="${y2}" stroke="${chart.bestLine}" stroke-width="0.5" stroke-dasharray="3 2"/>`;
+                        }
+                    }
+
+                    // Area fill + line
+                    const points = hrs.map((h, i) => ({
+                        x: hourToX(h.hour),
+                        y: valToY(vals[i]),
+                    }));
+                    const linePath = this._smoothPath(points);
+                    const lastPt = points[points.length - 1];
+                    const firstPt = points[0];
+                    html += `<path d="${linePath} L ${lastPt.x},${yOff + ROW_H - 6} L ${firstPt.x},${yOff + ROW_H - 6} Z" fill="${chart.color}" opacity="0.08"/>`;
+                    html += `<path d="${linePath}" fill="none" stroke="${chart.color}" stroke-width="1.5" opacity="0.7"/>`;
+                }
             });
 
             // Time cursor (vertical line over plot area)
@@ -524,20 +568,36 @@ function forecastViz(rawData) {
             let vhtml = '';
             meta.charts.forEach((chart, ci) => {
                 const yOff = ci * meta.ROW_H;
-                const vals = hrs.map(h => h[chart.field]).map(v => v != null ? v : 0);
-                const maxV = Math.max(...vals, 0.1) * 1.15;
-                const valToY = (v) => yOff + meta.ROW_H - 6 - ((v / maxV) * (meta.ROW_H - 12));
 
-                const rawVal = curHour ? curHour[chart.field] : null;
-                const v = rawVal != null ? rawVal : 0;
-                const dotY = valToY(v);
+                if (chart.type === 'direction') {
+                    // Direction row: show degree + compass label
+                    const mag = curHour ? curHour[chart.zeroField] : null;
+                    const dir = curHour ? curHour[chart.field] : null;
+                    const cy = yOff + meta.ROW_H / 2;
+                    let label;
+                    if (mag == null || mag === 0 || dir == null) {
+                        label = '–';
+                    } else {
+                        label = `${Math.round(dir)}° ${this._dirLabel(dir)}`;
+                    }
+                    vhtml += `<text x="${x + 6}" y="${cy}" dominant-baseline="central" fill="${chart.color}" font-size="9" font-weight="600">${label}</text>`;
+                } else {
+                    // Standard sparkline row
+                    const vals = hrs.map(h => h[chart.field]).map(v => v != null ? v : 0);
+                    const maxV = Math.max(...vals, 0.1) * 1.15;
+                    const valToY = (v) => yOff + meta.ROW_H - 6 - ((v / maxV) * (meta.ROW_H - 12));
 
-                // Dot on curve
-                vhtml += `<circle cx="${x}" cy="${dotY}" r="3" fill="${chart.color}" stroke="white" stroke-width="1.5"/>`;
+                    const rawVal = curHour ? curHour[chart.field] : null;
+                    const v = rawVal != null ? rawVal : 0;
+                    const dotY = valToY(v);
 
-                // Value label to right of cursor
-                const label = fmtV(rawVal) + ' ' + chart.unit;
-                vhtml += `<text x="${x + 6}" y="${dotY}" dominant-baseline="central" fill="${chart.color}" font-size="9" font-weight="600">${label}</text>`;
+                    // Dot on curve
+                    vhtml += `<circle cx="${x}" cy="${dotY}" r="3" fill="${chart.color}" stroke="white" stroke-width="1.5"/>`;
+
+                    // Value label to right of cursor
+                    const label = fmtV(rawVal) + ' ' + chart.unit;
+                    vhtml += `<text x="${x + 6}" y="${dotY}" dominant-baseline="central" fill="${chart.color}" font-size="9" font-weight="600">${label}</text>`;
+                }
             });
             valuesGroup.innerHTML = vhtml;
         },

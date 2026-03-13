@@ -2,13 +2,13 @@
  * Weather color tokens — single source of truth for JS visualizations.
  * Matching CSS tokens defined in styles.css @theme (--color-swell, --color-wind).
  *
- *   swell     blue-500  #3b82f6   Primary swell
- *   swell-2nd blue-300  #93c5fd   Secondary swell
+ *   swell     blue-600  #2563eb   Primary swell
+ *   swell-2nd blue-400  #60a5fa   Secondary swell
  *   wind      teal-500  #14b8a6   Wind / gusts
  */
 const WC = (function () {
-    const swell = '#3b82f6';
-    const swell2nd = '#93c5fd';
+    const swell = '#2563eb';
+    const swell2nd = '#60a5fa';
     const wind = '#14b8a6';
 
     function hexToRgb(hex) {

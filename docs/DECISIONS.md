@@ -365,8 +365,8 @@ This caused weather timelines to misalign with session times, and session times 
 **Decision**: Define weather variable colors in two parallel sources: CSS custom properties in `styles.css` @theme (`--color-swell`, `--color-swell-2nd`, `--color-wind`) for template classes, and `weather-colors.js` (WC global) with hardcoded hex values for JS visualizations. All visualizations reference `WC.*` instead of scattered hex/rgba values. Best-range highlight colors are variable-specific (blue tint for swell, teal tint for wind).
 
 **Color mapping**:
-- Swell: blue-500 (`#3b82f6`) — industry standard (Surfline, Windy, NOAA use blue for ocean/wave)
-- Secondary swell: blue-300 (`#93c5fd`) — same hue, lighter
+- Swell: blue-600 (`#2563eb`) — industry standard (Surfline, Windy, NOAA use blue for ocean/wave)
+- Secondary swell: blue-400 (`#60a5fa`) — same hue, lighter
 - Wind/gusts: teal-500 (`#14b8a6`) — distinct from blue, reads as "air"
 - Best ranges: variable-colored at low opacity, not a separate color
 

@@ -372,7 +372,7 @@ All tokens defined in Tailwind v4 `@theme` directive. Single source of truth for
 | Danger | `--color-danger`, `-hover`, `-light` | red-600, 700, 50 |
 | Success | `--color-success`, `-hover` | green-600, 700 |
 | Accent | `--color-accent`, `-hover`, `-light`, `-border` | amber-500, 600, 50, 300 |
-| Swell | `--color-swell`, `--color-swell-2nd` | blue-500, blue-300 |
+| Swell | `--color-swell`, `--color-swell-2nd` | blue-600, blue-400 |
 | Wind | `--color-wind` | teal-500 |
 
 Weather colors: JS visualizations use `weather-colors.js` (WC global, hardcoded hex), templates use Tailwind utilities (`bg-swell`, `bg-wind`, `text-swell`, etc.). Best-range colors are variable-specific (blue for swell, teal for wind).

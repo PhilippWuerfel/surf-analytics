@@ -35,8 +35,8 @@
   --color-accent-border: var(--color-amber-300);
 
   /* Weather data colors — consistent across forecast, session charts, angle picker */
-  --color-swell: var(--color-blue-500);
-  --color-swell-2nd: var(--color-blue-300);
+  --color-swell: var(--color-blue-600);
+  --color-swell-2nd: var(--color-blue-400);
   --color-wind: var(--color-teal-500);
 }
 
