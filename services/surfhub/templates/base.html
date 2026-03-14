@@ -160,11 +160,15 @@
 
     <main class="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
         {% if messages %}
-            <div class="mb-6">
+            <div class="mb-6 space-y-3">
                 {% for message in messages %}
-                    <div class="px-4 py-3 rounded-md mb-3 {% if message.tags == 'error' %}bg-red-100 text-red-700{% elif message.tags == 'success' %}bg-green-100 text-green-700{% else %}bg-blue-100 text-blue-700{% endif %}">
-                        {{ message }}
-                    </div>
+                    {% if message.tags == 'error' %}
+                        {% include "components/alert.html" with variant="danger" body=message %}
+                    {% elif message.tags == 'success' %}
+                        {% include "components/alert.html" with variant="success" body=message %}
+                    {% else %}
+                        {% include "components/alert.html" with variant="info" body=message %}
+                    {% endif %}
                 {% endfor %}
             </div>
         {% endif %}

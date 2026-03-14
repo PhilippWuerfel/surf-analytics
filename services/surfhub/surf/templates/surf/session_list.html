@@ -79,54 +79,9 @@
                 </div>
             </div>
 
-            <!-- Scrollable Sessions Container -->
-            <div class="max-h-96 overflow-y-auto">
-                {% for session in sessions %}
-                    <div class="border-b border-gray-100 last:border-b-0 hover:bg-gray-50 transition-colors">
-                        <div class="px-6 py-4">
-                            <div class="flex items-center space-x-4">
-                                <!-- Selection Checkbox -->
-                                <input type="checkbox"
-                                       value="{{ session.id }}"
-                                       class="session-checkbox rounded border-gray-300 text-primary focus:ring-primary-ring"
-                                       @change="
-                                           if ($event.target.checked) {
-                                               selectedSessions.push({{ session.id }});
-                                           } else {
-                                               selectedSessions = selectedSessions.filter(id => id !== {{ session.id }});
-                                           }
-                                       ">
-
-                                <!-- Session Content (Clickable for details) -->
-                                <div class="flex-1 cursor-pointer"
-                                     onclick="window.location.href='{% url 'surf:session_detail' session.id %}'">
-
-                                    <!-- Main Session Info -->
-                                    <div class="flex items-center justify-between mb-3">
-                                        <div class="flex items-center space-x-3">
-                                            <!-- Spot + Date (Primary) -->
-                                            <div>
-                                                <h3 class="text-lg font-semibold text-primary hover:text-primary-hover">
-                                                    {{ session.surfspot.name }} &middot; {{ session.datetime|date:"M d, Y" }}
-                                                </h3>
-                                                <p class="text-sm text-gray-600">
-                                                    {% if session.title %}{{ session.title }} • {% endif %}{{ session.datetime|date:"g:i A e" }}
-                                                    {% if session.wave_size %}<span class="inline-block ml-2 px-2 py-0.5 text-xs font-medium bg-blue-100 text-blue-700 rounded-full">{{ session.get_wave_size_display }}</span>{% endif %}
-                                                </p>
-                                            </div>
-
-                                            <!-- Favorite Star -->
-                                            {% if session.favorite %}
-                                                <div class="text-yellow-500 text-lg">⭐</div>
-                                            {% endif %}
-                                        </div>
-
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                {% endfor %}
+            <!-- Sessions Container -->
+            <div id="session-rows" class="max-h-[50vh] overflow-y-auto">
+                {% include "surf/includes/session_list_rows.html" %}
             </div>
 
             <!-- Bulk Actions -->
@@ -184,41 +139,22 @@
             </div>
         {% endif %}
     </div>
-    </div>
 
     <!-- Spot Checks Section -->
-    {% if checks %}
+    {% if check_count %}
     <div class="bg-white rounded-lg shadow-sm border overflow-hidden mt-6">
         <div class="bg-amber-50 px-6 py-3 border-b border-amber-200">
             <div class="flex items-center justify-between">
-                <span class="text-sm font-medium text-amber-800">Spot Checks ({{ checks|length }})</span>
+                <span class="text-sm font-medium text-amber-800">Spot Checks ({{ check_count }})</span>
                 <span class="text-sm text-amber-600">Click to view details</span>
             </div>
         </div>
 
-        <div class="max-h-64 overflow-y-auto">
-            {% for check in checks %}
-                <div class="border-b border-gray-100 last:border-b-0 hover:bg-amber-50 transition-colors border-l-4 border-l-amber-400 cursor-pointer"
-                     onclick="window.location.href='{% url 'surf:check_detail' check.id %}'">
-                    <div class="px-6 py-3">
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <div class="flex items-center gap-2">
-                                    <span class="inline-block px-2 py-0.5 text-xs font-medium bg-amber-200 text-amber-800 rounded-full">Check</span>
-                                    <span class="font-medium text-gray-900">{{ check.surfspot.name }} · {{ check.datetime|date:"M d, Y" }}</span>
-                                </div>
-                                <p class="text-sm text-gray-600 mt-0.5">
-                                    {{ check.datetime|date:"g:i A e" }}
-                                    {% if check.wave_size %}<span class="inline-block ml-2 px-2 py-0.5 text-xs font-medium bg-blue-100 text-blue-700 rounded-full">{{ check.get_wave_size_display }}</span>{% endif %}
-                                </p>
-                            </div>
-                            <div class="text-sm text-gray-600">
-                                {% if check.surf_condition_rating %}{{ check.surf_condition_rating }}/5{% endif %}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            {% endfor %}
+        <div id="check-rows" class="max-h-[30vh] overflow-y-auto"
+             hx-get="{% url 'surf:check_list' %}?{{ query_string }}"
+             hx-trigger="load"
+             hx-swap="innerHTML">
+            {% include "components/spinner.html" %}
         </div>
     </div>
     {% endif %}

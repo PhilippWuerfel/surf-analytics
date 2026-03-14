@@ -5,7 +5,9 @@ from zoneinfo import ZoneInfo
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.db.models import Exists, OuterRef, Q
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
@@ -397,30 +399,10 @@ def spot_detail(request, spot_id):
 
     spot_details["nowcast"] = today_forecast
 
-    # Find current hour's conditions (closest to now)
-    current_conditions = None
-    for hour_data in today_forecast:
-        if hour_data.datetime.hour <= now_local.hour:
-            current_conditions = hour_data
-    spot_details["current_conditions"] = current_conditions
-
-    # Sessions and checks
-    spot_details["sessions"] = spot.sessions.filter(user=request.user).order_by(
-        "datetime"
-    )
-    spot_details["checks"] = spot.checks.filter(user=request.user).order_by("-datetime")
-
-    # Lazy-create user preferences for this spot
+    # Lazy-create user preferences for this spot (needed for forecast viz best ranges)
     prefs, _created = UserSurfSpotPreferences.objects.get_or_create(
         user=request.user, spot=spot
     )
-
-    # Load session stats for this user at this spot
-    session_stats = spot.session_stats_set.filter(user=request.user).first()
-
-    chart_data = get_session_condition_chart_data(spot, request.user, prefs=prefs)
-
-    session_count = spot.sessions.filter(user=request.user).count()
 
     # Serialize today's forecast for the interactive viz component
     forecast_json = _serialize_day_forecast_json(
@@ -447,9 +429,6 @@ def spot_detail(request, spot_id):
         "spot_details": spot_details,
         "spot_tz": spot_tz,
         "prefs": prefs,
-        "session_stats": session_stats,
-        "session_count": session_count,
-        "chart_data": chart_data,
         "forecast_json": json.dumps(forecast_json),
         "forecast_days": forecast_days,
         "today_iso": today.isoformat(),
@@ -513,6 +492,101 @@ def spot_forecast_day(request, spot_id, day_date):
 
 
 @login_required
+def spot_tab_insights(request, spot_id):
+    """HTMX endpoint: return Insights tab content for a spot."""
+    spot = get_object_or_404(SurfSpot, id=spot_id)
+    if spot.created_by != request.user and spot.visibility != "public":
+        return HttpResponse("")
+
+    spot_tz = get_spot_timezone(spot)
+    prefs, _ = UserSurfSpotPreferences.objects.get_or_create(
+        user=request.user, spot=spot
+    )
+    session_stats = spot.session_stats_set.filter(user=request.user).first()
+    chart_data = get_session_condition_chart_data(spot, request.user, prefs=prefs)
+    session_count = spot.sessions.filter(user=request.user).count()
+
+    return render(
+        request,
+        "surf/includes/insights_tab_partial.html",
+        {
+            "spot": spot,
+            "spot_tz": spot_tz,
+            "prefs": prefs,
+            "session_stats": session_stats,
+            "session_count": session_count,
+            "chart_data": chart_data,
+        },
+    )
+
+
+@login_required
+def spot_tab_log(request, spot_id):
+    """HTMX endpoint: return Log tab content for a spot."""
+    spot = get_object_or_404(SurfSpot, id=spot_id)
+    if spot.created_by != request.user and spot.visibility != "public":
+        return HttpResponse("")
+
+    return render(
+        request,
+        "surf/includes/log_tab_partial.html",
+        {"spot": spot},
+    )
+
+
+@login_required
+def spot_log_sessions(request, spot_id):
+    """HTMX endpoint: paginated sessions for a spot's log tab."""
+    spot = get_object_or_404(SurfSpot, id=spot_id)
+    if spot.created_by != request.user and spot.visibility != "public":
+        return HttpResponse("")
+
+    spot_tz = get_spot_timezone(spot)
+    sessions = spot.sessions.filter(user=request.user).order_by("-datetime")
+
+    paginator = Paginator(sessions, 5)
+    page_obj = paginator.get_page(request.GET.get("page", 1))
+
+    return render(
+        request,
+        "surf/includes/log_session_rows.html",
+        {
+            "spot": spot,
+            "spot_tz": spot_tz,
+            "sessions": page_obj,
+            "has_next": page_obj.has_next(),
+            "next_page": page_obj.next_page_number() if page_obj.has_next() else None,
+        },
+    )
+
+
+@login_required
+def spot_log_checks(request, spot_id):
+    """HTMX endpoint: paginated spot checks for a spot's log tab."""
+    spot = get_object_or_404(SurfSpot, id=spot_id)
+    if spot.created_by != request.user and spot.visibility != "public":
+        return HttpResponse("")
+
+    spot_tz = get_spot_timezone(spot)
+    checks = spot.checks.filter(user=request.user).order_by("-datetime")
+
+    paginator = Paginator(checks, 5)
+    page_obj = paginator.get_page(request.GET.get("page", 1))
+
+    return render(
+        request,
+        "surf/includes/log_check_rows.html",
+        {
+            "spot": spot,
+            "spot_tz": spot_tz,
+            "checks": page_obj,
+            "has_next": page_obj.has_next(),
+            "next_page": page_obj.next_page_number() if page_obj.has_next() else None,
+        },
+    )
+
+
+@login_required
 def session_list(request):
     """Display user's surf sessions with filtering and sorting."""
     sessions = SurfSession.objects.filter(user=request.user).select_related("surfspot")
@@ -567,15 +641,43 @@ def session_list(request):
         else filtered_count
     )
 
-    # Spot checks (separate section, not interleaved)
-    checks = SurfSpotCheck.objects.filter(user=request.user).select_related("surfspot")
+    # Paginate sessions
+    paginator = Paginator(sessions, 20)
+    page_number = request.GET.get("page", 1)
+    page_obj = paginator.get_page(page_number)
+
+    # Build query string without page param for load-more URLs
+    query_params = request.GET.copy()
+    query_params.pop("page", None)
+    query_string = query_params.urlencode()
+
+    # HTMX pagination: return rows partial only
+    if request.headers.get("HX-Request"):
+        return render(
+            request,
+            "surf/includes/session_list_rows.html",
+            {
+                "sessions": page_obj,
+                "has_next": page_obj.has_next(),
+                "next_page": page_obj.next_page_number()
+                if page_obj.has_next()
+                else None,
+                "query_string": query_string,
+            },
+        )
+
+    # Spot check count for conditional section header
+    check_qs = SurfSpotCheck.objects.filter(user=request.user)
     if surf_spot_filter:
-        checks = checks.filter(surfspot__name__icontains=surf_spot_filter)
-    checks = checks.order_by("-datetime")
+        check_qs = check_qs.filter(surfspot__name__icontains=surf_spot_filter)
+    check_count = check_qs.count()
 
     context = {
-        "sessions": sessions,
-        "checks": checks,
+        "sessions": page_obj,
+        "has_next": page_obj.has_next(),
+        "next_page": page_obj.next_page_number() if page_obj.has_next() else None,
+        "query_string": query_string,
+        "check_count": check_count,
         "filtered_count": filtered_count,
         "total_sessions": total_sessions,
         "user_surf_spots": user_surf_spots,
@@ -588,6 +690,34 @@ def session_list(request):
         "nav_active": "logbook",
     }
     return render(request, "surf/session_list.html", context)
+
+
+@login_required
+def check_list(request):
+    """HTMX endpoint: paginated spot checks for the session list page."""
+    checks = SurfSpotCheck.objects.filter(user=request.user).select_related("surfspot")
+    surf_spot_filter = request.GET.get("surf_spot", "")
+    if surf_spot_filter:
+        checks = checks.filter(surfspot__name__icontains=surf_spot_filter)
+    checks = checks.order_by("-datetime")
+
+    paginator = Paginator(checks, 20)
+    page_obj = paginator.get_page(request.GET.get("page", 1))
+
+    query_params = request.GET.copy()
+    query_params.pop("page", None)
+    query_string = query_params.urlencode()
+
+    return render(
+        request,
+        "surf/includes/check_list_rows.html",
+        {
+            "checks": page_obj,
+            "has_next": page_obj.has_next(),
+            "next_page": page_obj.next_page_number() if page_obj.has_next() else None,
+            "query_string": query_string,
+        },
+    )
 
 
 @login_required

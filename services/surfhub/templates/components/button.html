@@ -20,6 +20,7 @@ Parameters:
   id       — element id
   disabled — if "true", disables the button
   hx_*     — pass htmx attrs via data-* (use hx_post, hx_target etc.)
+  alpine_click — Alpine @click handler expression (e.g. "showDelete = true")
 {% endcomment %}
 
 {% with tag=tag|default:"button" variant=variant|default:"primary" size=size|default:"md" %}
@@ -31,6 +32,7 @@ Parameters:
   {% if id %} id="{{ id }}"{% endif %}
   {% if title %} title="{{ title }}" aria-label="{{ title }}"{% endif %}
   {% if disabled == "true" %} disabled{% endif %}
+  {% if alpine_click %} @click="{{ alpine_click }}"{% endif %}
 
   class="
 

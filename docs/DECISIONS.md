@@ -333,3 +333,35 @@ This caused weather timelines to misalign with session times, and session times 
 **Alternatives considered**:
 - Stay on Supabase: Works but adds latency, cost, and an external dependency for a single-user app
 - Managed PostgreSQL (e.g. DigitalOcean): Overkill for a personal project already running on a VPS
+
+---
+
+## ADR-022: Spot detail HTMX lazy-loaded tabs
+
+**Date**: 2026-03-14
+**Status**: Active
+
+**Decision**: Lazy-load Insights and Log tabs on spot detail page via HTMX. Only Forecast tab content loads on initial page load. Insights and Log tabs fetch their content from dedicated endpoints (`/spots/<id>/tab/insights/`, `/spots/<id>/tab/log/`) when first clicked. CDN scripts (Leaflet, Plotly) always load in `<head>` (browser-cached). Tab state managed by Alpine.js with `data-loaded` guard to prevent re-fetching.
+
+**Rationale**: Spot detail loaded Plotly charts, Leaflet map, session stats, and session/check queries even when user only viewed the forecast. Lazy-loading cuts initial payload significantly — most visits only need forecast data.
+
+**Alternatives considered**:
+- Load everything eagerly: Slow initial page load, wasted DB queries and bandwidth
+- Conditional CDN loading: Adds complexity, minimal savings since CDNs are browser-cached after first load
+- Declarative `hx-trigger="click"` on tabs: Less control over loading state; `htmx.ajax()` with `data-loaded` guard gives precise one-time fetch behavior
+
+---
+
+## ADR-023: Session list HTMX pagination
+
+**Date**: 2026-03-14
+**Status**: Active
+
+**Decision**: Paginate all session and spot check lists with HTMX infinite scroll. Sentinel `<div>` with `hx-trigger="intersect root:#container-id"` auto-fetches next page when scrolled into view. Scroll containers use viewport-relative max-heights (`max-h-[50vh]`, `max-h-[30vh]`) so all page sections remain accessible. Four separate row partials (session list, check list, log sessions, log checks) — no shared template, since contexts differ significantly (checkboxes vs ratings, UTC vs local tz). Page sizes: 20 for session/check list pages, 5 for log tab.
+
+**Rationale**: All 300+ sessions rendered at once, page grew infinitely. Fixed-height scroll containers with infinite scroll keep the page layout stable. `hx-trigger="intersect root:#id"` scopes IntersectionObserver to the scroll container (not viewport), preventing cascading fetches.
+
+**Alternatives considered**:
+- `hx-trigger="revealed"`: Uses viewport as IntersectionObserver root — fires immediately for elements inside overflow containers, causing infinite fetch cascades
+- Traditional page navigation (prev/next links): Worse UX — user loses scroll position
+- Shared row template with conditionals: Too many context differences between session list, log tab, and check list

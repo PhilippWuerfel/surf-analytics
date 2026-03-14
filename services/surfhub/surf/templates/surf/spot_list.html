@@ -35,7 +35,7 @@
     <!-- Spots List -->
     <div class="bg-white rounded-lg shadow-sm border overflow-hidden">
         {% if spots %}
-            <div class="flex flex-col">
+            <div id="spot-rows" class="flex flex-col max-h-[70vh] overflow-y-auto">
                 {% for spot in spots %}
                     <div data-spot data-spot-id="{{ spot.id }}"
                          x-show="matches({n:'{{ spot.name|lower|escapejs }}',r:'{{ spot.region|default:""|escapejs }}',c:'{{ spot.country|default:""|escapejs }}',v:'{{ spot.visibility }}',f:{% if spot.is_favorite %}true{% else %}false{% endif %}})"

@@ -1730,11 +1730,17 @@ class SpotDetailTabsTest(TestCase):
         self.assertNotContains(response, ">History<")
         self.assertNotContains(response, ">Personal<")
 
-    def test_current_conditions_in_context(self):
-        """current_conditions key is always present in spot_details context."""
-        response = self.client.get(reverse("surf:spot_detail", args=[self.spot.id]))
+    def test_insights_tab_lazy_loads(self):
+        """Insights tab content is loaded via separate HTMX endpoint."""
+        response = self.client.get(
+            reverse("surf:spot_tab_insights", args=[self.spot.id])
+        )
         assert response.status_code == 200
-        assert "current_conditions" in response.context["spot_details"]
+
+    def test_log_tab_lazy_loads(self):
+        """Log tab content is loaded via separate HTMX endpoint."""
+        response = self.client.get(reverse("surf:spot_tab_log", args=[self.spot.id]))
+        assert response.status_code == 200
 
 
 class SpotMapFilterTest(TestCase):
@@ -2541,4 +2547,73 @@ class SessionListChecksTest(TestCase):
         response = self.client.get(reverse("surf:session_list"))
         assert response.status_code == 200
         self.assertContains(response, "Spot Checks")
-        assert len(response.context["checks"]) == 1
+        assert response.context["check_count"] == 1
+
+    def test_check_list_endpoint(self):
+        """Check list HTMX endpoint returns paginated checks."""
+        SurfSpotCheck.objects.create(
+            user=self.user,
+            surfspot=self.spot,
+            datetime=timezone.now(),
+        )
+        self.client.login(email="listcheck@example.com", password="testpass123")
+        response = self.client.get(reverse("surf:check_list"))
+        assert response.status_code == 200
+
+
+class SpotLogPaginationTest(TestCase):
+    """Tests for spot log tab session/check pagination endpoints."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            email="logpag@example.com", password="testpass123"
+        )
+        self.spot = SurfSpot.objects.create(
+            name="Log Pagination Spot",
+            latitude=43.0,
+            longitude=-3.0,
+            created_by=self.user,
+        )
+        self.client.login(email="logpag@example.com", password="testpass123")
+
+    def test_spot_log_sessions_endpoint(self):
+        response = self.client.get(
+            reverse("surf:spot_log_sessions", args=[self.spot.id])
+        )
+        assert response.status_code == 200
+
+    def test_spot_log_checks_endpoint(self):
+        response = self.client.get(reverse("surf:spot_log_checks", args=[self.spot.id]))
+        assert response.status_code == 200
+
+    def test_spot_log_sessions_pagination(self):
+        """Sessions paginate at 5 per page."""
+        for _i in range(7):
+            SurfSession.objects.create(
+                user=self.user,
+                surfspot=self.spot,
+                datetime=timezone.now(),
+            )
+        response = self.client.get(
+            reverse("surf:spot_log_sessions", args=[self.spot.id])
+        )
+        assert response.context["has_next"] is True
+        assert response.context["next_page"] == 2
+        assert len(response.context["sessions"]) == 5
+
+    def test_spot_log_sessions_access_control(self):
+        """Cannot view sessions for another user's private spot."""
+        other_user = get_user_model().objects.create_user(
+            email="other@example.com", password="testpass123"
+        )
+        private_spot = SurfSpot.objects.create(
+            name="Private Spot",
+            latitude=43.0,
+            longitude=-3.0,
+            created_by=other_user,
+            visibility="private",
+        )
+        response = self.client.get(
+            reverse("surf:spot_log_sessions", args=[private_spot.id])
+        )
+        assert response.content == b""

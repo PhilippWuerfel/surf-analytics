@@ -116,7 +116,8 @@ Each doc has a distinct purpose — no duplication across them:
 - Do NOT suggest React, Next.js, Vue, or SPA patterns
 - Mobile-first responsive design using Tailwind utility classes
 - HTMX for server communication (partial page updates), Alpine.js for client-side state
-- Tailwind CSS built via `npx @tailwindcss/cli` (config in `theme/static_src/src/styles.css`)
+- Tailwind CSS built via PostCSS (config in `theme/static_src/src/styles.css`)
+- **Dev CSS rebuild**: The Docker dev setup mounts `./services/surfhub:/app`, overriding container-built CSS with the local copy — even after `docker compose up --build`. When adding new Tailwind classes (especially arbitrary values like `max-h-[600px]`), either: (1) rebuild CSS locally: `cd services/surfhub/theme/static_src && npm run build` (one-off) or `npm run dev` (watch mode), or (2) `docker compose down && docker compose up -d --build` and temporarily remove the volume mount so the container-built CSS is served
 
 #### Design System (`theme/static_src/src/styles.css`)
 - **Design tokens** defined via Tailwind v4 `@theme` directive (not JS config)
@@ -149,9 +150,10 @@ Standard Tailwind classes — no CSS custom properties for spacing.
 | **Table/list row padding** | `px-6 py-4` (body) / `px-6 py-3` (header/footer) | |
 
 #### Component System (`templates/components/`)
-- **Buttons** (`button.html`): Use `{% include "components/button.html" with variant="primary" label="Save" %}`. Variants: `primary`, `secondary`, `danger`, `accent`, `ghost`. Sizes: `sm`, `md`. Icons: `pencil`, `trash`, `plus`, `arrow-left`, `check`, `x`, `upload`, `swap`. Supports `tag="a"` for links
+- **Buttons** (`button.html`): Use `{% include "components/button.html" with variant="primary" label="Save" %}`. Variants: `primary`, `secondary`, `danger`, `accent`, `ghost`. Sizes: `sm`, `md`. Icons: `pencil`, `trash`, `plus`, `arrow-left`, `check`, `x`, `upload`, `swap`. Supports `tag="a"` for links, `alpine_click` for Alpine.js `@click` handlers
 - **Badges** (`badge.html`): Use `{% include "components/badge.html" with label="Text" variant="info" %}`. Variants: `info`, `accent`, `success`, `warning`, `danger`, `muted`
-- **Delete confirmation**: Use Alpine.js modal pattern (see `spot_detail.html`), not `onsubmit="return confirm(...)"`
+- **Alerts** (`alert.html`): Use `{% include "components/alert.html" with variant="info" title="Title" body="Text" %}`. Variants: `info`, `warning`, `success`, `danger`. Optional icon per variant. For complex body content with template vars, use matching color classes directly
+- **Delete confirmation**: Use Alpine.js modal pattern with button component (`alpine_click="showDelete = true"`), not `onsubmit="return confirm(...)"`
 - **Back links**: Use `{% include "components/button.html" with variant="ghost" tag="a" href=url icon="arrow-left" label="Back" size="sm" %}`
 - **Icons**: Heroicons (inline SVG) — pencil for edit, trash for delete, plus for add, arrow-left for back
 
@@ -166,6 +168,14 @@ pre-commit install
 # Surfhub service setup
 cd services/surfhub
 uv sync --extra test
+
+# Tailwind CSS (only needed when adding new Tailwind classes in local dev)
+# Option 1: Build locally (recommended — keeps hot-reload working)
+cd services/surfhub/theme/static_src
+npm ci
+npm run dev  # watch mode — rebuilds CSS on template changes
+# Option 2: docker compose down && docker compose up -d --build
+# (works but volume mount overrides container CSS with local copy)
 
 # AI skills and agents (from root directory)
 bash tools/setup-ai.sh
@@ -403,7 +413,9 @@ Each service has its own `.venv` (managed by uv):
 - Metric/imperial unit conversion
 - Background forecast updates (hourly via Celery Beat, staggered per-spot dispatch)
 - Session-based spot metric calculation
-- Design token system and component library (buttons, badges, semantic colors)
+- HTMX lazy-loaded tabs on spot detail (Insights + Log fetch on first click)
+- Infinite scroll pagination for sessions (20/page) and spot checks (5/page in log tab, 20/page on session list)
+- Design token system and component library (buttons, badges, alerts, semantic colors)
 - Full observability stack
 - CI/CD pipeline with automated testing and production deployment
 

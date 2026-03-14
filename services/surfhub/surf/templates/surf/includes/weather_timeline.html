@@ -101,12 +101,7 @@ Expects: hourly_weather (list of dicts), description (str, optional)
         <p class="text-gray-600 text-sm mb-4">
             Weather conditions for this time are not available in our database.
         </p>
-        <div class="bg-blue-50 p-4 rounded-lg text-left">
-            <h4 class="font-medium text-blue-900 mb-2">About Weather Data</h4>
-            <p class="text-sm text-blue-800">
-                Weather data for historical entries with missing datapoints will be fetched in background with limited quota. Thanks for your patience.
-            </p>
-        </div>
+        {% include "components/alert.html" with variant="info" title="About Weather Data" body="Weather data for historical entries with missing datapoints will be fetched in background with limited quota. Thanks for your patience." class="text-left" %}
     </div>
 </div>
 {% endif %}

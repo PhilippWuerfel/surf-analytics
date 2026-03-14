@@ -339,12 +339,18 @@ Legacy data had local-as-UTC bugs (Garmin local times stored as UTC, OpenMeteo w
 - `/spots/` - Spot list (filterable)
 - `/spots/create/` - Create spot
 - `/map/` - Interactive spot map (top-level nav item)
-- `/spots/<id>/` - Spot detail. Tabs: Today's Forecast (time slider + compass + sparklines), 7-Day Forecast, Insights (Spot Info + Session Stats), Log (sessions + upload)
+- `/spots/<id>/` - Spot detail. Tabs: Forecast (day pills, today pre-rendered, others lazy-loaded via HTMX), Insights (lazy-loaded via HTMX), Log (lazy-loaded via HTMX)
+- `/spots/<id>/tab/insights/` - HTMX endpoint: Insights tab content (spot info, preferences, session stats, charts)
+- `/spots/<id>/tab/log/` - HTMX endpoint: Log tab content (sessions, checks, CSV upload)
+- `/spots/<id>/forecast/<date>/` - HTMX endpoint: Forecast day content
 - `/spots/<id>/edit/` - Edit spot
 - `/spots/<id>/delete/` - Delete spot (POST)
 - `/spots/<id>/upload/` - CSV upload
 - `/spots/<id>/favorite/toggle/` - Toggle spot favorite (HTMX POST)
-- `/sessions/` - Log / session list (filterable, sortable)
+- `/spots/<id>/log/sessions/` - HTMX endpoint: paginated sessions for log tab (5/page, infinite scroll)
+- `/spots/<id>/log/checks/` - HTMX endpoint: paginated checks for log tab (5/page, infinite scroll)
+- `/sessions/` - Log / session list (filterable, sortable, paginated 20/page with HTMX infinite scroll)
+- `/checks/` - HTMX endpoint: paginated spot checks for session list page (20/page, infinite scroll)
 - `/sessions/<id>/` - Session detail + hourly weather
 - `/spots/<id>/sessions/create/` - Create session for spot
 - `/sessions/<id>/edit/` - Edit session
@@ -384,10 +390,16 @@ Weather colors: JS visualizations use `weather-colors.js` (WC global, hardcoded 
 - Sizes: `sm` (px-3 py-1.5 text-xs), `md` (px-4 py-2 text-sm, default)
 - Icons: `pencil`, `trash`, `plus`, `arrow-left`, `check`, `x`, `upload`, `swap`
 - Supports `tag="a"` for link buttons, `type="submit"` for form buttons
+- Supports `alpine_click` for Alpine.js `@click` handlers
 
 **Badge** (`badge.html`): `{% include "components/badge.html" with label="Text" variant="info" %}`
 - Variants: `info`, `accent`, `success`, `warning`, `danger`, `muted`
 - Sizes: `sm`, `md` (default)
+
+**Alert** (`alert.html`): `{% include "components/alert.html" with variant="info" title="Title" body="Text" %}`
+- Variants: `info` (blue), `warning` (yellow), `success` (green), `danger` (red)
+- Optional `title`, `body`, `icon` (default per variant), `border="left"` for accent border
+- Used for flash messages (base.html), info banners, warnings. Templates with complex inner content (template vars, lists) keep inline HTML with matching color classes.
 
 ### UI Patterns
 
