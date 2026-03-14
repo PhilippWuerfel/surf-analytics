@@ -10,7 +10,7 @@
     <!-- Display mode -->
     <div x-show="!editing">
         {% if prefs.notes %}
-            <p class="text-gray-600 text-sm whitespace-pre-line">{{ prefs.notes }}</p>
+            <p class="text-gray-600 text-sm whitespace-pre-line break-words">{{ prefs.notes|urlize }}</p>
         {% else %}
             <p class="text-gray-400 text-sm italic">No notes yet.</p>
         {% endif %}
