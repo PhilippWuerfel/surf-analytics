@@ -397,3 +397,23 @@ def derive_spot_preferences(spot, user):
         prefs["best_wind_speed_max"] = round(hi + rng * _SCALAR_TOLERANCE_FRAC, 1)
 
     return prefs if prefs else None
+
+
+def get_insights_tab_context(spot, user):
+    """Assemble context for the spot Insights tab partial."""
+    from ..utils import get_spot_timezone
+
+    spot_tz = get_spot_timezone(spot)
+    prefs, _ = UserSurfSpotPreferences.objects.get_or_create(user=user, spot=spot)
+    session_stats = spot.session_stats_set.filter(user=user).first()
+    chart_data = get_session_condition_chart_data(spot, user, prefs=prefs)
+    session_count = spot.sessions.filter(user=user).count()
+
+    return {
+        "spot": spot,
+        "spot_tz": spot_tz,
+        "prefs": prefs,
+        "session_stats": session_stats,
+        "session_count": session_count,
+        "chart_data": chart_data,
+    }

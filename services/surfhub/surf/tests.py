@@ -1776,17 +1776,17 @@ class SpotMapFilterTest(TestCase):
     def test_map_filter_by_name(self):
         response = self.client.get(reverse("surf:spot_map"), {"name": "Naz"})
         assert response.status_code == 200
-        assert response.context["total_spots"] == 1
+        assert response.context["filtered_count"] == 1
 
     def test_map_filter_by_country(self):
         response = self.client.get(reverse("surf:spot_map"), {"country": "FR"})
         assert response.status_code == 200
-        assert response.context["total_spots"] == 1
+        assert response.context["filtered_count"] == 1
 
     def test_map_filter_by_region(self):
         response = self.client.get(reverse("surf:spot_map"), {"region": "Landes"})
         assert response.status_code == 200
-        assert response.context["total_spots"] == 1
+        assert response.context["filtered_count"] == 1
 
     def test_map_current_filters_in_context(self):
         response = self.client.get(reverse("surf:spot_map"), {"name": "Hossegor"})

@@ -4,6 +4,8 @@ from datetime import timedelta
 
 from weather.models import WeatherData
 
+from ..utils import get_spot_timezone
+
 
 def get_hourly_weather(spot, dt, duration_hours=0):
     """Fetch hourly weather data around a datetime for a spot.
@@ -58,3 +60,38 @@ def get_hourly_weather(spot, dt, duration_hours=0):
         )
 
     return closest, hourly_weather
+
+
+def get_session_detail_context(session):
+    """Assemble weather context for session detail page."""
+    duration_hours = 2
+    if hasattr(session, "elapsed_time") and session.elapsed_time:
+        time_parts = str(session.elapsed_time).split(":")
+        duration_hours = int(time_parts[0]) + int(time_parts[1]) / 60
+
+    session_weather, hourly_weather = get_hourly_weather(
+        session.surfspot, session.datetime, duration_hours
+    )
+    spot_tz = get_spot_timezone(session.surfspot)
+
+    return {
+        "session": session,
+        "session_weather": session_weather,
+        "hourly_weather": hourly_weather,
+        "spot_tz": spot_tz,
+    }
+
+
+def get_check_detail_context(check):
+    """Assemble weather context for check detail page."""
+    session_weather, hourly_weather = get_hourly_weather(
+        check.surfspot, check.datetime, duration_hours=0
+    )
+    spot_tz = get_spot_timezone(check.surfspot)
+
+    return {
+        "check": check,
+        "session_weather": session_weather,
+        "hourly_weather": hourly_weather,
+        "spot_tz": spot_tz,
+    }

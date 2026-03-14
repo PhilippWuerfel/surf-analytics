@@ -7,6 +7,7 @@ but use Django ORM freely. Organized by capability.
 from ..utils import localize_to_utc
 from .analytics import (
     derive_spot_preferences,
+    get_insights_tab_context,
     get_session_condition_chart_data,
 )
 from .forecast import (
@@ -15,13 +16,25 @@ from .forecast import (
     get_spot_detail_forecast_context,
     serialize_forecast_day,
 )
-from .queries import annotate_favorites, can_edit_spot, can_view_spot, visible_spots
+from .queries import (
+    annotate_favorites,
+    can_edit_spot,
+    can_view_spot,
+    get_filtered_sessions,
+    get_filtered_spots,
+    visible_spots,
+)
 from .recommendations import SpotRecommendationService, recommendation_service
-from .weather_context import get_hourly_weather
+from .weather_context import (
+    get_check_detail_context,
+    get_hourly_weather,
+    get_session_detail_context,
+)
 
 __all__ = [
     # analytics
     "derive_spot_preferences",
+    "get_insights_tab_context",
     "get_session_condition_chart_data",
     # forecast
     "ensure_forecast_fresh",
@@ -32,6 +45,8 @@ __all__ = [
     "annotate_favorites",
     "can_edit_spot",
     "can_view_spot",
+    "get_filtered_sessions",
+    "get_filtered_spots",
     "visible_spots",
     # recommendations
     "SpotRecommendationService",
@@ -39,5 +54,7 @@ __all__ = [
     # utils
     "localize_to_utc",
     # weather_context
+    "get_check_detail_context",
     "get_hourly_weather",
+    "get_session_detail_context",
 ]

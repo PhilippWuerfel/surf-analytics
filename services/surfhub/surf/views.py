@@ -19,16 +19,17 @@ from .forms import (
 )
 from .models import SurfSession, SurfSpot, SurfSpotCheck, UserSurfSpotPreferences
 from .services import (
-    annotate_favorites,
     can_edit_spot,
     can_view_spot,
     derive_spot_preferences,
+    get_check_detail_context,
+    get_filtered_sessions,
+    get_filtered_spots,
     get_forecast_day_context,
-    get_hourly_weather,
-    get_session_condition_chart_data,
+    get_insights_tab_context,
+    get_session_detail_context,
     get_spot_detail_forecast_context,
     localize_to_utc,
-    visible_spots,
 )
 from .utils import get_spot_timezone, process_garmin_csv_upload_for_spot
 
@@ -89,119 +90,18 @@ def home(request):
 @login_required
 def spot_list(request):
     """Display surf spots with persona-adaptive UI and live surf conditions."""
-    spots = visible_spots(request.user)
-
-    # Get filter parameters from request (if any)
-    name_filter = request.GET.get("name", "")
-    region_filter = request.GET.get("region", "")
-    country_filter = request.GET.get("country", "")
-    visibility_filter = request.GET.get("visibility", "")
-    sort_by = request.GET.get("sort", "name")  # Default to name
-
-    # Apply filters
-    if name_filter:
-        spots = spots.filter(name__icontains=name_filter)
-    if region_filter:
-        spots = spots.filter(region__icontains=region_filter)
-    if country_filter:
-        spots = spots.filter(country__icontains=country_filter)
-    if visibility_filter == "private":
-        spots = spots.filter(visibility="private", created_by=request.user)
-    elif visibility_filter == "public":
-        spots = spots.filter(visibility="public")
-
-    # Apply sorting
-    valid_sort_fields = [
-        "name",
-        "-name",
-        "region",
-        "-region",
-        "country",
-        "-country",
-        "created_at",
-        "-created_at",
-    ]
-    if sort_by in valid_sort_fields:
-        spots = spots.order_by(sort_by)
-    else:
-        spots = spots.order_by("name")
-
-    spots = annotate_favorites(spots, request.user)
-
-    # Get all surf spot regions and countries for filter dropdowns
-    all_visible = visible_spots(request.user)
-    all_regions = (
-        all_visible.values_list("region", flat=True).distinct().order_by("region")
-    )
-    all_countries = (
-        all_visible.values_list("country", flat=True).distinct().order_by("country")
-    )
-
-    is_filtered = bool(
-        name_filter or region_filter or country_filter or visibility_filter
-    )
-    filtered_count = spots.count()
-    total_spots = all_visible.count() if is_filtered else filtered_count
-
-    context = {
-        "spots": spots,
-        "filtered_count": filtered_count,
-        "total_spots": total_spots,
-        "all_regions": all_regions,
-        "all_countries": all_countries,
-        "current_filters": {
-            "name": name_filter,
-            "region": region_filter,
-            "country": country_filter,
-            "visibility": visibility_filter,
-            "sort": sort_by,
-        },
-        "user": request.user,
-        "nav_active": "spots",
-    }
-
+    context = get_filtered_spots(request.user, request.GET)
+    context["user"] = request.user
+    context["nav_active"] = "spots"
     return render(request, "surf/spot_list.html", context)
 
 
 @login_required
 def spot_map(request):
     """Display interactive map of all surf spots with optional filtering."""
-    spots = visible_spots(request.user)
-
-    name_filter = request.GET.get("name", "")
-    region_filter = request.GET.get("region", "")
-    country_filter = request.GET.get("country", "")
-
-    if name_filter:
-        spots = spots.filter(name__icontains=name_filter)
-    if region_filter:
-        spots = spots.filter(region__icontains=region_filter)
-    if country_filter:
-        spots = spots.filter(country__icontains=country_filter)
-
-    spots = annotate_favorites(spots, request.user)
-
-    all_visible = visible_spots(request.user)
-    all_regions = (
-        all_visible.values_list("region", flat=True).distinct().order_by("region")
-    )
-    all_countries = (
-        all_visible.values_list("country", flat=True).distinct().order_by("country")
-    )
-
-    context = {
-        "spots": spots,
-        "total_spots": spots.count(),
-        "all_regions": all_regions,
-        "all_countries": all_countries,
-        "current_filters": {
-            "name": name_filter,
-            "region": region_filter,
-            "country": country_filter,
-        },
-        "user": request.user,
-        "nav_active": "map",
-    }
+    context = get_filtered_spots(request.user, request.GET)
+    context["user"] = request.user
+    context["nav_active"] = "map"
     return render(request, "surf/spot_map.html", context)
 
 
@@ -264,26 +164,8 @@ def spot_tab_insights(request, spot_id):
     if spot.created_by != request.user and spot.visibility != "public":
         return HttpResponse("")
 
-    spot_tz = get_spot_timezone(spot)
-    prefs, _ = UserSurfSpotPreferences.objects.get_or_create(
-        user=request.user, spot=spot
-    )
-    session_stats = spot.session_stats_set.filter(user=request.user).first()
-    chart_data = get_session_condition_chart_data(spot, request.user, prefs=prefs)
-    session_count = spot.sessions.filter(user=request.user).count()
-
-    return render(
-        request,
-        "surf/includes/insights_tab_partial.html",
-        {
-            "spot": spot,
-            "spot_tz": spot_tz,
-            "prefs": prefs,
-            "session_stats": session_stats,
-            "session_count": session_count,
-            "chart_data": chart_data,
-        },
-    )
+    context = get_insights_tab_context(spot, request.user)
+    return render(request, "surf/includes/insights_tab_partial.html", context)
 
 
 @login_required
@@ -355,60 +237,10 @@ def spot_log_checks(request, spot_id):
 @login_required
 def session_list(request):
     """Display user's surf sessions with filtering and sorting."""
-    sessions = SurfSession.objects.filter(user=request.user).select_related("surfspot")
+    context = get_filtered_sessions(request.user, request.GET)
 
-    # Get filter parameters
-    name_filter = request.GET.get("name", "")
-    surf_spot_filter = request.GET.get("surf_spot", "")
-    favorite_filter = request.GET.get("favorite", "")
-    sort_by = request.GET.get("sort", "-datetime")  # Default to newest first
-
-    # Apply filters
-    if name_filter:
-        sessions = sessions.filter(surfspot__name__icontains=name_filter)
-
-    if surf_spot_filter:
-        sessions = sessions.filter(surfspot__name__icontains=surf_spot_filter)
-
-    if favorite_filter == "true":
-        sessions = sessions.filter(favorite=True)
-    elif favorite_filter == "false":
-        sessions = sessions.filter(favorite=False)
-
-    # Apply sorting
-    valid_sort_fields = [
-        "datetime",
-        "-datetime",
-        "surfspot__name",
-        "-surfspot__name",
-        "favorite",
-        "-favorite",
-        "personal_rating",
-        "-personal_rating",
-        "surf_condition_rating",
-        "-surf_condition_rating",
-    ]
-
-    if sort_by in valid_sort_fields:
-        sessions = sessions.order_by(sort_by)
-    else:
-        sessions = sessions.order_by("-datetime")
-
-    # Get all surf spots for filter dropdown
-    user_surf_spots = (
-        SurfSpot.objects.filter(sessions__user=request.user).distinct().order_by("name")
-    )
-
-    is_filtered = bool(name_filter or surf_spot_filter or favorite_filter)
-    filtered_count = sessions.count()
-    total_sessions = (
-        SurfSession.objects.filter(user=request.user).count()
-        if is_filtered
-        else filtered_count
-    )
-
-    # Paginate sessions
-    paginator = Paginator(sessions, 20)
+    # Paginate the filtered sessions queryset
+    paginator = Paginator(context.pop("sessions"), 20)
     page_number = request.GET.get("page", 1)
     page_obj = paginator.get_page(page_number)
 
@@ -416,6 +248,11 @@ def session_list(request):
     query_params = request.GET.copy()
     query_params.pop("page", None)
     query_string = query_params.urlencode()
+
+    context["sessions"] = page_obj
+    context["has_next"] = page_obj.has_next()
+    context["next_page"] = page_obj.next_page_number() if page_obj.has_next() else None
+    context["query_string"] = query_string
 
     # HTMX pagination: return rows partial only
     if request.headers.get("HX-Request"):
@@ -432,29 +269,7 @@ def session_list(request):
             },
         )
 
-    # Spot check count for conditional section header
-    check_qs = SurfSpotCheck.objects.filter(user=request.user)
-    if surf_spot_filter:
-        check_qs = check_qs.filter(surfspot__name__icontains=surf_spot_filter)
-    check_count = check_qs.count()
-
-    context = {
-        "sessions": page_obj,
-        "has_next": page_obj.has_next(),
-        "next_page": page_obj.next_page_number() if page_obj.has_next() else None,
-        "query_string": query_string,
-        "check_count": check_count,
-        "filtered_count": filtered_count,
-        "total_sessions": total_sessions,
-        "user_surf_spots": user_surf_spots,
-        "current_filters": {
-            "name": name_filter,
-            "surf_spot": surf_spot_filter,
-            "favorite": favorite_filter,
-            "sort": sort_by,
-        },
-        "nav_active": "logbook",
-    }
+    context["nav_active"] = "logbook"
     return render(request, "surf/session_list.html", context)
 
 
@@ -492,26 +307,8 @@ def session_detail(request, session_id):
     session = get_object_or_404(
         SurfSession.objects.select_related("surfspot"), id=session_id, user=request.user
     )
-
-    # Get hourly weather conditions around the session time
-    duration_hours = 2
-    if hasattr(session, "elapsed_time") and session.elapsed_time:
-        time_parts = str(session.elapsed_time).split(":")
-        duration_hours = int(time_parts[0]) + int(time_parts[1]) / 60
-
-    session_weather, hourly_weather = get_hourly_weather(
-        session.surfspot, session.datetime, duration_hours
-    )
-
-    spot_tz = get_spot_timezone(session.surfspot)
-
-    context = {
-        "session": session,
-        "session_weather": session_weather,
-        "hourly_weather": hourly_weather,
-        "spot_tz": spot_tz,
-        "nav_active": "logbook",
-    }
+    context = get_session_detail_context(session)
+    context["nav_active"] = "logbook"
     return render(request, "surf/session_detail.html", context)
 
 
@@ -978,20 +775,8 @@ def check_detail(request, check_id):
         id=check_id,
         user=request.user,
     )
-
-    session_weather, hourly_weather = get_hourly_weather(
-        check.surfspot, check.datetime, duration_hours=0
-    )
-
-    spot_tz = get_spot_timezone(check.surfspot)
-
-    context = {
-        "check": check,
-        "session_weather": session_weather,
-        "hourly_weather": hourly_weather,
-        "spot_tz": spot_tz,
-        "nav_active": "spots",
-    }
+    context = get_check_detail_context(check)
+    context["nav_active"] = "spots"
     return render(request, "surf/check_detail.html", context)
 
 
