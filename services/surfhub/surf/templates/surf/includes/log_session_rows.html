@@ -1,0 +1,49 @@
+{% load tz %}
+{% timezone spot_tz %}
+{% for session in sessions %}
+    <div class="relative p-3 bg-gray-50 rounded-lg hover:bg-gray-100 cursor-pointer transition-colors"
+         onclick="window.location.href='{% url 'surf:session_detail' session.id %}'">
+        <div class="flex items-center justify-between">
+            <div>
+                <p class="font-medium">{{ session.datetime|date:"M d, Y" }}</p>
+                <p class="text-sm text-gray-600">{{ session.title|default:"Surf Session" }}</p>
+            </div>
+            <div class="flex items-center space-x-4">
+                <div class="text-right">
+                    {% if session.surf_condition_rating %}
+                        <div class="text-sm">
+                            Conditions: {{ session.surf_condition_rating }}/5 ⭐
+                        </div>
+                    {% endif %}
+                    {% if session.personal_rating %}
+                        <div class="text-sm">
+                            Session: {{ session.personal_rating }}/5 ⭐
+                        </div>
+                    {% endif %}
+                </div>
+                <a href="{% url 'surf:session_edit' session.id %}"
+                   class="text-gray-400 hover:text-primary p-1 rounded"
+                   onclick="event.stopPropagation()"
+                   title="Edit session">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path>
+                    </svg>
+                </a>
+            </div>
+        </div>
+    </div>
+{% empty %}
+    <div class="text-center py-8 text-gray-500">
+        <p>No sessions recorded for this spot yet</p>
+    </div>
+{% endfor %}
+
+{% if has_next %}
+<div hx-get="{% url 'surf:spot_log_sessions' spot.id %}?page={{ next_page }}"
+     hx-trigger="intersect root:#log-sessions"
+     hx-swap="outerHTML">
+    {% include "components/spinner.html" %}
+</div>
+{% endif %}
+{% endtimezone %}

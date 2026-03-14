@@ -3,13 +3,12 @@
 {% block title %}{{ title }} - {{ block.super }}{% endblock %}
 
 {% block content %}
-<div class="px-4 py-6">
+<div class="px-4 py-8">
     <div class="max-w-2xl mx-auto">
         <div class="flex justify-between items-center mb-6">
             <h1 class="text-2xl font-bold text-gray-900">Upload Sessions for {{ spot.name }}</h1>
-            <a href="{% url 'surf:spot_detail' spot.id %}" class="text-blue-600 hover:text-blue-800">
-                ← Back to {{ spot.name }}
-            </a>
+            {% url 'surf:spot_detail' spot.id as back_url %}
+            {% include "components/button.html" with variant="ghost" tag="a" href=back_url icon="arrow-left" label=spot.name size="sm" %}
         </div>
 
         <!-- Important Notice -->
@@ -24,7 +23,7 @@
                     <p class="text-sm text-blue-700">
                         <strong>All uploaded sessions will be assigned to {{ spot.name }}</strong>
                     </p>
-                    <p class="text-sm text-blue-600 mt-1">
+                    <p class="text-sm text-primary mt-1">
                         Make sure to filter your Garmin Connect export to only include sessions from this location.
                     </p>
                 </div>
@@ -103,7 +102,7 @@
 
                         <div class="mt-4">
                             <p class="text-sm text-gray-600">
-                                <span class="font-medium text-blue-600 hover:text-blue-500 cursor-pointer">
+                                <span class="font-medium text-primary hover:text-primary-hover cursor-pointer">
                                     Click to upload
                                 </span>
                                 or drag and drop
@@ -127,10 +126,7 @@
 
                 <!-- Submit Button -->
                 <div class="flex justify-end">
-                    <button type="submit"
-                            class="bg-blue-600 text-white px-6 py-2 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors">
-                        Upload Sessions for {{ spot.name }}
-                    </button>
+                    {% include "components/button.html" with variant="primary" type="submit" icon="upload" label="Upload Sessions" %}
                 </div>
             </form>
         </div>

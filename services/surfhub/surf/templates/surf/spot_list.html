@@ -27,13 +27,15 @@
         return this.search || this.region || this.country || this.visibility;
     }
 }">
-    {% include "surf/includes/spot_filter_toolbar.html" %}
+    <!-- Sticky filter toolbar -->
+    <div class="sticky top-0 z-10 bg-gray-50 -mx-4 px-4 pt-0 pb-0">
+        {% include "surf/includes/spot_filter_toolbar.html" %}
+    </div>
 
     <!-- Spots List -->
     <div class="bg-white rounded-lg shadow-sm border overflow-hidden">
         {% if spots %}
-            <!-- Scrollable Spots Container -->
-            <div :class="visibleCount > 5 ? 'max-h-96 overflow-y-auto' : ''" class="flex flex-col">
+            <div id="spot-rows" class="flex flex-col max-h-[70vh] overflow-y-auto">
                 {% for spot in spots %}
                     <div data-spot data-spot-id="{{ spot.id }}"
                          x-show="matches({n:'{{ spot.name|lower|escapejs }}',r:'{{ spot.region|default:""|escapejs }}',c:'{{ spot.country|default:""|escapejs }}',v:'{{ spot.visibility }}',f:{% if spot.is_favorite %}true{% else %}false{% endif %}})"
@@ -46,7 +48,7 @@
                             <a href="{% url 'surf:spot_detail' spot.id %}" class="flex-1 min-w-0">
                                 <div class="flex items-center justify-between">
                                     <div>
-                                        <h3 class="text-lg font-semibold text-blue-600 hover:text-blue-700">
+                                        <h3 class="text-lg font-semibold text-primary hover:text-primary-hover">
                                             {{ spot.name }}
                                             {% if spot.visibility == "private" %}
                                                 <svg width="14" height="14" class="inline-block align-middle text-gray-400 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
@@ -63,13 +65,13 @@
                 {% endfor %}
             </div>
 
-            <!-- Pagination Info -->
-            <div x-show="visibleCount > 0" class="bg-gray-50 px-6 py-3 border-t border-gray-200">
+            <!-- Pagination Info — sticky above mobile tab bar -->
+            <div x-show="visibleCount > 0" class="sticky bottom-16 sm:bottom-0 z-10 bg-gray-50 px-6 py-3 border-t border-gray-200">
                 <div class="text-sm text-gray-600 text-center">
                     Showing <span x-text="visibleCount">{{ filtered_count }}</span> of <span x-text="spots.length">{{ total_spots }}</span> spots
                     <template x-if="hasFilters">
                         <span>• <a href="#" @click.prevent="search = ''; region = ''; country = ''; visibility = ''"
-                               class="text-blue-600 hover:text-blue-700">Show all</a></span>
+                               class="text-primary hover:text-primary-hover">Show all</a></span>
                     </template>
                 </div>
             </div>
@@ -92,7 +94,7 @@
                 <p class="text-xl mb-2">🏄‍♂️</p>
                 <p>No spots match your filters.</p>
                 <p class="text-sm mt-2">
-                    <a href="#" @click.prevent="search = ''; region = ''; country = ''; visibility = ''" class="text-blue-600 hover:text-blue-700">Clear filters</a>
+                    <a href="#" @click.prevent="search = ''; region = ''; country = ''; visibility = ''" class="text-primary hover:text-primary-hover">Clear filters</a>
                 </p>
             </div>
         </div>

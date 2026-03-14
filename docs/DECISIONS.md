@@ -2,7 +2,7 @@
 
 Log of significant technical decisions. Each entry captures what was decided, why, and what alternatives were considered.
 
-Last updated: 2026-03-12
+Last updated: 2026-03-14
 
 ---
 
@@ -66,8 +66,6 @@ Last updated: 2026-03-12
 
 **Rationale**: APIs return metric data. Storing in one system avoids conversion errors and simplifies queries. Imperial is a display concern, not a data concern.
 
-**Implementation**: `CustomUser.preferred_units` drives conversion. Models provide `get_as_imperial()` and `get_units()` classmethods. `WeatherServiceManager.get_forecast_from_db()` accepts `unit_system` parameter.
-
 ---
 
 ## ADR-005: Database-first weather caching
@@ -78,12 +76,6 @@ Last updated: 2026-03-12
 **Decision**: Cache all weather data in PostgreSQL via the `WeatherData` model. Views always read from DB, never call APIs directly.
 
 **Rationale**: Decouples the user experience from API availability and latency. Users get instant page loads from cached data. Background Celery tasks handle the slow API fetching asynchronously.
-
-**Data flow**:
-1. Celery Beat triggers `update_spot_forecasts` hourly
-2. Task calls Open-Meteo API, saves to `WeatherData`
-3. Views call `get_forecast_from_db()` which reads cached data
-4. If data is stale (>2h), view triggers an async refresh but still returns current cache
 
 **Trade-off**: Data can be up to 2 hours old. Acceptable for surf forecast use case where conditions don't change minute-to-minute.
 
@@ -97,10 +89,6 @@ Last updated: 2026-03-12
 **Decision**: Keep business logic in dedicated `services.py` files per app. Views are thin (validate input, call service, return response). Models handle data structure and validation only.
 
 **Rationale**: Separates concerns cleanly. Services can be reused by views, Celery tasks, and future API endpoints without duplication. Makes testing easier (mock the service, test the logic).
-
-**Current services**:
-- `surf/services.py`: `SpotRecommendationService` (stub, to be replaced with scoring engine)
-- `weather/services.py`: `WeatherServiceManager`, `OpenMeteoWeatherService`, `StormGlassService`
 
 ---
 
@@ -131,10 +119,6 @@ Last updated: 2026-03-12
 
 **Rationale**: Significantly faster than pip (10-100x), handles virtual environments natively, supports `pyproject.toml` as the single config file. Each service maintains its own `.venv` managed by uv.
 
-**Virtual environment strategy**:
-- Root `.venv`: Dev tools (ruff, mypy, pre-commit)
-- `services/surfhub/.venv`: All Django service dependencies
-
 ---
 
 ## ADR-009: Celery Beat with database scheduler
@@ -144,27 +128,7 @@ Last updated: 2026-03-12
 
 **Decision**: Use django-celery-beat with `DatabaseScheduler` for periodic tasks instead of file-based or static schedules.
 
-**Rationale**: Schedules are stored in PostgreSQL, manageable via Django Admin (`/admin/django_celery_beat/periodictask/`). Tasks can be added, modified, or disabled without code deployment.
-
-**Registration**: `python manage.py setup_periodic_tasks` initializes default schedules. Flower (port 5555) provides monitoring UI.
-
----
-
-## ADR-010: Extract session stats into SurfSpotSessionStats model
-
-**Date**: 2026-03-04
-**Status**: Active
-
-**Decision**: Move session-based condition statistics from 10 denormalized fields on `SurfSpot` into a dedicated `SurfSpotSessionStats` OneToOne model. Add true min/max alongside existing average min/max.
-
-**Rationale**: The 10 `session_*_avg` fields on `SurfSpot` only stored averaged per-session extremes, losing the true range of conditions surfed. A separate model keeps `SurfSpot` focused on user-defined preferences while `SurfSpotSessionStats` holds calculated data. The true min/max envelope is valuable for fine-tuning optimal conditions and informing the recommendation algorithm.
-
-**Alternatives considered**:
-- Keep fields on SurfSpot and add more: Would bloat SurfSpot further with calculated data mixed alongside user preferences
-- Store per-session condition summaries: Too complex for ~3.5 sessions/spot, premature
-- Add percentile fields (p10/p90): Deferred — not statistically meaningful with current data volume
-
-**Migration path**: 3-step migration (create model, copy data, remove old fields) with backward-compatible data migration.
+**Rationale**: Schedules are stored in PostgreSQL, manageable via Django Admin. Tasks can be added, modified, or disabled without code deployment.
 
 ---
 
@@ -240,15 +204,6 @@ This caused weather timelines to misalign with session times, and session times 
 - Display in user's browser timezone: Wrong for surf context — session times should reflect the location, not the viewer
 - Store timezone name per record: Redundant since it's derivable from spot coordinates
 
-**Implementation**:
-- `get_spot_timezone(spot)` utility using TimezoneFinder (lazy singleton, ~40MB shapefile)
-- `{% timezone spot_tz %}` blocks in spot_detail.html and session_detail.html
-- CSV parser converts Garmin local time to UTC via spot timezone
-- Session create/edit views convert form input (spot-local) to UTC on save
-- One-time migration commands: `fix_weather_timezone` (328K rows), `fix_session_timezone` (~200 rows)
-
-**Dependencies**: `timezonefinder` and `zoneinfo` (stdlib) added to project.
-
 ---
 
 ## ADR-015: Public/shared surf spots with per-user preferences
@@ -264,13 +219,6 @@ This caused weather timelines to misalign with session times, and session times 
 - Keep preferences on SurfSpot with shared spots: Different users need different preferences at the same spot — doesn't work
 - AnglePicker on create/edit forms: Removed — too much UI complexity on forms focused on spot metadata. Insights tab provides better context (map + session data alongside preferences)
 - Bidirectional sync (input fields ↔ AnglePicker): Deferred — one-way (map → inputs) is simpler and sufficient
-
-**Key components**:
-- `UserSurfSpotPreferences`: all `best_*` fields + helper methods, `unique_together = [user, spot]`
-- `SurfSpotSessionStats`: added `user` FK, `unique_together = [spot, user]`
-- HTMX preferences partial: display/edit modes, inline save without page reload
-- `derive_spot_preferences()`: auto-suggest from session weather data (P10-P90 + tolerance, min 5 sessions)
-- `LeafletAnglePicker`: reusable JS class with built-in Leaflet L.Control legend
 
 ---
 
@@ -304,3 +252,116 @@ This caused weather timelines to misalign with session times, and session times 
 - No shared base: Would duplicate 6+ field definitions and drift over time
 
 **Trade-off**: Abstract inheritance means no shared DB table for cross-type queries. Mitigated by combining querysets in Python (e.g., home page recent activity merges sessions + checks, sorted by datetime).
+
+---
+
+## ADR-018: Design token system and component library
+
+**Date**: 2026-03-12
+**Status**: Active
+
+**Decision**: Establish a design system using Tailwind v4 `@theme` tokens in CSS (not JS config) and Django template includes as reusable components (`button.html`, `badge.html`). Define semantic color tokens (primary, danger, accent, success), text hierarchy tokens (text, text-secondary, text-muted), and font tokens. Use Heroicons (inline SVG) as the standard icon set.
+
+**Rationale**: The frontend had grown organically with inconsistent button styles (10+ variations), duplicated inline `<style>` blocks across 6 auth templates, mixed icon approaches (emoji, inline SVG, text), and hardcoded color values. Before building new features (recommendations, alerts, trip planner), the frontend needed a unified foundation. Django template includes provide a lightweight component system without custom template tags or JS framework overhead.
+
+**Key decisions**:
+- Tailwind v4 `@theme` in CSS over v3 JS config: v4's CSS-first approach keeps tokens alongside base styles in one file
+- Template includes over custom template tags: Simpler, no Python code, `{% include with %}` handles all current needs
+- Heroicons over emoji: Consistent sizing, proper accessibility attributes, works at all display densities
+- `form:not(.toolbar)` CSS scoping: Form inputs get `block w-full` by default; filter toolbar forms opt out with `class="toolbar"`
+- Alpine.js modals over `confirm()`: Richer UX for destructive actions, consistent pattern across spot/session/check delete
+
+**Alternatives considered**:
+- CSS custom properties without Tailwind: Would lose utility-first workflow and require manual class authoring
+- Django custom template tags for components: More powerful but heavier — includes cover current needs
+- React/Vue component library: Violates the server-rendered architecture decision (ADR-002)
+- Icon font (Font Awesome): Larger bundle, less flexible than inline SVG
+
+**Scope**: Phase 1 (tokens + components) and Phase 2 (navigation + action bars) complete. Text color token adoption is incremental — templates switch to `text-text-*` as they're touched in future work.
+
+---
+
+## ADR-019: Today's Forecast interactive visualization (Phase 3)
+
+**Date**: 2026-03-13
+**Status**: Active
+
+**Decision**: Replace the Today's Forecast tab content (text grid + Leaflet map + 24 expandable hourly rows) with three interconnected SVG visualizations driven by Alpine.js: a time slider with tide curve, an SVG compass with direction arrows and value labels, and sparkline day overview charts. All data serialized as JSON on page load — no server round-trips on interaction.
+
+**Components**:
+- **Time slider**: Draggable sun on a daylight arc shaped by tide (sea_level). Night regions grayed out. Snaps to whole hours. Shows air temp + sea level at selected hour.
+- **SVG compass**: Direction arrows for primary swell, secondary swell, and wind. Best-range wedges from user preferences. Multi-line value labels (height/period for swell, speed/gusts for wind) with collision avoidance for close angles.
+- **Sparkline day overview**: 6 horizontal sparkline charts (swell height/period, 2nd swell height/period, wind speed, gusts) with best-range highlight bands and cursor-linked value dots.
+- **Data layer**: `_serialize_nowcast_json()` in views.py serializes hourly WeatherData + user preferences + sun times. Alpine.js `$watch('sliderHour')` triggers reactive updates across all three visualizations.
+
+**Rationale**: The previous layout was a wall of raw numbers requiring mental parsing. Direction values in degrees are meaningless without a compass. The time slider lets users scrub through the day's forecast intuitively, and sparklines show trends at a glance. Removing the per-spot Leaflet map reduces page weight (the map is already available on the Map nav page and Insights tab).
+
+**Alternatives considered**:
+- Plotly scatterpolar for compass: Evaluated alongside SVG. SVG chosen for smaller bundle, faster updates, and full styling control
+- Chart.js / Plotly for sparklines: Overkill for simple line + area charts. Raw SVG with Catmull-Rom smoothing is ~50 lines
+- Keep Leaflet map on Today tab: Redundant with Map page and Insights tab
+
+**File**: `theme/static/js/forecast-viz.js` (~550 lines, Alpine.js component)
+
+---
+
+## ADR-020: Centralized weather data color tokens
+
+**Date**: 2026-03-13
+**Status**: Active
+
+**Decision**: Define weather variable colors in two parallel sources: CSS custom properties in `styles.css` @theme for template classes, and `weather-colors.js` (WC global) with hardcoded hex values for JS visualizations. Best-range highlight colors are variable-specific (blue tint for swell, teal tint for wind).
+
+**Rationale**: Colors were scattered across 3 JS files and templates with two conflicting schemes. CSS tokens serve templates, JS helper serves visualizations. Hex values hardcoded in JS because Tailwind v4 compiles to oklch format which requires complex parsing.
+
+**Alternatives considered**:
+- JS-only module: Templates can't import it, creates two sources of truth
+- Keep red for swell: Goes against surf/meteo industry convention (blue = water/ocean)
+- Single red for all best ranges: Ambiguous in mixed plots (which range is swell vs wind?)
+
+---
+
+## ADR-021: Self-hosted PostgreSQL over Supabase
+
+**Date**: 2026-03
+**Status**: Active
+
+**Decision**: Migrate from Supabase-hosted PostgreSQL to a self-hosted PostgreSQL 15 container in Docker Compose on the VPS.
+
+**Rationale**: Lower latency (Docker network vs internet round-trip), no external dependency or connection limits, no ongoing cost, simpler architecture with everything co-located on one machine.
+
+**Alternatives considered**:
+- Stay on Supabase: Works but adds latency, cost, and an external dependency for a single-user app
+- Managed PostgreSQL (e.g. DigitalOcean): Overkill for a personal project already running on a VPS
+
+---
+
+## ADR-022: Spot detail HTMX lazy-loaded tabs
+
+**Date**: 2026-03-14
+**Status**: Active
+
+**Decision**: Lazy-load Insights and Log tabs on spot detail page via HTMX. Only Forecast tab content loads on initial page load. Insights and Log tabs fetch their content from dedicated endpoints (`/spots/<id>/tab/insights/`, `/spots/<id>/tab/log/`) when first clicked. CDN scripts (Leaflet, Plotly) always load in `<head>` (browser-cached). Tab state managed by Alpine.js with `data-loaded` guard to prevent re-fetching.
+
+**Rationale**: Spot detail loaded Plotly charts, Leaflet map, session stats, and session/check queries even when user only viewed the forecast. Lazy-loading cuts initial payload significantly — most visits only need forecast data.
+
+**Alternatives considered**:
+- Load everything eagerly: Slow initial page load, wasted DB queries and bandwidth
+- Conditional CDN loading: Adds complexity, minimal savings since CDNs are browser-cached after first load
+- Declarative `hx-trigger="click"` on tabs: Less control over loading state; `htmx.ajax()` with `data-loaded` guard gives precise one-time fetch behavior
+
+---
+
+## ADR-023: Session list HTMX pagination
+
+**Date**: 2026-03-14
+**Status**: Active
+
+**Decision**: Paginate all session and spot check lists with HTMX infinite scroll. Sentinel `<div>` with `hx-trigger="intersect root:#container-id"` auto-fetches next page when scrolled into view. Scroll containers use viewport-relative max-heights (`max-h-[50vh]`, `max-h-[30vh]`) so all page sections remain accessible. Four separate row partials (session list, check list, log sessions, log checks) — no shared template, since contexts differ significantly (checkboxes vs ratings, UTC vs local tz). Page sizes: 20 for session/check list pages, 5 for log tab.
+
+**Rationale**: All 300+ sessions rendered at once, page grew infinitely. Fixed-height scroll containers with infinite scroll keep the page layout stable. `hx-trigger="intersect root:#id"` scopes IntersectionObserver to the scroll container (not viewport), preventing cascading fetches.
+
+**Alternatives considered**:
+- `hx-trigger="revealed"`: Uses viewport as IntersectionObserver root — fires immediately for elements inside overflow containers, causing infinite fetch cascades
+- Traditional page navigation (prev/next links): Worse UX — user loses scroll position
+- Shared row template with conditionals: Too many context differences between session list, log tab, and check list

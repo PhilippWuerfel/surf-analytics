@@ -14,14 +14,14 @@
         <div class="flex gap-2">
             <button type="button"
                     @click="mode = 'swell'; window['{{ ap_map_id }}_setMode']('swell')"
-                    :class="mode === 'swell' ? 'bg-red-600 text-white' : 'bg-gray-200 text-gray-700'"
+                    :class="mode === 'swell' ? 'bg-swell text-white' : 'bg-gray-200 text-gray-700'"
                     class="px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
                     x-show="showPicker && hasSwell">
                 Swell
             </button>
             <button type="button"
                     @click="mode = 'wind'; window['{{ ap_map_id }}_setMode']('wind')"
-                    :class="mode === 'wind' ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'"
+                    :class="mode === 'wind' ? 'bg-wind text-white' : 'bg-gray-200 text-gray-700'"
                     class="px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
                     x-show="showPicker && hasWind">
                 Wind
@@ -38,7 +38,7 @@
             <input type="checkbox"
                    x-model="showPicker"
                    @change="window['{{ ap_map_id }}_toggle'](showPicker)"
-                   class="w-4 h-4 text-blue-600 rounded focus:ring-2 focus:ring-blue-500"
+                   class="w-4 h-4 text-primary rounded focus:ring-2 focus:ring-primary-ring"
                    checked>
             <span class="text-xs text-gray-500">Show</span>
         </label>
@@ -57,12 +57,12 @@
     <div class="flex gap-2 mt-3" x-show="optIn && !hasAny">
         <button type="button"
                 @click="hasSwell = true; window['{{ ap_map_id }}_addSwell'](); mode = 'swell'"
-                class="px-3 py-1.5 bg-red-100 text-red-700 rounded-lg text-sm font-medium hover:bg-red-200 transition-colors">
+                class="px-3 py-1.5 bg-swell/10 text-swell rounded-lg text-sm font-medium hover:bg-swell/20 transition-colors">
             + Set Swell Direction
         </button>
         <button type="button"
                 @click="hasWind = true; window['{{ ap_map_id }}_addWind'](); mode = 'wind'"
-                class="px-3 py-1.5 bg-blue-100 text-blue-700 rounded-lg text-sm font-medium hover:bg-blue-200 transition-colors">
+                class="px-3 py-1.5 bg-wind/10 text-wind rounded-lg text-sm font-medium hover:bg-wind/20 transition-colors">
             + Set Wind Direction
         </button>
     </div>
@@ -70,12 +70,12 @@
     <div class="flex gap-2 mt-3" x-show="optIn && hasAny && !(hasSwell && hasWind)">
         <button type="button" x-show="!hasSwell"
                 @click="hasSwell = true; window['{{ ap_map_id }}_addSwell'](); mode = 'both'"
-                class="px-3 py-1.5 bg-red-100 text-red-700 rounded-lg text-sm font-medium hover:bg-red-200 transition-colors">
+                class="px-3 py-1.5 bg-swell/10 text-swell rounded-lg text-sm font-medium hover:bg-swell/20 transition-colors">
             + Set Swell Direction
         </button>
         <button type="button" x-show="!hasWind"
                 @click="hasWind = true; window['{{ ap_map_id }}_addWind'](); mode = 'both'"
-                class="px-3 py-1.5 bg-blue-100 text-blue-700 rounded-lg text-sm font-medium hover:bg-blue-200 transition-colors">
+                class="px-3 py-1.5 bg-wind/10 text-wind rounded-lg text-sm font-medium hover:bg-wind/20 transition-colors">
             + Set Wind Direction
         </button>
     </div>

@@ -10,8 +10,8 @@ class LeafletAnglePicker {
         this.center = center; // [lat, lng]
         this.options = {
             mode: options.mode || 'readonly', // 'editable' or 'readonly'
-            swellColor: options.swellColor || '#ef4444',
-            windColor: options.windColor || '#3b82f6',
+            swellColor: options.swellColor || WC.swell,
+            windColor: options.windColor || WC.wind,
             swellRadius: options.swellRadius || 3, // km
             windRadius: options.windRadius || 2.5, // km
             onUpdate: options.onUpdate || null, // callback(type, min, max)
@@ -105,12 +105,12 @@ class LeafletAnglePicker {
                 let html = '';
                 if (self._hasSwellWindow) {
                     html += '<div style="display:flex;align-items:center;gap:6px;">' +
-                        '<span style="display:inline-block;width:14px;height:14px;border-radius:2px;background:rgba(239,68,68,0.35);border:1px solid ' + self.options.swellColor + ';"></span>' +
+                        '<span style="display:inline-block;width:14px;height:14px;border-radius:2px;background:' + WC.swellLight + ';border:1px solid ' + self.options.swellColor + ';"></span>' +
                         '<span>Swell</span></div>';
                 }
                 if (self._hasWindWindow) {
                     html += '<div style="display:flex;align-items:center;gap:6px;">' +
-                        '<span style="display:inline-block;width:14px;height:14px;border-radius:2px;background:rgba(59,130,246,0.35);border:1px solid ' + self.options.windColor + ';"></span>' +
+                        '<span style="display:inline-block;width:14px;height:14px;border-radius:2px;background:' + WC.windLight + ';border:1px solid ' + self.options.windColor + ';"></span>' +
                         '<span>Wind</span></div>';
                 }
                 div.innerHTML = html;

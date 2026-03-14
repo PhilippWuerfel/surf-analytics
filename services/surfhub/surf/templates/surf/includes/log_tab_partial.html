@@ -1,0 +1,54 @@
+<div class="space-y-6">
+    <!-- Your Sessions -->
+    <div class="bg-white rounded-lg shadow-sm border p-6">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-xl font-semibold">Your Sessions at {{ spot.name }}</h2>
+            {% url 'surf:session_create' spot.id as session_create_url %}
+            {% include "components/button.html" with variant="secondary" tag="a" href=session_create_url icon="plus" label="Session Log" size="sm" %}
+        </div>
+
+        <div id="log-sessions" class="space-y-3 max-h-[30vh] overflow-y-auto"
+             hx-get="{% url 'surf:spot_log_sessions' spot.id %}"
+             hx-trigger="load"
+             hx-swap="innerHTML">
+            {% include "components/spinner.html" %}
+        </div>
+    </div>
+
+    <!-- Spot Checks -->
+    <div class="bg-white rounded-lg shadow-sm border p-6">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-xl font-semibold">Spot Checks at {{ spot.name }}</h2>
+            {% url 'surf:check_create' spot.id as check_url %}
+            {% include "components/button.html" with variant="accent" tag="a" href=check_url icon="plus" label="Spot Check" size="sm" %}
+        </div>
+
+        <div id="log-checks" class="space-y-3 max-h-[25vh] overflow-y-auto"
+             hx-get="{% url 'surf:spot_log_checks' spot.id %}"
+             hx-trigger="load"
+             hx-swap="innerHTML">
+            {% include "components/spinner.html" %}
+        </div>
+    </div>
+
+    <!-- CSV Upload -->
+    <div class="bg-white rounded-lg shadow-sm border p-6">
+        <h2 class="text-xl font-semibold mb-4">Upload Sessions</h2>
+        <div class="bg-blue-50 border-l-4 border-blue-400 p-4 mb-4">
+            <p class="text-sm text-blue-700">
+                <strong>Upload sessions for {{ spot.name }}</strong><br>
+                All uploaded sessions will be automatically assigned to this spot.
+            </p>
+        </div>
+        <div class="text-center py-6">
+            {% url 'surf:spot_csv_upload' spot.id as csv_url %}
+            {% include "components/button.html" with variant="primary" tag="a" href=csv_url icon="upload" label="Upload CSV for "|add:spot.name %}
+        </div>
+        <div class="text-center">
+            <p class="text-sm text-gray-600">
+                Export your Garmin Connect activities and upload them here.<br>
+                Make sure to filter for sessions from this location only.
+            </p>
+        </div>
+    </div>
+</div>

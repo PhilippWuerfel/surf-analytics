@@ -10,6 +10,21 @@ urlpatterns = [
     path("spots/create/", views.spot_create, name="spot_create"),
     path("spots/<int:spot_id>/", views.spot_detail, name="spot_detail"),
     path("spots/<int:spot_id>/edit/", views.spot_edit, name="spot_edit"),
+    path(
+        "spots/<int:spot_id>/forecast/day/<str:day_date>/",
+        views.spot_forecast_day,
+        name="spot_forecast_day",
+    ),
+    path(
+        "spots/<int:spot_id>/tab/insights/",
+        views.spot_tab_insights,
+        name="spot_tab_insights",
+    ),
+    path(
+        "spots/<int:spot_id>/tab/log/",
+        views.spot_tab_log,
+        name="spot_tab_log",
+    ),
     path("spots/<int:spot_id>/delete/", views.spot_delete, name="spot_delete"),
     path("sessions/", views.session_list, name="session_list"),
     path("sessions/<int:session_id>/", views.session_detail, name="session_detail"),
@@ -56,7 +71,19 @@ urlpatterns = [
         views.spot_preferences_suggest,
         name="spot_preferences_suggest",
     ),
+    # Per-spot log pagination (HTMX)
+    path(
+        "spots/<int:spot_id>/log/sessions/",
+        views.spot_log_sessions,
+        name="spot_log_sessions",
+    ),
+    path(
+        "spots/<int:spot_id>/log/checks/",
+        views.spot_log_checks,
+        name="spot_log_checks",
+    ),
     # Spot checks
+    path("checks/", views.check_list, name="check_list"),
     path(
         "spots/<int:spot_id>/checks/create/",
         views.check_create,

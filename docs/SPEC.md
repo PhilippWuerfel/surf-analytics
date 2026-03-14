@@ -82,7 +82,7 @@ Plus `sessions_count` and `last_updated`. Avg = mean of per-session extremes. Tr
 - Map (`/map/`): top-level nav item, interactive Leaflet.js view, same filters as list. "+ Add Spot" in toolbar. Private spots show lock icon in popup.
 
 ### Spot Detail — Insights Tab
-- **AnglePicker**: Interactive Leaflet map widget showing swell (red) and wind (blue) direction windows. Readonly in display mode, editable with draggable handles in edit mode. Built-in Leaflet L.Control legend.
+- **AnglePicker**: Interactive Leaflet map widget showing swell (blue) and wind (teal) direction windows. Readonly in display mode, editable with draggable handles in edit mode. Built-in Leaflet L.Control legend.
 - **My Optimal Conditions**: HTMX inline editing. Display mode shows preference summary + "Edit" link. Edit mode shows AnglePicker + all preference fields. Saves via HTMX POST without page reload.
 - **CTA logic** (no preferences set): <5 sessions → "Set Your Optimal Conditions" button. >=5 sessions → "Auto-suggest from X Sessions" button.
 
@@ -339,12 +339,18 @@ Legacy data had local-as-UTC bugs (Garmin local times stored as UTC, OpenMeteo w
 - `/spots/` - Spot list (filterable)
 - `/spots/create/` - Create spot
 - `/map/` - Interactive spot map (top-level nav item)
-- `/spots/<id>/` - Spot detail. Tabs: Today's Forecast (Current Conditions + hourly), 7-Day Forecast, Insights (Spot Info + Session Stats), Log (sessions + upload)
+- `/spots/<id>/` - Spot detail. Tabs: Forecast (day pills, today pre-rendered, others lazy-loaded via HTMX), Insights (lazy-loaded via HTMX), Log (lazy-loaded via HTMX)
+- `/spots/<id>/tab/insights/` - HTMX endpoint: Insights tab content (spot info, preferences, session stats, charts)
+- `/spots/<id>/tab/log/` - HTMX endpoint: Log tab content (sessions, checks, CSV upload)
+- `/spots/<id>/forecast/<date>/` - HTMX endpoint: Forecast day content
 - `/spots/<id>/edit/` - Edit spot
 - `/spots/<id>/delete/` - Delete spot (POST)
 - `/spots/<id>/upload/` - CSV upload
 - `/spots/<id>/favorite/toggle/` - Toggle spot favorite (HTMX POST)
-- `/sessions/` - Log / session list (filterable, sortable)
+- `/spots/<id>/log/sessions/` - HTMX endpoint: paginated sessions for log tab (5/page, infinite scroll)
+- `/spots/<id>/log/checks/` - HTMX endpoint: paginated checks for log tab (5/page, infinite scroll)
+- `/sessions/` - Log / session list (filterable, sortable, paginated 20/page with HTMX infinite scroll)
+- `/checks/` - HTMX endpoint: paginated spot checks for session list page (20/page, infinite scroll)
 - `/sessions/<id>/` - Session detail + hourly weather
 - `/spots/<id>/sessions/create/` - Create session for spot
 - `/sessions/<id>/edit/` - Edit session
@@ -359,7 +365,59 @@ Legacy data had local-as-UTC bugs (Garmin local times stored as UTC, OpenMeteo w
 
 ---
 
-## 11. Infrastructure
+## 11. UI Design System
+
+### Design Tokens (`theme/static_src/src/styles.css`)
+All tokens defined in Tailwind v4 `@theme` directive. Single source of truth for visual identity.
+
+| Category | Tokens | Maps to |
+|----------|--------|---------|
+| Fonts | `--font-sans`, `--font-mono` | Inter + system fallback, monospace stack |
+| Text | `--color-text`, `-secondary`, `-muted`, `-placeholder` | gray-900, 600, 500, 400 |
+| Primary | `--color-primary`, `-hover`, `-light`, `-ring` | blue-600, 700, 50, 500 |
+| Danger | `--color-danger`, `-hover`, `-light` | red-600, 700, 50 |
+| Success | `--color-success`, `-hover` | green-600, 700 |
+| Accent | `--color-accent`, `-hover`, `-light`, `-border` | amber-500, 600, 50, 300 |
+| Swell | `--color-swell`, `--color-swell-2nd` | blue-600, blue-400 |
+| Wind | `--color-wind` | teal-500 |
+
+Weather colors: JS visualizations use `weather-colors.js` (WC global, hardcoded hex), templates use Tailwind utilities (`bg-swell`, `bg-wind`, `text-swell`, etc.). Best-range colors are variable-specific (blue for swell, teal for wind).
+
+### Component Library (`templates/components/`)
+
+**Button** (`button.html`): `{% include "components/button.html" with variant="primary" label="Save" %}`
+- Variants: `primary`, `secondary`, `danger`, `accent`, `ghost`
+- Sizes: `sm` (px-3 py-1.5 text-xs), `md` (px-4 py-2 text-sm, default)
+- Icons: `pencil`, `trash`, `plus`, `arrow-left`, `check`, `x`, `upload`, `swap`
+- Supports `tag="a"` for link buttons, `type="submit"` for form buttons
+- Supports `alpine_click` for Alpine.js `@click` handlers
+
+**Badge** (`badge.html`): `{% include "components/badge.html" with label="Text" variant="info" %}`
+- Variants: `info`, `accent`, `success`, `warning`, `danger`, `muted`
+- Sizes: `sm`, `md` (default)
+
+**Alert** (`alert.html`): `{% include "components/alert.html" with variant="info" title="Title" body="Text" %}`
+- Variants: `info` (blue), `warning` (yellow), `success` (green), `danger` (red)
+- Optional `title`, `body`, `icon` (default per variant), `border="left"` for accent border
+- Used for flash messages (base.html), info banners, warnings. Templates with complex inner content (template vars, lists) keep inline HTML with matching color classes.
+
+### UI Patterns
+
+| Pattern | Implementation | Used in |
+|---------|---------------|---------|
+| Back navigation | Ghost button with `arrow-left` icon | All form/edit pages |
+| Delete confirmation | Alpine.js modal (`x-data="{ showDelete: false }"`) | spot_detail, session_detail, check_detail |
+| Edit/Delete actions | Ghost icon buttons (pencil, trash) in action bar | Detail pages |
+| Filter toolbar | `<form class="toolbar">` exempts from full-width input styles | session_list, spot_list, map |
+| Form inputs | Auto `block w-full` inside `<form>` via base CSS layer | All form pages |
+
+### Icon Set
+Heroicons (outline, inline SVG). Standard mappings:
+- Edit = pencil, Delete = trash, Add = plus, Back = arrow-left, Favorite = star (emoji), Close = x
+
+---
+
+## 12. Infrastructure
 
 ### Docker Services (Development)
 | Service | Port | Purpose |
@@ -395,7 +453,7 @@ Legacy data had local-as-UTC bugs (Garmin local times stored as UTC, OpenMeteo w
 
 ---
 
-## 12. Development Tooling
+## 13. Development Tooling
 
 ### Per-user tools (installed as `dev` user)
 | Tool | Install method | Location | Purpose |

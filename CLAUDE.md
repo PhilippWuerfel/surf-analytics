@@ -47,7 +47,7 @@ Use the right workflow for the size of the change:
 
 **Large** (new feature, new app, architecture change):
 1. Read `docs/SPEC.md` and `docs/DECISIONS.md` first
-2. Write a spec in `docs/plans/<topic>.md`
+2. Write a spec in `docs/plans/YYYY_MM_DD-<topic>.md`
 3. Get explicit approval before writing application code
 4. Implement with tests (write tests alongside code, run suite before marking complete)
 5. Update `docs/SPEC.md` and `docs/DECISIONS.md` if the change affects system behavior or involved choosing between alternatives
@@ -57,14 +57,26 @@ Use the right workflow for the size of the change:
 - At the end of each plan, give me a list of unresolved questions to answer, if any.
 
 ### Documentation
-- `docs/SPEC.md`: Central source of truth for system specifications
-- `docs/DECISIONS.md`: Architecture decision records (what was decided, why, what alternatives were considered)
-- `docs/plans/`: Design specs written before implementation of large features
-- `docs/roadmap.md`: Product roadmap (5 phases)
-- `README.md`: Project overview for external readers
-- Comments in code explain _why_, not _what_. Code should be self-documenting. Add brief comments to complex logic to help human developers learn.
-- **Before starting medium/large changes**: Read `CLAUDE.md`, `docs/SPEC.md`, `docs/DECISIONS.md`, and `README.md` to understand current state and flag conflicts with the planned change.
-- **After completing medium/large changes**: Update `CLAUDE.md`, `docs/SPEC.md`, `docs/DECISIONS.md`, and `README.md` to reflect what changed. Add a new ADR in `DECISIONS.md` if an architectural choice was made.
+
+Each doc has a distinct purpose — no duplication across them:
+
+| Doc | Purpose | Contains | Does NOT contain |
+|-----|---------|----------|-----------------|
+| `CLAUDE.md` | Working reference for development | Commands, conventions, implementation details, current status | Decision rationale or alternatives |
+| `docs/SPEC.md` | System behavior specifications | Models, views, data flows, URL structure | Why decisions were made |
+| `docs/DECISIONS.md` | Architecture decision log | What was decided, why, alternatives considered | Implementation details (methods, ports, file paths) |
+| `docs/plans/` | Design specs for upcoming large features | Detailed design before implementation | Already-implemented features (archive those) |
+| `docs/roadmap.md` | Product roadmap (5 phases) | High-level phase descriptions | Implementation details |
+| `README.md` | Project overview for external readers | Setup, architecture summary | Internal conventions |
+
+**Maintenance rules**:
+- Implementation details (method names, ports, commands) belong in CLAUDE.md/SPEC.md, never in DECISIONS.md — they drift and create conflicts
+- ADRs that are fully superseded by a later ADR should be removed (history lives in git)
+- Completed plans move to `docs/archive/`
+- Comments in code explain _why_, not _what_. Code should be self-documenting
+- **Before starting medium/large changes**: Read `CLAUDE.md`, `docs/SPEC.md`, `docs/DECISIONS.md`, and `README.md` to understand current state and flag conflicts
+- **After completing medium/large changes**: Update the relevant docs to reflect what changed. Add a new ADR in `DECISIONS.md` if an architectural choice was made
+- **Before committing**: Check if the changes warrant doc updates (new models, changed conventions, new patterns). Update docs in the same commit, not as a follow-up
 
 ### Code Style
 - Python 3.12+, Django 5.2
@@ -100,11 +112,50 @@ Use the right workflow for the size of the change:
 - Don't add docstrings, comments, or type annotations to code you didn't change
 
 ### Frontend
-- Stack: **HTMX + Alpine.js + Tailwind CSS** with server-rendered Django templates
+- Stack: **HTMX + Alpine.js + Tailwind CSS v4** with server-rendered Django templates
 - Do NOT suggest React, Next.js, Vue, or SPA patterns
 - Mobile-first responsive design using Tailwind utility classes
 - HTMX for server communication (partial page updates), Alpine.js for client-side state
-- Tailwind CSS built via django-tailwind (`theme/` app)
+- Tailwind CSS built via PostCSS (config in `theme/static_src/src/styles.css`)
+- **Dev CSS rebuild**: The Docker dev setup mounts `./services/surfhub:/app`, overriding container-built CSS with the local copy — even after `docker compose up --build`. When adding new Tailwind classes (especially arbitrary values like `max-h-[600px]`), either: (1) rebuild CSS locally: `cd services/surfhub/theme/static_src && npm run build` (one-off) or `npm run dev` (watch mode), or (2) `docker compose down && docker compose up -d --build` and temporarily remove the volume mount so the container-built CSS is served
+
+#### Design System (`theme/static_src/src/styles.css`)
+- **Design tokens** defined via Tailwind v4 `@theme` directive (not JS config)
+- **Colors**: Use semantic tokens (`bg-primary`, `text-danger`, `bg-accent`) not raw Tailwind colors (`bg-blue-600`). Tokens: `primary`, `danger`, `success`, `accent` with `-hover`/`-light` variants
+- **Weather colors**: `swell` (blue-600), `swell-2nd` (blue-400), `wind` (teal-500). Use `bg-swell`, `text-wind` etc. in templates. JS reads via `WC.*` global from `weather-colors.js`. Best ranges are variable-colored (blue for swell, teal for wind).
+- **Text colors**: `text-text`, `text-text-secondary`, `text-text-muted`, `text-text-placeholder` (adopt incrementally when touching templates)
+- **Fonts**: `--font-sans` (Inter + system fallback), `--font-mono` — change in one place
+- **Form inputs**: Base styles in `@layer base`. Inputs in `<form>` get `block w-full` automatically. Filter toolbars use `class="toolbar"` on `<form>` to opt out
+
+#### Spacing Conventions
+
+Standard Tailwind classes — no CSS custom properties for spacing.
+
+| Context | Class | Value |
+|---------|-------|-------|
+| **Page wrapper** (list/detail pages) | `px-4 py-6` | 16px / 24px |
+| **Page wrapper** (full-page forms: spot create/edit, preferences, settings) | `px-4 py-8` | 16px / 32px |
+| **Auth pages** (login, signup, password) | `py-12 px-4` centered | 48px / 16px |
+| **Card padding** (compact: forecast, chart, banner) | `p-4` | 16px |
+| **Card padding** (full: form, overview, panel) | `p-6` | 24px |
+| **Toolbar padding** (filter bars) | `p-3` | 12px |
+| **Grid/flex gap** (cards in a grid) | `gap-4` | 16px |
+| **Grid/flex gap** (form field groups, 2-col layouts) | `gap-6` | 24px |
+| **Section separation** (between page sections) | `mb-6` | 24px |
+| **Section separation** (between card groups, form fieldsets) | `mb-8` | 32px |
+| **List item spacing** | `space-y-3` | 12px |
+| **Form field spacing** | `space-y-6` | 24px |
+| **Form field labels** | `mb-2` | 8px |
+| **Submit button row** | `gap-3` | 12px |
+| **Table/list row padding** | `px-6 py-4` (body) / `px-6 py-3` (header/footer) | |
+
+#### Component System (`templates/components/`)
+- **Buttons** (`button.html`): Use `{% include "components/button.html" with variant="primary" label="Save" %}`. Variants: `primary`, `secondary`, `danger`, `accent`, `ghost`. Sizes: `sm`, `md`. Icons: `pencil`, `trash`, `plus`, `arrow-left`, `check`, `x`, `upload`, `swap`. Supports `tag="a"` for links, `alpine_click` for Alpine.js `@click` handlers
+- **Badges** (`badge.html`): Use `{% include "components/badge.html" with label="Text" variant="info" %}`. Variants: `info`, `accent`, `success`, `warning`, `danger`, `muted`
+- **Alerts** (`alert.html`): Use `{% include "components/alert.html" with variant="info" title="Title" body="Text" %}`. Variants: `info`, `warning`, `success`, `danger`. Optional icon per variant. For complex body content with template vars, use matching color classes directly
+- **Delete confirmation**: Use Alpine.js modal pattern with button component (`alpine_click="showDelete = true"`), not `onsubmit="return confirm(...)"`
+- **Back links**: Use `{% include "components/button.html" with variant="ghost" tag="a" href=url icon="arrow-left" label="Back" size="sm" %}`
+- **Icons**: Heroicons (inline SVG) — pencil for edit, trash for delete, plus for add, arrow-left for back
 
 ## Commands
 
@@ -117,6 +168,14 @@ pre-commit install
 # Surfhub service setup
 cd services/surfhub
 uv sync --extra test
+
+# Tailwind CSS (only needed when adding new Tailwind classes in local dev)
+# Option 1: Build locally (recommended — keeps hot-reload working)
+cd services/surfhub/theme/static_src
+npm ci
+npm run dev  # watch mode — rebuilds CSS on template changes
+# Option 2: docker compose down && docker compose up -d --build
+# (works but volume mount overrides container CSS with local copy)
 
 # AI skills and agents (from root directory)
 bash tools/setup-ai.sh
@@ -225,7 +284,9 @@ uv run ruff format . && uv run ruff check .
 - **`SurfSpot`**: Coordinates, break type, visibility (private/public). No condition preferences — those live on `UserSurfSpotPreferences`.
 - **`UserSurfSpotPreferences`**: Per-user, per-spot condition preferences (swell/wind direction/size/period/speed ranges, tide, sea level) + `is_favorite` flag. Managed via Insights tab HTMX inline editing.
 - **`SurfSpotSessionStats`**: Per-user, per-spot aggregated session condition stats (avg + true min/max for swell direction/size/period, wind direction/speed)
-- **`SurfSession`**: Links to spot + user, Garmin data (distance, waves, speed), 3 ratings (crowd/conditions/personal), comments
+- **`SurfLogBase`**: Abstract base for session/check models — shared fields: datetime, crowd/condition ratings, wave_size, comment
+- **`SurfSession`**: Extends `SurfLogBase`. Garmin data (distance, waves, speed), personal_rating, favorite, title
+- **`SurfSpotCheck`**: Extends `SurfLogBase`. Lightweight log entry (no Garmin data). Can be converted to a full session
 - **`WeatherData`**: Comprehensive wave/wind/temperature data, linked to spot + source, created from Open-Meteo or StormGlass APIs
 - **`Source`**: Data source identifier (open-meteo, stormglass)
 
@@ -251,7 +312,7 @@ surf-analytics/
   pyproject.toml                     # Root config (ruff, mypy, pre-commit deps)
   .pre-commit-config.yaml            # Pre-commit hooks (ruff, ast, yaml/json checks)
   .github/workflows/                 # CI/CD pipeline
-  .envs/                             # Environment files (.compose, .postgres, .surfhub)
+  .envs/                             # Environment files (.app, .secrets, .postgres, .backup)
   scripts/                           # Deploy scripts (pre-deploy, deploy, post-deploy)
   observability/                     # Prometheus, Loki, Grafana, Alloy configs
   services/surfhub/                  # Main Django service
@@ -262,7 +323,7 @@ surf-analytics/
     surfhub/celery.py                # Celery configuration
     surfhub/units.py                 # Centralized unit conversion utility
     surf/                            # Surf app
-      models.py                      # SurfSpot, SurfSession, SurfSpotSessionStats
+      models.py                      # SurfLogBase, SurfSpot, SurfSession, SurfSpotCheck, UserSurfSpotPreferences, SurfSpotSessionStats
       views.py                       # All spot/session CRUD views
       services.py                    # SpotRecommendationService
       tasks.py                       # update_spot_session_stats
@@ -343,20 +404,25 @@ Each service has its own `.venv` (managed by uv):
 - Spot merge command for consolidating duplicates (`merge_spots`)
 - Auto-suggest preferences from session weather data (P10-P90 percentiles)
 - Session tracking with Garmin CSV import, manual entry, bulk operations
-- 7-day forecast display with hourly detail and data freshness checking
+- Spot checks (quick observations without surfing, convertible to sessions)
+- Today's forecast interactive visualization (SVG compass, sparklines, time slider with tide curve)
+- 7-day forecast with HTMX day pagination
+- Session condition analysis charts (6 Plotly charts on Insights tab)
 - Session detail with historical weather context
 - Filtering, sorting, and search for spots and sessions
 - Metric/imperial unit conversion
-- Background forecast updates (hourly via Celery Beat)
+- Background forecast updates (hourly via Celery Beat, staggered per-spot dispatch)
 - Session-based spot metric calculation
+- HTMX lazy-loaded tabs on spot detail (Insights + Log fetch on first click)
+- Infinite scroll pagination for sessions (20/page) and spot checks (5/page in log tab, 20/page on session list)
+- Design token system and component library (buttons, badges, alerts, semantic colors)
 - Full observability stack
 - CI/CD pipeline with automated testing and production deployment
 
 ### Current Phase: Core Hardening
-- Data pipeline reliability (cleanup tasks, forecast freshness optimization)
-- Bug fixes (session frequency query, StormGlass field duplication)
 - Test coverage expansion (target: 70%+, `users/tests.py` is empty)
-- StormGlass historical tide data quality investigation
+- Data pipeline reliability (cleanup tasks, forecast freshness optimization)
+- StormGlass historical tide data quality investigation (see ADR-007)
 
 ### Roadmap
 See `docs/roadmap.md` for the full 5-phase product roadmap:

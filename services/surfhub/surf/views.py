@@ -1,13 +1,18 @@
-from datetime import timedelta
+import json
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.db.models import Exists, OuterRef, Q
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
+from surfhub.units import convert_value
 from weather.services import weather_service_manager
 from weather.sun import get_sun_times
 from weather.tasks import fetch_forecast_for_spot
@@ -279,6 +284,78 @@ def spot_map(request):
     return render(request, "surf/spot_map.html", context)
 
 
+def _serialize_day_forecast_json(
+    forecast_hours, prefs, spot, spot_tz, unit_system, target_date
+):
+    """Serialize a single day's hourly forecast + preferences for the forecastViz JS component."""
+    hours = []
+    for wd in forecast_hours:
+        local_dt = wd.datetime.astimezone(spot_tz)
+        if local_dt.date() != target_date:
+            continue
+        hours.append(
+            {
+                "hour": local_dt.hour,
+                "time_label": local_dt.strftime("%H:%M"),
+                "swell_height": wd.swell_wave_height,
+                "swell_direction": wd.swell_wave_direction,
+                "swell_period": wd.swell_wave_period,
+                "secondary_swell_height": wd.secondary_swell_wave_height,
+                "secondary_swell_direction": wd.secondary_swell_wave_direction,
+                "secondary_swell_period": wd.secondary_swell_wave_period,
+                "wind_speed": wd.wind_speed,
+                "wind_direction": wd.wind_direction,
+                "gust": wd.gust,
+                "air_temperature": wd.air_temperature,
+                "water_temperature": wd.sea_surface_temperature,
+                "sea_level": wd.sea_level_height_msl,
+            }
+        )
+
+    sun_times = get_sun_times(spot.latitude, spot.longitude, target_date)
+    sunrise = sun_times.get("sunrise")
+    sunset = sun_times.get("sunset")
+    sr_local = sunrise.astimezone(spot_tz) if sunrise else None
+    ss_local = sunset.astimezone(spot_tz) if sunset else None
+
+    # Convert prefs to user's unit system (prefs are always stored metric)
+    def _pref(field_name, value):
+        if value is None:
+            return None
+        return convert_value(float(value), field_name, unit_system)
+
+    hours.sort(key=lambda h: h["hour"])
+
+    now_local = timezone.now().astimezone(spot_tz)
+    is_today = target_date == now_local.date()
+
+    result = {
+        "hours": hours,
+        "is_today": is_today,
+        "day_label": target_date.strftime("%a - %d.%m"),
+        "tz_label": now_local.strftime("%Z") or str(spot_tz),
+        "now_hour": (now_local.hour + now_local.minute / 60) if is_today else 12,
+        "now_time_label": now_local.strftime("%H:%M") if is_today else "",
+        "prefs": {
+            "swell_dir_min": prefs.best_swell_direction_min,
+            "swell_dir_max": prefs.best_swell_direction_max,
+            "swell_size_min": _pref("swell_size", prefs.best_swell_size_min),
+            "swell_size_max": _pref("swell_size", prefs.best_swell_size_max),
+            "swell_period_min": prefs.best_swell_wave_period_min,
+            "swell_period_max": prefs.best_swell_wave_period_max,
+            "wind_dir_min": prefs.best_wind_direction_min,
+            "wind_dir_max": prefs.best_wind_direction_max,
+            "wind_speed_min": _pref("wind_speed", prefs.best_wind_speed_min),
+            "wind_speed_max": _pref("wind_speed", prefs.best_wind_speed_max),
+        },
+        "sunrise_hour": (sr_local.hour + sr_local.minute / 60 if sr_local else 6),
+        "sunset_hour": (ss_local.hour + ss_local.minute / 60 if ss_local else 20),
+        "sunrise_label": sr_local.strftime("%H:%M") if sr_local else "",
+        "sunset_label": ss_local.strftime("%H:%M") if ss_local else "",
+    }
+    return result
+
+
 @login_required
 def spot_detail(request, spot_id):
     """Display surf spot details with weather data."""
@@ -289,93 +366,224 @@ def spot_detail(request, spot_id):
         messages.error(request, "You do not have permission to view this spot.")
         return redirect("surf:spot_list")
 
-    # Align to today's midnight so start hourly data at 00:00
-    forecast_start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
-    hours = 168
+    spot_tz = get_spot_timezone(spot)
+    now_local = timezone.now().astimezone(spot_tz)
+    today = now_local.date()
+
+    # Fetch only today's forecast (24h) for initial render
+    day_start_local = datetime(today.year, today.month, today.day, tzinfo=spot_tz)
+    day_start_utc = day_start_local.astimezone(ZoneInfo("UTC"))
 
     spot_details = {}
-    # Get 7-day forecast from database starting at midnight (today 00:00 until next 168 hours)
-    forecast = weather_service_manager.get_forecast_from_db(
+    today_forecast = weather_service_manager.get_forecast_from_db(
         spot,
-        forecast_start=forecast_start,
-        hours=hours,
+        forecast_start=day_start_utc,
+        hours=24,
         start_midnight=False,
         units=request.user.preferred_units,
     )
 
-    # checking quality criteria (completeness, freshness)
-    # if not good quality: trigger fresh background fetch for this spot
+    # Check staleness — trigger 7-day background fetch if needed
     data_age_limit = timezone.now() - timedelta(hours=2)
     is_stale = (
         not spot.last_forecast_update or spot.last_forecast_update < data_age_limit
     )
-    if not forecast or len(forecast) < hours or is_stale:
+    if not today_forecast or len(today_forecast) < 24 or is_stale:
         messages.warning(
             request,
             "Weather forecast data is incomplete or missing. "
             "A background task has been triggered to fetch the latest forecast. "
             "Please check back later.",
         )
-        # Trigger background fetch for this spot
-        fetch_forecast_for_spot.delay(spot.id, hours=hours)
+        fetch_forecast_for_spot.delay(spot.id, hours=168)
 
-    # attach full 7-day forecast
-    spot_details["forecast"] = forecast
+    spot_details["nowcast"] = today_forecast
 
-    # attach today forcast (nowcast) based on response of previous dbs query for 7-day forecast
-    # if most_recent forecast is older than 2 hours trigger background fetch for this spot
-    now_cast_hours = []
-    for hour_data in forecast:
-        # Everything for today (00:00 to 23:00) goes into nowcast
-        if hour_data.datetime.date() == forecast_start.date():
-            now_cast_hours.append(hour_data)
-    spot_details["nowcast"] = now_cast_hours
-
-    # find current hour's conditions (closest to now)
-    now = timezone.now()
-    current_conditions = None
-    for hour_data in now_cast_hours:
-        if hour_data.datetime.hour <= now.hour:
-            current_conditions = hour_data
-    spot_details["current_conditions"] = current_conditions
-
-    # sunrise/sunset for today
-    sun_times = get_sun_times(spot.latitude, spot.longitude, forecast_start.date())
-    spot_details["sunrise"] = sun_times["sunrise"]
-    spot_details["sunset"] = sun_times["sunset"]
-
-    # attach related sessions and checks from the user for this spot
-    spot_details["sessions"] = spot.sessions.filter(user=request.user).order_by(
-        "datetime"
-    )
-    spot_details["checks"] = spot.checks.filter(user=request.user).order_by("-datetime")
-
-    spot_tz = get_spot_timezone(spot)
-
-    # Lazy-create user preferences for this spot
+    # Lazy-create user preferences for this spot (needed for forecast viz best ranges)
     prefs, _created = UserSurfSpotPreferences.objects.get_or_create(
         user=request.user, spot=spot
     )
 
-    # Load session stats for this user at this spot
-    session_stats = spot.session_stats_set.filter(user=request.user).first()
+    # Serialize today's forecast for the interactive viz component
+    forecast_json = _serialize_day_forecast_json(
+        today_forecast,
+        prefs,
+        spot,
+        spot_tz,
+        request.user.preferred_units,
+        today,
+    )
 
-    chart_data = get_session_condition_chart_data(spot, request.user, prefs=prefs)
-
-    session_count = spot.sessions.filter(user=request.user).count()
+    # Generate day pills for the 7-day selector
+    forecast_days = []
+    for i in range(7):
+        d = today + timedelta(days=i)
+        if i == 0:
+            label = "Today"
+        else:
+            label = d.strftime("%a %-d")
+        forecast_days.append({"iso": d.isoformat(), "label": label, "is_today": i == 0})
 
     context = {
         "spot": spot,
         "spot_details": spot_details,
         "spot_tz": spot_tz,
         "prefs": prefs,
-        "session_stats": session_stats,
-        "session_count": session_count,
-        "chart_data": chart_data,
+        "forecast_json": json.dumps(forecast_json),
+        "forecast_days": forecast_days,
+        "today_iso": today.isoformat(),
         "user": request.user,
         "nav_active": "spots",
     }
     return render(request, "surf/spot_detail.html", context)
+
+
+@login_required
+def spot_forecast_day(request, spot_id, day_date):
+    """HTMX endpoint: return forecast visualization partial for a specific day."""
+    spot = get_object_or_404(SurfSpot, id=spot_id)
+
+    if spot.created_by != request.user and spot.visibility != "public":
+        return render(
+            request,
+            "surf/includes/forecast_day_partial.html",
+            {
+                "forecast_json": "{}",
+                "has_data": False,
+            },
+        )
+
+    target_date = datetime.strptime(day_date, "%Y-%m-%d").date()
+    spot_tz = get_spot_timezone(spot)
+
+    # Fetch 24h of weather data for the target day
+    day_start_local = datetime(
+        target_date.year,
+        target_date.month,
+        target_date.day,
+        tzinfo=spot_tz,
+    )
+    day_start_utc = day_start_local.astimezone(ZoneInfo("UTC"))
+
+    forecast = weather_service_manager.get_forecast_from_db(
+        spot,
+        forecast_start=day_start_utc,
+        hours=24,
+        start_midnight=False,
+        units=request.user.preferred_units,
+    )
+
+    prefs, _ = UserSurfSpotPreferences.objects.get_or_create(
+        user=request.user, spot=spot
+    )
+
+    forecast_json = _serialize_day_forecast_json(
+        forecast, prefs, spot, spot_tz, request.user.preferred_units, target_date
+    )
+
+    return render(
+        request,
+        "surf/includes/forecast_day_partial.html",
+        {
+            "forecast_json": json.dumps(forecast_json),
+            "has_data": bool(forecast),
+        },
+    )
+
+
+@login_required
+def spot_tab_insights(request, spot_id):
+    """HTMX endpoint: return Insights tab content for a spot."""
+    spot = get_object_or_404(SurfSpot, id=spot_id)
+    if spot.created_by != request.user and spot.visibility != "public":
+        return HttpResponse("")
+
+    spot_tz = get_spot_timezone(spot)
+    prefs, _ = UserSurfSpotPreferences.objects.get_or_create(
+        user=request.user, spot=spot
+    )
+    session_stats = spot.session_stats_set.filter(user=request.user).first()
+    chart_data = get_session_condition_chart_data(spot, request.user, prefs=prefs)
+    session_count = spot.sessions.filter(user=request.user).count()
+
+    return render(
+        request,
+        "surf/includes/insights_tab_partial.html",
+        {
+            "spot": spot,
+            "spot_tz": spot_tz,
+            "prefs": prefs,
+            "session_stats": session_stats,
+            "session_count": session_count,
+            "chart_data": chart_data,
+        },
+    )
+
+
+@login_required
+def spot_tab_log(request, spot_id):
+    """HTMX endpoint: return Log tab content for a spot."""
+    spot = get_object_or_404(SurfSpot, id=spot_id)
+    if spot.created_by != request.user and spot.visibility != "public":
+        return HttpResponse("")
+
+    return render(
+        request,
+        "surf/includes/log_tab_partial.html",
+        {"spot": spot},
+    )
+
+
+@login_required
+def spot_log_sessions(request, spot_id):
+    """HTMX endpoint: paginated sessions for a spot's log tab."""
+    spot = get_object_or_404(SurfSpot, id=spot_id)
+    if spot.created_by != request.user and spot.visibility != "public":
+        return HttpResponse("")
+
+    spot_tz = get_spot_timezone(spot)
+    sessions = spot.sessions.filter(user=request.user).order_by("-datetime")
+
+    paginator = Paginator(sessions, 5)
+    page_obj = paginator.get_page(request.GET.get("page", 1))
+
+    return render(
+        request,
+        "surf/includes/log_session_rows.html",
+        {
+            "spot": spot,
+            "spot_tz": spot_tz,
+            "sessions": page_obj,
+            "has_next": page_obj.has_next(),
+            "next_page": page_obj.next_page_number() if page_obj.has_next() else None,
+        },
+    )
+
+
+@login_required
+def spot_log_checks(request, spot_id):
+    """HTMX endpoint: paginated spot checks for a spot's log tab."""
+    spot = get_object_or_404(SurfSpot, id=spot_id)
+    if spot.created_by != request.user and spot.visibility != "public":
+        return HttpResponse("")
+
+    spot_tz = get_spot_timezone(spot)
+    checks = spot.checks.filter(user=request.user).order_by("-datetime")
+
+    paginator = Paginator(checks, 5)
+    page_obj = paginator.get_page(request.GET.get("page", 1))
+
+    return render(
+        request,
+        "surf/includes/log_check_rows.html",
+        {
+            "spot": spot,
+            "spot_tz": spot_tz,
+            "checks": page_obj,
+            "has_next": page_obj.has_next(),
+            "next_page": page_obj.next_page_number() if page_obj.has_next() else None,
+        },
+    )
 
 
 @login_required
@@ -433,15 +641,43 @@ def session_list(request):
         else filtered_count
     )
 
-    # Spot checks (separate section, not interleaved)
-    checks = SurfSpotCheck.objects.filter(user=request.user).select_related("surfspot")
+    # Paginate sessions
+    paginator = Paginator(sessions, 20)
+    page_number = request.GET.get("page", 1)
+    page_obj = paginator.get_page(page_number)
+
+    # Build query string without page param for load-more URLs
+    query_params = request.GET.copy()
+    query_params.pop("page", None)
+    query_string = query_params.urlencode()
+
+    # HTMX pagination: return rows partial only
+    if request.headers.get("HX-Request"):
+        return render(
+            request,
+            "surf/includes/session_list_rows.html",
+            {
+                "sessions": page_obj,
+                "has_next": page_obj.has_next(),
+                "next_page": page_obj.next_page_number()
+                if page_obj.has_next()
+                else None,
+                "query_string": query_string,
+            },
+        )
+
+    # Spot check count for conditional section header
+    check_qs = SurfSpotCheck.objects.filter(user=request.user)
     if surf_spot_filter:
-        checks = checks.filter(surfspot__name__icontains=surf_spot_filter)
-    checks = checks.order_by("-datetime")
+        check_qs = check_qs.filter(surfspot__name__icontains=surf_spot_filter)
+    check_count = check_qs.count()
 
     context = {
-        "sessions": sessions,
-        "checks": checks,
+        "sessions": page_obj,
+        "has_next": page_obj.has_next(),
+        "next_page": page_obj.next_page_number() if page_obj.has_next() else None,
+        "query_string": query_string,
+        "check_count": check_count,
         "filtered_count": filtered_count,
         "total_sessions": total_sessions,
         "user_surf_spots": user_surf_spots,
@@ -454,6 +690,34 @@ def session_list(request):
         "nav_active": "logbook",
     }
     return render(request, "surf/session_list.html", context)
+
+
+@login_required
+def check_list(request):
+    """HTMX endpoint: paginated spot checks for the session list page."""
+    checks = SurfSpotCheck.objects.filter(user=request.user).select_related("surfspot")
+    surf_spot_filter = request.GET.get("surf_spot", "")
+    if surf_spot_filter:
+        checks = checks.filter(surfspot__name__icontains=surf_spot_filter)
+    checks = checks.order_by("-datetime")
+
+    paginator = Paginator(checks, 20)
+    page_obj = paginator.get_page(request.GET.get("page", 1))
+
+    query_params = request.GET.copy()
+    query_params.pop("page", None)
+    query_string = query_params.urlencode()
+
+    return render(
+        request,
+        "surf/includes/check_list_rows.html",
+        {
+            "checks": page_obj,
+            "has_next": page_obj.has_next(),
+            "next_page": page_obj.next_page_number() if page_obj.has_next() else None,
+            "query_string": query_string,
+        },
+    )
 
 
 @login_required
