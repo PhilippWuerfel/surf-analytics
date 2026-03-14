@@ -82,8 +82,11 @@ Each doc has a distinct purpose — no duplication across them:
 - Python 3.12+, Django 5.2
 - Format: `uv run ruff format .` | Lint: `uv run ruff check .` (config in root `pyproject.toml`)
 - All data stored in **metric units**; imperial conversion at display layer via centralized `surfhub/units.py` utility and model `get_as_imperial()` methods
-- Business logic belongs in `services.py`, not in views or models
+- Business logic belongs in `services/` package (by capability), not in views or models
 - Views are thin: validate input, call services, return response
+- Services never import from `django.http`, `django.forms`, `django.views`, `django.contrib.messages`
+- Services can import from `django.db.models`, `django.utils.timezone`, app models, utils
+- Views pass `form.cleaned_data` to services, never Form objects
 - Pre-commit hooks enforce formatting and linting automatically
 
 ### Testing
@@ -262,6 +265,19 @@ uv run ruff format . && uv run ruff check .
 
 ## Architecture
 
+### Application Layers
+Views → Services → Data Access (ADR-024). Views handle HTTP (5-15 lines each), services assemble data and apply business rules (organized by capability in `surf/services/`), data access is ORM + weather APIs. Services return dicts or model instances, never HttpResponse. Functions with `_context` suffix build dicts specifically for `render()`.
+
+**Utils vs Services**: `utils.py` holds pure helpers reusable across projects (no DB writes, no business rules, no orchestration). Services hold domain-specific business logic.
+
+| Question | utils | service |
+|----------|-------|---------|
+| Has business rules / domain decisions? | No | Yes |
+| Writes to the database? | No | Yes |
+| Orchestrates multiple steps? | No | Yes |
+| Reusable in a different project? | Yes | No |
+| Pure data transformation or lookup? | Yes | No |
+
 ### Services (Docker Compose)
 - **Surfhub** (`services/surfhub/`): Django web app on port 8000
 - **PostgreSQL 15**: Database with persistent volume
@@ -324,14 +340,21 @@ surf-analytics/
     surfhub/units.py                 # Centralized unit conversion utility
     surf/                            # Surf app
       models.py                      # SurfLogBase, SurfSpot, SurfSession, SurfSpotCheck, UserSurfSpotPreferences, SurfSpotSessionStats
-      views.py                       # All spot/session CRUD views
-      services.py                    # SpotRecommendationService
+      views.py                       # Thin views — HTTP handling, delegates to services
+      services/                      # Business logic package (by capability)
+        __init__.py                  # Re-exports public API
+        analytics.py                 # Chart data, preference derivation, insights context
+        forecast.py                  # Forecast serialization, staleness, day/detail context
+        queries.py                   # Queryset builders, permissions, spot/session filtering
+        weather.py                   # Session/check hourly weather context
+        garmin.py                    # Garmin CSV import pipeline
+        recommendations.py           # Spot recommendation service (stub)
       tasks.py                       # update_spot_session_stats
       forms.py                       # CSV upload, spot/session forms
-      utils.py                       # Garmin CSV parsing
+      utils.py                       # Timezone helpers (get_spot_timezone, localize_to_utc)
       urls.py                        # /spots/*, /sessions/*
       templates/surf/                # HTMX templates
-      tests.py                       # Model, view, CSV parser tests
+      tests.py                       # Model, view, service, CSV parser tests
     weather/                         # Weather app
       models.py                      # WeatherData, Source
       services.py                    # WeatherServiceManager, OpenMeteo, StormGlass

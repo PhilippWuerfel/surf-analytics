@@ -16,6 +16,7 @@ from .forecast import (
     get_spot_detail_forecast_context,
     serialize_forecast_day,
 )
+from .garmin import process_garmin_csv_upload_for_spot
 from .queries import (
     annotate_favorites,
     can_edit_spot,
@@ -25,7 +26,7 @@ from .queries import (
     visible_spots,
 )
 from .recommendations import SpotRecommendationService, recommendation_service
-from .weather_context import (
+from .weather import (
     get_check_detail_context,
     get_hourly_weather,
     get_session_detail_context,
@@ -36,6 +37,8 @@ __all__ = [
     "derive_spot_preferences",
     "get_insights_tab_context",
     "get_session_condition_chart_data",
+    # garmin
+    "process_garmin_csv_upload_for_spot",
     # forecast
     "ensure_forecast_fresh",
     "get_forecast_day_context",
@@ -53,7 +56,7 @@ __all__ = [
     "recommendation_service",
     # utils
     "localize_to_utc",
-    # weather_context
+    # weather
     "get_check_detail_context",
     "get_hourly_weather",
     "get_session_detail_context",

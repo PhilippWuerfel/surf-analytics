@@ -30,8 +30,9 @@ from .services import (
     get_session_detail_context,
     get_spot_detail_forecast_context,
     localize_to_utc,
+    process_garmin_csv_upload_for_spot,
 )
-from .utils import get_spot_timezone, process_garmin_csv_upload_for_spot
+from .utils import get_spot_timezone
 
 User = get_user_model()
 
