@@ -18,14 +18,13 @@ from .models import (
     SurfSpotSessionStats,
     UserSurfSpotPreferences,
 )
-from .services import (
+from .services import derive_spot_preferences, get_session_condition_chart_data
+from .services.analytics import (
     _bin_circular,
     _bin_linear,
     _circular_percentile,
     _mean_angle,
     _percentile,
-    derive_spot_preferences,
-    get_session_condition_chart_data,
 )
 from .utils import GarminCSVParser
 
@@ -756,18 +755,18 @@ class SurfSpotVisibilityTest(TestCase):
         assert spot.visibility == "private"
 
     def test_public_spot_visible_to_other_user(self):
-        """Other user can see public spots via _visible_spots."""
-        from surf.views import _visible_spots
+        """Other user can see public spots via visible_spots."""
+        from surf.services import visible_spots
 
-        visible = _visible_spots(self.other_user)
+        visible = visible_spots(self.other_user)
         assert self.public_spot in visible
         assert self.private_spot not in visible
 
     def test_owner_sees_own_private_spot(self):
         """Owner sees their own private spots."""
-        from surf.views import _visible_spots
+        from surf.services import visible_spots
 
-        visible = _visible_spots(self.user)
+        visible = visible_spots(self.user)
         assert self.private_spot in visible
         assert self.public_spot in visible
 
@@ -1654,10 +1653,10 @@ class SpotDetailStalenessTest(TestCase):
             mocks.append(m)
         return mocks
 
-    @patch("surf.views._serialize_day_forecast_json", return_value={})
+    @patch("surf.services.forecast.serialize_forecast_day", return_value={})
     @patch("surf.views.render")
-    @patch("surf.views.fetch_forecast_for_spot")
-    @patch("surf.views.weather_service_manager")
+    @patch("surf.services.forecast.fetch_forecast_for_spot")
+    @patch("surf.services.forecast.weather_service_manager")
     def test_triggers_fetch_when_never_updated(
         self, mock_wsm, mock_task, mock_render, mock_serialize
     ):
@@ -1669,10 +1668,10 @@ class SpotDetailStalenessTest(TestCase):
 
         mock_task.delay.assert_called_once_with(self.spot.id, hours=168)
 
-    @patch("surf.views._serialize_day_forecast_json", return_value={})
+    @patch("surf.services.forecast.serialize_forecast_day", return_value={})
     @patch("surf.views.render")
-    @patch("surf.views.fetch_forecast_for_spot")
-    @patch("surf.views.weather_service_manager")
+    @patch("surf.services.forecast.fetch_forecast_for_spot")
+    @patch("surf.services.forecast.weather_service_manager")
     def test_triggers_fetch_when_stale(
         self, mock_wsm, mock_task, mock_render, mock_serialize
     ):
@@ -1686,10 +1685,10 @@ class SpotDetailStalenessTest(TestCase):
 
         mock_task.delay.assert_called_once_with(self.spot.id, hours=168)
 
-    @patch("surf.views._serialize_day_forecast_json", return_value={})
+    @patch("surf.services.forecast.serialize_forecast_day", return_value={})
     @patch("surf.views.render")
-    @patch("surf.views.fetch_forecast_for_spot")
-    @patch("surf.views.weather_service_manager")
+    @patch("surf.services.forecast.fetch_forecast_for_spot")
+    @patch("surf.services.forecast.weather_service_manager")
     def test_no_fetch_when_recently_updated(
         self, mock_wsm, mock_task, mock_render, mock_serialize
     ):
@@ -2355,7 +2354,7 @@ class SurfSpotCheckViewsTest(TestCase):
         response = self.client.get(url)
         assert response.status_code == 302
 
-    @patch("surf.views._get_hourly_weather")
+    @patch("surf.services.weather_context.get_hourly_weather")
     def test_check_detail(self, mock_weather):
         mock_weather.return_value = (None, [])
         self._login()
@@ -2364,7 +2363,7 @@ class SurfSpotCheckViewsTest(TestCase):
         assert response.status_code == 200
         self.assertContains(response, "View Spot")
 
-    @patch("surf.views._get_hourly_weather")
+    @patch("surf.services.weather_context.get_hourly_weather")
     def test_check_detail_other_user_denied(self, mock_weather):
         mock_weather.return_value = (None, [])
         self.client.login(email="other@example.com", password="testpass123")

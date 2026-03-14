@@ -1,17 +1,10 @@
-"""Surf spot recommendation and analysis services."""
+"""Session condition analysis and preference derivation."""
 
 import math
 
-from django.contrib.auth import get_user_model
-
 from weather.models import WeatherData
-from weather.services import (
-    weather_service_manager,
-)
 
-from .models import SurfSpot, UserSurfSpotPreferences
-
-User = get_user_model()
+from ..models import UserSurfSpotPreferences
 
 # Weather fields to collect for chart distributions
 _CHART_FIELDS = [
@@ -404,22 +397,3 @@ def derive_spot_preferences(spot, user):
         prefs["best_wind_speed_max"] = round(hi + rng * _SCALAR_TOLERANCE_FRAC, 1)
 
     return prefs if prefs else None
-
-
-class SpotRecommendationService:
-    """Service for recommending surf spots based on conditions and user preferences."""
-
-    def __init__(self):
-        self.weather_service = weather_service_manager
-
-    def get_recommended_spots_for_user(self, user: User, limit: int = 10) -> list[dict]:
-        """Get recommended spots for a user. TODO: implement actual scoring."""
-        from django.db.models import Q
-
-        return SurfSpot.objects.filter(Q(created_by=user) | Q(visibility="public"))[
-            :limit
-        ]
-
-
-# Initialize service instance
-recommendation_service = SpotRecommendationService()

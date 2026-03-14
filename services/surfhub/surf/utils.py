@@ -25,6 +25,18 @@ def get_spot_timezone(spot) -> ZoneInfo:
     return ZoneInfo(tz_name) if tz_name else ZoneInfo("UTC")
 
 
+def localize_to_utc(naive_dt, spot):
+    """Convert a naive local datetime to UTC using the spot's timezone.
+
+    Forms submit datetimes in the spot's local timezone. This strips any
+    existing tzinfo (treating it as naive), attaches the spot timezone,
+    and converts to UTC for storage.
+    """
+    spot_tz = get_spot_timezone(spot)
+    naive = naive_dt.replace(tzinfo=None)
+    return naive.replace(tzinfo=spot_tz).astimezone(ZoneInfo("UTC"))
+
+
 class GarminCSVParser:
     """Parser for Garmin Connect CSV activity exports."""
 

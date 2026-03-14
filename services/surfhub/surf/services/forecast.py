@@ -1,0 +1,206 @@
+"""Forecast data assembly and staleness management."""
+
+import json
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from django.utils import timezone
+
+from surfhub.units import convert_value
+from weather.services import weather_service_manager
+from weather.sun import get_sun_times
+from weather.tasks import fetch_forecast_for_spot
+
+from ..models import UserSurfSpotPreferences
+from ..utils import get_spot_timezone
+
+
+def serialize_forecast_day(
+    forecast_hours, prefs, spot, spot_tz, unit_system, target_date
+):
+    """Serialize a single day's hourly forecast + preferences for the forecastViz JS component.
+
+    Args:
+        forecast_hours: WeatherData queryset/list for the day
+        prefs: UserSurfSpotPreferences instance
+        spot: SurfSpot instance
+        spot_tz: ZoneInfo timezone for the spot
+        unit_system: "metric" or "imperial"
+        target_date: date object for the target day
+
+    Returns dict with hours, prefs, sun times, and metadata.
+
+    """
+    hours = []
+    for wd in forecast_hours:
+        local_dt = wd.datetime.astimezone(spot_tz)
+        if local_dt.date() != target_date:
+            continue
+        hours.append(
+            {
+                "hour": local_dt.hour,
+                "time_label": local_dt.strftime("%H:%M"),
+                "swell_height": wd.swell_wave_height,
+                "swell_direction": wd.swell_wave_direction,
+                "swell_period": wd.swell_wave_period,
+                "secondary_swell_height": wd.secondary_swell_wave_height,
+                "secondary_swell_direction": wd.secondary_swell_wave_direction,
+                "secondary_swell_period": wd.secondary_swell_wave_period,
+                "wind_speed": wd.wind_speed,
+                "wind_direction": wd.wind_direction,
+                "gust": wd.gust,
+                "air_temperature": wd.air_temperature,
+                "water_temperature": wd.sea_surface_temperature,
+                "sea_level": wd.sea_level_height_msl,
+            }
+        )
+
+    sun_times = get_sun_times(spot.latitude, spot.longitude, target_date)
+    sunrise = sun_times.get("sunrise")
+    sunset = sun_times.get("sunset")
+    sr_local = sunrise.astimezone(spot_tz) if sunrise else None
+    ss_local = sunset.astimezone(spot_tz) if sunset else None
+
+    def _pref(field_name, value):
+        if value is None:
+            return None
+        return convert_value(float(value), field_name, unit_system)
+
+    hours.sort(key=lambda h: h["hour"])
+
+    now_local = timezone.now().astimezone(spot_tz)
+    is_today = target_date == now_local.date()
+
+    return {
+        "hours": hours,
+        "is_today": is_today,
+        "day_label": target_date.strftime("%a - %d.%m"),
+        "tz_label": now_local.strftime("%Z") or str(spot_tz),
+        "now_hour": (now_local.hour + now_local.minute / 60) if is_today else 12,
+        "now_time_label": now_local.strftime("%H:%M") if is_today else "",
+        "prefs": {
+            "swell_dir_min": prefs.best_swell_direction_min,
+            "swell_dir_max": prefs.best_swell_direction_max,
+            "swell_size_min": _pref("swell_size", prefs.best_swell_size_min),
+            "swell_size_max": _pref("swell_size", prefs.best_swell_size_max),
+            "swell_period_min": prefs.best_swell_wave_period_min,
+            "swell_period_max": prefs.best_swell_wave_period_max,
+            "wind_dir_min": prefs.best_wind_direction_min,
+            "wind_dir_max": prefs.best_wind_direction_max,
+            "wind_speed_min": _pref("wind_speed", prefs.best_wind_speed_min),
+            "wind_speed_max": _pref("wind_speed", prefs.best_wind_speed_max),
+        },
+        "sunrise_hour": (sr_local.hour + sr_local.minute / 60 if sr_local else 6),
+        "sunset_hour": (ss_local.hour + ss_local.minute / 60 if ss_local else 20),
+        "sunrise_label": sr_local.strftime("%H:%M") if sr_local else "",
+        "sunset_label": ss_local.strftime("%H:%M") if ss_local else "",
+    }
+
+
+def ensure_forecast_fresh(spot, hours=168):
+    """Check forecast staleness and trigger background fetch if needed.
+
+    Returns True if forecast was stale and a refresh was triggered.
+    """
+    data_age_limit = timezone.now() - timedelta(hours=2)
+    is_stale = (
+        not spot.last_forecast_update or spot.last_forecast_update < data_age_limit
+    )
+    if is_stale:
+        fetch_forecast_for_spot.delay(spot.id, hours=hours)
+        return True
+    return False
+
+
+def get_spot_detail_forecast_context(spot, user):
+    """Assemble forecast context for spot detail page.
+
+    Returns dict with forecast_json, forecast_days, today_iso, spot_tz, and is_stale.
+    """
+    spot_tz = get_spot_timezone(spot)
+    now_local = timezone.now().astimezone(spot_tz)
+    today = now_local.date()
+
+    # Fetch only today's forecast (24h) for initial render
+    day_start_local = datetime(today.year, today.month, today.day, tzinfo=spot_tz)
+    day_start_utc = day_start_local.astimezone(ZoneInfo("UTC"))
+
+    today_forecast = weather_service_manager.get_forecast_from_db(
+        spot,
+        forecast_start=day_start_utc,
+        hours=24,
+        start_midnight=False,
+        units=user.preferred_units,
+    )
+
+    # Check staleness
+    data_age_limit = timezone.now() - timedelta(hours=2)
+    is_stale = (
+        not spot.last_forecast_update or spot.last_forecast_update < data_age_limit
+    )
+    forecast_incomplete = not today_forecast or len(today_forecast) < 24
+
+    if forecast_incomplete or is_stale:
+        fetch_forecast_for_spot.delay(spot.id, hours=168)
+
+    prefs, _ = UserSurfSpotPreferences.objects.get_or_create(user=user, spot=spot)
+
+    forecast_json = serialize_forecast_day(
+        today_forecast, prefs, spot, spot_tz, user.preferred_units, today
+    )
+
+    # Generate day pills for 7-day selector
+    forecast_days = []
+    for i in range(7):
+        d = today + timedelta(days=i)
+        label = "Today" if i == 0 else d.strftime("%a %-d")
+        forecast_days.append({"iso": d.isoformat(), "label": label, "is_today": i == 0})
+
+    return {
+        "spot_tz": spot_tz,
+        "prefs": prefs,
+        "forecast_json": json.dumps(forecast_json),
+        "forecast_days": forecast_days,
+        "today_iso": today.isoformat(),
+        "has_data": bool(today_forecast),
+        "is_stale": forecast_incomplete or is_stale,
+    }
+
+
+def get_forecast_day_context(spot, day_date_str, user):
+    """Assemble context for a specific forecast day partial.
+
+    Args:
+        spot: SurfSpot instance
+        day_date_str: date string in YYYY-MM-DD format
+        user: User instance
+
+    Returns dict with forecast_json and has_data.
+
+    """
+    target_date = datetime.strptime(day_date_str, "%Y-%m-%d").date()
+    spot_tz = get_spot_timezone(spot)
+
+    day_start_local = datetime(
+        target_date.year, target_date.month, target_date.day, tzinfo=spot_tz
+    )
+    day_start_utc = day_start_local.astimezone(ZoneInfo("UTC"))
+
+    forecast = weather_service_manager.get_forecast_from_db(
+        spot,
+        forecast_start=day_start_utc,
+        hours=24,
+        start_midnight=False,
+        units=user.preferred_units,
+    )
+
+    prefs, _ = UserSurfSpotPreferences.objects.get_or_create(user=user, spot=spot)
+
+    forecast_data = serialize_forecast_day(
+        forecast, prefs, spot, spot_tz, user.preferred_units, target_date
+    )
+
+    return {
+        "forecast_json": json.dumps(forecast_data),
+        "has_data": bool(forecast),
+    }
