@@ -1,6 +1,6 @@
 # Product Roadmap
 
-Last updated: 2026-03-05
+Last updated: 2026-03-14
 
 ## Vision
 
@@ -8,9 +8,10 @@ A personal surf analytics platform that differentiates from typical surf apps by
 
 ### Core Data Points
 - Surf session data (Garmin/smartwatch tracking, manual entry, ratings)
+- Spot check observations (conditions without surfing — "negative data")
 - Forecast data (nowcast + 7-day forecast from Open-Meteo)
 - Historical conditions (StormGlass API)
-- Personal preferences (region, timeframe, wave/wind conditions, skill level)
+- Per-user spot preferences (condition ranges, favorites)
 
 ---
 
@@ -18,54 +19,49 @@ A personal surf analytics platform that differentiates from typical surf apps by
 
 **Goal**: Make the data pipeline production-reliable and establish test infrastructure for confident iteration.
 
-**Status**: Current phase
+**Status**: Mostly complete
 
-### Deliverables
+### Done
+- Session frequency bug fixed (`order_by("datetime")`)
+- `last_forecast_update` field on SurfSpot for forecast freshness tracking
+- Staggered per-spot forecast dispatch (ADR-016)
+- Public/private spots with per-user preferences (ADR-015)
+- Spot checks with check-to-session conversion (ADR-017)
+- Today's forecast interactive visualization — SVG compass, sparklines, time slider (ADR-019)
+- 7-day forecast with HTMX day pagination
+- Session condition analysis charts (6 Plotly charts on Insights tab)
+- Design token system and component library (ADR-018)
+- Weather color token centralization (ADR-020)
+- Timezone standardization — true UTC storage, spot-local display (ADR-014)
+- Self-hosted PostgreSQL migration (ADR-021)
 
-- [ ] **Fix known bugs**
-  - `users/tasks.py`: `_calculate_session_frequency` references `.order_by("date")` but model field is `datetime`
-
-- [ ] **Track StormGlass tide data issue**
-  - Historical tide data from StormGlass is unreliable
-  - Evaluate alternatives: free tide APIs (WorldTides, NOAA CO-OPS), or derive tide state from sea level height trends
-  - Not urgent but must not be forgotten
-
-- [ ] **Forecast freshness optimization**
-  - Add `last_forecast_update` DateTimeField to `SurfSpot` model
-  - Set by `fetch_forecast_for_spot` task on completion
-  - Avoids querying all `WeatherData` rows just to check staleness in `spot_detail` view
-
+### Remaining
 - [ ] **Test coverage (target: 70%+)**
-  - `users/tests.py` is empty - add tests for signup, email verification, user settings
-  - Add tests for `surf/services.py` (recommendation service, even though currently a stub)
-  - Add tests for `surf/tasks.py` (session metrics calculation)
+  - `users/tests.py` has 22 tests — expand for auth flows, email verification, user settings
+  - Add tests for `surf/services.py` (chart data, preference derivation)
   - Add tests for `weather/services.py` edge cases (API errors, rate limits, null handling)
-
-### Builds On
-- Existing `WeatherData.create_from_*()` bulk_create with `update_conflicts` pattern
-- Existing test patterns in `surf/tests.py` and `weather/tests/`
+- [ ] **StormGlass tide data quality** (ADR-007)
+  - Historical tide/sea level data is unreliable
+  - Evaluate alternatives: free tide APIs (WorldTides, NOAA CO-OPS), or derive tide state from trends
+  - Not urgent but must not be forgotten
 
 ---
 
 ## Phase 2: Smart Recommendations
 
-**Goal**: Replace the stub recommendation service with a session-data-driven scoring engine. Core differentiator -- users see today's best spots, best windows, and can plan trips.
+**Goal**: Replace the stub recommendation service with a session-data-driven scoring engine. Core differentiator — users see today's best spots, best windows, and can plan trips.
 
-**Status**: Experimentation phase (Jupyter notebooks first, app integration second)
+**Status**: Experimentation phase (Jupyter notebooks, app integration next)
 
 ### Approach: Notebook-First
 
 Validate scoring logic in Jupyter against real data before building into Django.
-- `prototypes/analysis/notebooks/20_recommendation_experiments.ipynb` — Centroid + KNN scoring approaches (completed)
-- `prototypes/analysis/notebooks/21_recommendation_centroid_scoring.ipynb` — Centroid-based actionable recommendations: today/3-day/7-day (current)
+- `prototypes/analysis/notebooks/20_recommendation_experiments.ipynb` — Centroid + KNN scoring approaches
+- `prototypes/analysis/notebooks/21_recommendation_centroid_scoring.ipynb` — Centroid-based actionable recommendations
+- `prototypes/analysis/notebooks/22_recommendation_derive_spot_preferences.ipynb` — Preferences derivation from session data
+- `prototypes/analysis/notebooks/23_session_data_scoring_potential.ipynb` — Session scoring exploration
 
-### Data Reality (as of 2026-03-05, USER_ID=1)
-
-- 63 spots, 296 sessions, 336K weather data points
-- **best_* preferences sparse**: 12/63 spots have swell/wind direction, 1 has size, 0 have speed
-- **SurfSpotSessionStats rich**: 71 spots have empirical condition ranges from actual sessions
-- **Garmin metrics = quality signal**: session_time(281), total_waves(295), longest_wave(295), favorite(40)
-- **No user ratings** (personal/condition/crowd all 0) -- quality derived from Garmin data only
+See `docs/plans/2026-02-28-recommendation-experiments-design.md` for detailed experiment design.
 
 ### Scoring Strategy (Three Layers)
 
@@ -76,7 +72,7 @@ Validate scoring logic in Jupyter against real data before building into Django.
    - Spots with <3 sessions: use SessionStats avg ranges as pseudo-centroid
 
 2. **Spot Preference Scoring (~25%)** — directional alignment
-   - best_* fields where available (12 spots), SessionStats ranges as fallback (71 spots)
+   - `UserSurfSpotPreferences` best_* fields where available, SessionStats ranges as fallback
    - Direction in-range with Gaussian decay, size/speed with linear decay
 
 3. **General Condition Quality (~15%)** — surfability baseline
@@ -95,22 +91,20 @@ Distance: Haversine + ~50km/h coastal road heuristic. User provides origin coord
 
 - `SpotRecommendationService` in `surf/services.py` — replace stub with validated scoring logic
 - Celery task `calculate_spot_scores` chained after `update_spot_forecasts` (hourly)
-- Home page: replace 3 placeholder sections with scored recommendation cards
+- Home page: replace placeholder sections with scored recommendation cards
 - Plan page (`/plan/`): 7-day trip planner with distance tier selector
 - Consider `SpotConditionScore` model for pre-computed scores if on-the-fly is too slow
 
 ### Future Enhancements
-- `spot_facing_direction` field for onshore/offshore wind classification (see notebook 20, Section 11)
+- `spot_facing_direction` field for onshore/offshore wind classification
 - KNN approach for data-rich spots (5+ sessions, captures multiple condition sweet spots)
 - User ratings integration when data becomes available
-- `UserPreference` model for explicit preference capture
 
 ### Builds On
+- `UserSurfSpotPreferences` range-check helpers (`is_swell_direction_in_range`, etc.)
 - `SurfSpotSessionStats` (empirical condition ranges from Celery task)
-- `SurfSpot` range-check helpers (`is_swell_direction_in_range`, etc.)
 - `WeatherServiceManager.get_forecast_from_db()` for cached forecast data
-- `recommendation_service` singleton pattern already imported in views
-- Notebook 20 experiments (Centroid, KNN, quality scoring, feature engineering)
+- Recommendation experiment notebooks (Centroid, KNN, quality scoring)
 
 ---
 
@@ -128,19 +122,16 @@ Distance: Haversine + ~50km/h coastal road heuristic. User provides origin coord
 
 - **`Notification`** (for in-app notifications)
   - `user`, `type`, `title`, `message`, `is_read`, `created_at`
-  - Unread count displayed in base template header
 
 ### Tasks & Views
 
-- Alert evaluation Celery task: runs after `calculate_spot_scores`, checks each active alert against `SpotConditionScore`
-- Wire up existing `_send_surf_alert` skeleton in `users/tasks.py` to real email delivery (pattern from `send_verification_email`)
+- Alert evaluation Celery task: runs after `calculate_spot_scores`, checks each active alert
+- Email delivery using existing `send_verification_email` pattern
 - Alert CRUD views: list, create, edit, delete, history
-- URLs: `alerts/`, `alerts/create/`, `alerts/<id>/edit/`, `alerts/<id>/delete/`
 
 ### Builds On
-- `users/tasks.py` notification skeletons (`send_user_notification`, `_send_surf_alert`)
-- `send_verification_email` in `users/views.py` (working email pattern)
 - `SpotConditionScore` from Phase 2
+- `users/tasks.py` notification skeletons (`send_user_notification`, `_send_surf_alert`)
 
 ---
 
@@ -152,7 +143,7 @@ Note: Basic 7-day trip planning (forecast-based, distance tiers) is built in Pha
 
 ### Scenario: General Planning (any timeframe)
 
-**Use case**: Planning an Atlantic Europe trip -- which regions are most promising for a given month?
+**Use case**: Planning an Atlantic Europe trip — which regions are most promising for a given month?
 
 - Input: Target month(s) or date range, preferred regions/countries
 - Process: Use `SeasonalPattern` data to rank spots. Blend with forecast when date range overlaps forecast window.
@@ -161,23 +152,16 @@ Note: Basic 7-day trip planning (forecast-based, distance tiers) is built in Pha
 ### New Models
 
 - **`SeasonalPattern`** (in `weather/models.py`)
-  - `surfspot` (FK), `month` (1-12), `avg_swell_height/period/direction`, `avg_wind_speed/direction`
-  - `avg_water_temp`, `avg_air_temp`, `consistency_score` (0-100), `data_source`
+  - `surfspot` (FK), `month` (1-12), avg swell/wind/temp metrics
+  - `consistency_score` (0-100), `data_source`
   - Populated from historical `WeatherData` aggregation
 
 - **`TripPlan`** / **`TripPlanSpot`** (in `surf/models.py`)
-  - Trip: `user`, `name`, `start_date`, `end_date`, `origin_lat/lng`, `status` (draft/active/completed)
+  - Trip: `user`, `name`, `start_date`, `end_date`, `origin_lat/lng`, `status`
   - TripSpot (M2M through): `trip_plan`, `surfspot`, `priority`, `planned_date`, `score_at_creation`
-
-### Tasks & Views
-
-- `populate_seasonal_patterns` Celery task (monthly aggregation of historical weather data)
-- Map-based planning UI extending existing Leaflet.js (`spot_map.html` pattern)
-- Saved trip CRUD: `trips/`, `trips/<id>/`
 
 ### Builds On
 - Phase 2 scoring engine and `/plan/` page
-- `SurfSpot.latitude/longitude` for distance calculation
 - Open-Meteo supports up to 16-day forecast (`forecast_days` param)
 
 ---
@@ -188,21 +172,18 @@ Note: Basic 7-day trip planning (forecast-based, distance tiers) is built in Pha
 
 ### Progressive Web App (PWA)
 - `manifest.json`, service worker for offline caching
-- Cache: home dashboard, recent spot details, alert configs (short TTL for forecast)
+- Cache: home dashboard, recent spot details, alert configs
 - Offline: show last-cached recommendations, queue session entries for sync
-- Fastest path to mobile without native development
 
 ### ML Recommendation Engine
 - Replace Phase 2 rule-based scoring with trained model
 - Training data: sessions with ratings as labels, weather conditions as features
-- Model: Gradient-boosted trees (XGBoost/LightGBM) for condition-to-rating prediction
-- Serving: inference in `calculate_spot_scores` task, results in `SpotConditionScore`
+- Model: Gradient-boosted trees (XGBoost/LightGBM)
 - See `docs/archive/ml-recommendation-plan.md` for detailed 4-phase ML plan
 
 ### Native Mobile (if PWA insufficient)
 - Django REST Framework / Django Ninja API layer
 - Same services, different presentation layer
-- API versioning from the start
 
 ### TimescaleDB
 - Convert `WeatherData` to hypertable for time-series optimization
@@ -213,26 +194,20 @@ Note: Basic 7-day trip planning (forecast-based, distance tiers) is built in Pha
 ## Cross-Cutting Concerns
 
 ### Region Normalization
-`SurfSpot.region` is currently free-text. For trip planner and alerts to work reliably across spots, consider:
+`SurfSpot.region` is currently free-text CharField. For trip planner and alerts to work reliably, consider:
 - Creating a `Region` model with controlled vocabulary
 - Or standardizing existing values + fuzzy matching
 - Needed before Phase 3/4 implementation
 
-### API Rate Limiting
-- StormGlass has strict rate limits (handled partially with `RateLimitExceededError` + retry logic)
-- Trip planner will increase API calls significantly
-- Build rate-limit-aware task queue with exponential backoff and daily quota tracking
-
-### Caching
-- Redis already running - use Django cache framework with Redis backend
-- Cache hot data: today's scores, active alerts, user preferences
-- Avoids repeated DB queries for frequently accessed data
-
 ### Deduplicate Forecast Fetches
-- Multiple users can create spots at identical coordinates — `update_spot_forecasts` fetches once per spot, causing duplicate API calls for same lat/lon
-- Acceptable during MVP (Open-Meteo is free, low user count)
+- Multiple spots at identical/nearby coordinates trigger separate Open-Meteo API calls
+- Acceptable now (Open-Meteo is free, low user count)
 - Future: group spots by coordinates before fetching, share result across matching spots
 
+### Django Cache Layer
+- Redis is running (Celery broker) but Django cache framework is not configured
+- Future: add Redis-backed Django cache for hot data (today's scores, user preferences)
+
 ### Monitoring
-- Prometheus + Grafana already deployed
-- Add custom metrics: forecast freshness, recommendation latency, alert trigger rate, API call counts/quotas
+- Prometheus + Grafana deployed
+- Future: custom metrics for forecast freshness, recommendation latency, alert trigger rate, API call counts

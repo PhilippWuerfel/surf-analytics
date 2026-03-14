@@ -2,7 +2,7 @@
 
 Log of significant technical decisions. Each entry captures what was decided, why, and what alternatives were considered.
 
-Last updated: 2026-03-13
+Last updated: 2026-03-14
 
 ---
 
@@ -66,8 +66,6 @@ Last updated: 2026-03-13
 
 **Rationale**: APIs return metric data. Storing in one system avoids conversion errors and simplifies queries. Imperial is a display concern, not a data concern.
 
-**Implementation**: `CustomUser.preferred_units` drives conversion. Models provide `get_as_imperial()` and `get_units()` classmethods. `WeatherServiceManager.get_forecast_from_db()` accepts `unit_system` parameter.
-
 ---
 
 ## ADR-005: Database-first weather caching
@@ -78,12 +76,6 @@ Last updated: 2026-03-13
 **Decision**: Cache all weather data in PostgreSQL via the `WeatherData` model. Views always read from DB, never call APIs directly.
 
 **Rationale**: Decouples the user experience from API availability and latency. Users get instant page loads from cached data. Background Celery tasks handle the slow API fetching asynchronously.
-
-**Data flow**:
-1. Celery Beat triggers `update_spot_forecasts` hourly
-2. Task calls Open-Meteo API, saves to `WeatherData`
-3. Views call `get_forecast_from_db()` which reads cached data
-4. If data is stale (>2h), view triggers an async refresh but still returns current cache
 
 **Trade-off**: Data can be up to 2 hours old. Acceptable for surf forecast use case where conditions don't change minute-to-minute.
 
@@ -97,10 +89,6 @@ Last updated: 2026-03-13
 **Decision**: Keep business logic in dedicated `services.py` files per app. Views are thin (validate input, call service, return response). Models handle data structure and validation only.
 
 **Rationale**: Separates concerns cleanly. Services can be reused by views, Celery tasks, and future API endpoints without duplication. Makes testing easier (mock the service, test the logic).
-
-**Current services**:
-- `surf/services.py`: `SpotRecommendationService` (stub, to be replaced with scoring engine)
-- `weather/services.py`: `WeatherServiceManager`, `OpenMeteoWeatherService`, `StormGlassService`
 
 ---
 
@@ -131,10 +119,6 @@ Last updated: 2026-03-13
 
 **Rationale**: Significantly faster than pip (10-100x), handles virtual environments natively, supports `pyproject.toml` as the single config file. Each service maintains its own `.venv` managed by uv.
 
-**Virtual environment strategy**:
-- Root `.venv`: Dev tools (ruff, mypy, pre-commit)
-- `services/surfhub/.venv`: All Django service dependencies
-
 ---
 
 ## ADR-009: Celery Beat with database scheduler
@@ -144,27 +128,7 @@ Last updated: 2026-03-13
 
 **Decision**: Use django-celery-beat with `DatabaseScheduler` for periodic tasks instead of file-based or static schedules.
 
-**Rationale**: Schedules are stored in PostgreSQL, manageable via Django Admin (`/admin/django_celery_beat/periodictask/`). Tasks can be added, modified, or disabled without code deployment.
-
-**Registration**: `python manage.py setup_periodic_tasks` initializes default schedules. Flower (port 5555) provides monitoring UI.
-
----
-
-## ADR-010: Extract session stats into SurfSpotSessionStats model
-
-**Date**: 2026-03-04
-**Status**: Active
-
-**Decision**: Move session-based condition statistics from 10 denormalized fields on `SurfSpot` into a dedicated `SurfSpotSessionStats` OneToOne model. Add true min/max alongside existing average min/max.
-
-**Rationale**: The 10 `session_*_avg` fields on `SurfSpot` only stored averaged per-session extremes, losing the true range of conditions surfed. A separate model keeps `SurfSpot` focused on user-defined preferences while `SurfSpotSessionStats` holds calculated data. The true min/max envelope is valuable for fine-tuning optimal conditions and informing the recommendation algorithm.
-
-**Alternatives considered**:
-- Keep fields on SurfSpot and add more: Would bloat SurfSpot further with calculated data mixed alongside user preferences
-- Store per-session condition summaries: Too complex for ~3.5 sessions/spot, premature
-- Add percentile fields (p10/p90): Deferred — not statistically meaningful with current data volume
-
-**Migration path**: 3-step migration (create model, copy data, remove old fields) with backward-compatible data migration.
+**Rationale**: Schedules are stored in PostgreSQL, manageable via Django Admin. Tasks can be added, modified, or disabled without code deployment.
 
 ---
 
@@ -240,15 +204,6 @@ This caused weather timelines to misalign with session times, and session times 
 - Display in user's browser timezone: Wrong for surf context — session times should reflect the location, not the viewer
 - Store timezone name per record: Redundant since it's derivable from spot coordinates
 
-**Implementation**:
-- `get_spot_timezone(spot)` utility using TimezoneFinder (lazy singleton, ~40MB shapefile)
-- `{% timezone spot_tz %}` blocks in spot_detail.html and session_detail.html
-- CSV parser converts Garmin local time to UTC via spot timezone
-- Session create/edit views convert form input (spot-local) to UTC on save
-- One-time migration commands: `fix_weather_timezone` (328K rows), `fix_session_timezone` (~200 rows)
-
-**Dependencies**: `timezonefinder` and `zoneinfo` (stdlib) added to project.
-
 ---
 
 ## ADR-015: Public/shared surf spots with per-user preferences
@@ -264,13 +219,6 @@ This caused weather timelines to misalign with session times, and session times 
 - Keep preferences on SurfSpot with shared spots: Different users need different preferences at the same spot — doesn't work
 - AnglePicker on create/edit forms: Removed — too much UI complexity on forms focused on spot metadata. Insights tab provides better context (map + session data alongside preferences)
 - Bidirectional sync (input fields ↔ AnglePicker): Deferred — one-way (map → inputs) is simpler and sufficient
-
-**Key components**:
-- `UserSurfSpotPreferences`: all `best_*` fields + helper methods, `unique_together = [user, spot]`
-- `SurfSpotSessionStats`: added `user` FK, `unique_together = [spot, user]`
-- HTMX preferences partial: display/edit modes, inline save without page reload
-- `derive_spot_preferences()`: auto-suggest from session weather data (P10-P90 + tolerance, min 5 sessions)
-- `LeafletAnglePicker`: reusable JS class with built-in Leaflet L.Control legend
 
 ---
 
@@ -362,17 +310,26 @@ This caused weather timelines to misalign with session times, and session times 
 **Date**: 2026-03-13
 **Status**: Active
 
-**Decision**: Define weather variable colors in two parallel sources: CSS custom properties in `styles.css` @theme (`--color-swell`, `--color-swell-2nd`, `--color-wind`) for template classes, and `weather-colors.js` (WC global) with hardcoded hex values for JS visualizations. All visualizations reference `WC.*` instead of scattered hex/rgba values. Best-range highlight colors are variable-specific (blue tint for swell, teal tint for wind).
+**Decision**: Define weather variable colors in two parallel sources: CSS custom properties in `styles.css` @theme for template classes, and `weather-colors.js` (WC global) with hardcoded hex values for JS visualizations. Best-range highlight colors are variable-specific (blue tint for swell, teal tint for wind).
 
-**Color mapping**:
-- Swell: blue-600 (`#2563eb`) — industry standard (Surfline, Windy, NOAA use blue for ocean/wave)
-- Secondary swell: blue-400 (`#60a5fa`) — same hue, lighter
-- Wind/gusts: teal-500 (`#14b8a6`) — distinct from blue, reads as "air"
-- Best ranges: variable-colored at low opacity, not a separate color
-
-**Rationale**: Colors were scattered across 3 JS files and templates with two conflicting schemes (forecast-viz: red swell + blue wind; session-charts: blue swell + teal wind). CSS tokens serve templates (`bg-swell`, `text-wind`), JS helper serves visualizations. Hex values are hardcoded in JS rather than read via `getComputedStyle` because Tailwind v4 compiles to oklch format which requires complex parsing. Variable-colored best ranges eliminate ambiguity in mixed plots (polar chart had two red ranges for swell and wind).
+**Rationale**: Colors were scattered across 3 JS files and templates with two conflicting schemes. CSS tokens serve templates, JS helper serves visualizations. Hex values hardcoded in JS because Tailwind v4 compiles to oklch format which requires complex parsing.
 
 **Alternatives considered**:
 - JS-only module: Templates can't import it, creates two sources of truth
 - Keep red for swell: Goes against surf/meteo industry convention (blue = water/ocean)
 - Single red for all best ranges: Ambiguous in mixed plots (which range is swell vs wind?)
+
+---
+
+## ADR-021: Self-hosted PostgreSQL over Supabase
+
+**Date**: 2026-03
+**Status**: Active
+
+**Decision**: Migrate from Supabase-hosted PostgreSQL to a self-hosted PostgreSQL 15 container in Docker Compose on the VPS.
+
+**Rationale**: Lower latency (Docker network vs internet round-trip), no external dependency or connection limits, no ongoing cost, simpler architecture with everything co-located on one machine.
+
+**Alternatives considered**:
+- Stay on Supabase: Works but adds latency, cost, and an external dependency for a single-user app
+- Managed PostgreSQL (e.g. DigitalOcean): Overkill for a personal project already running on a VPS

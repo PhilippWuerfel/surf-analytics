@@ -47,7 +47,7 @@ Use the right workflow for the size of the change:
 
 **Large** (new feature, new app, architecture change):
 1. Read `docs/SPEC.md` and `docs/DECISIONS.md` first
-2. Write a spec in `docs/plans/<topic>.md`
+2. Write a spec in `docs/plans/YYYY_MM_DD-<topic>.md`
 3. Get explicit approval before writing application code
 4. Implement with tests (write tests alongside code, run suite before marking complete)
 5. Update `docs/SPEC.md` and `docs/DECISIONS.md` if the change affects system behavior or involved choosing between alternatives
@@ -57,14 +57,26 @@ Use the right workflow for the size of the change:
 - At the end of each plan, give me a list of unresolved questions to answer, if any.
 
 ### Documentation
-- `docs/SPEC.md`: Central source of truth for system specifications
-- `docs/DECISIONS.md`: Architecture decision records (what was decided, why, what alternatives were considered)
-- `docs/plans/`: Design specs written before implementation of large features
-- `docs/roadmap.md`: Product roadmap (5 phases)
-- `README.md`: Project overview for external readers
-- Comments in code explain _why_, not _what_. Code should be self-documenting. Add brief comments to complex logic to help human developers learn.
-- **Before starting medium/large changes**: Read `CLAUDE.md`, `docs/SPEC.md`, `docs/DECISIONS.md`, and `README.md` to understand current state and flag conflicts with the planned change.
-- **After completing medium/large changes**: Update `CLAUDE.md`, `docs/SPEC.md`, `docs/DECISIONS.md`, and `README.md` to reflect what changed. Add a new ADR in `DECISIONS.md` if an architectural choice was made.
+
+Each doc has a distinct purpose — no duplication across them:
+
+| Doc | Purpose | Contains | Does NOT contain |
+|-----|---------|----------|-----------------|
+| `CLAUDE.md` | Working reference for development | Commands, conventions, implementation details, current status | Decision rationale or alternatives |
+| `docs/SPEC.md` | System behavior specifications | Models, views, data flows, URL structure | Why decisions were made |
+| `docs/DECISIONS.md` | Architecture decision log | What was decided, why, alternatives considered | Implementation details (methods, ports, file paths) |
+| `docs/plans/` | Design specs for upcoming large features | Detailed design before implementation | Already-implemented features (archive those) |
+| `docs/roadmap.md` | Product roadmap (5 phases) | High-level phase descriptions | Implementation details |
+| `README.md` | Project overview for external readers | Setup, architecture summary | Internal conventions |
+
+**Maintenance rules**:
+- Implementation details (method names, ports, commands) belong in CLAUDE.md/SPEC.md, never in DECISIONS.md — they drift and create conflicts
+- ADRs that are fully superseded by a later ADR should be removed (history lives in git)
+- Completed plans move to `docs/archive/`
+- Comments in code explain _why_, not _what_. Code should be self-documenting
+- **Before starting medium/large changes**: Read `CLAUDE.md`, `docs/SPEC.md`, `docs/DECISIONS.md`, and `README.md` to understand current state and flag conflicts
+- **After completing medium/large changes**: Update the relevant docs to reflect what changed. Add a new ADR in `DECISIONS.md` if an architectural choice was made
+- **Before committing**: Check if the changes warrant doc updates (new models, changed conventions, new patterns). Update docs in the same commit, not as a follow-up
 
 ### Code Style
 - Python 3.12+, Django 5.2
@@ -262,7 +274,9 @@ uv run ruff format . && uv run ruff check .
 - **`SurfSpot`**: Coordinates, break type, visibility (private/public). No condition preferences — those live on `UserSurfSpotPreferences`.
 - **`UserSurfSpotPreferences`**: Per-user, per-spot condition preferences (swell/wind direction/size/period/speed ranges, tide, sea level) + `is_favorite` flag. Managed via Insights tab HTMX inline editing.
 - **`SurfSpotSessionStats`**: Per-user, per-spot aggregated session condition stats (avg + true min/max for swell direction/size/period, wind direction/speed)
-- **`SurfSession`**: Links to spot + user, Garmin data (distance, waves, speed), 3 ratings (crowd/conditions/personal), comments
+- **`SurfLogBase`**: Abstract base for session/check models — shared fields: datetime, crowd/condition ratings, wave_size, comment
+- **`SurfSession`**: Extends `SurfLogBase`. Garmin data (distance, waves, speed), personal_rating, favorite, title
+- **`SurfSpotCheck`**: Extends `SurfLogBase`. Lightweight log entry (no Garmin data). Can be converted to a full session
 - **`WeatherData`**: Comprehensive wave/wind/temperature data, linked to spot + source, created from Open-Meteo or StormGlass APIs
 - **`Source`**: Data source identifier (open-meteo, stormglass)
 
@@ -288,7 +302,7 @@ surf-analytics/
   pyproject.toml                     # Root config (ruff, mypy, pre-commit deps)
   .pre-commit-config.yaml            # Pre-commit hooks (ruff, ast, yaml/json checks)
   .github/workflows/                 # CI/CD pipeline
-  .envs/                             # Environment files (.compose, .postgres, .surfhub)
+  .envs/                             # Environment files (.app, .secrets, .postgres, .backup)
   scripts/                           # Deploy scripts (pre-deploy, deploy, post-deploy)
   observability/                     # Prometheus, Loki, Grafana, Alloy configs
   services/surfhub/                  # Main Django service
@@ -299,7 +313,7 @@ surf-analytics/
     surfhub/celery.py                # Celery configuration
     surfhub/units.py                 # Centralized unit conversion utility
     surf/                            # Surf app
-      models.py                      # SurfSpot, SurfSession, SurfSpotSessionStats
+      models.py                      # SurfLogBase, SurfSpot, SurfSession, SurfSpotCheck, UserSurfSpotPreferences, SurfSpotSessionStats
       views.py                       # All spot/session CRUD views
       services.py                    # SpotRecommendationService
       tasks.py                       # update_spot_session_stats
@@ -380,20 +394,23 @@ Each service has its own `.venv` (managed by uv):
 - Spot merge command for consolidating duplicates (`merge_spots`)
 - Auto-suggest preferences from session weather data (P10-P90 percentiles)
 - Session tracking with Garmin CSV import, manual entry, bulk operations
-- 7-day forecast display with hourly detail and data freshness checking
+- Spot checks (quick observations without surfing, convertible to sessions)
+- Today's forecast interactive visualization (SVG compass, sparklines, time slider with tide curve)
+- 7-day forecast with HTMX day pagination
+- Session condition analysis charts (6 Plotly charts on Insights tab)
 - Session detail with historical weather context
 - Filtering, sorting, and search for spots and sessions
 - Metric/imperial unit conversion
-- Background forecast updates (hourly via Celery Beat)
+- Background forecast updates (hourly via Celery Beat, staggered per-spot dispatch)
 - Session-based spot metric calculation
+- Design token system and component library (buttons, badges, semantic colors)
 - Full observability stack
 - CI/CD pipeline with automated testing and production deployment
 
 ### Current Phase: Core Hardening
-- Data pipeline reliability (cleanup tasks, forecast freshness optimization)
-- Bug fixes (session frequency query, StormGlass field duplication)
 - Test coverage expansion (target: 70%+, `users/tests.py` is empty)
-- StormGlass historical tide data quality investigation
+- Data pipeline reliability (cleanup tasks, forecast freshness optimization)
+- StormGlass historical tide data quality investigation (see ADR-007)
 
 ### Roadmap
 See `docs/roadmap.md` for the full 5-phase product roadmap:
