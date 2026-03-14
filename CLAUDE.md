@@ -354,7 +354,14 @@ surf-analytics/
       utils.py                       # Timezone helpers (get_spot_timezone, localize_to_utc)
       urls.py                        # /spots/*, /sessions/*
       templates/surf/                # HTMX templates
-      tests.py                       # Model, view, service, CSV parser tests
+      tests/                         # Test package
+        conftest.py                  # Shared pytest fixtures (user, spot, weather factories)
+        test_existing.py             # Original tests (models, views, analytics, CSV)
+        test_analytics_collect.py    # _collect_session_weather()
+        test_weather_service.py      # get_hourly_weather()
+        test_forecast_service.py     # serialize_forecast_day(), context assembly
+        test_queries_service.py      # annotate_favorites()
+        test_tasks.py                # Task helper stats collection/computation
     weather/                         # Weather app
       models.py                      # WeatherData, Source
       services.py                    # WeatherServiceManager, OpenMeteo, StormGlass
@@ -364,7 +371,7 @@ surf-analytics/
       models.py                      # CustomUser
       views.py                       # Signup, settings, email verification
       forms.py                       # Registration, settings forms
-      tests.py                       # (needs tests)
+      tests.py                       # Auth model, signup, email verification, settings
     theme/                           # Tailwind CSS theme
       static_src/                    # Tailwind config, PostCSS, source CSS
       templates/base.html            # Root base template
@@ -443,7 +450,7 @@ Each service has its own `.venv` (managed by uv):
 - CI/CD pipeline with automated testing and production deployment
 
 ### Current Phase: Core Hardening
-- Test coverage expansion (target: 70%+, `users/tests.py` is empty)
+- Test coverage expansion (target: 70%+, services layer now covered)
 - Data pipeline reliability (cleanup tasks, forecast freshness optimization)
 - StormGlass historical tide data quality investigation (see ADR-007)
 

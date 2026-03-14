@@ -11,14 +11,14 @@ from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import (
+from surf.models import (
     SurfSession,
     SurfSpot,
     SurfSpotCheck,
     SurfSpotSessionStats,
     UserSurfSpotPreferences,
 )
-from .services import (
+from surf.services import (
     can_edit_spot,
     can_view_spot,
     derive_spot_preferences,
@@ -31,14 +31,14 @@ from .services import (
     localize_to_utc,
     visible_spots,
 )
-from .services.analytics import (
+from surf.services.analytics import (
     _bin_circular,
     _bin_linear,
     _circular_percentile,
     _mean_angle,
     _percentile,
 )
-from .services.garmin import GarminCSVParser
+from surf.services.garmin import GarminCSVParser
 
 User = get_user_model()
 
@@ -2268,7 +2268,7 @@ class SurfSpotCheckFormTest(TestCase):
     """Test SurfSpotCheckForm."""
 
     def test_valid_form(self):
-        from .forms import SurfSpotCheckForm
+        from surf.forms import SurfSpotCheckForm
 
         data = {
             "datetime": "2025-06-15T10:00",
@@ -2281,14 +2281,14 @@ class SurfSpotCheckFormTest(TestCase):
         assert form.is_valid()
 
     def test_minimal_form(self):
-        from .forms import SurfSpotCheckForm
+        from surf.forms import SurfSpotCheckForm
 
         data = {"datetime": "2025-06-15T10:00"}
         form = SurfSpotCheckForm(data)
         assert form.is_valid()
 
     def test_missing_datetime(self):
-        from .forms import SurfSpotCheckForm
+        from surf.forms import SurfSpotCheckForm
 
         data = {"wave_size": "overhead"}
         form = SurfSpotCheckForm(data)

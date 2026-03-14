@@ -53,8 +53,9 @@ ignore = [
 ]
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]
-"**/tests.py" = ["F401", "F811", "S101", "S106", "PT009", "D102"]  # Allow test patterns: assert, passwords, unittest assertions, setUp methods
-"**/test_*.py" = ["F401", "F811", "S101", "S106", "PT009", "D102"]  # Allow test patterns: assert, passwords, unittest assertions, setUp methods
+"**/tests.py" = ["F401", "F811", "S101", "S106", "PT009", "D101", "D102", "D103", "D401"]  # Allow test patterns
+"**/test_*.py" = ["F401", "F811", "S101", "S106", "PT009", "D101", "D102", "D103", "D401"]  # Allow test patterns
+"**/conftest.py" = ["S101", "S106", "D101", "D102", "D103", "D401"]  # Test fixtures
 "**/admin.py" = ["D101", "D102", "D103"]  # Django admin boilerplate doesn't need docstrings
 "**/apps.py" = ["D101", "D102", "D103"]  # Django apps config boilerplate
 "**/migrations/*.py" = ["D101", "D102", "D103"]  # Django migrations are auto-generated
