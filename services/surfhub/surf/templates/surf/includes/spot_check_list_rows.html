@@ -1,20 +1,20 @@
-{% for check in checks %}
+{% for spot_check in spot_checks %}
     <div class="border-b border-gray-100 last:border-b-0 hover:bg-amber-50 transition-colors border-l-4 border-l-amber-400 cursor-pointer"
-         onclick="window.location.href='{% url 'surf:check_detail' check.id %}'">
+         onclick="window.location.href='{% url 'surf:spot_check_detail' spot_check.id %}'">
         <div class="px-6 py-3">
             <div class="flex items-center justify-between">
                 <div>
                     <div class="flex items-center gap-2">
                         <span class="inline-block px-2 py-0.5 text-xs font-medium bg-amber-200 text-amber-800 rounded-full">Check</span>
-                        <span class="font-medium text-gray-900">{{ check.surfspot.name }} · {{ check.datetime|date:"M d, Y" }}</span>
+                        <span class="font-medium text-gray-900">{{ spot_check.surfspot.name }} · {{ spot_check.datetime|date:"M d, Y" }}</span>
                     </div>
                     <p class="text-sm text-gray-600 mt-0.5">
-                        {{ check.datetime|date:"g:i A e" }}
-                        {% if check.wave_size %}<span class="inline-block ml-2 px-2 py-0.5 text-xs font-medium bg-blue-100 text-blue-700 rounded-full">{{ check.get_wave_size_display }}</span>{% endif %}
+                        {{ spot_check.datetime|date:"g:i A e" }}
+                        {% if spot_check.wave_size %}<span class="inline-block ml-2 px-2 py-0.5 text-xs font-medium bg-blue-100 text-blue-700 rounded-full">{{ spot_check.get_wave_size_display }}</span>{% endif %}
                     </p>
                 </div>
                 <div class="text-sm text-gray-600">
-                    {% if check.surf_condition_rating %}{{ check.surf_condition_rating }}/5{% endif %}
+                    {% if spot_check.surf_condition_rating %}{{ spot_check.surf_condition_rating }}/5{% endif %}
                 </div>
             </div>
         </div>
@@ -26,8 +26,8 @@
 {% endfor %}
 
 {% if has_next %}
-<div hx-get="{% url 'surf:check_list' %}?{{ query_string }}&page={{ next_page }}"
-     hx-trigger="intersect root:#check-rows"
+<div hx-get="{% url 'surf:spot_check_list' %}?{{ query_string }}&page={{ next_page }}"
+     hx-trigger="intersect root:#spot-check-rows"
      hx-swap="outerHTML">
     {% include "components/spinner.html" %}
 </div>

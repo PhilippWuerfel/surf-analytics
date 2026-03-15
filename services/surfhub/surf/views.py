@@ -23,12 +23,12 @@ from .services import (
     can_edit_spot,
     can_view_spot,
     derive_spot_preferences,
-    get_check_detail_context,
     get_filtered_sessions,
     get_filtered_spots,
     get_forecast_day_context,
     get_insights_tab_context,
     get_session_detail_context,
+    get_spot_check_detail_context,
     get_spot_detail_forecast_context,
     localize_to_utc,
     process_garmin_csv_upload_for_spot,
@@ -63,20 +63,23 @@ def home(request):
 
     quick_check_spots = favorite_spots
 
-    # Recent activity: mixed sessions + checks
+    # Recent activity: mixed sessions + spot checks
     recent_sessions = list(
         SurfSession.objects.filter(user=request.user)
         .select_related("surfspot")
         .order_by("-datetime")[:3]
     )
-    recent_checks = list(
+    recent_spot_checks = list(
         SurfSpotCheck.objects.filter(user=request.user)
         .select_related("surfspot")
         .order_by("-datetime")[:3]
     )
     recent_activity = sorted(
         [{"type": "session", "obj": s, "datetime": s.datetime} for s in recent_sessions]
-        + [{"type": "check", "obj": c, "datetime": c.datetime} for c in recent_checks],
+        + [
+            {"type": "spot_check", "obj": c, "datetime": c.datetime}
+            for c in recent_spot_checks
+        ],
         key=lambda x: x["datetime"],
         reverse=True,
     )[:5]
@@ -211,25 +214,25 @@ def spot_log_sessions(request, spot_id):
 
 
 @login_required
-def spot_log_checks(request, spot_id):
+def spot_log_spot_checks(request, spot_id):
     """HTMX endpoint: paginated spot checks for a spot's log tab."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
     if spot.created_by != request.user and spot.visibility != "public":
         return HttpResponse("")
 
     spot_tz = get_spot_timezone(spot)
-    checks = spot.checks.filter(user=request.user).order_by("-datetime")
+    spot_checks = spot.checks.filter(user=request.user).order_by("-datetime")
 
-    paginator = Paginator(checks, 5)
+    paginator = Paginator(spot_checks, 5)
     page_obj = paginator.get_page(request.GET.get("page", 1))
 
     return render(
         request,
-        "surf/includes/log_check_rows.html",
+        "surf/includes/log_spot_check_rows.html",
         {
             "spot": spot,
             "spot_tz": spot_tz,
-            "checks": page_obj,
+            "spot_checks": page_obj,
             "has_next": page_obj.has_next(),
             "next_page": page_obj.next_page_number() if page_obj.has_next() else None,
         },
@@ -276,15 +279,17 @@ def session_list(request):
 
 
 @login_required
-def check_list(request):
+def spot_check_list(request):
     """HTMX endpoint: paginated spot checks for the session list page."""
-    checks = SurfSpotCheck.objects.filter(user=request.user).select_related("surfspot")
+    spot_checks = SurfSpotCheck.objects.filter(user=request.user).select_related(
+        "surfspot"
+    )
     surf_spot_filter = request.GET.get("surf_spot", "")
     if surf_spot_filter:
-        checks = checks.filter(surfspot__name__icontains=surf_spot_filter)
-    checks = checks.order_by("-datetime")
+        spot_checks = spot_checks.filter(surfspot__name__icontains=surf_spot_filter)
+    spot_checks = spot_checks.order_by("-datetime")
 
-    paginator = Paginator(checks, 20)
+    paginator = Paginator(spot_checks, 20)
     page_obj = paginator.get_page(request.GET.get("page", 1))
 
     query_params = request.GET.copy()
@@ -293,9 +298,9 @@ def check_list(request):
 
     return render(
         request,
-        "surf/includes/check_list_rows.html",
+        "surf/includes/spot_check_list_rows.html",
         {
-            "checks": page_obj,
+            "spot_checks": page_obj,
             "has_next": page_obj.has_next(),
             "next_page": page_obj.next_page_number() if page_obj.has_next() else None,
             "query_string": query_string,
@@ -739,7 +744,7 @@ def spot_preferences_suggest(request, spot_id):
 
 
 @login_required
-def check_create(request, spot_id):
+def spot_check_create(request, spot_id):
     """Create a quick spot check observation."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
 
@@ -752,13 +757,13 @@ def check_create(request, spot_id):
     if request.method == "POST":
         form = SurfSpotCheckForm(request.POST)
         if form.is_valid():
-            check = form.save(commit=False)
-            check.surfspot = spot
-            check.user = request.user
-            check.datetime = localize_to_utc(check.datetime, spot)
-            check.save()
+            spot_check = form.save(commit=False)
+            spot_check.surfspot = spot
+            spot_check.user = request.user
+            spot_check.datetime = localize_to_utc(spot_check.datetime, spot)
+            spot_check.save()
             messages.success(request, f"Spot check at {spot.name} saved.")
-            return redirect("surf:check_detail", check_id=check.id)
+            return redirect("surf:spot_check_detail", spot_check_id=spot_check.id)
     else:
         # Pre-fill datetime with now in spot-local timezone
         local_now = timezone.now().astimezone(spot_tz)
@@ -772,62 +777,62 @@ def check_create(request, spot_id):
         "spot_tz": spot_tz,
         "nav_active": "spots",
     }
-    return render(request, "surf/check_create.html", context)
+    return render(request, "surf/spot_check_create.html", context)
 
 
 @login_required
-def check_detail(request, check_id):
+def spot_check_detail(request, spot_check_id):
     """Display spot check details with weather context."""
-    check = get_object_or_404(
+    spot_check = get_object_or_404(
         SurfSpotCheck.objects.select_related("surfspot"),
-        id=check_id,
+        id=spot_check_id,
         user=request.user,
     )
-    context = get_check_detail_context(check)
+    context = get_spot_check_detail_context(spot_check)
     context["nav_active"] = "spots"
-    return render(request, "surf/check_detail.html", context)
+    return render(request, "surf/spot_check_detail.html", context)
 
 
 @login_required
-def check_edit(request, check_id):
+def spot_check_edit(request, spot_check_id):
     """Edit a spot check."""
-    check = get_object_or_404(
+    spot_check = get_object_or_404(
         SurfSpotCheck.objects.select_related("surfspot"),
-        id=check_id,
+        id=spot_check_id,
         user=request.user,
     )
-    spot_tz = get_spot_timezone(check.surfspot)
+    spot_tz = get_spot_timezone(spot_check.surfspot)
 
     if request.method == "POST":
-        form = SurfSpotCheckForm(request.POST, instance=check)
+        form = SurfSpotCheckForm(request.POST, instance=spot_check)
         if form.is_valid():
             obj = form.save(commit=False)
-            obj.datetime = localize_to_utc(obj.datetime, check.surfspot)
+            obj.datetime = localize_to_utc(obj.datetime, spot_check.surfspot)
             obj.save()
             messages.success(request, "Spot check updated.")
-            return redirect("surf:check_detail", check_id=check.id)
+            return redirect("surf:spot_check_detail", spot_check_id=spot_check.id)
     else:
-        form = SurfSpotCheckForm(instance=check)
-        local_dt = check.datetime.astimezone(spot_tz)
+        form = SurfSpotCheckForm(instance=spot_check)
+        local_dt = spot_check.datetime.astimezone(spot_tz)
         form.initial["datetime"] = local_dt.strftime("%Y-%m-%dT%H:%M")
 
     context = {
         "form": form,
-        "check": check,
-        "spot": check.surfspot,
+        "spot_check": spot_check,
+        "spot": spot_check.surfspot,
         "spot_tz": spot_tz,
         "nav_active": "spots",
     }
-    return render(request, "surf/check_edit.html", context)
+    return render(request, "surf/spot_check_edit.html", context)
 
 
 @login_required
 @require_http_methods(["POST"])
-def check_delete(request, check_id):
+def spot_check_delete(request, spot_check_id):
     """Delete a spot check."""
-    check = get_object_or_404(SurfSpotCheck, id=check_id, user=request.user)
-    spot_id = check.surfspot_id
-    check.delete()
+    spot_check = get_object_or_404(SurfSpotCheck, id=spot_check_id, user=request.user)
+    spot_id = spot_check.surfspot_id
+    spot_check.delete()
     messages.success(request, "Spot check deleted.")
 
     referer = request.META.get("HTTP_REFERER")
@@ -837,14 +842,14 @@ def check_delete(request, check_id):
 
 
 @login_required
-def convert_check_to_session(request, check_id):
+def convert_spot_check_to_session(request, spot_check_id):
     """Convert a spot check into a full surf session."""
-    check = get_object_or_404(
+    spot_check = get_object_or_404(
         SurfSpotCheck.objects.select_related("surfspot"),
-        id=check_id,
+        id=spot_check_id,
         user=request.user,
     )
-    spot = check.surfspot
+    spot = spot_check.surfspot
     spot_tz = get_spot_timezone(spot)
 
     if request.method == "POST":
@@ -855,28 +860,28 @@ def convert_check_to_session(request, check_id):
             session.user = request.user
             session.datetime = localize_to_utc(session.datetime, spot)
             session.save()
-            check.delete()
+            spot_check.delete()
             messages.success(
                 request, f"Spot check converted to session at {spot.name}."
             )
             return redirect("surf:session_detail", session_id=session.id)
     else:
-        # Pre-fill form with check data in spot-local timezone
-        local_dt = check.datetime.astimezone(spot_tz)
+        # Pre-fill form with spot check data in spot-local timezone
+        local_dt = spot_check.datetime.astimezone(spot_tz)
         form = SurfSessionForm(
             initial={
                 "datetime": local_dt.strftime("%Y-%m-%dT%H:%M"),
-                "wave_size": check.wave_size,
-                "surf_condition_rating": check.surf_condition_rating,
-                "crowd_rating": check.crowd_rating,
-                "comment": check.comment,
+                "wave_size": spot_check.wave_size,
+                "surf_condition_rating": spot_check.surf_condition_rating,
+                "crowd_rating": spot_check.crowd_rating,
+                "comment": spot_check.comment,
             }
         )
 
     context = {
         "form": form,
         "spot": spot,
-        "check": check,
+        "spot_check": spot_check,
         "spot_tz": spot_tz,
         "title": f"Convert Check to Session at {spot.name}",
         "is_conversion": True,

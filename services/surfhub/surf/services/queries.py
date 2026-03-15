@@ -155,17 +155,17 @@ def get_filtered_sessions(user, params):
         SurfSession.objects.filter(user=user).count() if is_filtered else filtered_count
     )
 
-    # Check count for conditional section header
-    check_qs = SurfSpotCheck.objects.filter(user=user)
+    # Spot check count for conditional section header
+    spot_check_qs = SurfSpotCheck.objects.filter(user=user)
     if surf_spot_filter:
-        check_qs = check_qs.filter(surfspot__name__icontains=surf_spot_filter)
-    check_count = check_qs.count()
+        spot_check_qs = spot_check_qs.filter(surfspot__name__icontains=surf_spot_filter)
+    spot_check_count = spot_check_qs.count()
 
     return {
         "sessions": sessions,
         "filtered_count": filtered_count,
         "total_sessions": total_sessions,
-        "check_count": check_count,
+        "spot_check_count": spot_check_count,
         "user_surf_spots": user_surf_spots,
         "current_filters": {
             "name": name_filter,

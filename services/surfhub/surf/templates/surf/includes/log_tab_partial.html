@@ -19,12 +19,12 @@
     <div class="bg-white rounded-lg shadow-sm border p-6">
         <div class="flex justify-between items-center mb-4">
             <h2 class="text-xl font-semibold">Spot Checks at {{ spot.name }}</h2>
-            {% url 'surf:check_create' spot.id as check_url %}
-            {% include "components/button.html" with variant="accent" tag="a" href=check_url icon="plus" label="Spot Check" size="sm" %}
+            {% url 'surf:spot_check_create' spot.id as spot_check_url %}
+            {% include "components/button.html" with variant="accent" tag="a" href=spot_check_url icon="plus" label="Spot Check" size="sm" %}
         </div>
 
-        <div id="log-checks" class="space-y-3 max-h-[25vh] overflow-y-auto"
-             hx-get="{% url 'surf:spot_log_checks' spot.id %}"
+        <div id="log-spot-checks" class="space-y-3 max-h-[25vh] overflow-y-auto"
+             hx-get="{% url 'surf:spot_log_spot_checks' spot.id %}"
              hx-trigger="load"
              hx-swap="innerHTML">
             {% include "components/spinner.html" %}

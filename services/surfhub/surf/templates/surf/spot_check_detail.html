@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load tz %}
 
-{% block title %}Spot Check - {{ check.surfspot.name }} - {{ block.super }}{% endblock %}
+{% block title %}Spot Check - {{ spot_check.surfspot.name }} - {{ block.super }}{% endblock %}
 
 {% block content %}
 {% timezone spot_tz %}
@@ -9,13 +9,13 @@
     <div class="flex flex-col md:flex-row md:justify-between md:items-start gap-4 mb-6">
         <div>
             <h1 class="text-3xl font-bold text-gray-900">Spot Check</h1>
-            <p class="text-gray-600 mt-1">{{ check.surfspot.name }} · {{ check.datetime|date:"M d, Y g:i A e" }}</p>
+            <p class="text-gray-600 mt-1">{{ spot_check.surfspot.name }} · {{ spot_check.datetime|date:"M d, Y g:i A e" }}</p>
         </div>
         <div class="flex flex-wrap items-center gap-2" x-data="{ showDelete: false }">
-            {% url 'surf:spot_detail' check.surfspot.id as spot_url %}
-            {% url 'surf:convert_check_to_session' check.id as convert_url %}
-            {% url 'surf:check_edit' check.id as edit_url %}
-            {% include "components/button.html" with variant="ghost" tag="a" href=spot_url icon="arrow-left" label=check.surfspot.name size="sm" %}
+            {% url 'surf:spot_detail' spot_check.surfspot.id as spot_url %}
+            {% url 'surf:convert_spot_check_to_session' spot_check.id as convert_url %}
+            {% url 'surf:spot_check_edit' spot_check.id as edit_url %}
+            {% include "components/button.html" with variant="ghost" tag="a" href=spot_url icon="arrow-left" label=spot_check.surfspot.name size="sm" %}
             {% include "components/button.html" with variant="accent" tag="a" href=convert_url icon="swap" label="Convert to Session" size="sm" %}
             {% include "components/button.html" with variant="ghost" tag="a" href=edit_url icon="pencil" title="Edit" size="sm" %}
             {% include "components/button.html" with variant="ghost" icon="trash" title="Delete" size="sm" alpine_click="showDelete = true" %}
@@ -26,7 +26,7 @@
                     <p class="text-gray-600 mb-6 text-sm">This action cannot be undone.</p>
                     <div class="flex justify-end gap-3">
                         {% include "components/button.html" with variant="secondary" label="Cancel" alpine_click="showDelete = false" %}
-                        <form method="post" action="{% url 'surf:check_delete' check.id %}" class="inline">
+                        <form method="post" action="{% url 'surf:spot_check_delete' spot_check.id %}" class="inline">
                             {% csrf_token %}
                             {% include "components/button.html" with variant="danger" type="submit" icon="trash" label="Delete" %}
                         </form>
@@ -45,16 +45,16 @@
             <div class="space-y-4">
                 <h3 class="font-semibold text-gray-900">Ratings</h3>
                 <div class="grid grid-cols-2 gap-3 text-center">
-                    {% if check.surf_condition_rating %}
+                    {% if spot_check.surf_condition_rating %}
                         <div class="p-3 bg-blue-50 rounded-lg">
-                            <div class="text-xl font-bold text-primary">{{ check.surf_condition_rating }}/5</div>
+                            <div class="text-xl font-bold text-primary">{{ spot_check.surf_condition_rating }}/5</div>
                             <div class="text-xs text-gray-600">Conditions</div>
                         </div>
                     {% endif %}
 
-                    {% if check.crowd_rating %}
+                    {% if spot_check.crowd_rating %}
                         <div class="p-3 bg-yellow-50 rounded-lg">
-                            <div class="text-xl font-bold text-yellow-600">{{ check.crowd_rating }}/5</div>
+                            <div class="text-xl font-bold text-yellow-600">{{ spot_check.crowd_rating }}/5</div>
                             <div class="text-xs text-gray-600">Crowd</div>
                         </div>
                     {% endif %}
@@ -67,22 +67,22 @@
                 <div class="space-y-2 text-sm">
                     <div class="flex justify-between">
                         <span class="text-gray-600">Location:</span>
-                        <span class="font-medium">{{ check.surfspot.name }}</span>
+                        <span class="font-medium">{{ spot_check.surfspot.name }}</span>
                     </div>
                     <div class="flex justify-between">
                         <span class="text-gray-600">Date & Time:</span>
-                        <span class="font-medium">{{ check.datetime|date:"M d, Y g:i A e" }}</span>
+                        <span class="font-medium">{{ spot_check.datetime|date:"M d, Y g:i A e" }}</span>
                     </div>
-                    {% if check.wave_size %}
+                    {% if spot_check.wave_size %}
                     <div class="flex justify-between">
                         <span class="text-gray-600">Wave Size:</span>
-                        {% include "components/badge.html" with label=check.get_wave_size_display variant="info" %}
+                        {% include "components/badge.html" with label=spot_check.get_wave_size_display variant="info" %}
                     </div>
                     {% endif %}
-                    {% if check.comment %}
+                    {% if spot_check.comment %}
                     <div class="pt-2">
                         <span class="text-gray-600 block">Notes:</span>
-                        <span class="font-medium text-sm">{{ check.comment }}</span>
+                        <span class="font-medium text-sm">{{ spot_check.comment }}</span>
                     </div>
                     {% endif %}
                 </div>

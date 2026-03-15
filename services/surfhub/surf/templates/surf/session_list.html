@@ -141,17 +141,17 @@
     </div>
 
     <!-- Spot Checks Section -->
-    {% if check_count %}
+    {% if spot_check_count %}
     <div class="bg-white rounded-lg shadow-sm border overflow-hidden mt-6">
         <div class="bg-amber-50 px-6 py-3 border-b border-amber-200">
             <div class="flex items-center justify-between">
-                <span class="text-sm font-medium text-amber-800">Spot Checks ({{ check_count }})</span>
+                <span class="text-sm font-medium text-amber-800">Spot Checks ({{ spot_check_count }})</span>
                 <span class="text-sm text-amber-600">Click to view details</span>
             </div>
         </div>
 
-        <div id="check-rows" class="max-h-[30vh] overflow-y-auto"
-             hx-get="{% url 'surf:check_list' %}?{{ query_string }}"
+        <div id="spot-check-rows" class="max-h-[30vh] overflow-y-auto"
+             hx-get="{% url 'surf:spot_check_list' %}?{{ query_string }}"
              hx-trigger="load"
              hx-swap="innerHTML">
             {% include "components/spinner.html" %}
