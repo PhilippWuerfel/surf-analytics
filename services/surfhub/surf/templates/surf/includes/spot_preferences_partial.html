@@ -3,7 +3,7 @@
 {% if edit_mode %}
 <div id="preferences-section">
     <div class="flex items-center justify-between mb-4">
-        <h3 class="font-medium text-gray-900">My Optimal Conditions</h3>
+        <h3 class="font-medium text-gray-900">My Optimal Conditions {% include "components/hint.html" with text="Your ideal swell, wind, and tide ranges for this spot. Used for forecast matching and future recommendations." %}</h3>
         <button type="button"
                 hx-get="{% url 'surf:spot_preferences_partial' spot.id %}"
                 hx-target="#preferences-section"
@@ -184,9 +184,9 @@
 <div id="preferences-section">
     {% if prefs.best_swell_direction_min != None or prefs.best_swell_size_min != None or prefs.best_wind_direction_min != None or prefs.best_wind_speed_min != None or prefs.best_tide or prefs.best_swell_wave_period_min != None %}
     <div class="flex items-center justify-between mb-2">
-        <h3 class="font-medium text-gray-900">My Optimal Conditions</h3>
+        <h3 class="font-medium text-gray-900">My Optimal Conditions {% include "components/hint.html" with text="Your ideal swell, wind, and tide ranges for this spot. Used for forecast matching and future recommendations." %}</h3>
         <div class="flex items-center gap-3">
-            {% if session_count >= 5 %}
+            {% if session_count >= min_sessions_for_suggest %}
             <button type="button"
                     hx-get="{% url 'surf:spot_preferences_suggest' spot.id %}"
                     hx-target="#preferences-section"
@@ -230,9 +230,9 @@
         {% endif %}
     </div>
     {% else %}
-    <h3 class="font-medium text-gray-900 mb-2">My Optimal Conditions</h3>
+    <h3 class="font-medium text-gray-900 mb-2">My Optimal Conditions {% include "components/hint.html" with text="Your ideal swell, wind, and tide ranges for this spot. Used for forecast matching and future recommendations." %}</h3>
     <p class="text-gray-400 text-sm mb-3">No preferences set yet.</p>
-    {% if session_count >= 5 %}
+    {% if session_count >= min_sessions_for_suggest %}
     <button type="button"
             hx-get="{% url 'surf:spot_preferences_suggest' spot.id %}"
             hx-target="#preferences-section"
@@ -248,6 +248,9 @@
             class="w-full px-3 py-2 bg-primary text-white rounded-md text-sm font-medium hover:bg-primary-hover transition-colors">
         Set Your Optimal Conditions
     </button>
+    {% if session_count > 0 %}
+    <p class="text-xs text-gray-400 mt-2">Log {{ sessions_until_suggest }} more session{{ sessions_until_suggest|pluralize }} to unlock auto-suggested preferences.</p>
+    {% endif %}
     {% endif %}
     {% endif %}
 

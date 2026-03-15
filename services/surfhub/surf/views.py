@@ -1,20 +1,12 @@
-import json
-from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
-
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.db.models import Exists, OuterRef, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
-from surfhub.units import convert_value
-from weather.services import weather_service_manager
-from weather.sun import get_sun_times
 from weather.tasks import fetch_forecast_for_spot
 
 from .forms import (
@@ -26,79 +18,24 @@ from .forms import (
     UserSurfSpotPreferencesForm,
 )
 from .models import SurfSession, SurfSpot, SurfSpotCheck, UserSurfSpotPreferences
-from .services import derive_spot_preferences, get_session_condition_chart_data
-from .utils import get_spot_timezone, process_garmin_csv_upload_for_spot
+from .services import (
+    MIN_SESSIONS_FOR_SUGGEST,
+    can_edit_spot,
+    can_view_spot,
+    derive_spot_preferences,
+    get_check_detail_context,
+    get_filtered_sessions,
+    get_filtered_spots,
+    get_forecast_day_context,
+    get_insights_tab_context,
+    get_session_detail_context,
+    get_spot_detail_forecast_context,
+    localize_to_utc,
+    process_garmin_csv_upload_for_spot,
+)
+from .utils import get_spot_timezone
 
 User = get_user_model()
-
-
-def _visible_spots(user):
-    """Return queryset of spots visible to a user (own + public)."""
-    return SurfSpot.objects.filter(Q(created_by=user) | Q(visibility="public"))
-
-
-def _can_edit_spot(user, spot):
-    """Check if user can edit a spot."""
-    if spot.visibility == "public":
-        return user.is_staff
-    return spot.created_by == user
-
-
-def _get_hourly_weather(spot, dt, duration_hours=0):
-    """Fetch hourly weather data around a datetime for a spot.
-
-    Returns (session_weather, hourly_weather) where session_weather is the
-    closest data point to dt, and hourly_weather is the full timeline.
-    """
-    from weather.models import WeatherData
-
-    # 1h before + duration + 1h after, capped at 5h total
-    total_hours = 1 + duration_hours + 1
-    if total_hours > 5:
-        duration_hours = 3
-
-    start_time = dt - timedelta(hours=1)
-    end_time = dt + timedelta(hours=duration_hours + 1)
-
-    weather_qs = WeatherData.objects.filter(
-        surfspot=spot, datetime__range=(start_time, end_time)
-    ).order_by("datetime")
-
-    hourly_weather = []
-    for wd in weather_qs:
-        hourly_weather.append(
-            {
-                "datetime": wd.datetime,
-                "primary_swell": {
-                    "height": wd.swell_wave_height or 0,
-                    "direction": wd.swell_wave_direction or 0,
-                    "period": wd.swell_wave_period or 0,
-                },
-                "secondary_swell": {
-                    "height": wd.secondary_swell_wave_height or 0,
-                    "direction": wd.secondary_swell_wave_direction or 0,
-                    "period": wd.secondary_swell_wave_period or 0,
-                },
-                "wind": {
-                    "speed": wd.wind_speed or 0,
-                    "direction": wd.wind_direction or 0,
-                },
-                "sea_level": wd.sea_level_height_msl or 0,
-                "temperature": wd.air_temperature,
-                "is_session_time": (
-                    dt <= wd.datetime <= dt + timedelta(hours=duration_hours)
-                ),
-            }
-        )
-
-    closest = None
-    if hourly_weather:
-        closest = min(
-            hourly_weather,
-            key=lambda x: abs((x["datetime"] - dt).total_seconds()),
-        )
-
-    return closest, hourly_weather
 
 
 @login_required
@@ -155,205 +92,19 @@ def home(request):
 @login_required
 def spot_list(request):
     """Display surf spots with persona-adaptive UI and live surf conditions."""
-    spots = _visible_spots(request.user)
-
-    # Get filter parameters from request (if any)
-    name_filter = request.GET.get("name", "")
-    region_filter = request.GET.get("region", "")
-    country_filter = request.GET.get("country", "")
-    visibility_filter = request.GET.get("visibility", "")
-    sort_by = request.GET.get("sort", "name")  # Default to name
-
-    # Apply filters
-    if name_filter:
-        spots = spots.filter(name__icontains=name_filter)
-    if region_filter:
-        spots = spots.filter(region__icontains=region_filter)
-    if country_filter:
-        spots = spots.filter(country__icontains=country_filter)
-    if visibility_filter == "private":
-        spots = spots.filter(visibility="private", created_by=request.user)
-    elif visibility_filter == "public":
-        spots = spots.filter(visibility="public")
-
-    # Apply sorting
-    valid_sort_fields = [
-        "name",
-        "-name",
-        "region",
-        "-region",
-        "country",
-        "-country",
-        "created_at",
-        "-created_at",
-    ]
-    if sort_by in valid_sort_fields:
-        spots = spots.order_by(sort_by)
-    else:
-        spots = spots.order_by("name")
-
-    # Annotate favorite status in a single query via subquery
-    spots = spots.annotate(
-        is_favorite=Exists(
-            UserSurfSpotPreferences.objects.filter(
-                spot=OuterRef("pk"), user=request.user, is_favorite=True
-            )
-        )
-    )
-
-    # Get all surf spot regions and countries for filter dropdowns
-    all_visible = _visible_spots(request.user)
-    all_regions = (
-        all_visible.values_list("region", flat=True).distinct().order_by("region")
-    )
-    all_countries = (
-        all_visible.values_list("country", flat=True).distinct().order_by("country")
-    )
-
-    is_filtered = bool(
-        name_filter or region_filter or country_filter or visibility_filter
-    )
-    filtered_count = spots.count()
-    total_spots = all_visible.count() if is_filtered else filtered_count
-
-    context = {
-        "spots": spots,
-        "filtered_count": filtered_count,
-        "total_spots": total_spots,
-        "all_regions": all_regions,
-        "all_countries": all_countries,
-        "current_filters": {
-            "name": name_filter,
-            "region": region_filter,
-            "country": country_filter,
-            "visibility": visibility_filter,
-            "sort": sort_by,
-        },
-        "user": request.user,
-        "nav_active": "spots",
-    }
-
+    context = get_filtered_spots(request.user, request.GET)
+    context["user"] = request.user
+    context["nav_active"] = "spots"
     return render(request, "surf/spot_list.html", context)
 
 
 @login_required
 def spot_map(request):
     """Display interactive map of all surf spots with optional filtering."""
-    spots = _visible_spots(request.user)
-
-    name_filter = request.GET.get("name", "")
-    region_filter = request.GET.get("region", "")
-    country_filter = request.GET.get("country", "")
-
-    if name_filter:
-        spots = spots.filter(name__icontains=name_filter)
-    if region_filter:
-        spots = spots.filter(region__icontains=region_filter)
-    if country_filter:
-        spots = spots.filter(country__icontains=country_filter)
-
-    spots = spots.annotate(
-        is_favorite=Exists(
-            UserSurfSpotPreferences.objects.filter(
-                spot=OuterRef("pk"), user=request.user, is_favorite=True
-            )
-        )
-    )
-
-    all_visible = _visible_spots(request.user)
-    all_regions = (
-        all_visible.values_list("region", flat=True).distinct().order_by("region")
-    )
-    all_countries = (
-        all_visible.values_list("country", flat=True).distinct().order_by("country")
-    )
-
-    context = {
-        "spots": spots,
-        "total_spots": spots.count(),
-        "all_regions": all_regions,
-        "all_countries": all_countries,
-        "current_filters": {
-            "name": name_filter,
-            "region": region_filter,
-            "country": country_filter,
-        },
-        "user": request.user,
-        "nav_active": "map",
-    }
+    context = get_filtered_spots(request.user, request.GET)
+    context["user"] = request.user
+    context["nav_active"] = "map"
     return render(request, "surf/spot_map.html", context)
-
-
-def _serialize_day_forecast_json(
-    forecast_hours, prefs, spot, spot_tz, unit_system, target_date
-):
-    """Serialize a single day's hourly forecast + preferences for the forecastViz JS component."""
-    hours = []
-    for wd in forecast_hours:
-        local_dt = wd.datetime.astimezone(spot_tz)
-        if local_dt.date() != target_date:
-            continue
-        hours.append(
-            {
-                "hour": local_dt.hour,
-                "time_label": local_dt.strftime("%H:%M"),
-                "swell_height": wd.swell_wave_height,
-                "swell_direction": wd.swell_wave_direction,
-                "swell_period": wd.swell_wave_period,
-                "secondary_swell_height": wd.secondary_swell_wave_height,
-                "secondary_swell_direction": wd.secondary_swell_wave_direction,
-                "secondary_swell_period": wd.secondary_swell_wave_period,
-                "wind_speed": wd.wind_speed,
-                "wind_direction": wd.wind_direction,
-                "gust": wd.gust,
-                "air_temperature": wd.air_temperature,
-                "water_temperature": wd.sea_surface_temperature,
-                "sea_level": wd.sea_level_height_msl,
-            }
-        )
-
-    sun_times = get_sun_times(spot.latitude, spot.longitude, target_date)
-    sunrise = sun_times.get("sunrise")
-    sunset = sun_times.get("sunset")
-    sr_local = sunrise.astimezone(spot_tz) if sunrise else None
-    ss_local = sunset.astimezone(spot_tz) if sunset else None
-
-    # Convert prefs to user's unit system (prefs are always stored metric)
-    def _pref(field_name, value):
-        if value is None:
-            return None
-        return convert_value(float(value), field_name, unit_system)
-
-    hours.sort(key=lambda h: h["hour"])
-
-    now_local = timezone.now().astimezone(spot_tz)
-    is_today = target_date == now_local.date()
-
-    result = {
-        "hours": hours,
-        "is_today": is_today,
-        "day_label": target_date.strftime("%a - %d.%m"),
-        "tz_label": now_local.strftime("%Z") or str(spot_tz),
-        "now_hour": (now_local.hour + now_local.minute / 60) if is_today else 12,
-        "now_time_label": now_local.strftime("%H:%M") if is_today else "",
-        "prefs": {
-            "swell_dir_min": prefs.best_swell_direction_min,
-            "swell_dir_max": prefs.best_swell_direction_max,
-            "swell_size_min": _pref("swell_size", prefs.best_swell_size_min),
-            "swell_size_max": _pref("swell_size", prefs.best_swell_size_max),
-            "swell_period_min": prefs.best_swell_wave_period_min,
-            "swell_period_max": prefs.best_swell_wave_period_max,
-            "wind_dir_min": prefs.best_wind_direction_min,
-            "wind_dir_max": prefs.best_wind_direction_max,
-            "wind_speed_min": _pref("wind_speed", prefs.best_wind_speed_min),
-            "wind_speed_max": _pref("wind_speed", prefs.best_wind_speed_max),
-        },
-        "sunrise_hour": (sr_local.hour + sr_local.minute / 60 if sr_local else 6),
-        "sunset_hour": (ss_local.hour + ss_local.minute / 60 if ss_local else 20),
-        "sunrise_label": sr_local.strftime("%H:%M") if sr_local else "",
-        "sunset_label": ss_local.strftime("%H:%M") if ss_local else "",
-    }
-    return result
 
 
 @login_required
@@ -361,77 +112,28 @@ def spot_detail(request, spot_id):
     """Display surf spot details with weather data."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
 
-    # Permission check: user owns spot or spot is public
-    if spot.created_by != request.user and spot.visibility != "public":
+    if not can_view_spot(request.user, spot):
         messages.error(request, "You do not have permission to view this spot.")
         return redirect("surf:spot_list")
 
-    spot_tz = get_spot_timezone(spot)
-    now_local = timezone.now().astimezone(spot_tz)
-    today = now_local.date()
+    forecast_ctx = get_spot_detail_forecast_context(spot, request.user)
 
-    # Fetch only today's forecast (24h) for initial render
-    day_start_local = datetime(today.year, today.month, today.day, tzinfo=spot_tz)
-    day_start_utc = day_start_local.astimezone(ZoneInfo("UTC"))
-
-    spot_details = {}
-    today_forecast = weather_service_manager.get_forecast_from_db(
-        spot,
-        forecast_start=day_start_utc,
-        hours=24,
-        start_midnight=False,
-        units=request.user.preferred_units,
-    )
-
-    # Check staleness — trigger 7-day background fetch if needed
-    data_age_limit = timezone.now() - timedelta(hours=2)
-    is_stale = (
-        not spot.last_forecast_update or spot.last_forecast_update < data_age_limit
-    )
-    if not today_forecast or len(today_forecast) < 24 or is_stale:
+    if forecast_ctx["is_stale"]:
         messages.warning(
             request,
             "Weather forecast data is incomplete or missing. "
             "A background task has been triggered to fetch the latest forecast. "
             "Please check back later.",
         )
-        fetch_forecast_for_spot.delay(spot.id, hours=168)
-
-    spot_details["nowcast"] = today_forecast
-
-    # Lazy-create user preferences for this spot (needed for forecast viz best ranges)
-    prefs, _created = UserSurfSpotPreferences.objects.get_or_create(
-        user=request.user, spot=spot
-    )
-
-    # Serialize today's forecast for the interactive viz component
-    forecast_json = _serialize_day_forecast_json(
-        today_forecast,
-        prefs,
-        spot,
-        spot_tz,
-        request.user.preferred_units,
-        today,
-    )
-
-    # Generate day pills for the 7-day selector
-    forecast_days = []
-    for i in range(7):
-        d = today + timedelta(days=i)
-        if i == 0:
-            label = "Today"
-        else:
-            label = d.strftime("%a %-d")
-        forecast_days.append({"iso": d.isoformat(), "label": label, "is_today": i == 0})
 
     context = {
         "spot": spot,
-        "spot_details": spot_details,
-        "spot_tz": spot_tz,
-        "prefs": prefs,
-        "forecast_json": json.dumps(forecast_json),
-        "forecast_days": forecast_days,
-        "today_iso": today.isoformat(),
+        "spot_tz": forecast_ctx["spot_tz"],
+        "prefs": forecast_ctx["prefs"],
+        "forecast_json": forecast_ctx["forecast_json"],
+        "forecast_days": forecast_ctx["forecast_days"],
+        "today_iso": forecast_ctx["today_iso"],
+        "has_data": forecast_ctx["has_data"],
         "user": request.user,
         "nav_active": "spots",
     }
@@ -443,7 +145,7 @@ def spot_forecast_day(request, spot_id, day_date):
     """HTMX endpoint: return forecast visualization partial for a specific day."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
 
-    if spot.created_by != request.user and spot.visibility != "public":
+    if not can_view_spot(request.user, spot):
         return render(
             request,
             "surf/includes/forecast_day_partial.html",
@@ -453,42 +155,8 @@ def spot_forecast_day(request, spot_id, day_date):
             },
         )
 
-    target_date = datetime.strptime(day_date, "%Y-%m-%d").date()
-    spot_tz = get_spot_timezone(spot)
-
-    # Fetch 24h of weather data for the target day
-    day_start_local = datetime(
-        target_date.year,
-        target_date.month,
-        target_date.day,
-        tzinfo=spot_tz,
-    )
-    day_start_utc = day_start_local.astimezone(ZoneInfo("UTC"))
-
-    forecast = weather_service_manager.get_forecast_from_db(
-        spot,
-        forecast_start=day_start_utc,
-        hours=24,
-        start_midnight=False,
-        units=request.user.preferred_units,
-    )
-
-    prefs, _ = UserSurfSpotPreferences.objects.get_or_create(
-        user=request.user, spot=spot
-    )
-
-    forecast_json = _serialize_day_forecast_json(
-        forecast, prefs, spot, spot_tz, request.user.preferred_units, target_date
-    )
-
-    return render(
-        request,
-        "surf/includes/forecast_day_partial.html",
-        {
-            "forecast_json": json.dumps(forecast_json),
-            "has_data": bool(forecast),
-        },
-    )
+    context = get_forecast_day_context(spot, day_date, request.user)
+    return render(request, "surf/includes/forecast_day_partial.html", context)
 
 
 @login_required
@@ -498,26 +166,8 @@ def spot_tab_insights(request, spot_id):
     if spot.created_by != request.user and spot.visibility != "public":
         return HttpResponse("")
 
-    spot_tz = get_spot_timezone(spot)
-    prefs, _ = UserSurfSpotPreferences.objects.get_or_create(
-        user=request.user, spot=spot
-    )
-    session_stats = spot.session_stats_set.filter(user=request.user).first()
-    chart_data = get_session_condition_chart_data(spot, request.user, prefs=prefs)
-    session_count = spot.sessions.filter(user=request.user).count()
-
-    return render(
-        request,
-        "surf/includes/insights_tab_partial.html",
-        {
-            "spot": spot,
-            "spot_tz": spot_tz,
-            "prefs": prefs,
-            "session_stats": session_stats,
-            "session_count": session_count,
-            "chart_data": chart_data,
-        },
-    )
+    context = get_insights_tab_context(spot, request.user)
+    return render(request, "surf/includes/insights_tab_partial.html", context)
 
 
 @login_required
@@ -589,60 +239,10 @@ def spot_log_checks(request, spot_id):
 @login_required
 def session_list(request):
     """Display user's surf sessions with filtering and sorting."""
-    sessions = SurfSession.objects.filter(user=request.user).select_related("surfspot")
+    context = get_filtered_sessions(request.user, request.GET)
 
-    # Get filter parameters
-    name_filter = request.GET.get("name", "")
-    surf_spot_filter = request.GET.get("surf_spot", "")
-    favorite_filter = request.GET.get("favorite", "")
-    sort_by = request.GET.get("sort", "-datetime")  # Default to newest first
-
-    # Apply filters
-    if name_filter:
-        sessions = sessions.filter(surfspot__name__icontains=name_filter)
-
-    if surf_spot_filter:
-        sessions = sessions.filter(surfspot__name__icontains=surf_spot_filter)
-
-    if favorite_filter == "true":
-        sessions = sessions.filter(favorite=True)
-    elif favorite_filter == "false":
-        sessions = sessions.filter(favorite=False)
-
-    # Apply sorting
-    valid_sort_fields = [
-        "datetime",
-        "-datetime",
-        "surfspot__name",
-        "-surfspot__name",
-        "favorite",
-        "-favorite",
-        "personal_rating",
-        "-personal_rating",
-        "surf_condition_rating",
-        "-surf_condition_rating",
-    ]
-
-    if sort_by in valid_sort_fields:
-        sessions = sessions.order_by(sort_by)
-    else:
-        sessions = sessions.order_by("-datetime")
-
-    # Get all surf spots for filter dropdown
-    user_surf_spots = (
-        SurfSpot.objects.filter(sessions__user=request.user).distinct().order_by("name")
-    )
-
-    is_filtered = bool(name_filter or surf_spot_filter or favorite_filter)
-    filtered_count = sessions.count()
-    total_sessions = (
-        SurfSession.objects.filter(user=request.user).count()
-        if is_filtered
-        else filtered_count
-    )
-
-    # Paginate sessions
-    paginator = Paginator(sessions, 20)
+    # Paginate the filtered sessions queryset
+    paginator = Paginator(context.pop("sessions"), 20)
     page_number = request.GET.get("page", 1)
     page_obj = paginator.get_page(page_number)
 
@@ -650,6 +250,11 @@ def session_list(request):
     query_params = request.GET.copy()
     query_params.pop("page", None)
     query_string = query_params.urlencode()
+
+    context["sessions"] = page_obj
+    context["has_next"] = page_obj.has_next()
+    context["next_page"] = page_obj.next_page_number() if page_obj.has_next() else None
+    context["query_string"] = query_string
 
     # HTMX pagination: return rows partial only
     if request.headers.get("HX-Request"):
@@ -666,29 +271,7 @@ def session_list(request):
             },
         )
 
-    # Spot check count for conditional section header
-    check_qs = SurfSpotCheck.objects.filter(user=request.user)
-    if surf_spot_filter:
-        check_qs = check_qs.filter(surfspot__name__icontains=surf_spot_filter)
-    check_count = check_qs.count()
-
-    context = {
-        "sessions": page_obj,
-        "has_next": page_obj.has_next(),
-        "next_page": page_obj.next_page_number() if page_obj.has_next() else None,
-        "query_string": query_string,
-        "check_count": check_count,
-        "filtered_count": filtered_count,
-        "total_sessions": total_sessions,
-        "user_surf_spots": user_surf_spots,
-        "current_filters": {
-            "name": name_filter,
-            "surf_spot": surf_spot_filter,
-            "favorite": favorite_filter,
-            "sort": sort_by,
-        },
-        "nav_active": "logbook",
-    }
+    context["nav_active"] = "logbook"
     return render(request, "surf/session_list.html", context)
 
 
@@ -726,26 +309,8 @@ def session_detail(request, session_id):
     session = get_object_or_404(
         SurfSession.objects.select_related("surfspot"), id=session_id, user=request.user
     )
-
-    # Get hourly weather conditions around the session time
-    duration_hours = 2
-    if hasattr(session, "elapsed_time") and session.elapsed_time:
-        time_parts = str(session.elapsed_time).split(":")
-        duration_hours = int(time_parts[0]) + int(time_parts[1]) / 60
-
-    session_weather, hourly_weather = _get_hourly_weather(
-        session.surfspot, session.datetime, duration_hours
-    )
-
-    spot_tz = get_spot_timezone(session.surfspot)
-
-    context = {
-        "session": session,
-        "session_weather": session_weather,
-        "hourly_weather": hourly_weather,
-        "spot_tz": spot_tz,
-        "nav_active": "logbook",
-    }
+    context = get_session_detail_context(session)
+    context["nav_active"] = "logbook"
     return render(request, "surf/session_detail.html", context)
 
 
@@ -836,14 +401,7 @@ def session_create(request, spot_id):
             session = form.save(commit=False)
             session.surfspot = spot
             session.user = request.user
-            # User enters local time — convert to true UTC for storage
-            spot_tz = get_spot_timezone(spot)
-            naive_dt = session.datetime.replace(tzinfo=None)
-            from zoneinfo import ZoneInfo
-
-            session.datetime = naive_dt.replace(tzinfo=spot_tz).astimezone(
-                ZoneInfo("UTC")
-            )
+            session.datetime = localize_to_utc(session.datetime, spot)
             session.save()
             messages.success(request, f"Session added to {spot.name} successfully.")
             return redirect("surf:spot_detail", spot_id=spot.id)
@@ -872,11 +430,7 @@ def session_edit(request, session_id):
         form = SurfSessionForm(request.POST, instance=session)
         if form.is_valid():
             obj = form.save(commit=False)
-            # User enters local time — convert to true UTC for storage
-            naive_dt = obj.datetime.replace(tzinfo=None)
-            from zoneinfo import ZoneInfo
-
-            obj.datetime = naive_dt.replace(tzinfo=spot_tz).astimezone(ZoneInfo("UTC"))
+            obj.datetime = localize_to_utc(obj.datetime, session.surfspot)
             obj.save()
             messages.success(request, "Session updated successfully.")
             return redirect("surf:session_detail", session_id=session.id)
@@ -967,7 +521,7 @@ def spot_delete(request, spot_id):
     """Delete surf spot and all related weather data."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
 
-    if not _can_edit_spot(request.user, spot):
+    if not can_edit_spot(request.user, spot):
         messages.error(request, "You do not have permission to delete this spot.")
         return redirect("surf:spot_detail", spot_id=spot.id)
 
@@ -983,7 +537,7 @@ def spot_edit(request, spot_id):
     """Edit surf spot details."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
 
-    if not _can_edit_spot(request.user, spot):
+    if not can_edit_spot(request.user, spot):
         messages.error(request, "You do not have permission to edit this spot.")
         return redirect("surf:spot_detail", spot_id=spot.id)
 
@@ -1061,6 +615,8 @@ def spot_preferences_partial(request, spot_id):
             "spot": spot,
             "prefs": prefs,
             "session_count": session_count,
+            "min_sessions_for_suggest": MIN_SESSIONS_FOR_SUGGEST,
+            "sessions_until_suggest": max(0, MIN_SESSIONS_FOR_SUGGEST - session_count),
             "edit_mode": edit_mode,
         },
     )
@@ -1143,6 +699,8 @@ def spot_preferences_save(request, spot_id):
             "spot": spot,
             "prefs": prefs,
             "session_count": session_count,
+            "min_sessions_for_suggest": MIN_SESSIONS_FOR_SUGGEST,
+            "sessions_until_suggest": max(0, MIN_SESSIONS_FOR_SUGGEST - session_count),
             "edit_mode": False,
         },
     )
@@ -1173,6 +731,8 @@ def spot_preferences_suggest(request, spot_id):
             "spot": spot,
             "prefs": prefs,
             "session_count": session_count,
+            "min_sessions_for_suggest": MIN_SESSIONS_FOR_SUGGEST,
+            "sessions_until_suggest": max(0, MIN_SESSIONS_FOR_SUGGEST - session_count),
             "edit_mode": True,
         },
     )
@@ -1195,13 +755,7 @@ def check_create(request, spot_id):
             check = form.save(commit=False)
             check.surfspot = spot
             check.user = request.user
-            # User enters local time — convert to UTC
-            from zoneinfo import ZoneInfo
-
-            naive_dt = check.datetime.replace(tzinfo=None)
-            check.datetime = naive_dt.replace(tzinfo=spot_tz).astimezone(
-                ZoneInfo("UTC")
-            )
+            check.datetime = localize_to_utc(check.datetime, spot)
             check.save()
             messages.success(request, f"Spot check at {spot.name} saved.")
             return redirect("surf:check_detail", check_id=check.id)
@@ -1229,20 +783,8 @@ def check_detail(request, check_id):
         id=check_id,
         user=request.user,
     )
-
-    session_weather, hourly_weather = _get_hourly_weather(
-        check.surfspot, check.datetime, duration_hours=0
-    )
-
-    spot_tz = get_spot_timezone(check.surfspot)
-
-    context = {
-        "check": check,
-        "session_weather": session_weather,
-        "hourly_weather": hourly_weather,
-        "spot_tz": spot_tz,
-        "nav_active": "spots",
-    }
+    context = get_check_detail_context(check)
+    context["nav_active"] = "spots"
     return render(request, "surf/check_detail.html", context)
 
 
@@ -1260,10 +802,7 @@ def check_edit(request, check_id):
         form = SurfSpotCheckForm(request.POST, instance=check)
         if form.is_valid():
             obj = form.save(commit=False)
-            from zoneinfo import ZoneInfo
-
-            naive_dt = obj.datetime.replace(tzinfo=None)
-            obj.datetime = naive_dt.replace(tzinfo=spot_tz).astimezone(ZoneInfo("UTC"))
+            obj.datetime = localize_to_utc(obj.datetime, check.surfspot)
             obj.save()
             messages.success(request, "Spot check updated.")
             return redirect("surf:check_detail", check_id=check.id)
@@ -1314,12 +853,7 @@ def convert_check_to_session(request, check_id):
             session = form.save(commit=False)
             session.surfspot = spot
             session.user = request.user
-            from zoneinfo import ZoneInfo
-
-            naive_dt = session.datetime.replace(tzinfo=None)
-            session.datetime = naive_dt.replace(tzinfo=spot_tz).astimezone(
-                ZoneInfo("UTC")
-            )
+            session.datetime = localize_to_utc(session.datetime, spot)
             session.save()
             check.delete()
             messages.success(

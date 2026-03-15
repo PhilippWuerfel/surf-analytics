@@ -31,7 +31,7 @@
 <!-- Session Condition Analysis -->
 {% if chart_data %}
 <div class="mt-6">
-    <h2 class="text-xl font-semibold mb-2">Session Condition Analysis</h2>
+    <h2 class="text-xl font-semibold mb-2">Session Condition Analysis {% include "components/hint.html" with text="Weather conditions during your sessions at this spot. Helps you see which conditions you tend to surf in." %}</h2>
     <p class="text-sm text-gray-500 mb-4">
         Based on {{ chart_data.session_count }} session{{ chart_data.session_count|pluralize }}
         {% if chart_data.fav_count %}({{ chart_data.fav_count }} favorite{{ chart_data.fav_count|pluralize }}){% endif %}
@@ -87,7 +87,7 @@
 {% if session_stats %}
 <!-- Session Condition Stats -->
 <div class="bg-white rounded-lg shadow-sm border p-6 mt-6">
-    <h2 class="text-xl font-semibold mb-4">Session Condition Stats</h2>
+    <h2 class="text-xl font-semibold mb-4">Session Condition Stats {% include "components/hint.html" with text="Aggregated condition ranges across all your sessions — the actual conditions you've surfed in at this spot." %}</h2>
     {% with s=session_stats u=session_stats_units %}
     <p class="text-sm text-gray-500 mb-3">Based on {{ s.sessions_count }} session{{ s.sessions_count|pluralize }}</p>
     <div class="text-gray-600 space-y-1 text-sm">

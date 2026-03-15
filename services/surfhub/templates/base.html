@@ -22,7 +22,7 @@
     <script src="{% static 'js/weather-colors.js' %}"></script>
     {% block extra_head %}{% endblock %}
 </head>
-<body class="bg-gray-50 min-h-screen pb-16 sm:pb-0">
+<body class="bg-gray-50 min-h-screen flex flex-col">
     <nav class="{% if user.is_authenticated %}hidden sm:block{% endif %} bg-white shadow-sm border-b">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex justify-between items-center h-16 w-full">
@@ -105,6 +105,11 @@
                                         Logout
                                     </button>
                                 </form>
+                                <div class="border-t border-gray-100 mt-1 pt-1">
+                                    <a href="{% url 'about' %}" class="block px-4 py-1.5 text-xs text-gray-400 hover:bg-gray-50">About</a>
+                                    <a href="{% url 'imprint' %}" class="block px-4 py-1.5 text-xs text-gray-400 hover:bg-gray-50">Imprint</a>
+                                    <a href="{% url 'privacy' %}" class="block px-4 py-1.5 text-xs text-gray-400 hover:bg-gray-50">Privacy</a>
+                                </div>
                             </div>
                         </div>
                     {% else %}
@@ -153,13 +158,18 @@
                         {% csrf_token %}
                         <button type="submit" class="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50">Logout</button>
                     </form>
+                    <div class="border-t border-gray-100 mt-1 pt-1">
+                        <a href="{% url 'about' %}" class="block px-4 py-1.5 text-xs text-gray-400 hover:bg-gray-50">About</a>
+                        <a href="{% url 'imprint' %}" class="block px-4 py-1.5 text-xs text-gray-400 hover:bg-gray-50">Imprint</a>
+                        <a href="{% url 'privacy' %}" class="block px-4 py-1.5 text-xs text-gray-400 hover:bg-gray-50">Privacy</a>
+                    </div>
                 </div>
             </div>
         </div>
     </nav>
     {% endif %}
 
-    <main class="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex-1 w-full {% block main_class %}py-4{% endblock %}">
         {% if messages %}
             <div class="mb-6 space-y-3">
                 {% for message in messages %}
@@ -177,9 +187,10 @@
         {% block content %}{% endblock %}
     </main>
 
-    <footer class="mt-16 border-t border-gray-200 bg-white">
-        <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
-            <div class="text-center space-x-6">
+    {% if not user.is_authenticated %}
+    <footer class="mt-auto border-t border-gray-200 bg-white">
+        <div class="max-w-7xl mx-auto py-3 px-4 sm:px-6 lg:px-8">
+            <div class="text-center space-x-4">
                 <a href="{% url 'about' %}" class="text-sm text-gray-500 hover:text-gray-700 underline">
                     About
                 </a>
@@ -192,6 +203,7 @@
             </div>
         </div>
     </footer>
+    {% endif %}
 
     <!-- Persona Detection Script -->
     <script>

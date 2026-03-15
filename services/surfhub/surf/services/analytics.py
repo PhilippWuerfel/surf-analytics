@@ -1,17 +1,10 @@
-"""Surf spot recommendation and analysis services."""
+"""Session condition analysis and preference derivation."""
 
 import math
 
-from django.contrib.auth import get_user_model
-
 from weather.models import WeatherData
-from weather.services import (
-    weather_service_manager,
-)
 
-from .models import SurfSpot, UserSurfSpotPreferences
-
-User = get_user_model()
+from ..models import UserSurfSpotPreferences
 
 # Weather fields to collect for chart distributions
 _CHART_FIELDS = [
@@ -260,7 +253,7 @@ def get_session_condition_chart_data(spot, user, prefs=None):
 
 # --- Derive preferences from session history ---
 
-_MIN_SESSIONS_FOR_SUGGEST = 5
+MIN_SESSIONS_FOR_SUGGEST = 5
 _PERCENTILE_LOW = 10
 _PERCENTILE_HIGH = 90
 _DIRECTION_TOLERANCE_DEG = 15
@@ -319,7 +312,7 @@ def derive_spot_preferences(spot, user):
     Returns dict of suggested field values, or None if < MIN_SESSIONS sessions.
     """
     session_weather = _collect_session_weather(spot, user)
-    if len(session_weather) < _MIN_SESSIONS_FOR_SUGGEST:
+    if len(session_weather) < MIN_SESSIONS_FOR_SUGGEST:
         return None
 
     prefs = {}
@@ -406,20 +399,25 @@ def derive_spot_preferences(spot, user):
     return prefs if prefs else None
 
 
-class SpotRecommendationService:
-    """Service for recommending surf spots based on conditions and user preferences."""
+def get_insights_tab_context(spot, user):
+    """Assemble context for the spot Insights tab partial."""
+    from ..utils import get_spot_timezone
 
-    def __init__(self):
-        self.weather_service = weather_service_manager
+    spot_tz = get_spot_timezone(spot)
+    prefs, _ = UserSurfSpotPreferences.objects.get_or_create(user=user, spot=spot)
+    session_stats = spot.session_stats_set.filter(user=user).first()
+    chart_data = get_session_condition_chart_data(spot, user, prefs=prefs)
+    session_count = spot.sessions.filter(user=user).count()
 
-    def get_recommended_spots_for_user(self, user: User, limit: int = 10) -> list[dict]:
-        """Get recommended spots for a user. TODO: implement actual scoring."""
-        from django.db.models import Q
+    sessions_until_suggest = max(0, MIN_SESSIONS_FOR_SUGGEST - session_count)
 
-        return SurfSpot.objects.filter(Q(created_by=user) | Q(visibility="public"))[
-            :limit
-        ]
-
-
-# Initialize service instance
-recommendation_service = SpotRecommendationService()
+    return {
+        "spot": spot,
+        "spot_tz": spot_tz,
+        "prefs": prefs,
+        "session_stats": session_stats,
+        "session_count": session_count,
+        "min_sessions_for_suggest": MIN_SESSIONS_FOR_SUGGEST,
+        "sessions_until_suggest": sessions_until_suggest,
+        "chart_data": chart_data,
+    }

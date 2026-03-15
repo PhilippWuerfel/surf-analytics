@@ -3,7 +3,7 @@
 {% block title %}My Spots - {{ block.super }}{% endblock %}
 
 {% block content %}
-<div class="px-4 py-6" x-data="{
+<div x-data="{
     search: '',
     region: '',
     country: '',
@@ -35,7 +35,7 @@
     <!-- Spots List -->
     <div class="bg-white rounded-lg shadow-sm border overflow-hidden">
         {% if spots %}
-            <div id="spot-rows" class="flex flex-col max-h-[70vh] overflow-y-auto">
+            <div id="spot-rows" class="flex flex-col max-h-[calc(100dvh-11rem)] sm:max-h-[calc(100dvh-16rem)] overflow-y-auto">
                 {% for spot in spots %}
                     <div data-spot data-spot-id="{{ spot.id }}"
                          x-show="matches({n:'{{ spot.name|lower|escapejs }}',r:'{{ spot.region|default:""|escapejs }}',c:'{{ spot.country|default:""|escapejs }}',v:'{{ spot.visibility }}',f:{% if spot.is_favorite %}true{% else %}false{% endif %}})"
@@ -66,7 +66,7 @@
             </div>
 
             <!-- Pagination Info — sticky above mobile tab bar -->
-            <div x-show="visibleCount > 0" class="sticky bottom-16 sm:bottom-0 z-10 bg-gray-50 px-6 py-3 border-t border-gray-200">
+            <div x-show="visibleCount > 0" class="bg-gray-50 px-6 py-3 border-t border-gray-200">
                 <div class="text-sm text-gray-600 text-center">
                     Showing <span x-text="visibleCount">{{ filtered_count }}</span> of <span x-text="spots.length">{{ total_spots }}</span> spots
                     <template x-if="hasFilters">

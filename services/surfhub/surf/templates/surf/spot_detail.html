@@ -10,7 +10,7 @@
 
 {% block content %}
 {% timezone spot_tz %}
-<div class="px-4 py-6">
+<div>
     <div class="flex justify-between items-start mb-6">
         <div>
             <div class="flex flex-wrap items-center gap-2">
@@ -117,7 +117,7 @@
                 <div x-show="selectedDay === '{{ day.iso }}'" id="forecast-day-{{ day.iso }}"
                      {% if day.is_today %}data-loaded="true"{% endif %}>
                     {% if day.is_today %}
-                    {% include "surf/includes/forecast_day_partial.html" with forecast_json=forecast_json has_data=spot_details.nowcast %}
+                    {% include "surf/includes/forecast_day_partial.html" with forecast_json=forecast_json has_data=has_data %}
                     {% else %}
                     {% include "components/spinner.html" with label="Loading forecast..." %}
                     {% endif %}

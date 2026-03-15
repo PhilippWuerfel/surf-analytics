@@ -3,7 +3,7 @@
 {% block title %}Home - {{ block.super }}{% endblock %}
 
 {% block content %}
-<div class="px-4 py-6">
+<div>
 
     <!-- Quick Spot Check -->
     <section class="mb-6">
@@ -32,7 +32,7 @@
     <!-- Best Windows Next 3 Days — placeholder -->
     <section class="mb-6">
         <div class="bg-gray-50 rounded-lg border border-dashed border-gray-300 p-4">
-            <h2 class="text-sm font-medium text-gray-700 mb-1">Best Windows Next 3 Days</h2>
+            <h2 class="text-sm font-medium text-gray-700 mb-1">Best Windows Next 3 Days {% include "components/hint.html" with text="Scans forecasts across your favorite spots and finds the hours with the best overlap with your preferences." %}</h2>
             <p class="text-sm text-gray-500">Coming soon: find the best forecast windows across your spots for the next 3 days based on swell, wind, and tide preferences.</p>
         </div>
     </section>
@@ -41,7 +41,7 @@
     <section class="mb-6">
         <div class="bg-gray-50 rounded-lg border border-dashed border-gray-300 p-4">
             <h2 class="text-sm font-medium text-gray-700 mb-1">Personalized Recommendations</h2>
-            <p class="text-sm text-gray-500">Coming later: ML-powered spot recommendations based on your session history and condition preferences. The more sessions you log, the smarter this gets.</p>
+            <p class="text-sm text-gray-500">Coming soon: spot scoring based on your session history and condition preferences. The more sessions you log, the better it gets.</p>
         </div>
     </section>
 

@@ -11,23 +11,34 @@ from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import (
+from surf.models import (
     SurfSession,
     SurfSpot,
     SurfSpotCheck,
     SurfSpotSessionStats,
     UserSurfSpotPreferences,
 )
-from .services import (
+from surf.services import (
+    can_edit_spot,
+    can_view_spot,
+    derive_spot_preferences,
+    get_check_detail_context,
+    get_filtered_sessions,
+    get_filtered_spots,
+    get_insights_tab_context,
+    get_session_condition_chart_data,
+    get_session_detail_context,
+    localize_to_utc,
+    visible_spots,
+)
+from surf.services.analytics import (
     _bin_circular,
     _bin_linear,
     _circular_percentile,
     _mean_angle,
     _percentile,
-    derive_spot_preferences,
-    get_session_condition_chart_data,
 )
-from .utils import GarminCSVParser
+from surf.services.garmin import GarminCSVParser
 
 User = get_user_model()
 
@@ -756,18 +767,18 @@ class SurfSpotVisibilityTest(TestCase):
         assert spot.visibility == "private"
 
     def test_public_spot_visible_to_other_user(self):
-        """Other user can see public spots via _visible_spots."""
-        from surf.views import _visible_spots
+        """Other user can see public spots via visible_spots."""
+        from surf.services import visible_spots
 
-        visible = _visible_spots(self.other_user)
+        visible = visible_spots(self.other_user)
         assert self.public_spot in visible
         assert self.private_spot not in visible
 
     def test_owner_sees_own_private_spot(self):
         """Owner sees their own private spots."""
-        from surf.views import _visible_spots
+        from surf.services import visible_spots
 
-        visible = _visible_spots(self.user)
+        visible = visible_spots(self.user)
         assert self.private_spot in visible
         assert self.public_spot in visible
 
@@ -1025,7 +1036,7 @@ def test_csv_upload_update_mode(
     expected_skipped,
 ):
     """Test CSV upload update mode with different scenarios."""
-    from surf.utils import process_garmin_csv_upload_for_spot
+    from surf.services.garmin import process_garmin_csv_upload_for_spot
 
     # First upload - create initial session
     results1 = process_garmin_csv_upload_for_spot(
@@ -1060,7 +1071,7 @@ def test_update_mode_updates_specific_fields(
     """Test that update mode correctly updates specific Garmin fields."""
     from datetime import timedelta
 
-    from surf.utils import process_garmin_csv_upload_for_spot
+    from surf.services.garmin import process_garmin_csv_upload_for_spot
 
     # Create initial session
     csv_initial = '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
@@ -1100,7 +1111,7 @@ Surfing,2025-10-11 17:26:25,true,"Test Session","6,70","715","1:35","117","171",
 @pytest.mark.django_db
 def test_update_mode_preserves_user_data(user_for_update, spot_for_update):
     """Test that update mode preserves user-entered ratings and comments."""
-    from surf.utils import process_garmin_csv_upload_for_spot
+    from surf.services.garmin import process_garmin_csv_upload_for_spot
 
     # Create initial session
     csv_initial = '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
@@ -1654,10 +1665,10 @@ class SpotDetailStalenessTest(TestCase):
             mocks.append(m)
         return mocks
 
-    @patch("surf.views._serialize_day_forecast_json", return_value={})
+    @patch("surf.services.forecast.serialize_forecast_day", return_value={})
     @patch("surf.views.render")
-    @patch("surf.views.fetch_forecast_for_spot")
-    @patch("surf.views.weather_service_manager")
+    @patch("surf.services.forecast.fetch_forecast_for_spot")
+    @patch("surf.services.forecast.weather_service_manager")
     def test_triggers_fetch_when_never_updated(
         self, mock_wsm, mock_task, mock_render, mock_serialize
     ):
@@ -1669,10 +1680,10 @@ class SpotDetailStalenessTest(TestCase):
 
         mock_task.delay.assert_called_once_with(self.spot.id, hours=168)
 
-    @patch("surf.views._serialize_day_forecast_json", return_value={})
+    @patch("surf.services.forecast.serialize_forecast_day", return_value={})
     @patch("surf.views.render")
-    @patch("surf.views.fetch_forecast_for_spot")
-    @patch("surf.views.weather_service_manager")
+    @patch("surf.services.forecast.fetch_forecast_for_spot")
+    @patch("surf.services.forecast.weather_service_manager")
     def test_triggers_fetch_when_stale(
         self, mock_wsm, mock_task, mock_render, mock_serialize
     ):
@@ -1686,10 +1697,10 @@ class SpotDetailStalenessTest(TestCase):
 
         mock_task.delay.assert_called_once_with(self.spot.id, hours=168)
 
-    @patch("surf.views._serialize_day_forecast_json", return_value={})
+    @patch("surf.services.forecast.serialize_forecast_day", return_value={})
     @patch("surf.views.render")
-    @patch("surf.views.fetch_forecast_for_spot")
-    @patch("surf.views.weather_service_manager")
+    @patch("surf.services.forecast.fetch_forecast_for_spot")
+    @patch("surf.services.forecast.weather_service_manager")
     def test_no_fetch_when_recently_updated(
         self, mock_wsm, mock_task, mock_render, mock_serialize
     ):
@@ -1777,17 +1788,17 @@ class SpotMapFilterTest(TestCase):
     def test_map_filter_by_name(self):
         response = self.client.get(reverse("surf:spot_map"), {"name": "Naz"})
         assert response.status_code == 200
-        assert response.context["total_spots"] == 1
+        assert response.context["filtered_count"] == 1
 
     def test_map_filter_by_country(self):
         response = self.client.get(reverse("surf:spot_map"), {"country": "FR"})
         assert response.status_code == 200
-        assert response.context["total_spots"] == 1
+        assert response.context["filtered_count"] == 1
 
     def test_map_filter_by_region(self):
         response = self.client.get(reverse("surf:spot_map"), {"region": "Landes"})
         assert response.status_code == 200
-        assert response.context["total_spots"] == 1
+        assert response.context["filtered_count"] == 1
 
     def test_map_current_filters_in_context(self):
         response = self.client.get(reverse("surf:spot_map"), {"name": "Hossegor"})
@@ -2257,7 +2268,7 @@ class SurfSpotCheckFormTest(TestCase):
     """Test SurfSpotCheckForm."""
 
     def test_valid_form(self):
-        from .forms import SurfSpotCheckForm
+        from surf.forms import SurfSpotCheckForm
 
         data = {
             "datetime": "2025-06-15T10:00",
@@ -2270,14 +2281,14 @@ class SurfSpotCheckFormTest(TestCase):
         assert form.is_valid()
 
     def test_minimal_form(self):
-        from .forms import SurfSpotCheckForm
+        from surf.forms import SurfSpotCheckForm
 
         data = {"datetime": "2025-06-15T10:00"}
         form = SurfSpotCheckForm(data)
         assert form.is_valid()
 
     def test_missing_datetime(self):
-        from .forms import SurfSpotCheckForm
+        from surf.forms import SurfSpotCheckForm
 
         data = {"wave_size": "overhead"}
         form = SurfSpotCheckForm(data)
@@ -2355,7 +2366,7 @@ class SurfSpotCheckViewsTest(TestCase):
         response = self.client.get(url)
         assert response.status_code == 302
 
-    @patch("surf.views._get_hourly_weather")
+    @patch("surf.services.weather.get_hourly_weather")
     def test_check_detail(self, mock_weather):
         mock_weather.return_value = (None, [])
         self._login()
@@ -2364,7 +2375,7 @@ class SurfSpotCheckViewsTest(TestCase):
         assert response.status_code == 200
         self.assertContains(response, "View Spot")
 
-    @patch("surf.views._get_hourly_weather")
+    @patch("surf.services.weather.get_hourly_weather")
     def test_check_detail_other_user_denied(self, mock_weather):
         mock_weather.return_value = (None, [])
         self.client.login(email="other@example.com", password="testpass123")
@@ -2617,3 +2628,266 @@ class SpotLogPaginationTest(TestCase):
             reverse("surf:spot_log_sessions", args=[private_spot.id])
         )
         assert response.content == b""
+
+
+# --- Service Layer Unit Tests ---
+
+
+class VisibleSpotsServiceTest(TestCase):
+    """Test visible_spots service function."""
+
+    def setUp(self):
+        self.owner = User.objects.create_user(email="owner@test.com", password="pass")
+        self.other = User.objects.create_user(email="other@test.com", password="pass")
+        self.private_spot = SurfSpot.objects.create(
+            name="Private", latitude=1, longitude=1, created_by=self.owner
+        )
+        self.public_spot = SurfSpot.objects.create(
+            name="Public",
+            latitude=2,
+            longitude=2,
+            created_by=self.owner,
+            visibility="public",
+        )
+
+    def test_owner_sees_all_own_spots(self):
+        spots = visible_spots(self.owner)
+        assert self.private_spot in spots
+        assert self.public_spot in spots
+
+    def test_other_sees_only_public(self):
+        spots = visible_spots(self.other)
+        assert self.public_spot in spots
+        assert self.private_spot not in spots
+
+
+class PermissionServiceTest(TestCase):
+    """Test can_view_spot and can_edit_spot."""
+
+    def setUp(self):
+        self.owner = User.objects.create_user(email="owner@test.com", password="pass")
+        self.other = User.objects.create_user(email="other@test.com", password="pass")
+        self.staff = User.objects.create_user(
+            email="staff@test.com", password="pass", is_staff=True
+        )
+        self.private_spot = SurfSpot.objects.create(
+            name="Private", latitude=1, longitude=1, created_by=self.owner
+        )
+        self.public_spot = SurfSpot.objects.create(
+            name="Public",
+            latitude=2,
+            longitude=2,
+            created_by=self.owner,
+            visibility="public",
+        )
+
+    def test_can_view_own_private(self):
+        assert can_view_spot(self.owner, self.private_spot) is True
+
+    def test_cannot_view_other_private(self):
+        assert can_view_spot(self.other, self.private_spot) is False
+
+    def test_anyone_can_view_public(self):
+        assert can_view_spot(self.other, self.public_spot) is True
+
+    def test_owner_cannot_edit_public(self):
+        assert can_edit_spot(self.owner, self.public_spot) is False
+
+    def test_staff_can_edit_public(self):
+        assert can_edit_spot(self.staff, self.public_spot) is True
+
+    def test_owner_can_edit_private(self):
+        assert can_edit_spot(self.owner, self.private_spot) is True
+
+    def test_other_cannot_edit_private(self):
+        assert can_edit_spot(self.other, self.private_spot) is False
+
+
+class GetFilteredSpotsServiceTest(TestCase):
+    """Test get_filtered_spots service function."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(email="filter@test.com", password="pass")
+        self.spot_fr = SurfSpot.objects.create(
+            name="Hossegor",
+            country="FR",
+            region="Landes",
+            latitude=43.6,
+            longitude=-1.4,
+            created_by=self.user,
+        )
+        self.spot_pt = SurfSpot.objects.create(
+            name="Nazare",
+            country="PT",
+            region="Centro",
+            latitude=39.6,
+            longitude=-9.0,
+            created_by=self.user,
+        )
+
+    def test_no_filters_returns_all(self):
+        result = get_filtered_spots(self.user, {})
+        assert result["filtered_count"] == 2
+
+    def test_filter_by_country(self):
+        result = get_filtered_spots(self.user, {"country": "FR"})
+        assert result["filtered_count"] == 1
+        assert self.spot_fr in result["spots"]
+
+    def test_filter_by_name(self):
+        result = get_filtered_spots(self.user, {"name": "Naz"})
+        assert result["filtered_count"] == 1
+
+    def test_sort_by_name(self):
+        result = get_filtered_spots(self.user, {"sort": "name"})
+        spots = list(result["spots"])
+        assert spots[0].name == "Hossegor"
+        assert spots[1].name == "Nazare"
+
+    def test_invalid_sort_defaults_to_name(self):
+        result = get_filtered_spots(self.user, {"sort": "invalid"})
+        spots = list(result["spots"])
+        assert spots[0].name == "Hossegor"
+
+    def test_total_spots_reflects_all_when_filtered(self):
+        result = get_filtered_spots(self.user, {"country": "FR"})
+        assert result["filtered_count"] == 1
+        assert result["total_spots"] == 2
+
+    def test_current_filters_in_result(self):
+        result = get_filtered_spots(self.user, {"country": "FR", "sort": "name"})
+        assert result["current_filters"]["country"] == "FR"
+        assert result["current_filters"]["sort"] == "name"
+
+
+class GetFilteredSessionsServiceTest(TestCase):
+    """Test get_filtered_sessions service function."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(email="sess@test.com", password="pass")
+        self.spot = SurfSpot.objects.create(
+            name="Test Spot", latitude=1, longitude=1, created_by=self.user
+        )
+        self.s1 = SurfSession.objects.create(
+            user=self.user,
+            surfspot=self.spot,
+            datetime=timezone.now() - timedelta(days=1),
+            favorite=True,
+        )
+        self.s2 = SurfSession.objects.create(
+            user=self.user,
+            surfspot=self.spot,
+            datetime=timezone.now(),
+            favorite=False,
+        )
+
+    def test_no_filters_returns_all(self):
+        result = get_filtered_sessions(self.user, {})
+        assert result["filtered_count"] == 2
+
+    def test_filter_favorites(self):
+        result = get_filtered_sessions(self.user, {"favorite": "true"})
+        assert result["filtered_count"] == 1
+
+    def test_sort_by_datetime(self):
+        result = get_filtered_sessions(self.user, {"sort": "datetime"})
+        sessions = list(result["sessions"])
+        assert sessions[0].id == self.s1.id  # older first
+
+    def test_includes_check_count(self):
+        SurfSpotCheck.objects.create(
+            user=self.user, surfspot=self.spot, datetime=timezone.now()
+        )
+        result = get_filtered_sessions(self.user, {})
+        assert result["check_count"] == 1
+
+
+class LocalizeToUtcServiceTest(TestCase):
+    """Test localize_to_utc utility."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(email="tz@test.com", password="pass")
+        # Hossegor is UTC+1 (CET) / UTC+2 (CEST)
+        self.spot = SurfSpot.objects.create(
+            name="Hossegor",
+            latitude=43.66,
+            longitude=-1.44,
+            created_by=self.user,
+        )
+
+    def test_converts_naive_to_utc(self):
+        from datetime import datetime
+
+        naive = datetime(2025, 7, 15, 10, 0)  # 10:00 local (CEST = UTC+2)
+        result = localize_to_utc(naive, self.spot)
+        assert result.tzname() == "UTC"
+        assert result.hour == 8  # 10:00 CEST = 08:00 UTC
+
+
+class GetSessionDetailContextTest(TestCase):
+    """Test get_session_detail_context service function."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(email="det@test.com", password="pass")
+        self.spot = SurfSpot.objects.create(
+            name="Test", latitude=43.0, longitude=-1.0, created_by=self.user
+        )
+        self.session = SurfSession.objects.create(
+            user=self.user, surfspot=self.spot, datetime=timezone.now()
+        )
+
+    def test_returns_expected_keys(self):
+        ctx = get_session_detail_context(self.session)
+        assert "session" in ctx
+        assert "session_weather" in ctx
+        assert "hourly_weather" in ctx
+        assert "spot_tz" in ctx
+
+    def test_session_in_context(self):
+        ctx = get_session_detail_context(self.session)
+        assert ctx["session"] == self.session
+
+
+class GetCheckDetailContextTest(TestCase):
+    """Test get_check_detail_context service function."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(email="chk@test.com", password="pass")
+        self.spot = SurfSpot.objects.create(
+            name="Test", latitude=43.0, longitude=-1.0, created_by=self.user
+        )
+        self.check = SurfSpotCheck.objects.create(
+            user=self.user, surfspot=self.spot, datetime=timezone.now()
+        )
+
+    def test_returns_expected_keys(self):
+        ctx = get_check_detail_context(self.check)
+        assert "check" in ctx
+        assert "session_weather" in ctx
+        assert "spot_tz" in ctx
+
+
+class GetInsightsTabContextTest(TestCase):
+    """Test get_insights_tab_context service function."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(email="ins@test.com", password="pass")
+        self.spot = SurfSpot.objects.create(
+            name="Test", latitude=43.0, longitude=-1.0, created_by=self.user
+        )
+
+    def test_returns_expected_keys(self):
+        ctx = get_insights_tab_context(self.spot, self.user)
+        assert "spot" in ctx
+        assert "prefs" in ctx
+        assert "chart_data" in ctx
+        assert "session_count" in ctx
+
+    def test_creates_prefs_if_missing(self):
+        assert not UserSurfSpotPreferences.objects.filter(
+            user=self.user, spot=self.spot
+        ).exists()
+        get_insights_tab_context(self.spot, self.user)
+        assert UserSurfSpotPreferences.objects.filter(
+            user=self.user, spot=self.spot
+        ).exists()

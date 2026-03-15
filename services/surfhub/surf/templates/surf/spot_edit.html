@@ -3,8 +3,10 @@
 
 {% block title %}{{ title }} - {{ block.super }}{% endblock %}
 
+{% block main_class %}py-6{% endblock %}
+
 {% block content %}
-<div class="px-4 py-8 max-w-4xl mx-auto">
+<div class="max-w-4xl mx-auto">
     <!-- Form -->
     <div class="bg-white rounded-lg shadow-sm border">
         <form method="post" class="p-6">

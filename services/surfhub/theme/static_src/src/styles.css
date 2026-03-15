@@ -72,3 +72,8 @@
     @apply block w-full;
   }
 }
+
+/* Contain Leaflet's internal z-indices so maps don't overlap fixed navbars */
+.leaflet-container {
+  isolation: isolate;
+}

@@ -113,7 +113,7 @@ Plus `sessions_count` and `last_updated`. Avg = mean of per-session extremes. Tr
 
 ### CSV Import
 - Garmin "Activities Summary" CSV format
-- Parsed by `process_garmin_csv_upload_for_spot()` in `surf/utils.py`
+- Parsed by `process_garmin_csv_upload_for_spot()` in `surf/services/garmin.py`
 - Handles German decimal format (comma separator)
 - Filters for "Surfing" activity type only
 - Update mode: can update existing sessions (preserves ratings/comments)
@@ -362,6 +362,21 @@ Legacy data had local-as-UTC bugs (Garmin local times stored as UTC, OpenMeteo w
 - `spot_detail` view checks if forecast data is older than 2 hours
 - If stale, triggers async `fetch_forecast_for_spot` Celery task
 - View always returns current DB data (doesn't wait for fetch)
+
+### Service Layer (`surf/services/`)
+
+3-layer architecture: Views → Services → Data Access. Services organized by capability:
+
+| Module | Functions | Responsibility |
+|--------|-----------|---------------|
+| `analytics.py` | `get_session_condition_chart_data`, `derive_spot_preferences`, `get_insights_tab_context` | Chart data, preference derivation from session history |
+| `forecast.py` | `serialize_forecast_day`, `ensure_forecast_fresh`, `get_spot_detail_forecast_context`, `get_forecast_day_context` | Forecast serialization, staleness check, Celery dispatch |
+| `garmin.py` | `GarminCSVParser`, `process_garmin_csv_upload_for_spot`, `create_session_from_activity_for_spot`, `update_session_garmin_data` | Garmin CSV import pipeline |
+| `queries.py` | `visible_spots`, `can_view_spot`, `can_edit_spot`, `annotate_favorites`, `get_filtered_spots`, `get_filtered_sessions` | Queryset builders, permissions, filtering/sorting |
+| `weather.py` | `get_hourly_weather`, `get_session_detail_context`, `get_check_detail_context` | Hourly weather around session/check datetimes |
+| `recommendations.py` | `SpotRecommendationService` | Spot recommendation scoring (stub) |
+
+Services never import from `django.http`, `django.forms`, `django.views`, or `django.contrib.messages`. They return dicts or model instances — views decide rendering.
 
 ---
 

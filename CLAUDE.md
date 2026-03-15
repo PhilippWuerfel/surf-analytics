@@ -82,8 +82,11 @@ Each doc has a distinct purpose — no duplication across them:
 - Python 3.12+, Django 5.2
 - Format: `uv run ruff format .` | Lint: `uv run ruff check .` (config in root `pyproject.toml`)
 - All data stored in **metric units**; imperial conversion at display layer via centralized `surfhub/units.py` utility and model `get_as_imperial()` methods
-- Business logic belongs in `services.py`, not in views or models
+- Business logic belongs in `services/` package (by capability), not in views or models
 - Views are thin: validate input, call services, return response
+- Services never import from `django.http`, `django.forms`, `django.views`, `django.contrib.messages`
+- Services can import from `django.db.models`, `django.utils.timezone`, app models, utils
+- Views pass `form.cleaned_data` to services, never Form objects
 - Pre-commit hooks enforce formatting and linting automatically
 
 ### Testing
@@ -131,11 +134,19 @@ Each doc has a distinct purpose — no duplication across them:
 
 Standard Tailwind classes — no CSS custom properties for spacing.
 
+**Page-level spacing is centralized in `base.html`'s `<main>` element:**
+- Horizontal: `px-4 sm:px-6 lg:px-8` — always from base, never in page templates
+- Vertical: `{% block main_class %}py-4{% endblock %}` — default `py-4`, pages override via block
+
+| Page type | `main_class` override | Vertical padding |
+|-----------|----------------------|-----------------|
+| Standard (list, detail, home) | none (default) | `py-4` (16px) |
+| Forms (create, edit, settings) | `py-6` | 24px |
+| Auth (login, signup, password) | `py-12` | 48px |
+| Map / edge-to-edge | empty string | 0px |
+
 | Context | Class | Value |
 |---------|-------|-------|
-| **Page wrapper** (list/detail pages) | `px-4 py-6` | 16px / 24px |
-| **Page wrapper** (full-page forms: spot create/edit, preferences, settings) | `px-4 py-8` | 16px / 32px |
-| **Auth pages** (login, signup, password) | `py-12 px-4` centered | 48px / 16px |
 | **Card padding** (compact: forecast, chart, banner) | `p-4` | 16px |
 | **Card padding** (full: form, overview, panel) | `p-6` | 24px |
 | **Toolbar padding** (filter bars) | `p-3` | 12px |
@@ -156,6 +167,7 @@ Standard Tailwind classes — no CSS custom properties for spacing.
 - **Delete confirmation**: Use Alpine.js modal pattern with button component (`alpine_click="showDelete = true"`), not `onsubmit="return confirm(...)"`
 - **Back links**: Use `{% include "components/button.html" with variant="ghost" tag="a" href=url icon="arrow-left" label="Back" size="sm" %}`
 - **Icons**: Heroicons (inline SVG) — pencil for edit, trash for delete, plus for add, arrow-left for back
+- **Hints** (`hint.html`): Use `{% include "components/hint.html" with text="..." %}` for `(?)` tooltips next to section headings. Hover on desktop, tap on mobile. Keep text under ~25 words describing user benefit and feature connections, not implementation details. When adding/changing/removing a non-obvious feature, check if an associated hint needs adding or updating. Constants used in both Python and templates (like `MIN_SESSIONS_FOR_SUGGEST`) must be passed via context, never hardcoded in templates.
 
 ## Commands
 
@@ -262,6 +274,19 @@ uv run ruff format . && uv run ruff check .
 
 ## Architecture
 
+### Application Layers
+Views → Services → Data Access (ADR-024). Views handle HTTP (5-15 lines each), services assemble data and apply business rules (organized by capability in `surf/services/`), data access is ORM + weather APIs. Services return dicts or model instances, never HttpResponse. Functions with `_context` suffix build dicts specifically for `render()`.
+
+**Utils vs Services**: `utils.py` holds pure helpers reusable across projects (no DB writes, no business rules, no orchestration). Services hold domain-specific business logic.
+
+| Question | utils | service |
+|----------|-------|---------|
+| Has business rules / domain decisions? | No | Yes |
+| Writes to the database? | No | Yes |
+| Orchestrates multiple steps? | No | Yes |
+| Reusable in a different project? | Yes | No |
+| Pure data transformation or lookup? | Yes | No |
+
 ### Services (Docker Compose)
 - **Surfhub** (`services/surfhub/`): Django web app on port 8000
 - **PostgreSQL 15**: Database with persistent volume
@@ -324,14 +349,28 @@ surf-analytics/
     surfhub/units.py                 # Centralized unit conversion utility
     surf/                            # Surf app
       models.py                      # SurfLogBase, SurfSpot, SurfSession, SurfSpotCheck, UserSurfSpotPreferences, SurfSpotSessionStats
-      views.py                       # All spot/session CRUD views
-      services.py                    # SpotRecommendationService
+      views.py                       # Thin views — HTTP handling, delegates to services
+      services/                      # Business logic package (by capability)
+        __init__.py                  # Re-exports public API
+        analytics.py                 # Chart data, preference derivation, insights context
+        forecast.py                  # Forecast serialization, staleness, day/detail context
+        queries.py                   # Queryset builders, permissions, spot/session filtering
+        weather.py                   # Session/check hourly weather context
+        garmin.py                    # Garmin CSV import pipeline
+        recommendations.py           # Spot recommendation service (stub)
       tasks.py                       # update_spot_session_stats
       forms.py                       # CSV upload, spot/session forms
-      utils.py                       # Garmin CSV parsing
+      utils.py                       # Timezone helpers (get_spot_timezone, localize_to_utc)
       urls.py                        # /spots/*, /sessions/*
       templates/surf/                # HTMX templates
-      tests.py                       # Model, view, CSV parser tests
+      tests/                         # Test package
+        conftest.py                  # Shared pytest fixtures (user, spot, weather factories)
+        test_existing.py             # Original tests (models, views, analytics, CSV)
+        test_analytics_collect.py    # _collect_session_weather()
+        test_weather_service.py      # get_hourly_weather()
+        test_forecast_service.py     # serialize_forecast_day(), context assembly
+        test_queries_service.py      # annotate_favorites()
+        test_tasks.py                # Task helper stats collection/computation
     weather/                         # Weather app
       models.py                      # WeatherData, Source
       services.py                    # WeatherServiceManager, OpenMeteo, StormGlass
@@ -341,7 +380,7 @@ surf-analytics/
       models.py                      # CustomUser
       views.py                       # Signup, settings, email verification
       forms.py                       # Registration, settings forms
-      tests.py                       # (needs tests)
+      tests.py                       # Auth model, signup, email verification, settings
     theme/                           # Tailwind CSS theme
       static_src/                    # Tailwind config, PostCSS, source CSS
       templates/base.html            # Root base template
@@ -420,7 +459,7 @@ Each service has its own `.venv` (managed by uv):
 - CI/CD pipeline with automated testing and production deployment
 
 ### Current Phase: Core Hardening
-- Test coverage expansion (target: 70%+, `users/tests.py` is empty)
+- Test coverage expansion (target: 70%+, services layer now covered)
 - Data pipeline reliability (cleanup tasks, forecast freshness optimization)
 - StormGlass historical tide data quality investigation (see ADR-007)
 
