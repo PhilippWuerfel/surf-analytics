@@ -134,11 +134,19 @@ Each doc has a distinct purpose — no duplication across them:
 
 Standard Tailwind classes — no CSS custom properties for spacing.
 
+**Page-level spacing is centralized in `base.html`'s `<main>` element:**
+- Horizontal: `px-4 sm:px-6 lg:px-8` — always from base, never in page templates
+- Vertical: `{% block main_class %}py-4{% endblock %}` — default `py-4`, pages override via block
+
+| Page type | `main_class` override | Vertical padding |
+|-----------|----------------------|-----------------|
+| Standard (list, detail, home) | none (default) | `py-4` (16px) |
+| Forms (create, edit, settings) | `py-6` | 24px |
+| Auth (login, signup, password) | `py-12` | 48px |
+| Map / edge-to-edge | empty string | 0px |
+
 | Context | Class | Value |
 |---------|-------|-------|
-| **Page wrapper** (list/detail pages) | `px-4 py-6` | 16px / 24px |
-| **Page wrapper** (full-page forms: spot create/edit, preferences, settings) | `px-4 py-8` | 16px / 32px |
-| **Auth pages** (login, signup, password) | `py-12 px-4` centered | 48px / 16px |
 | **Card padding** (compact: forecast, chart, banner) | `p-4` | 16px |
 | **Card padding** (full: form, overview, panel) | `p-6` | 24px |
 | **Toolbar padding** (filter bars) | `p-3` | 12px |
@@ -159,6 +167,7 @@ Standard Tailwind classes — no CSS custom properties for spacing.
 - **Delete confirmation**: Use Alpine.js modal pattern with button component (`alpine_click="showDelete = true"`), not `onsubmit="return confirm(...)"`
 - **Back links**: Use `{% include "components/button.html" with variant="ghost" tag="a" href=url icon="arrow-left" label="Back" size="sm" %}`
 - **Icons**: Heroicons (inline SVG) — pencil for edit, trash for delete, plus for add, arrow-left for back
+- **Hints** (`hint.html`): Use `{% include "components/hint.html" with text="..." %}` for `(?)` tooltips next to section headings. Hover on desktop, tap on mobile. Keep text under ~25 words describing user benefit and feature connections, not implementation details. When adding/changing/removing a non-obvious feature, check if an associated hint needs adding or updating. Constants used in both Python and templates (like `MIN_SESSIONS_FOR_SUGGEST`) must be passed via context, never hardcoded in templates.
 
 ## Commands
 

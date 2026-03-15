@@ -7,8 +7,10 @@
 {% include "includes/leaflet_cdn.html" %}
 {% endblock %}
 
+{% block main_class %}py-6{% endblock %}
+
 {% block content %}
-<div class="px-4 py-8 max-w-4xl mx-auto">
+<div class="max-w-4xl mx-auto">
     <!-- Header -->
     <div class="mb-6">
         {% url 'surf:spot_detail' spot.id as back_url %}

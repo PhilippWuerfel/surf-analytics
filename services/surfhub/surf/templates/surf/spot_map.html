@@ -6,8 +6,10 @@
 {% include "includes/leaflet_cdn.html" %}
 {% endblock %}
 
+{% block main_class %}pt-2{% endblock %}
+
 {% block content %}
-<div class="px-4 py-6" x-data="{
+<div x-data="{
     search: '',
     region: '',
     country: '',
@@ -56,7 +58,7 @@
 
     <!-- Map Container -->
     <div class="bg-white rounded-lg shadow-sm border">
-        <div id="map" class="h-96 md:h-[600px] w-full rounded-lg"></div>
+        <div id="map" class="h-[calc(100dvh-11.5rem)] w-full rounded-lg"></div>
     </div>
 </div>
 

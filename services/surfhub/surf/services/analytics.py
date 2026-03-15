@@ -253,7 +253,7 @@ def get_session_condition_chart_data(spot, user, prefs=None):
 
 # --- Derive preferences from session history ---
 
-_MIN_SESSIONS_FOR_SUGGEST = 5
+MIN_SESSIONS_FOR_SUGGEST = 5
 _PERCENTILE_LOW = 10
 _PERCENTILE_HIGH = 90
 _DIRECTION_TOLERANCE_DEG = 15
@@ -312,7 +312,7 @@ def derive_spot_preferences(spot, user):
     Returns dict of suggested field values, or None if < MIN_SESSIONS sessions.
     """
     session_weather = _collect_session_weather(spot, user)
-    if len(session_weather) < _MIN_SESSIONS_FOR_SUGGEST:
+    if len(session_weather) < MIN_SESSIONS_FOR_SUGGEST:
         return None
 
     prefs = {}
@@ -409,11 +409,15 @@ def get_insights_tab_context(spot, user):
     chart_data = get_session_condition_chart_data(spot, user, prefs=prefs)
     session_count = spot.sessions.filter(user=user).count()
 
+    sessions_until_suggest = max(0, MIN_SESSIONS_FOR_SUGGEST - session_count)
+
     return {
         "spot": spot,
         "spot_tz": spot_tz,
         "prefs": prefs,
         "session_stats": session_stats,
         "session_count": session_count,
+        "min_sessions_for_suggest": MIN_SESSIONS_FOR_SUGGEST,
+        "sessions_until_suggest": sessions_until_suggest,
         "chart_data": chart_data,
     }

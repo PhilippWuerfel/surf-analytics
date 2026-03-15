@@ -6,6 +6,7 @@ but use Django ORM freely. Organized by capability.
 
 from ..utils import localize_to_utc
 from .analytics import (
+    MIN_SESSIONS_FOR_SUGGEST,
     derive_spot_preferences,
     get_insights_tab_context,
     get_session_condition_chart_data,
@@ -34,6 +35,7 @@ from .weather import (
 
 __all__ = [
     # analytics
+    "MIN_SESSIONS_FOR_SUGGEST",
     "derive_spot_preferences",
     "get_insights_tab_context",
     "get_session_condition_chart_data",

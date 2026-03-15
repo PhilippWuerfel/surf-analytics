@@ -19,6 +19,7 @@ from .forms import (
 )
 from .models import SurfSession, SurfSpot, SurfSpotCheck, UserSurfSpotPreferences
 from .services import (
+    MIN_SESSIONS_FOR_SUGGEST,
     can_edit_spot,
     can_view_spot,
     derive_spot_preferences,
@@ -614,6 +615,8 @@ def spot_preferences_partial(request, spot_id):
             "spot": spot,
             "prefs": prefs,
             "session_count": session_count,
+            "min_sessions_for_suggest": MIN_SESSIONS_FOR_SUGGEST,
+            "sessions_until_suggest": max(0, MIN_SESSIONS_FOR_SUGGEST - session_count),
             "edit_mode": edit_mode,
         },
     )
@@ -696,6 +699,8 @@ def spot_preferences_save(request, spot_id):
             "spot": spot,
             "prefs": prefs,
             "session_count": session_count,
+            "min_sessions_for_suggest": MIN_SESSIONS_FOR_SUGGEST,
+            "sessions_until_suggest": max(0, MIN_SESSIONS_FOR_SUGGEST - session_count),
             "edit_mode": False,
         },
     )
@@ -726,6 +731,8 @@ def spot_preferences_suggest(request, spot_id):
             "spot": spot,
             "prefs": prefs,
             "session_count": session_count,
+            "min_sessions_for_suggest": MIN_SESSIONS_FOR_SUGGEST,
+            "sessions_until_suggest": max(0, MIN_SESSIONS_FOR_SUGGEST - session_count),
             "edit_mode": True,
         },
     )
