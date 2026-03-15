@@ -278,8 +278,6 @@ Legacy data had local-as-UTC bugs (Garmin local times stored as UTC, OpenMeteo w
 |------|---------|-------------|
 | `update_spot_session_stats()` | Manual | Recalculate session condition stats (avg + true min/max) for all spots, writes to `SurfSpotSessionStats` |
 | `update_spot_session_stats_single(spot_id)` | On-demand | Same for single spot |
-| `update_spot_session_metrics()` | Deprecated | Wrapper delegating to `update_spot_session_stats` |
-| `update_spot_session_metrics_single(spot_id)` | Deprecated | Wrapper delegating to `update_spot_session_stats_single` |
 
 ### User Tasks (`users/tasks.py`)
 | Task | Trigger | Description |

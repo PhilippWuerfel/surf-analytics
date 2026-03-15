@@ -1,7 +1,6 @@
 """Background tasks for surf session analytics."""
 
 import logging
-import warnings
 from datetime import timedelta
 
 from celery import shared_task
@@ -212,29 +211,3 @@ def update_spot_session_stats_single(spot_id):
     except Exception as e:
         logger.error(f"Error updating metrics for spot {spot_id}: {str(e)}")
         return {"status": "error", "spot_id": spot_id, "message": str(e)}
-
-
-# --- Deprecated task names (remove after updating Celery Beat registration) ---
-
-
-@shared_task
-def update_spot_session_metrics():
-    """Delegate to update_spot_session_stats (deprecated name)."""
-    warnings.warn(
-        "update_spot_session_metrics is deprecated, use update_spot_session_stats",
-        DeprecationWarning,
-        stacklevel=1,
-    )
-    return update_spot_session_stats()
-
-
-@shared_task
-def update_spot_session_metrics_single(spot_id):
-    """Delegate to update_spot_session_stats_single (deprecated name)."""
-    warnings.warn(
-        "update_spot_session_metrics_single is deprecated, "
-        "use update_spot_session_stats_single",
-        DeprecationWarning,
-        stacklevel=1,
-    )
-    return update_spot_session_stats_single(spot_id)
