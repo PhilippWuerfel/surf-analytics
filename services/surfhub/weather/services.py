@@ -702,7 +702,7 @@ class WeatherServiceManager:
         surfspot.last_forecast_update = timezone.now()
         surfspot.save(update_fields=["last_forecast_update"])
 
-        return len(raw_data)
+        return len(raw_data.get("hourly", {}).get("time", []))
 
 
 # Initialize global service manager
