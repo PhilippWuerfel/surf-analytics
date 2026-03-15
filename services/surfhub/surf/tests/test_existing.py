@@ -32,7 +32,6 @@ from surf.services import (
     visible_spots,
 )
 from surf.services.analytics import (
-    _bin_circular,
     _bin_linear,
     _circular_percentile,
     _mean_angle,
@@ -1829,31 +1828,6 @@ class TestMeanAngle:
         assert 0 <= result < 360
 
 
-class TestBinCircular:
-    """Tests for circular direction binning into compass sectors."""
-
-    def test_basic_binning(self):
-        # Values near North (0 degrees), 10° bins
-        counts = _bin_circular([0, 3, 357])
-        assert counts[0] == 3  # N sector (355-5°)
-        assert sum(counts) == 3
-
-    def test_east_values(self):
-        counts = _bin_circular([90, 88, 92])
-        # E sector is index 9 (90 degrees / 10 = 9)
-        assert counts[9] == 3
-
-    def test_empty_input(self):
-        counts = _bin_circular([])
-        assert counts == [0] * 36
-
-    def test_all_sectors(self):
-        # One value per sector center
-        values = [i * 10 for i in range(36)]
-        counts = _bin_circular(values)
-        assert all(c == 1 for c in counts)
-
-
 class TestBinLinear:
     """Tests for linear histogram binning."""
 
@@ -1958,22 +1932,38 @@ class TestGetSessionConditionChartData(TestCase):
         sh = data["swell_height"]
         assert sh is not None
         assert "bin_centers" in sh
-        assert "all_counts" in sh
-        assert "fav_counts" in sh
+        assert "counts" in sh
         assert sh["best_min"] == 1.0
         assert sh["best_max"] == 2.5
         assert sh["unit"] == "m"
-        assert sum(sh["all_counts"]) == 5
-        assert sum(sh["fav_counts"]) == 2
+        c = sh["counts"]
+        total = sum(
+            c["favorite"][i]
+            + c["good"][i]
+            + c["neutral"][i]
+            + c["poor"][i]
+            + c["unrated"][i]
+            for i in range(len(sh["bin_centers"]))
+        )
+        assert total == 5
+        assert sum(c["favorite"]) == 2  # first 2 sessions are favorites
 
     def test_polar_structure(self):
         data = get_session_condition_chart_data(self.spot, self.user, prefs=self.prefs)
         sd = data["swell_direction"]
         assert sd is not None
         assert len(sd["angles"]) == 36
-        assert len(sd["all_counts"]) == 36
-        assert len(sd["fav_counts"]) == 36
-        assert sum(sd["all_counts"]) == 5
+        assert "counts" in sd
+        c = sd["counts"]
+        total = sum(
+            c["favorite"][i]
+            + c["good"][i]
+            + c["neutral"][i]
+            + c["poor"][i]
+            + c["unrated"][i]
+            for i in range(36)
+        )
+        assert total == 5
         assert sd["best_min"] == 270
         assert sd["best_max"] == 330
 
@@ -1981,20 +1971,28 @@ class TestGetSessionConditionChartData(TestCase):
         data = get_session_condition_chart_data(self.spot, self.user, prefs=self.prefs)
         sc = data["swell_scatter"]
         assert sc is not None
-        assert len(sc["all_x"]) == 3  # 3 non-favorites
-        assert len(sc["fav_x"]) == 2  # 2 favorites
+        assert len(sc["x"]) == 5
+        assert len(sc["y"]) == 5
+        assert len(sc["source_type"]) == 5
+        assert len(sc["rating"]) == 5
+        assert len(sc["favorite"]) == 5
         assert sc["best_rect"] is not None
         assert sc["best_rect"]["x_min"] == 8
         assert sc["best_rect"]["y_min"] == 1.0
 
     def test_wind_charts(self):
         data = get_session_condition_chart_data(self.spot, self.user, prefs=self.prefs)
-        assert data["wind_speed"] is not None
         assert data["wind_gust"] is not None
         assert data["wind_direction"] is not None
+        assert data["wind_scatter"] is not None
         # Wind gust has no best_* range
         assert data["wind_gust"]["best_min"] is None
         assert data["wind_gust"]["best_max"] is None
+        # Wind scatter has best rect from prefs
+        ws = data["wind_scatter"]
+        assert ws["best_rect"] is not None
+        assert ws["best_rect"]["x_min"] == 0
+        assert ws["best_rect"]["y_min"] == 5
 
     def test_no_weather_data_returns_none(self):
         spot2 = SurfSpot.objects.create(
@@ -2283,9 +2281,17 @@ class SurfSpotCheckFormTest(TestCase):
     def test_minimal_form(self):
         from surf.forms import SurfSpotCheckForm
 
-        data = {"datetime": "2025-06-15T10:00"}
+        data = {"datetime": "2025-06-15T10:00", "surf_condition_rating": 3}
         form = SurfSpotCheckForm(data)
         assert form.is_valid()
+
+    def test_missing_surf_condition_rating(self):
+        from surf.forms import SurfSpotCheckForm
+
+        data = {"datetime": "2025-06-15T10:00"}
+        form = SurfSpotCheckForm(data)
+        assert not form.is_valid()
+        assert "surf_condition_rating" in form.errors
 
     def test_missing_datetime(self):
         from surf.forms import SurfSpotCheckForm
