@@ -82,15 +82,15 @@ def get_session_detail_context(session):
     }
 
 
-def get_check_detail_context(check):
-    """Assemble weather context for check detail page."""
+def get_spot_check_detail_context(spot_check):
+    """Assemble weather context for spot check detail page."""
     session_weather, hourly_weather = get_hourly_weather(
-        check.surfspot, check.datetime, duration_hours=0
+        spot_check.surfspot, spot_check.datetime, duration_hours=0
     )
-    spot_tz = get_spot_timezone(check.surfspot)
+    spot_tz = get_spot_timezone(spot_check.surfspot)
 
     return {
-        "check": check,
+        "spot_check": spot_check,
         "session_weather": session_weather,
         "hourly_weather": hourly_weather,
         "spot_tz": spot_tz,

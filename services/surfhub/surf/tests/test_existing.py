@@ -22,12 +22,12 @@ from surf.services import (
     can_edit_spot,
     can_view_spot,
     derive_spot_preferences,
-    get_check_detail_context,
     get_filtered_sessions,
     get_filtered_spots,
     get_insights_tab_context,
     get_session_condition_chart_data,
     get_session_detail_context,
+    get_spot_check_detail_context,
     localize_to_utc,
     visible_spots,
 )
@@ -2328,13 +2328,13 @@ class SurfSpotCheckViewsTest(TestCase):
     # -- check_create --
 
     def test_check_create_requires_login(self):
-        url = reverse("surf:check_create", args=[self.spot.id])
+        url = reverse("surf:spot_check_create", args=[self.spot.id])
         response = self.client.get(url)
         assert response.status_code == 302
 
     def test_check_create_get(self):
         self._login()
-        url = reverse("surf:check_create", args=[self.spot.id])
+        url = reverse("surf:spot_check_create", args=[self.spot.id])
         response = self.client.get(url)
         assert response.status_code == 200
         self.assertContains(response, "Spot Check")
@@ -2342,7 +2342,7 @@ class SurfSpotCheckViewsTest(TestCase):
 
     def test_check_create_post(self):
         self._login()
-        url = reverse("surf:check_create", args=[self.spot.id])
+        url = reverse("surf:spot_check_create", args=[self.spot.id])
         response = self.client.post(
             url,
             {
@@ -2362,7 +2362,7 @@ class SurfSpotCheckViewsTest(TestCase):
     # -- check_detail --
 
     def test_check_detail_requires_login(self):
-        url = reverse("surf:check_detail", args=[self.check.id])
+        url = reverse("surf:spot_check_detail", args=[self.check.id])
         response = self.client.get(url)
         assert response.status_code == 302
 
@@ -2370,7 +2370,7 @@ class SurfSpotCheckViewsTest(TestCase):
     def test_check_detail(self, mock_weather):
         mock_weather.return_value = (None, [])
         self._login()
-        url = reverse("surf:check_detail", args=[self.check.id])
+        url = reverse("surf:spot_check_detail", args=[self.check.id])
         response = self.client.get(url)
         assert response.status_code == 200
         self.assertContains(response, "View Spot")
@@ -2379,7 +2379,7 @@ class SurfSpotCheckViewsTest(TestCase):
     def test_check_detail_other_user_denied(self, mock_weather):
         mock_weather.return_value = (None, [])
         self.client.login(email="other@example.com", password="testpass123")
-        url = reverse("surf:check_detail", args=[self.check.id])
+        url = reverse("surf:spot_check_detail", args=[self.check.id])
         response = self.client.get(url)
         assert response.status_code == 404
 
@@ -2387,14 +2387,14 @@ class SurfSpotCheckViewsTest(TestCase):
 
     def test_check_edit_get(self):
         self._login()
-        url = reverse("surf:check_edit", args=[self.check.id])
+        url = reverse("surf:spot_check_edit", args=[self.check.id])
         response = self.client.get(url)
         assert response.status_code == 200
         self.assertContains(response, "Edit Spot Check")
 
     def test_check_edit_post(self):
         self._login()
-        url = reverse("surf:check_edit", args=[self.check.id])
+        url = reverse("surf:spot_check_edit", args=[self.check.id])
         response = self.client.post(
             url,
             {
@@ -2412,7 +2412,7 @@ class SurfSpotCheckViewsTest(TestCase):
 
     def test_check_edit_other_user_denied(self):
         self.client.login(email="other@example.com", password="testpass123")
-        url = reverse("surf:check_edit", args=[self.check.id])
+        url = reverse("surf:spot_check_edit", args=[self.check.id])
         response = self.client.get(url)
         assert response.status_code == 404
 
@@ -2420,20 +2420,20 @@ class SurfSpotCheckViewsTest(TestCase):
 
     def test_check_delete_post(self):
         self._login()
-        url = reverse("surf:check_delete", args=[self.check.id])
+        url = reverse("surf:spot_check_delete", args=[self.check.id])
         response = self.client.post(url)
         assert response.status_code == 302
         assert not SurfSpotCheck.objects.filter(id=self.check.id).exists()
 
     def test_check_delete_get_not_allowed(self):
         self._login()
-        url = reverse("surf:check_delete", args=[self.check.id])
+        url = reverse("surf:spot_check_delete", args=[self.check.id])
         response = self.client.get(url)
         assert response.status_code == 405
 
     def test_check_delete_other_user_denied(self):
         self.client.login(email="other@example.com", password="testpass123")
-        url = reverse("surf:check_delete", args=[self.check.id])
+        url = reverse("surf:spot_check_delete", args=[self.check.id])
         response = self.client.post(url)
         assert response.status_code == 404
 
@@ -2441,7 +2441,7 @@ class SurfSpotCheckViewsTest(TestCase):
 
     def test_convert_get_prefills_form(self):
         self._login()
-        url = reverse("surf:convert_check_to_session", args=[self.check.id])
+        url = reverse("surf:convert_spot_check_to_session", args=[self.check.id])
         response = self.client.get(url)
         assert response.status_code == 200
         self.assertContains(response, "Convert")
@@ -2449,7 +2449,7 @@ class SurfSpotCheckViewsTest(TestCase):
     def test_convert_post_creates_session_deletes_check(self):
         self._login()
         check_id = self.check.id
-        url = reverse("surf:convert_check_to_session", args=[check_id])
+        url = reverse("surf:convert_spot_check_to_session", args=[check_id])
         response = self.client.post(
             url,
             {
@@ -2470,7 +2470,7 @@ class SurfSpotCheckViewsTest(TestCase):
 
     def test_convert_other_user_denied(self):
         self.client.login(email="other@example.com", password="testpass123")
-        url = reverse("surf:convert_check_to_session", args=[self.check.id])
+        url = reverse("surf:convert_spot_check_to_session", args=[self.check.id])
         response = self.client.get(url)
         assert response.status_code == 404
 
@@ -2525,7 +2525,9 @@ class HomeQuickCheckTest(TestCase):
         self._login()
         response = self.client.get(reverse("surf:home"))
         self.assertContains(response, "Check")
-        assert any(e["type"] == "check" for e in response.context["recent_activity"])
+        assert any(
+            e["type"] == "spot_check" for e in response.context["recent_activity"]
+        )
 
     def test_home_empty_quick_check(self):
         self._login()
@@ -2558,7 +2560,7 @@ class SessionListChecksTest(TestCase):
         response = self.client.get(reverse("surf:session_list"))
         assert response.status_code == 200
         self.assertContains(response, "Spot Checks")
-        assert response.context["check_count"] == 1
+        assert response.context["spot_check_count"] == 1
 
     def test_check_list_endpoint(self):
         """Check list HTMX endpoint returns paginated checks."""
@@ -2568,7 +2570,7 @@ class SessionListChecksTest(TestCase):
             datetime=timezone.now(),
         )
         self.client.login(email="listcheck@example.com", password="testpass123")
-        response = self.client.get(reverse("surf:check_list"))
+        response = self.client.get(reverse("surf:spot_check_list"))
         assert response.status_code == 200
 
 
@@ -2594,7 +2596,9 @@ class SpotLogPaginationTest(TestCase):
         assert response.status_code == 200
 
     def test_spot_log_checks_endpoint(self):
-        response = self.client.get(reverse("surf:spot_log_checks", args=[self.spot.id]))
+        response = self.client.get(
+            reverse("surf:spot_log_spot_checks", args=[self.spot.id])
+        )
         assert response.status_code == 200
 
     def test_spot_log_sessions_pagination(self):
@@ -2799,7 +2803,7 @@ class GetFilteredSessionsServiceTest(TestCase):
             user=self.user, surfspot=self.spot, datetime=timezone.now()
         )
         result = get_filtered_sessions(self.user, {})
-        assert result["check_count"] == 1
+        assert result["spot_check_count"] == 1
 
 
 class LocalizeToUtcServiceTest(TestCase):
@@ -2848,8 +2852,8 @@ class GetSessionDetailContextTest(TestCase):
         assert ctx["session"] == self.session
 
 
-class GetCheckDetailContextTest(TestCase):
-    """Test get_check_detail_context service function."""
+class GetSpotCheckDetailContextTest(TestCase):
+    """Test get_spot_check_detail_context service function."""
 
     def setUp(self):
         self.user = User.objects.create_user(email="chk@test.com", password="pass")
@@ -2861,8 +2865,8 @@ class GetCheckDetailContextTest(TestCase):
         )
 
     def test_returns_expected_keys(self):
-        ctx = get_check_detail_context(self.check)
-        assert "check" in ctx
+        ctx = get_spot_check_detail_context(self.check)
+        assert "spot_check" in ctx
         assert "session_weather" in ctx
         assert "spot_tz" in ctx
 

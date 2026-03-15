@@ -28,9 +28,9 @@ from .queries import (
 )
 from .recommendations import SpotRecommendationService, recommendation_service
 from .weather import (
-    get_check_detail_context,
     get_hourly_weather,
     get_session_detail_context,
+    get_spot_check_detail_context,
 )
 
 __all__ = [
@@ -59,7 +59,7 @@ __all__ = [
     # utils
     "localize_to_utc",
     # weather
-    "get_check_detail_context",
+    "get_spot_check_detail_context",
     "get_hourly_weather",
     "get_session_detail_context",
 ]
