@@ -237,6 +237,68 @@ class TestDeriveSpotPreferencesWithSpotChecks:
         # Swell size max should NOT be influenced by the 10.0m from bad check
         assert result["best_swell_size_max"] < 3.0
 
+    def test_sessions_with_low_condition_rating_excluded(
+        self, user, spot, make_session, make_weather, now
+    ):
+        # 4 good sessions + 1 poorly-rated session with extreme weather
+        for i in range(4):
+            dt = now - timedelta(days=i)
+            make_session(dt=dt, surf_condition_rating=5)
+            make_weather(dt=dt)
+        bad_dt = now - timedelta(days=10)
+        make_session(dt=bad_dt, surf_condition_rating=2)
+        make_weather(dt=bad_dt, swell_wave_height=10.0)
+
+        result = derive_spot_preferences(spot, user)
+
+        # Only 4 positive observations (< 5 threshold) — bad session excluded
+        assert result is None
+
+    def test_sessions_without_rating_still_positive(
+        self, user, spot, make_session, make_weather, now
+    ):
+        # 5 sessions with no surf_condition_rating — all count as positive
+        for i in range(5):
+            dt = now - timedelta(days=i)
+            make_session(dt=dt)  # no surf_condition_rating
+            make_weather(dt=dt)
+
+        result = derive_spot_preferences(spot, user)
+
+        assert result is not None
+
+    def test_sessions_with_rating_3_excluded(
+        self, user, spot, make_session, make_weather, now
+    ):
+        # 4 good + 1 neutral (rating=3) — neutral excluded, only 4 positive
+        for i in range(4):
+            dt = now - timedelta(days=i)
+            make_session(dt=dt, surf_condition_rating=5)
+            make_weather(dt=dt)
+        bad_dt = now - timedelta(days=10)
+        make_session(dt=bad_dt, surf_condition_rating=3)
+        make_weather(dt=bad_dt)
+
+        result = derive_spot_preferences(spot, user)
+
+        assert result is None
+
+    def test_sessions_with_rating_4_included(
+        self, user, spot, make_session, make_weather, now
+    ):
+        # 4 good (rating=5) + 1 with rating=4 — all 5 count as positive
+        for i in range(4):
+            dt = now - timedelta(days=i)
+            make_session(dt=dt, surf_condition_rating=5)
+            make_weather(dt=dt)
+        dt_4 = now - timedelta(days=5)
+        make_session(dt=dt_4, surf_condition_rating=4)
+        make_weather(dt=dt_4)
+
+        result = derive_spot_preferences(spot, user)
+
+        assert result is not None
+
 
 class TestRatingBucket:
     def test_good_ratings(self):

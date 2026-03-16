@@ -424,10 +424,14 @@ def _percentile(values, pct):
 def _is_positive_observation(record):
     """Check if a weather-matched record is a positive observation for preferences.
 
-    Sessions are always positive (user chose to surf).
+    Sessions are positive unless surf_condition_rating <= 3 (unrated sessions
+    are still positive — user chose to surf without expressing dissatisfaction).
     Spot checks are positive only if surf_condition_rating >= threshold.
     """
     if record["source_type"] == "session":
+        rating = record.get("surf_condition_rating")
+        if rating is not None and rating <= 3:
+            return False
         return True
     return (
         record.get("surf_condition_rating") or 0
@@ -437,7 +441,8 @@ def _is_positive_observation(record):
 def derive_spot_preferences(spot, user):
     """Derive preference suggestions from positive observations using P10-P90 ranges.
 
-    Positive observations = all sessions + spot checks with rating >= 4.
+    Positive observations = sessions with rating >= 4 or unrated + spot checks
+    with rating >= 4. Sessions rated <= 3 are excluded.
     Returns dict of suggested field values, or None if insufficient positive data.
     """
     all_weather = _collect_log_weather(spot, user)

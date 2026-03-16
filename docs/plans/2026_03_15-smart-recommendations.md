@@ -37,7 +37,7 @@ Evolved significantly from the original plan during implementation:
 
 ### 1c — Spot checks in preference derivation [DONE]
 
-`_is_positive_observation()` filter: sessions always positive, spot checks only if `surf_condition_rating >= 4`.
+`_is_positive_observation()` filter: sessions positive if unrated or `surf_condition_rating >= 4` (rated <= 3 excluded), spot checks only if `surf_condition_rating >= 4`.
 
 ### 1e — Required rating on spot check form [DONE]
 
