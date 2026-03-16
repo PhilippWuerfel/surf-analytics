@@ -151,7 +151,7 @@ def spot_forecast_day(request, spot_id, day_date):
     if not can_view_spot(request.user, spot):
         return render(
             request,
-            "surf/includes/forecast_day_partial.html",
+            "surf/includes/conditions_viz.html",
             {
                 "forecast_json": "{}",
                 "has_data": False,
@@ -159,7 +159,7 @@ def spot_forecast_day(request, spot_id, day_date):
         )
 
     context = get_forecast_day_context(spot, day_date, request.user)
-    return render(request, "surf/includes/forecast_day_partial.html", context)
+    return render(request, "surf/includes/conditions_viz.html", context)
 
 
 @login_required

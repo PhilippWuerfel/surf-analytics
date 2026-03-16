@@ -187,6 +187,19 @@ function forecastViz(rawData) {
                 html += `<text x="${x}" y="${H - 8}" text-anchor="middle" fill="#9ca3af" font-size="8">${String(i).padStart(2, '0')}</text>`;
             }
 
+            // Highlight bands (session duration, spot check marker, etc.)
+            for (const hl of (this.data.highlights || [])) {
+                const x1 = hourToX(hl.startHour);
+                if (hl.endHour != null) {
+                    const x2 = hourToX(hl.endHour);
+                    html += `<rect x="${x1}" y="0" width="${x2 - x1}" height="${H - PAD_BOT}" fill="${hl.color}" opacity="0.10" rx="2"/>`;
+                    html += `<line x1="${x1}" y1="0" x2="${x1}" y2="${H - PAD_BOT}" stroke="${hl.color}" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/>`;
+                    html += `<line x1="${x2}" y1="0" x2="${x2}" y2="${H - PAD_BOT}" stroke="${hl.color}" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/>`;
+                } else {
+                    html += `<line x1="${x1}" y1="0" x2="${x1}" y2="${H - PAD_BOT}" stroke="${hl.color}" stroke-width="1.5" stroke-dasharray="4 2" opacity="0.7"/>`;
+                }
+            }
+
             // Sun indicator
             html += `<circle id="sunDot" cx="0" cy="0" r="10" fill="#fbbf24" stroke="#f59e0b" stroke-width="2" style="cursor:grab; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.15));"/>`;
 
@@ -540,6 +553,19 @@ function forecastViz(rawData) {
                 const plotTop = yOff + LABEL_H;
                 const plotBot = yOff + ROW_H;
                 html += `<text x="${PAD}" y="${yOff + LABEL_H / 2}" dominant-baseline="central" fill="${chart.color}" font-size="10" font-weight="500">${chart.label}</text>`;
+
+                // Highlight bands (session duration, spot check marker, etc.)
+                for (const hl of (this.data.highlights || [])) {
+                    const hx1 = hourToX(hl.startHour);
+                    if (hl.endHour != null) {
+                        const hx2 = hourToX(hl.endHour);
+                        html += `<rect x="${hx1}" y="${plotTop}" width="${hx2 - hx1}" height="${PLOT_H}" fill="${hl.color}" opacity="0.10" rx="1"/>`;
+                        html += `<line x1="${hx1}" y1="${plotTop}" x2="${hx1}" y2="${plotBot}" stroke="${hl.color}" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/>`;
+                        html += `<line x1="${hx2}" y1="${plotTop}" x2="${hx2}" y2="${plotBot}" stroke="${hl.color}" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/>`;
+                    } else {
+                        html += `<line x1="${hx1}" y1="${plotTop}" x2="${hx1}" y2="${plotBot}" stroke="${hl.color}" stroke-width="1.5" stroke-dasharray="4 2" opacity="0.7"/>`;
+                    }
+                }
 
                 if (chart.type === 'direction') {
                     // Range label next to name

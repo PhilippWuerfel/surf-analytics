@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load tz %}
+{% load static tz %}
 
 {% block title %}Spot Check - {{ spot_check.surfspot.name }} - {{ block.super }}{% endblock %}
 
@@ -90,10 +90,25 @@
         </div>
     </div>
 
-    {% with description="Weather conditions around the time of your spot check" %}
-    {% include "surf/includes/weather_timeline.html" %}
-    {% endwith %}
+    {% if has_data %}
+    <div class="mb-8">
+        {% include "surf/includes/conditions_viz.html" %}
+    </div>
+    {% else %}
+    <div class="bg-white rounded-lg shadow-sm border p-6 mb-8">
+        <h2 class="text-xl font-semibold mb-4">Conditions Overview</h2>
+        <div class="text-center py-8">
+            <h3 class="text-lg font-medium text-gray-900 mb-2">No Weather Data Available</h3>
+            <p class="text-gray-600 text-sm mb-4">
+                Weather conditions for this time are not available in our database.
+            </p>
+            {% include "components/alert.html" with variant="info" title="About Weather Data" body="Weather data for historical entries with missing datapoints will be fetched in background with limited quota. Thanks for your patience." class="text-left" %}
+        </div>
+    </div>
+    {% endif %}
 
 </div>
 {% endtimezone %}
+
+<script src="{% static 'js/forecast-viz.js' %}"></script>
 {% endblock %}

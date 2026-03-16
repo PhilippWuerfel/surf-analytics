@@ -167,15 +167,16 @@ def get_spot_detail_forecast_context(spot, user):
     }
 
 
-def get_forecast_day_context(spot, day_date_str, user):
+def get_forecast_day_context(spot, day_date_str, user, highlights=None):
     """Assemble context for a specific forecast day partial.
 
     Args:
         spot: SurfSpot instance
         day_date_str: date string in YYYY-MM-DD format
         user: User instance
+        highlights: optional list of highlight band dicts for forecastViz
 
-    Returns dict with forecast_json and has_data.
+    Returns dict with forecast_json, has_data, and spot_tz.
 
     """
     target_date = datetime.strptime(day_date_str, "%Y-%m-%d").date()
@@ -200,7 +201,11 @@ def get_forecast_day_context(spot, day_date_str, user):
         forecast, prefs, spot, spot_tz, user.preferred_units, target_date
     )
 
+    if highlights:
+        forecast_data["highlights"] = highlights
+
     return {
         "forecast_json": json.dumps(forecast_data),
         "has_data": bool(forecast),
+        "spot_tz": spot_tz,
     }

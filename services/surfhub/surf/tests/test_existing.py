@@ -2910,8 +2910,8 @@ class GetSessionDetailContextTest(TestCase):
     def test_returns_expected_keys(self):
         ctx = get_session_detail_context(self.session)
         assert "session" in ctx
-        assert "session_weather" in ctx
-        assert "hourly_weather" in ctx
+        assert "forecast_json" in ctx
+        assert "has_data" in ctx
         assert "spot_tz" in ctx
 
     def test_session_in_context(self):
@@ -2934,7 +2934,8 @@ class GetSpotCheckDetailContextTest(TestCase):
     def test_returns_expected_keys(self):
         ctx = get_spot_check_detail_context(self.check)
         assert "spot_check" in ctx
-        assert "session_weather" in ctx
+        assert "forecast_json" in ctx
+        assert "has_data" in ctx
         assert "spot_tz" in ctx
 
 
