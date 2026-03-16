@@ -422,12 +422,12 @@ Each service has its own `.venv` (managed by uv):
 ### Background Tasks
 | Task | Schedule | Description |
 |------|----------|-------------|
-| `update_spot_forecasts` | Every 3h | Orchestrator: dispatches per-spot tasks with 2s staggered countdown |
+| `update_spot_forecasts` | Every 3h (crontab :15, aligned to Open-Meteo) | Orchestrator: dispatches per-spot tasks with 2s staggered countdown |
 | `fetch_forecast_for_spot` | On-demand / dispatched | Fetch 7-day forecast for single spot |
-| `analyze_historical_data_gaps` | Manual | Find sessions missing historical weather data |
+| `update_spot_session_stats` | 2x/day (0:30, 12:30 UTC) | Recalculate session condition stats (avg + true min/max) for all spots |
+| `analyze_historical_data_gaps` | 2x/day (0:45, 12:45 UTC) | Find sessions missing historical weather data |
 | `fetch_historical_conditions_date_range` | On-demand | StormGlass historical fetch with retry (3x, 15min delay) |
 | `merge_spots` | Management cmd | `manage.py merge_spots <src> <tgt> [--apply] [--keep-weather]` — merge duplicate spots |
-| `update_spot_session_stats` | Manual | Recalculate session condition stats (avg + true min/max) for all spots |
 
 ### Observability
 - **Prometheus**: Metrics collection (port 9090) with django_prometheus middleware
