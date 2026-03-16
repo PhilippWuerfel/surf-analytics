@@ -14,11 +14,13 @@ from weather.tasks import fetch_forecast_for_spot
 from ..models import UserSurfSpotPreferences
 from ..utils import get_spot_timezone
 
+FORECAST_STALE_HOURS = 4
+
 
 def serialize_forecast_day(
     forecast_hours, prefs, spot, spot_tz, unit_system, target_date
 ):
-    """Serialize a single day's hourly forecast + preferences for the forecastViz JS component.
+    """Serialize a single day's hourly forecast + preferences for the conditionsViz JS component.
 
     Args:
         forecast_hours: WeatherData queryset/list for the day
@@ -102,7 +104,7 @@ def ensure_forecast_fresh(spot, hours=168):
 
     Returns True if forecast was stale and a refresh was triggered.
     """
-    data_age_limit = timezone.now() - timedelta(hours=2)
+    data_age_limit = timezone.now() - timedelta(hours=FORECAST_STALE_HOURS)
     is_stale = (
         not spot.last_forecast_update or spot.last_forecast_update < data_age_limit
     )
@@ -134,7 +136,7 @@ def get_spot_detail_forecast_context(spot, user):
     )
 
     # Check staleness
-    data_age_limit = timezone.now() - timedelta(hours=2)
+    data_age_limit = timezone.now() - timedelta(hours=FORECAST_STALE_HOURS)
     is_stale = (
         not spot.last_forecast_update or spot.last_forecast_update < data_age_limit
     )
@@ -143,7 +145,7 @@ def get_spot_detail_forecast_context(spot, user):
     if forecast_incomplete or is_stale:
         fetch_forecast_for_spot.delay(spot.id, hours=168)
 
-    prefs, _ = UserSurfSpotPreferences.objects.get_or_create(user=user, spot=spot)
+    prefs = UserSurfSpotPreferences.for_user_spot(user, spot)
 
     forecast_json = serialize_forecast_day(
         today_forecast, prefs, spot, spot_tz, user.preferred_units, today
@@ -167,15 +169,16 @@ def get_spot_detail_forecast_context(spot, user):
     }
 
 
-def get_forecast_day_context(spot, day_date_str, user):
+def get_forecast_day_context(spot, day_date_str, user, highlights=None):
     """Assemble context for a specific forecast day partial.
 
     Args:
         spot: SurfSpot instance
         day_date_str: date string in YYYY-MM-DD format
         user: User instance
+        highlights: optional list of highlight band dicts for conditionsViz
 
-    Returns dict with forecast_json and has_data.
+    Returns dict with forecast_json, has_data, and spot_tz.
 
     """
     target_date = datetime.strptime(day_date_str, "%Y-%m-%d").date()
@@ -194,13 +197,17 @@ def get_forecast_day_context(spot, day_date_str, user):
         units=user.preferred_units,
     )
 
-    prefs, _ = UserSurfSpotPreferences.objects.get_or_create(user=user, spot=spot)
+    prefs = UserSurfSpotPreferences.for_user_spot(user, spot)
 
     forecast_data = serialize_forecast_day(
         forecast, prefs, spot, spot_tz, user.preferred_units, target_date
     )
 
+    if highlights:
+        forecast_data["highlights"] = highlights
+
     return {
         "forecast_json": json.dumps(forecast_data),
         "has_data": bool(forecast),
+        "spot_tz": spot_tz,
     }

@@ -171,6 +171,10 @@ class SurfSessionForm(forms.ModelForm):
 class SurfSpotCheckForm(forms.ModelForm):
     """Form for quick spot check observations."""
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["surf_condition_rating"].required = True
+
     class Meta:
         model = SurfSpotCheck
         fields = [

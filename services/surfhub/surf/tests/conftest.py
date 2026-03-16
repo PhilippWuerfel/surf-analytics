@@ -6,7 +6,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 
-from surf.models import SurfSession, SurfSpot
+from surf.models import SurfSession, SurfSpot, SurfSpotCheck
 from weather.models import Source, WeatherData
 
 User = get_user_model()
@@ -52,6 +52,24 @@ def make_session(user, spot):
         defaults = {"user": user, "surfspot": spot, "datetime": dt}
         defaults.update(kwargs)
         return SurfSession.objects.create(**defaults)
+
+    return _make
+
+
+@pytest.fixture
+def make_spot_check(user, spot):
+    """Factory: create a spot check at a given datetime."""
+
+    def _make(dt=None, days_ago=0, hours_offset=0, **kwargs):
+        if dt is None:
+            dt = (
+                timezone.now()
+                - timedelta(days=days_ago)
+                + timedelta(hours=hours_offset)
+            )
+        defaults = {"user": user, "surfspot": spot, "datetime": dt}
+        defaults.update(kwargs)
+        return SurfSpotCheck.objects.create(**defaults)
 
     return _make
 

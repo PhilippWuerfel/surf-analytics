@@ -4,7 +4,7 @@ import math
 
 from weather.models import WeatherData
 
-from ..models import UserSurfSpotPreferences
+from ..models import SurfSpotCheck, UserSurfSpotPreferences
 
 # Weather fields to collect for chart distributions
 _CHART_FIELDS = [
@@ -26,21 +26,6 @@ def _mean_angle(angles):
     sin_sum = sum(math.sin(math.radians(a)) for a in angles)
     cos_sum = sum(math.cos(math.radians(a)) for a in angles)
     return math.degrees(math.atan2(sin_sum, cos_sum)) % 360
-
-
-def _bin_circular(values, num_sectors=_NUM_SECTORS):
-    """Bin direction values (0-360) into compass sectors.
-
-    Returns list of counts, one per sector. Sector 0 = N (centered on 0 deg).
-    """
-    counts = [0] * num_sectors
-    sector_width = 360.0 / num_sectors
-    half = sector_width / 2.0
-    for v in values:
-        # Shift so sector 0 is centered on 0 degrees
-        idx = int(((v + half) % 360) / sector_width)
-        counts[idx % num_sectors] += 1
-    return counts
 
 
 def _bin_linear(values, num_bins=10, bin_min=None, bin_max=None):
@@ -72,35 +57,147 @@ def _bin_linear(values, num_bins=10, bin_min=None, bin_max=None):
     return centers, counts, v_min, v_max
 
 
-def _collect_session_weather(spot, user):
-    """Collect nearest weather record per session for chart distributions.
+_RATING_GOOD = {4, 5}
+_RATING_NEUTRAL = {3}
+_RATING_POOR = {1, 2}
 
-    Matches each session to the single closest weather record within _MAX_MATCH_HOURS.
-    Returns list of dicts, each with weather field values and 'favorite' bool.
+
+def _rating_bucket(rating):
+    """Classify a surf_condition_rating into a bucket name."""
+    if rating in _RATING_GOOD:
+        return "good"
+    if rating in _RATING_NEUTRAL:
+        return "neutral"
+    if rating in _RATING_POOR:
+        return "poor"
+    return "unrated"
+
+
+_BUCKETS = ("favorite", "good", "neutral", "poor", "unrated")
+
+
+def _bin_linear_by_rating(records, field, num_bins=10, bin_min=None, bin_max=None):
+    """Bin records by field value and split counts into rating buckets.
+
+    Favorites override rating — a favorite session goes into the "favorite"
+    bucket regardless of its rating.
+
+    Returns (centers, bucket_counts, v_min, v_max) where bucket_counts is
+    {"favorite": [...], "good": [...], "neutral": [...], "poor": [...], "unrated": [...]}.
     """
+    values = [
+        (r[field], r.get("surf_condition_rating"), r.get("favorite", False))
+        for r in records
+        if r.get(field) is not None
+    ]
+    if not values:
+        return [], {b: [] for b in _BUCKETS}, None, None
+
+    raw_vals = [v for v, _, _ in values]
+    v_min = bin_min if bin_min is not None else min(raw_vals)
+    v_max = bin_max if bin_max is not None else max(raw_vals)
+    if v_min == v_max:
+        buckets = {b: [0] for b in _BUCKETS}
+        for _, rating, fav in values:
+            bucket = "favorite" if fav else _rating_bucket(rating)
+            buckets[bucket][0] += 1
+        return [round(v_min, 2)], buckets, v_min, v_max
+
+    bin_width = (v_max - v_min) / num_bins
+    centers = [round(v_min + (i + 0.5) * bin_width, 2) for i in range(num_bins)]
+    buckets = {b: [0] * num_bins for b in _BUCKETS}
+
+    for v, rating, fav in values:
+        idx = min(max(int((v - v_min) / bin_width), 0), num_bins - 1)
+        bucket = "favorite" if fav else _rating_bucket(rating)
+        buckets[bucket][idx] += 1
+
+    return centers, buckets, v_min, v_max
+
+
+def _bin_circular_by_rating(records, field, num_sectors=_NUM_SECTORS):
+    """Bin circular direction values by rating bucket.
+
+    Returns (angles, bucket_counts) where angles is the list of sector center
+    degrees and bucket_counts is {"favorite": [...], "good": [...], ...}.
+    """
+    sector_width = 360.0 / num_sectors
+    half = sector_width / 2.0
+    angles = [i * sector_width for i in range(num_sectors)]
+    buckets = {b: [0] * num_sectors for b in _BUCKETS}
+
+    for r in records:
+        v = r.get(field)
+        if v is None:
+            continue
+        idx = int(((v + half) % 360) / sector_width) % num_sectors
+        fav = r.get("favorite", False)
+        bucket = "favorite" if fav else _rating_bucket(r.get("surf_condition_rating"))
+        buckets[bucket][idx] += 1
+
+    return angles, buckets
+
+
+def _collect_log_weather(spot, user):
+    """Collect nearest weather record per log entry (session or spot check).
+
+    Matches each SurfSession and SurfSpotCheck to the single closest WeatherData
+    record within _MAX_MATCH_HOURS.  Uses a single bulk query for weather data
+    instead of per-entry queries.
+    Returns list of dicts with weather field values, source_type, favorite, and
+    surf_condition_rating.
+    """
+    from bisect import bisect_left
+    from datetime import timedelta
+    from itertools import chain
+
     sessions = spot.sessions.filter(user=user).order_by("datetime")
-    if not sessions.exists():
+    spot_checks = SurfSpotCheck.objects.filter(surfspot=spot, user=user).order_by(
+        "datetime"
+    )
+
+    entries = list(
+        chain(
+            ((s, "session") for s in sessions),
+            ((c, "spot_check") for c in spot_checks),
+        )
+    )
+    if not entries:
         return []
 
-    from datetime import timedelta
-
     max_delta = timedelta(hours=_MAX_MATCH_HOURS)
+    max_seconds = max_delta.total_seconds()
+
+    # Bulk-fetch all weather data in the full time range (one query)
+    all_datetimes = [e.datetime for e, _ in entries]
+    dt_min = min(all_datetimes) - max_delta
+    dt_max = max(all_datetimes) + max_delta
+    weather_qs = (
+        WeatherData.objects.filter(
+            surfspot=spot,
+            datetime__gte=dt_min,
+            datetime__lte=dt_max,
+        )
+        .order_by("datetime")
+        .only("datetime", *_CHART_FIELDS)
+    )
+    weather_list = list(weather_qs)
+    weather_times = [w.datetime for w in weather_list]
 
     results = []
-    for session in sessions:
-        # Query only weather records within matching window, find nearest
-        candidates = WeatherData.objects.filter(
-            surfspot=spot,
-            datetime__gte=session.datetime - max_delta,
-            datetime__lte=session.datetime + max_delta,
-        )
-        nearest = min(
-            candidates,
-            key=lambda w: abs((w.datetime - session.datetime).total_seconds()),
-            default=None,
-        )
+    for entry, source_type in entries:
+        # Binary search for closest weather record
+        pos = bisect_left(weather_times, entry.datetime)
+        nearest = None
+        best_diff = max_seconds + 1
+        for idx in (pos - 1, pos):
+            if 0 <= idx < len(weather_list):
+                diff = abs((weather_times[idx] - entry.datetime).total_seconds())
+                if diff < best_diff:
+                    best_diff = diff
+                    nearest = weather_list[idx]
 
-        if nearest is None:
+        if nearest is None or best_diff > max_seconds:
             continue
 
         record = {}
@@ -112,7 +209,12 @@ def _collect_session_weather(spot, user):
                 has_data = True
 
         if has_data:
-            record["favorite"] = bool(session.favorite)
+            record["id"] = entry.id
+            record["source_type"] = source_type
+            record["favorite"] = (
+                bool(entry.favorite) if source_type == "session" else False
+            )
+            record["surf_condition_rating"] = entry.surf_condition_rating
             results.append(record)
 
     return results
@@ -130,21 +232,19 @@ def get_session_condition_chart_data(spot, user, prefs=None):
     Returns None if no sessions have weather data.
 
     """
-    session_means = _collect_session_weather(spot, user)
+    session_means = _collect_log_weather(spot, user)
     if not session_means:
         return None
 
     if prefs is None:
         prefs = UserSurfSpotPreferences.objects.filter(user=user, spot=spot).first()
 
+    session_count = sum(1 for s in session_means if s["source_type"] == "session")
     fav_count = sum(1 for s in session_means if s["favorite"])
+    spot_check_count = sum(1 for s in session_means if s["source_type"] == "spot_check")
 
-    def _extract(field, fav_only=False):
-        return [
-            s[field]
-            for s in session_means
-            if s[field] is not None and (not fav_only or s["favorite"])
-        ]
+    def _extract(field):
+        return [s[field] for s in session_means if s[field] is not None]
 
     def _pref_val(field_name):
         if prefs is None:
@@ -153,21 +253,12 @@ def get_session_condition_chart_data(spot, user, prefs=None):
 
     def _build_histogram(field, best_min_field, best_max_field, unit):
         all_vals = _extract(field)
-        fav_vals = _extract(field, fav_only=True)
         if not all_vals:
             return None
-        centers, all_counts, v_min, v_max = _bin_linear(all_vals)
-        num_bins = len(centers)
-        if fav_vals and num_bins > 0:
-            _, fav_counts, _, _ = _bin_linear(
-                fav_vals, num_bins=num_bins, bin_min=v_min, bin_max=v_max
-            )
-        else:
-            fav_counts = [0] * num_bins
+        centers, counts, _, _ = _bin_linear_by_rating(session_means, field, num_bins=10)
         return {
             "bin_centers": centers,
-            "all_counts": all_counts,
-            "fav_counts": fav_counts,
+            "counts": counts,
             "best_min": _pref_val(best_min_field) if best_min_field else None,
             "best_max": _pref_val(best_max_field) if best_max_field else None,
             "unit": unit,
@@ -175,59 +266,83 @@ def get_session_condition_chart_data(spot, user, prefs=None):
 
     def _build_polar(field, best_min_field, best_max_field):
         all_vals = _extract(field)
-        fav_vals = _extract(field, fav_only=True)
         if not all_vals:
             return None
-        angles = [i * _SECTOR_WIDTH for i in range(_NUM_SECTORS)]
+        angles, counts = _bin_circular_by_rating(session_means, field)
         return {
             "angles": angles,
-            "all_counts": _bin_circular(all_vals),
-            "fav_counts": _bin_circular(fav_vals) if fav_vals else [0] * _NUM_SECTORS,
+            "counts": counts,
             "best_min": _pref_val(best_min_field) if best_min_field else None,
             "best_max": _pref_val(best_max_field) if best_max_field else None,
         }
 
-    # Scatter plot: swell height (y) vs period (x)
-    scatter_all_x, scatter_all_y = [], []
-    for s in session_means:
-        if s["swell_wave_height"] is not None and s["swell_wave_period"] is not None:
-            if not s["favorite"]:
-                scatter_all_x.append(round(s["swell_wave_period"], 2))
-                scatter_all_y.append(round(s["swell_wave_height"], 2))
+    def _build_scatter(x_field, y_field, x_label, y_label, best_pref_fields=None):
+        """Build scatter data with flat parallel arrays.
 
-    scatter_fav_x, scatter_fav_y = [], []
-    for s in session_means:
-        if s["swell_wave_height"] is not None and s["swell_wave_period"] is not None:
-            if s["favorite"]:
-                scatter_fav_x.append(round(s["swell_wave_period"], 2))
-                scatter_fav_y.append(round(s["swell_wave_height"], 2))
+        best_pref_fields: optional dict with keys x_min, x_max, y_min, y_max
+        mapping to pref field names.
+        """
+        sx, sy = [], []
+        s_id, s_source, s_rating, s_fav = [], [], [], []
+        for s in session_means:
+            if s[x_field] is None or s[y_field] is None:
+                continue
+            sx.append(round(s[x_field], 2))
+            sy.append(round(s[y_field], 2))
+            s_id.append(s["id"])
+            s_source.append(s["source_type"])
+            s_rating.append(s["surf_condition_rating"])
+            s_fav.append(s["favorite"])
+        if not sx:
+            return None
 
-    best_rect = None
-    if prefs and all(
-        getattr(prefs, f, None) is not None
-        for f in [
-            "best_swell_size_min",
-            "best_swell_size_max",
-            "best_swell_wave_period_min",
-            "best_swell_wave_period_max",
-        ]
-    ):
-        best_rect = {
-            "x_min": prefs.best_swell_wave_period_min,
-            "x_max": prefs.best_swell_wave_period_max,
-            "y_min": prefs.best_swell_size_min,
-            "y_max": prefs.best_swell_size_max,
+        best_rect = None
+        if (
+            best_pref_fields
+            and prefs
+            and all(
+                getattr(prefs, f, None) is not None for f in best_pref_fields.values()
+            )
+        ):
+            best_rect = {k: getattr(prefs, f) for k, f in best_pref_fields.items()}
+
+        return {
+            "x": sx,
+            "y": sy,
+            "id": s_id,
+            "source_type": s_source,
+            "rating": s_rating,
+            "favorite": s_fav,
+            "best_rect": best_rect,
+            "x_label": x_label,
+            "y_label": y_label,
         }
 
-    swell_scatter = {
-        "all_x": scatter_all_x,
-        "all_y": scatter_all_y,
-        "fav_x": scatter_fav_x,
-        "fav_y": scatter_fav_y,
-        "best_rect": best_rect,
-        "x_label": "Period (s)",
-        "y_label": "Height (m)",
-    }
+    swell_scatter = _build_scatter(
+        "swell_wave_period",
+        "swell_wave_height",
+        "Period (s)",
+        "Height (m)",
+        best_pref_fields={
+            "x_min": "best_swell_wave_period_min",
+            "x_max": "best_swell_wave_period_max",
+            "y_min": "best_swell_size_min",
+            "y_max": "best_swell_size_max",
+        },
+    )
+
+    wind_scatter = _build_scatter(
+        "wind_direction",
+        "wind_speed",
+        "Direction (\u00b0)",
+        "Speed (km/h)",
+        best_pref_fields={
+            "x_min": "best_wind_direction_min",
+            "x_max": "best_wind_direction_max",
+            "y_min": "best_wind_speed_min",
+            "y_max": "best_wind_speed_max",
+        },
+    )
 
     return {
         "swell_height": _build_histogram(
@@ -238,22 +353,22 @@ def get_session_condition_chart_data(spot, user, prefs=None):
             "best_swell_direction_min",
             "best_swell_direction_max",
         ),
-        "swell_scatter": swell_scatter if (scatter_all_x or scatter_fav_x) else None,
-        "wind_speed": _build_histogram(
-            "wind_speed", "best_wind_speed_min", "best_wind_speed_max", "km/h"
-        ),
+        "swell_scatter": swell_scatter,
         "wind_gust": _build_histogram("gust", None, None, "km/h"),
         "wind_direction": _build_polar(
             "wind_direction", "best_wind_direction_min", "best_wind_direction_max"
         ),
-        "session_count": len(session_means),
+        "wind_scatter": wind_scatter,
+        "session_count": session_count,
         "fav_count": fav_count,
+        "spot_check_count": spot_check_count,
     }
 
 
 # --- Derive preferences from session history ---
 
 MIN_SESSIONS_FOR_SUGGEST = 5
+MIN_SPOT_CHECK_RATING_FOR_SUGGEST = 4
 _PERCENTILE_LOW = 10
 _PERCENTILE_HIGH = 90
 _DIRECTION_TOLERANCE_DEG = 15
@@ -306,12 +421,32 @@ def _percentile(values, pct):
     return sorted_v[f] * (c - k) + sorted_v[c] * (k - f)
 
 
-def derive_spot_preferences(spot, user):
-    """Derive preference suggestions from session weather data using P10-P90 ranges.
+def _is_positive_observation(record):
+    """Check if a weather-matched record is a positive observation for preferences.
 
-    Returns dict of suggested field values, or None if < MIN_SESSIONS sessions.
+    Sessions are positive unless surf_condition_rating <= 3 (unrated sessions
+    are still positive — user chose to surf without expressing dissatisfaction).
+    Spot checks are positive only if surf_condition_rating >= threshold.
     """
-    session_weather = _collect_session_weather(spot, user)
+    if record["source_type"] == "session":
+        rating = record.get("surf_condition_rating")
+        if rating is not None and rating <= 3:
+            return False
+        return True
+    return (
+        record.get("surf_condition_rating") or 0
+    ) >= MIN_SPOT_CHECK_RATING_FOR_SUGGEST
+
+
+def derive_spot_preferences(spot, user):
+    """Derive preference suggestions from positive observations using P10-P90 ranges.
+
+    Positive observations = sessions with rating >= 4 or unrated + spot checks
+    with rating >= 4. Sessions rated <= 3 are excluded.
+    Returns dict of suggested field values, or None if insufficient positive data.
+    """
+    all_weather = _collect_log_weather(spot, user)
+    session_weather = [r for r in all_weather if _is_positive_observation(r)]
     if len(session_weather) < MIN_SESSIONS_FOR_SUGGEST:
         return None
 
@@ -404,10 +539,11 @@ def get_insights_tab_context(spot, user):
     from ..utils import get_spot_timezone
 
     spot_tz = get_spot_timezone(spot)
-    prefs, _ = UserSurfSpotPreferences.objects.get_or_create(user=user, spot=spot)
+    prefs = UserSurfSpotPreferences.for_user_spot(user, spot)
     session_stats = spot.session_stats_set.filter(user=user).first()
     chart_data = get_session_condition_chart_data(spot, user, prefs=prefs)
     session_count = spot.sessions.filter(user=user).count()
+    spot_check_count = SurfSpotCheck.objects.filter(surfspot=spot, user=user).count()
 
     sessions_until_suggest = max(0, MIN_SESSIONS_FOR_SUGGEST - session_count)
 
@@ -417,6 +553,7 @@ def get_insights_tab_context(spot, user):
         "prefs": prefs,
         "session_stats": session_stats,
         "session_count": session_count,
+        "spot_check_count": spot_check_count,
         "min_sessions_for_suggest": MIN_SESSIONS_FOR_SUGGEST,
         "sessions_until_suggest": sessions_until_suggest,
         "chart_data": chart_data,

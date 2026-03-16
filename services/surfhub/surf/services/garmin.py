@@ -289,6 +289,46 @@ def update_session_garmin_data(
     return changes
 
 
+_NEAR_DUPLICATE_MINUTES = 5
+
+
+def _find_near_duplicate(user, spot, activity_data):
+    """Find an existing session at the same spot within a time window.
+
+    Returns the matching SurfSession or None.
+    """
+    activity_dt = activity_data.get("datetime")
+    if activity_dt is None:
+        return None
+
+    window = timedelta(minutes=_NEAR_DUPLICATE_MINUTES)
+    return (
+        SurfSession.objects.filter(
+            user=user,
+            surfspot=spot,
+            datetime__gte=activity_dt - window,
+            datetime__lte=activity_dt + window,
+        )
+        .order_by("datetime")
+        .first()
+    )
+
+
+def _append_duplicate_info(results, activity_data):
+    title = activity_data.get("title", "Unknown")
+    dt = activity_data.get("datetime")
+    date_str = dt.strftime("%Y-%m-%d %H:%M") if dt else "Unknown date"
+    results["duplicate_info"].append(f"'{title}' on {date_str}")
+
+
+def _append_change_info(results, activity_data, changes):
+    title = activity_data.get("title", "Unknown")
+    dt = activity_data.get("datetime")
+    date_str = dt.strftime("%Y-%m-%d %H:%M") if dt else "Unknown date"
+    change_desc = ", ".join(changes.keys())
+    results["update_info"].append(f"'{title}' on {date_str} ({change_desc})")
+
+
 def process_garmin_csv_upload_for_spot(
     user: User, csv_content: str, spot: "SurfSpot" = None, update_mode: bool = False
 ) -> dict:
@@ -323,68 +363,53 @@ def process_garmin_csv_upload_for_spot(
 
         for activity_data in activities:
             try:
+                # Check for near-duplicate before creating: same spot/user
+                # within 5 minutes with matching Garmin fingerprint data.
+                # This catches re-imports where the datetime differs by
+                # seconds (e.g. manual entry vs raw Garmin timestamp).
+                near_dup = _find_near_duplicate(user, spot, activity_data)
+                if near_dup is not None:
+                    if update_mode:
+                        changes = update_session_garmin_data(near_dup, activity_data)
+                        if changes:
+                            results["sessions_updated"] += 1
+                            _append_change_info(results, activity_data, changes)
+                        else:
+                            results["sessions_skipped"] += 1
+                            _append_duplicate_info(results, activity_data)
+                    else:
+                        results["sessions_skipped"] += 1
+                        _append_duplicate_info(results, activity_data)
+                    continue
+
                 with transaction.atomic():
                     create_session_from_activity_for_spot(user, activity_data, spot)
                 results["sessions_created"] += 1
             except IntegrityError:
-                # Duplicate session (violates unique_together constraint)
+                # Exact duplicate (violates unique_together constraint)
                 if update_mode:
-                    # Try to update the existing session
                     try:
                         existing_session = SurfSession.objects.get(
                             user=user,
                             surfspot=spot,
                             datetime=activity_data.get("datetime"),
                         )
-
                         changes = update_session_garmin_data(
                             existing_session, activity_data
                         )
-
                         if changes:
                             results["sessions_updated"] += 1
-                            session_title = activity_data.get("title", "Unknown")
-                            session_date = activity_data.get("datetime")
-                            date_str = (
-                                session_date.strftime("%Y-%m-%d %H:%M")
-                                if session_date
-                                else "Unknown date"
-                            )
-                            # Format changes for display
-                            change_desc = ", ".join(
-                                [f"{field}" for field in changes.keys()]
-                            )
-                            results["update_info"].append(
-                                f"'{session_title}' on {date_str} ({change_desc})"
-                            )
+                            _append_change_info(results, activity_data, changes)
                         else:
-                            # No changes needed - truly identical
                             results["sessions_skipped"] += 1
-                            session_title = activity_data.get("title", "Unknown")
-                            session_date = activity_data.get("datetime")
-                            date_str = (
-                                session_date.strftime("%Y-%m-%d %H:%M")
-                                if session_date
-                                else "Unknown date"
-                            )
-                            results["duplicate_info"].append(
-                                f"'{session_title}' on {date_str}"
-                            )
+                            _append_duplicate_info(results, activity_data)
                     except SurfSession.DoesNotExist:
                         results["errors"].append(
                             f"Could not find session to update: '{activity_data.get('title', 'Unknown')}'"
                         )
                 else:
-                    # Skip duplicate without updating
                     results["sessions_skipped"] += 1
-                    session_title = activity_data.get("title", "Unknown")
-                    session_date = activity_data.get("datetime")
-                    date_str = (
-                        session_date.strftime("%Y-%m-%d %H:%M")
-                        if session_date
-                        else "Unknown date"
-                    )
-                    results["duplicate_info"].append(f"'{session_title}' on {date_str}")
+                    _append_duplicate_info(results, activity_data)
             except Exception as e:
                 results["errors"].append(
                     f"Error creating session for '{activity_data.get('title', 'Unknown')}': {str(e)}"

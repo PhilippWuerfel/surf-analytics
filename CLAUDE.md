@@ -107,6 +107,7 @@ Each doc has a distinct purpose — no duplication across them:
 - Be critical and concise
 - Don't add features beyond what's requested
 - Don't refactor surrounding code unless asked
+- **DRY is a hard rule**: before writing new code, check if an existing function, template, or component already does most of what you need — extend it with a parameter rather than duplicating. When extending something to serve a broader purpose, rename it if the current name no longer reflects its scope
 - **Removing or relocating significant UI components (interactive widgets, map integrations, complex JS features) requires explicit confirmation.** A data model change does not imply the associated UI moves. Describe what will be removed and ask before editing.
 - Run `uv run ruff format . && uv run ruff check .` from `services/surfhub/` after code changes
 - Prefer editing `services/surfhub/` files (the active Django service)
@@ -125,7 +126,9 @@ Each doc has a distinct purpose — no duplication across them:
 #### Design System (`theme/static_src/src/styles.css`)
 - **Design tokens** defined via Tailwind v4 `@theme` directive (not JS config)
 - **Colors**: Use semantic tokens (`bg-primary`, `text-danger`, `bg-accent`) not raw Tailwind colors (`bg-blue-600`). Tokens: `primary`, `danger`, `success`, `accent` with `-hover`/`-light` variants
-- **Weather colors**: `swell` (blue-600), `swell-2nd` (blue-400), `wind` (teal-500). Use `bg-swell`, `text-wind` etc. in templates. JS reads via `WC.*` global from `weather-colors.js`. Best ranges are variable-colored (blue for swell, teal for wind).
+- **Weather colors**: `swell` (blue-600), `swell-2nd` (blue-400), `wind` (teal-500). Use `bg-swell`, `text-wind` etc. in templates. Best ranges are variable-colored (blue for swell, teal for wind).
+- **Rating colors**: `rating-favorite` (emerald-700), `rating-good` (emerald-500), `rating-neutral` (gray-400), `rating-poor` (violet-500), `rating-unrated` (blue-500). Color-blind friendly purple-grey-green palette. Use `bg-rating-favorite` etc. in templates.
+- **JS chart colors**: `WC.*` global from `chart-colors.js` (loaded in `base.html`). Contains weather colors (`WC.swell`, `WC.wind`, `WC.bestSwellLine`, etc.) and rating colors (`WC.ratingFavorite`, `WC.ratingGood`, etc.). Hex values hardcoded because Tailwind v4 compiles to oklch.
 - **Text colors**: `text-text`, `text-text-secondary`, `text-text-muted`, `text-text-placeholder` (adopt incrementally when touching templates)
 - **Fonts**: `--font-sans` (Inter + system fallback), `--font-mono` — change in one place
 - **Form inputs**: Base styles in `@layer base`. Inputs in `<form>` get `block w-full` automatically. Filter toolbars use `class="toolbar"` on `<form>` to opt out
@@ -164,7 +167,10 @@ Standard Tailwind classes — no CSS custom properties for spacing.
 - **Buttons** (`button.html`): Use `{% include "components/button.html" with variant="primary" label="Save" %}`. Variants: `primary`, `secondary`, `danger`, `accent`, `ghost`. Sizes: `sm`, `md`. Icons: `pencil`, `trash`, `plus`, `arrow-left`, `check`, `x`, `upload`, `swap`. Supports `tag="a"` for links, `alpine_click` for Alpine.js `@click` handlers
 - **Badges** (`badge.html`): Use `{% include "components/badge.html" with label="Text" variant="info" %}`. Variants: `info`, `accent`, `success`, `warning`, `danger`, `muted`
 - **Alerts** (`alert.html`): Use `{% include "components/alert.html" with variant="info" title="Title" body="Text" %}`. Variants: `info`, `warning`, `success`, `danger`. Optional icon per variant. For complex body content with template vars, use matching color classes directly
-- **Delete confirmation**: Use Alpine.js modal pattern with button component (`alpine_click="showDelete = true"`), not `onsubmit="return confirm(...)"`
+- **Delete confirmation** (`delete_modal.html`): Use `{% include "components/delete_modal.html" with title="Delete Session" delete_url=url %}`. Requires `showDelete` in parent `x-data`. Trigger with button component (`alpine_click="showDelete = true"`). Optional `description` parameter.
+- **Form fields** (`form_field.html`): Use `{% include "components/form_field.html" with field=form.title %}`. Renders label, widget, help text, and errors. Handles checkbox layout automatically (`CheckboxInput` detected).
+- **Spot info box** (`spot_info_box.html`): Use `{% include "components/spot_info_box.html" with spot=spot %}`. Blue info banner showing spot name + country + region.
+- **Infinite scroll** (`infinite_scroll_trigger.html`): Use `{% include "components/infinite_scroll_trigger.html" with base_url=url container_id="my-list" %}`. Requires `has_next`, `next_page`, `query_string` in context (provided by `paginate_queryset()`).
 - **Back links**: Use `{% include "components/button.html" with variant="ghost" tag="a" href=url icon="arrow-left" label="Back" size="sm" %}`
 - **Icons**: Heroicons (inline SVG) — pencil for edit, trash for delete, plus for add, arrow-left for back
 - **Hints** (`hint.html`): Use `{% include "components/hint.html" with text="..." %}` for `(?)` tooltips next to section headings. Hover on desktop, tap on mobile. Keep text under ~25 words describing user benefit and feature connections, not implementation details. When adding/changing/removing a non-obvious feature, check if an associated hint needs adding or updating. Constants used in both Python and templates (like `MIN_SESSIONS_FOR_SUGGEST`) must be passed via context, never hardcoded in templates.
@@ -360,7 +366,7 @@ surf-analytics/
         recommendations.py           # Spot recommendation service (stub)
       tasks.py                       # update_spot_session_stats
       forms.py                       # CSV upload, spot/session forms
-      utils.py                       # Timezone helpers (get_spot_timezone, localize_to_utc)
+      utils.py                       # Timezone helpers, pagination, datetime formatting
       urls.py                        # /spots/*, /sessions/*
       templates/surf/                # HTMX templates
       tests/                         # Test package
@@ -416,12 +422,12 @@ Each service has its own `.venv` (managed by uv):
 ### Background Tasks
 | Task | Schedule | Description |
 |------|----------|-------------|
-| `update_spot_forecasts` | Hourly | Orchestrator: dispatches per-spot tasks with 2s staggered countdown |
+| `update_spot_forecasts` | Every 3h (crontab :15, aligned to Open-Meteo) | Orchestrator: dispatches per-spot tasks with 2s staggered countdown |
 | `fetch_forecast_for_spot` | On-demand / dispatched | Fetch 7-day forecast for single spot |
-| `analyze_historical_data_gaps` | Manual | Find sessions missing historical weather data |
+| `update_spot_session_stats` | 2x/day (0:30, 12:30 UTC) | Recalculate session condition stats (avg + true min/max) for all spots |
+| `analyze_historical_data_gaps` | 2x/day (0:45, 12:45 UTC) | Find sessions missing historical weather data |
 | `fetch_historical_conditions_date_range` | On-demand | StormGlass historical fetch with retry (3x, 15min delay) |
 | `merge_spots` | Management cmd | `manage.py merge_spots <src> <tgt> [--apply] [--keep-weather]` — merge duplicate spots |
-| `update_spot_session_stats` | Manual | Recalculate session condition stats (avg + true min/max) for all spots |
 
 ### Observability
 - **Prometheus**: Metrics collection (port 9090) with django_prometheus middleware
@@ -446,7 +452,7 @@ Each service has its own `.venv` (managed by uv):
 - Spot checks (quick observations without surfing, convertible to sessions)
 - Today's forecast interactive visualization (SVG compass, sparklines, time slider with tide curve)
 - 7-day forecast with HTMX day pagination
-- Session condition analysis charts (6 Plotly charts on Insights tab)
+- Rating-colored condition charts (6 Plotly charts on Insights tab — sessions + spot checks merged, stacked by rating bucket, color-blind friendly)
 - Session detail with historical weather context
 - Filtering, sorting, and search for spots and sessions
 - Metric/imperial unit conversion

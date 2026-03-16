@@ -290,105 +290,82 @@ class WeatherData(models.Model):
                 "sea_surface_temperature": "°C",
             }
 
+    # API key -> DB field mappings for Open-Meteo data
+    _MARINE_FIELD_MAP = {
+        "wave_height": "wave_height",
+        "wave_direction": "wave_direction",
+        "wave_period": "wave_period",
+        "wind_wave_height": "wind_wave_height",
+        "wind_wave_direction": "wind_wave_direction",
+        "wind_wave_period": "wind_wave_period",
+        "wind_wave_peak_period": "wind_wave_peak_period",
+        "swell_wave_height": "swell_wave_height",
+        "swell_wave_direction": "swell_wave_direction",
+        "swell_wave_period": "swell_wave_period",
+        "swell_wave_peak_period": "swell_wave_peak_period",
+        "secondary_swell_wave_height": "secondary_swell_wave_height",
+        "secondary_swell_wave_direction": "secondary_swell_wave_direction",
+        "secondary_swell_wave_period": "secondary_swell_wave_period",
+        "sea_level_height_msl": "sea_level_height_msl",
+        "sea_surface_temperature": "sea_surface_temperature",
+    }
+    _WEATHER_FIELD_MAP = {
+        "wind_speed_10m": "wind_speed",
+        "wind_direction_10m": "wind_direction",
+        "wind_gusts_10m": "gust",
+        "temperature_2m": "air_temperature",
+        "surface_pressure": "pressure",
+        "cloud_cover": "cloud_cover",
+    }
+
     @classmethod
     def create_from_open_meteo(cls, surfspot, raw_data):
-        """Create WeatherData instances from combined Open-Meteo API response."""
-        # Get or create Open-Meteo source
+        """Create WeatherData instances from combined Open-Meteo API response.
+
+        Only updates DB fields whose API keys are present in the response,
+        preventing NULL overwrites when one API source fails.
+        """
         source, created = Source.objects.get_or_create(name="open-meteo")
 
         weather_instances = []
         hours_data = raw_data.get("hourly", {})
+        all_field_map = {**cls._MARINE_FIELD_MAP, **cls._WEATHER_FIELD_MAP}
+
+        def safe_get(key, index):
+            if key not in hours_data:
+                return None
+            values = hours_data[key]
+            if not isinstance(values, list) or index >= len(values):
+                return None
+            value = values[index]
+            return float(value) if value is not None else None
 
         for hour_data, time_str in enumerate(hours_data.get("time", [])):
-            # Parse time string to datetime
             dt = datetime.fromisoformat(time_str.replace("Z", "+00:00"))
-            # Convert to Django timezone-aware datetime
             dt = timezone.make_aware(dt.replace(tzinfo=None))
 
-            # Helper function to safely get value from hourly data
-            def safe_get(key, index):
-                if key not in hours_data:
-                    return None
-                values = hours_data[key]
-                if not isinstance(values, list) or index >= len(values):
-                    return None
-                value = values[index]
-                return float(value) if value is not None else None
+            kwargs = {
+                "surfspot": surfspot,
+                "source": source,
+                "datetime": dt,
+                "created_at": timezone.now(),
+            }
+            for api_key, db_field in all_field_map.items():
+                kwargs[db_field] = safe_get(api_key, hour_data)
 
-            # Create weather data instance with correct field mappings
-            weather_data = cls(
-                surfspot=surfspot,
-                source=source,
-                datetime=dt,
-                created_at=timezone.now(),  # make sure to update created_at as it is used to determine last update
-                # Core wave data
-                wave_height=safe_get("wave_height", hour_data),
-                wave_direction=safe_get("wave_direction", hour_data),
-                wave_period=safe_get("wave_period", hour_data),
-                # Wind wave data
-                wind_wave_height=safe_get("wind_wave_height", hour_data),
-                wind_wave_direction=safe_get("wind_wave_direction", hour_data),
-                wind_wave_period=safe_get("wind_wave_period", hour_data),
-                wind_wave_peak_period=safe_get("wind_wave_peak_period", hour_data),
-                # Primary swell data (NOT secondary_wave_height!)
-                swell_wave_height=safe_get("swell_wave_height", hour_data),
-                swell_wave_direction=safe_get("swell_wave_direction", hour_data),
-                swell_wave_period=safe_get("swell_wave_period", hour_data),
-                swell_wave_peak_period=safe_get("swell_wave_peak_period", hour_data),
-                # Secondary swell data (Open-Meteo specific)
-                secondary_swell_wave_height=safe_get(
-                    "secondary_swell_wave_height", hour_data
-                ),
-                secondary_swell_wave_direction=safe_get(
-                    "secondary_swell_wave_direction", hour_data
-                ),
-                secondary_swell_wave_period=safe_get(
-                    "secondary_swell_wave_period", hour_data
-                ),
-                # Environmental data
-                sea_level_height_msl=safe_get("sea_level_height_msl", hour_data),
-                sea_surface_temperature=safe_get("sea_surface_temperature", hour_data),
-                # Weather data from combined API
-                wind_speed=safe_get("wind_speed_10m", hour_data),
-                wind_direction=safe_get("wind_direction_10m", hour_data),
-                gust=safe_get("wind_gusts_10m", hour_data),
-                air_temperature=safe_get("temperature_2m", hour_data),
-                pressure=safe_get("surface_pressure", hour_data),
-                cloud_cover=safe_get("cloud_cover", hour_data),
-            )
-            weather_instances.append(weather_data)
+            weather_instances.append(cls(**kwargs))
 
-        # Bulk create to improve performance
-        # Use update_conflicts to ensure fresh data overwrites old data
+        # Only update fields whose API keys are present in the response
+        update_fields = ["created_at"]
+        for api_key, db_field in all_field_map.items():
+            if api_key in hours_data:
+                update_fields.append(db_field)
+
         cls.objects.bulk_create(
             weather_instances,
             update_conflicts=True,
             unique_fields=["surfspot", "source", "datetime"],
-            update_fields=[
-                "created_at",
-                "wave_height",
-                "wave_direction",
-                "wave_period",
-                "wind_wave_height",
-                "wind_wave_direction",
-                "wind_wave_period",
-                "wind_wave_peak_period",
-                "swell_wave_height",
-                "swell_wave_direction",
-                "swell_wave_period",
-                "swell_wave_peak_period",
-                "secondary_swell_wave_height",
-                "secondary_swell_wave_direction",
-                "secondary_swell_wave_period",
-                "sea_level_height_msl",
-                "sea_surface_temperature",
-                "wind_speed",
-                "wind_direction",
-                "gust",
-                "air_temperature",
-                "pressure",
-                "cloud_cover",
-            ],
+            update_fields=update_fields,
         )
 
         return weather_instances

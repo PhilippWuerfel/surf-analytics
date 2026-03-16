@@ -20,95 +20,15 @@
             {% csrf_token %}
 
             <div class="space-y-4">
-                <!-- Name Fields -->
                 <div class="grid grid-cols-2 gap-4">
-                    <div>
-                        <label for="{{ signup_form.first_name.id_for_label }}" class="block text-sm font-medium text-gray-700">
-                            First Name
-                        </label>
-                        <div class="mt-1">
-                            {{ signup_form.first_name }}
-                            {% if signup_form.first_name.errors %}
-                                <div class="text-red-600 text-sm mt-1">
-                                    {{ signup_form.first_name.errors.0 }}
-                                </div>
-                            {% endif %}
-                        </div>
-                    </div>
-                    <div>
-                        <label for="{{ signup_form.last_name.id_for_label }}" class="block text-sm font-medium text-gray-700">
-                            Last Name
-                        </label>
-                        <div class="mt-1">
-                            {{ signup_form.last_name }}
-                            {% if signup_form.last_name.errors %}
-                                <div class="text-red-600 text-sm mt-1">
-                                    {{ signup_form.last_name.errors.0 }}
-                                </div>
-                            {% endif %}
-                        </div>
-                    </div>
+                    {% include "components/form_field.html" with field=signup_form.first_name %}
+                    {% include "components/form_field.html" with field=signup_form.last_name %}
                 </div>
 
-                <!-- Email Field -->
-                <div>
-                    <label for="{{ signup_form.email.id_for_label }}" class="block text-sm font-medium text-gray-700">
-                        Email Address
-                    </label>
-                    <div class="mt-1">
-                        {{ signup_form.email }}
-                        {% if signup_form.email.errors %}
-                            <div class="text-red-600 text-sm mt-1">
-                                {{ signup_form.email.errors.0 }}
-                            </div>
-                        {% endif %}
-                    </div>
-                </div>
-
-
-                <!-- Units Preference -->
-                <div>
-                    <label for="{{ signup_form.preferred_units.id_for_label }}" class="block text-sm font-medium text-gray-700">
-                        Units Preference
-                    </label>
-                    <div class="mt-1">
-                        {{ signup_form.preferred_units }}
-                        {% if signup_form.preferred_units.errors %}
-                            <div class="text-red-600 text-sm mt-1">
-                                {{ signup_form.preferred_units.errors.0 }}
-                            </div>
-                        {% endif %}
-                    </div>
-                </div>
-
-                <!-- Password Fields -->
-                <div>
-                    <label for="{{ signup_form.password1.id_for_label }}" class="block text-sm font-medium text-gray-700">
-                        Password
-                    </label>
-                    <div class="mt-1">
-                        {{ signup_form.password1 }}
-                        {% if signup_form.password1.errors %}
-                            <div class="text-red-600 text-sm mt-1">
-                                {{ signup_form.password1.errors.0 }}
-                            </div>
-                        {% endif %}
-                    </div>
-                </div>
-
-                <div>
-                    <label for="{{ signup_form.password2.id_for_label }}" class="block text-sm font-medium text-gray-700">
-                        Confirm Password
-                    </label>
-                    <div class="mt-1">
-                        {{ signup_form.password2 }}
-                        {% if signup_form.password2.errors %}
-                            <div class="text-red-600 text-sm mt-1">
-                                {{ signup_form.password2.errors.0 }}
-                            </div>
-                        {% endif %}
-                    </div>
-                </div>
+                {% include "components/form_field.html" with field=signup_form.email %}
+                {% include "components/form_field.html" with field=signup_form.preferred_units %}
+                {% include "components/form_field.html" with field=signup_form.password1 %}
+                {% include "components/form_field.html" with field=signup_form.password2 %}
             </div>
 
             <div>

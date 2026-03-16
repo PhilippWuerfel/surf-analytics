@@ -32,7 +32,6 @@ from surf.services import (
     visible_spots,
 )
 from surf.services.analytics import (
-    _bin_circular,
     _bin_linear,
     _circular_percentile,
     _mean_angle,
@@ -1148,6 +1147,67 @@ Surfing,2025-10-11 17:26:25,true,"Test Session","6,70","715","1:35","117","171",
     assert session.comment == "Epic session!"  # Preserved
 
 
+@pytest.mark.django_db
+def test_csv_upload_near_duplicate_detection(user_for_update, spot_for_update):
+    """Test that CSV import skips sessions within 5 min with matching Garmin data."""
+    from surf.services.garmin import process_garmin_csv_upload_for_spot
+
+    # First upload with timestamp ending in :25
+    csv_first = '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Surfing,2025-10-11 17:26:25,true,"Test Session","6,70","715","1:35","117","171","2,3","4,2","23,1","0,0","-6","No","01:34:42","1","20","205","23,1","15:33","2,47","11,0","01:05:02","01:34:42"'''
+
+    results1 = process_garmin_csv_upload_for_spot(
+        user_for_update, csv_first, spot_for_update
+    )
+    assert results1["sessions_created"] == 1
+
+    # Second upload with timestamp ending in :00 (12 seconds earlier)
+    # Same distance (6.70) and waves (20) — should be detected as near-duplicate
+    csv_second = '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Surfing,2025-10-11 17:26:00,true,"Test Session","6,70","715","1:35","117","171","2,3","4,2","23,1","0,0","-6","No","01:34:42","1","20","205","23,1","15:33","2,47","11,0","01:05:02","01:34:42"'''
+
+    results2 = process_garmin_csv_upload_for_spot(
+        user_for_update, csv_second, spot_for_update
+    )
+    assert results2["sessions_created"] == 0
+    assert results2["sessions_skipped"] == 1
+    assert (
+        SurfSession.objects.filter(
+            user=user_for_update, surfspot=spot_for_update
+        ).count()
+        == 1
+    )
+
+
+@pytest.mark.django_db
+def test_csv_upload_outside_time_window_not_duplicate(user_for_update, spot_for_update):
+    """Test that sessions outside the 5-min window are not treated as duplicates."""
+    from surf.services.garmin import process_garmin_csv_upload_for_spot
+
+    csv_first = '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Surfing,2025-10-11 17:26:25,true,"Morning Session","6,70","715","1:35","117","171","2,3","4,2","23,1","0,0","-6","No","01:34:42","1","20","205","23,1","15:33","2,47","11,0","01:05:02","01:34:42"'''
+
+    results1 = process_garmin_csv_upload_for_spot(
+        user_for_update, csv_first, spot_for_update
+    )
+    assert results1["sessions_created"] == 1
+
+    # 6 minutes later — outside the window, should create a new session
+    csv_second = '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Surfing,2025-10-11 17:32:26,true,"Evening Session","4,50","500","1:00","110","160","2,0","3,0","20,0","0,0","-5","No","01:00:00","1","10","150","20,0","10:00","1,50","10,0","00:45:00","01:00:00"'''
+
+    results2 = process_garmin_csv_upload_for_spot(
+        user_for_update, csv_second, spot_for_update
+    )
+    assert results2["sessions_created"] == 1
+    assert (
+        SurfSession.objects.filter(
+            user=user_for_update, surfspot=spot_for_update
+        ).count()
+        == 2
+    )
+
+
 # ---- SurfSpotSessionStats + Units Tests ----
 
 
@@ -1624,16 +1684,20 @@ class FetchForecastForSpotTaskTest(TestCase):
         assert before <= self.spot.last_forecast_update <= after
 
     @patch("weather.tasks.WeatherServiceManager")
-    def test_error_when_no_forecast_data(self, mock_wsm_class):
-        """When fetch_and_save_forecast raises, task returns error status."""
+    def test_error_when_no_forecast_data_triggers_retry(self, mock_wsm_class):
+        """When fetch_and_save_forecast raises, task retries via Celery.
+
+        self.retry(exc=e) re-raises the original exception when called
+        outside a Celery worker, so we catch ValueError here.
+        """
         from weather.tasks import fetch_forecast_for_spot
 
         mock_wsm = mock_wsm_class.return_value
         mock_wsm.fetch_and_save_forecast.side_effect = ValueError("No forecast data")
 
-        result = fetch_forecast_for_spot(self.spot.id, hours=168)
+        with pytest.raises(ValueError, match="No forecast data"):
+            fetch_forecast_for_spot(self.spot.id, hours=168)
 
-        assert result["status"] == "error"
         self.spot.refresh_from_db()
         assert self.spot.last_forecast_update is None
 
@@ -1687,10 +1751,10 @@ class SpotDetailStalenessTest(TestCase):
     def test_triggers_fetch_when_stale(
         self, mock_wsm, mock_task, mock_render, mock_serialize
     ):
-        """Spot updated >2h ago triggers background fetch."""
+        """Spot updated >4h ago triggers background fetch."""
         mock_wsm.get_forecast_from_db.return_value = self._make_mock_hours(24)
         mock_render.return_value = HttpResponse()
-        self.spot.last_forecast_update = timezone.now() - timedelta(hours=3)
+        self.spot.last_forecast_update = timezone.now() - timedelta(hours=5)
         self.spot.save(update_fields=["last_forecast_update"])
 
         self.client.get(reverse("surf:spot_detail", args=[self.spot.id]))
@@ -1704,7 +1768,7 @@ class SpotDetailStalenessTest(TestCase):
     def test_no_fetch_when_recently_updated(
         self, mock_wsm, mock_task, mock_render, mock_serialize
     ):
-        """Spot updated <2h ago with full forecast does NOT trigger fetch."""
+        """Spot updated <4h ago with full forecast does NOT trigger fetch."""
         mock_wsm.get_forecast_from_db.return_value = self._make_mock_hours(24)
         mock_render.return_value = HttpResponse()
         self.spot.last_forecast_update = timezone.now() - timedelta(minutes=30)
@@ -1829,31 +1893,6 @@ class TestMeanAngle:
         assert 0 <= result < 360
 
 
-class TestBinCircular:
-    """Tests for circular direction binning into compass sectors."""
-
-    def test_basic_binning(self):
-        # Values near North (0 degrees), 10° bins
-        counts = _bin_circular([0, 3, 357])
-        assert counts[0] == 3  # N sector (355-5°)
-        assert sum(counts) == 3
-
-    def test_east_values(self):
-        counts = _bin_circular([90, 88, 92])
-        # E sector is index 9 (90 degrees / 10 = 9)
-        assert counts[9] == 3
-
-    def test_empty_input(self):
-        counts = _bin_circular([])
-        assert counts == [0] * 36
-
-    def test_all_sectors(self):
-        # One value per sector center
-        values = [i * 10 for i in range(36)]
-        counts = _bin_circular(values)
-        assert all(c == 1 for c in counts)
-
-
 class TestBinLinear:
     """Tests for linear histogram binning."""
 
@@ -1958,22 +1997,38 @@ class TestGetSessionConditionChartData(TestCase):
         sh = data["swell_height"]
         assert sh is not None
         assert "bin_centers" in sh
-        assert "all_counts" in sh
-        assert "fav_counts" in sh
+        assert "counts" in sh
         assert sh["best_min"] == 1.0
         assert sh["best_max"] == 2.5
         assert sh["unit"] == "m"
-        assert sum(sh["all_counts"]) == 5
-        assert sum(sh["fav_counts"]) == 2
+        c = sh["counts"]
+        total = sum(
+            c["favorite"][i]
+            + c["good"][i]
+            + c["neutral"][i]
+            + c["poor"][i]
+            + c["unrated"][i]
+            for i in range(len(sh["bin_centers"]))
+        )
+        assert total == 5
+        assert sum(c["favorite"]) == 2  # first 2 sessions are favorites
 
     def test_polar_structure(self):
         data = get_session_condition_chart_data(self.spot, self.user, prefs=self.prefs)
         sd = data["swell_direction"]
         assert sd is not None
         assert len(sd["angles"]) == 36
-        assert len(sd["all_counts"]) == 36
-        assert len(sd["fav_counts"]) == 36
-        assert sum(sd["all_counts"]) == 5
+        assert "counts" in sd
+        c = sd["counts"]
+        total = sum(
+            c["favorite"][i]
+            + c["good"][i]
+            + c["neutral"][i]
+            + c["poor"][i]
+            + c["unrated"][i]
+            for i in range(36)
+        )
+        assert total == 5
         assert sd["best_min"] == 270
         assert sd["best_max"] == 330
 
@@ -1981,20 +2036,28 @@ class TestGetSessionConditionChartData(TestCase):
         data = get_session_condition_chart_data(self.spot, self.user, prefs=self.prefs)
         sc = data["swell_scatter"]
         assert sc is not None
-        assert len(sc["all_x"]) == 3  # 3 non-favorites
-        assert len(sc["fav_x"]) == 2  # 2 favorites
+        assert len(sc["x"]) == 5
+        assert len(sc["y"]) == 5
+        assert len(sc["source_type"]) == 5
+        assert len(sc["rating"]) == 5
+        assert len(sc["favorite"]) == 5
         assert sc["best_rect"] is not None
         assert sc["best_rect"]["x_min"] == 8
         assert sc["best_rect"]["y_min"] == 1.0
 
     def test_wind_charts(self):
         data = get_session_condition_chart_data(self.spot, self.user, prefs=self.prefs)
-        assert data["wind_speed"] is not None
         assert data["wind_gust"] is not None
         assert data["wind_direction"] is not None
+        assert data["wind_scatter"] is not None
         # Wind gust has no best_* range
         assert data["wind_gust"]["best_min"] is None
         assert data["wind_gust"]["best_max"] is None
+        # Wind scatter has best rect from prefs
+        ws = data["wind_scatter"]
+        assert ws["best_rect"] is not None
+        assert ws["best_rect"]["x_min"] == 0
+        assert ws["best_rect"]["y_min"] == 5
 
     def test_no_weather_data_returns_none(self):
         spot2 = SurfSpot.objects.create(
@@ -2283,9 +2346,17 @@ class SurfSpotCheckFormTest(TestCase):
     def test_minimal_form(self):
         from surf.forms import SurfSpotCheckForm
 
-        data = {"datetime": "2025-06-15T10:00"}
+        data = {"datetime": "2025-06-15T10:00", "surf_condition_rating": 3}
         form = SurfSpotCheckForm(data)
         assert form.is_valid()
+
+    def test_missing_surf_condition_rating(self):
+        from surf.forms import SurfSpotCheckForm
+
+        data = {"datetime": "2025-06-15T10:00"}
+        form = SurfSpotCheckForm(data)
+        assert not form.is_valid()
+        assert "surf_condition_rating" in form.errors
 
     def test_missing_datetime(self):
         from surf.forms import SurfSpotCheckForm
@@ -2843,8 +2914,8 @@ class GetSessionDetailContextTest(TestCase):
     def test_returns_expected_keys(self):
         ctx = get_session_detail_context(self.session)
         assert "session" in ctx
-        assert "session_weather" in ctx
-        assert "hourly_weather" in ctx
+        assert "forecast_json" in ctx
+        assert "has_data" in ctx
         assert "spot_tz" in ctx
 
     def test_session_in_context(self):
@@ -2867,7 +2938,8 @@ class GetSpotCheckDetailContextTest(TestCase):
     def test_returns_expected_keys(self):
         ctx = get_spot_check_detail_context(self.check)
         assert "spot_check" in ctx
-        assert "session_weather" in ctx
+        assert "forecast_json" in ctx
+        assert "has_data" in ctx
         assert "spot_tz" in ctx
 
 

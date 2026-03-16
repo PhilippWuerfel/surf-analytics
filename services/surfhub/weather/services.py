@@ -1,10 +1,13 @@
 """Refactored weather service with proper base class and API-specific implementations."""
 
+import logging
 from abc import ABC, abstractmethod
 from datetime import datetime, timedelta
 
 import requests
 from django.utils import timezone
+
+logger = logging.getLogger(__name__)
 
 
 class WeatherServiceError(Exception):
@@ -156,7 +159,8 @@ class OpenMeteoWeatherService(BaseWeatherService):
             response = self.session.get(self.MARINE_URL, params=query_params)
             response.raise_for_status()
             return response.json()
-        except requests.exceptions.RequestException:
+        except requests.exceptions.RequestException as e:
+            logger.warning("Open-Meteo Marine API request failed: %s", e)
             return None
 
     def _get_weather_data(
@@ -178,7 +182,8 @@ class OpenMeteoWeatherService(BaseWeatherService):
             response = self.session.get(self.WEATHER_URL, params=query_params)
             response.raise_for_status()
             return response.json()
-        except requests.exceptions.RequestException:
+        except requests.exceptions.RequestException as e:
+            logger.warning("Open-Meteo Weather API request failed: %s", e)
             return None
 
     def _align_time_series(
@@ -268,7 +273,17 @@ class OpenMeteoWeatherService(BaseWeatherService):
             latitude, longitude, hours=hours, **kwargs
         )
 
-        # Combine the data
+        # Fail fast if either API failed — don't save partial data
+        if marine_data is None or weather_data is None:
+            failed = []
+            if marine_data is None:
+                failed.append("Marine")
+            if weather_data is None:
+                failed.append("Weather")
+            raise APIRequestFailedError(
+                f"Open-Meteo {' and '.join(failed)} API request failed"
+            )
+
         return self._combine_api_data(marine_data, weather_data)
 
     def normalize_raw_data(self, raw_data: dict) -> list[dict]:

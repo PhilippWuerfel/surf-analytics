@@ -11,14 +11,15 @@ logger = logging.getLogger(__name__)
 MAX_DAYS_PER_REQUEST = 14  # StormGlass allows up to 14 days per request
 
 
-@shared_task
-def fetch_forecast_for_spot(spot_id, hours=168):
+@shared_task(bind=True, max_retries=2, default_retry_delay=120)
+def fetch_forecast_for_spot(self, spot_id, hours=168):
     """Fetch forecast data for a surf spot.
 
-    This task fetches and caches 3-day forecast data for a specific surf spot.
-    Used when creating new spots or refreshing forecast data on demand.
+    Fetches and caches 7-day forecast data for a specific surf spot.
+    Retries up to 2 times (at 2min intervals) on transient API failures.
 
     Args:
+        self: Celery task instance (bound task)
         spot_id (int): ID of the SurfSpot to fetch forecast for
         hours (int): Number of hours of forecast to fetch (default 168 for 7 days)
 
@@ -32,10 +33,7 @@ def fetch_forecast_for_spot(spot_id, hours=168):
         spot = SurfSpot.objects.get(id=spot_id)
         logger.info(f"Fetching forecast for spot: {spot.name}")
 
-        # Use WeatherServiceManager to fetch and cache forecast
         weather_service = WeatherServiceManager()
-
-        # Fetch fresh 7-day forecast (168 hours) from API and save to database
         saved_count = weather_service.fetch_and_save_forecast(spot, hours=hours)
 
         logger.info(
@@ -52,8 +50,8 @@ def fetch_forecast_for_spot(spot_id, hours=168):
         logger.error(f"Spot {spot_id} does not exist")
         return {"status": "error", "spot_id": spot_id, "message": "Spot not found"}
     except Exception as e:
-        logger.error(f"Error fetching forecast for spot {spot_id}: {str(e)}")
-        return {"status": "error", "spot_id": spot_id, "message": str(e)}
+        logger.error(f"Error fetching forecast for spot {spot_id}: {e}")
+        raise self.retry(exc=e) from e
 
 
 FORECAST_DELAY_SECONDS = (

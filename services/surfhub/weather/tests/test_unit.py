@@ -3,6 +3,7 @@
 import datetime as dt
 from unittest.mock import MagicMock, patch
 
+import pytest
 from django.test import TestCase
 from django.utils import timezone
 
@@ -405,6 +406,78 @@ class TestOpenMeteoWeatherServiceUnit(TestCase):
             datetime__hour=0,  # First hour in our test data
         ).first()
         assert updated_record.wave_height == 2.0
+
+    def test_marine_failure_preserves_existing_swell_data(self):
+        """When marine API fails, existing swell data in DB is not overwritten."""
+        # Insert full data (marine + weather)
+        combined = self.service._combine_api_data(
+            self.mock_marine_response, self.mock_weather_response
+        )
+        WeatherData.create_from_open_meteo(self.test_spot, combined)
+
+        record = WeatherData.objects.filter(
+            surfspot=self.test_spot, datetime__hour=0
+        ).first()
+        assert record.swell_wave_height == 1.2
+        assert record.wind_speed == 5.2
+
+        # Simulate marine failure: weather-only data with modified wind
+        weather_only = self.service._combine_api_data(None, self.mock_weather_response)
+        weather_only["hourly"]["wind_speed_10m"] = [99.0, 99.0, 99.0]
+        WeatherData.create_from_open_meteo(self.test_spot, weather_only)
+
+        record.refresh_from_db()
+        assert record.swell_wave_height == 1.2  # preserved
+        assert record.swell_wave_direction == 285  # preserved
+        assert record.sea_level_height_msl == 0.2  # preserved
+        assert record.wind_speed == 99.0  # updated
+
+    def test_weather_failure_preserves_existing_wind_data(self):
+        """When weather API fails, existing wind data in DB is not overwritten."""
+        # Insert full data
+        combined = self.service._combine_api_data(
+            self.mock_marine_response, self.mock_weather_response
+        )
+        WeatherData.create_from_open_meteo(self.test_spot, combined)
+
+        record = WeatherData.objects.filter(
+            surfspot=self.test_spot, datetime__hour=0
+        ).first()
+        assert record.wind_speed == 5.2
+
+        # Simulate weather failure: marine-only data with modified swell
+        marine_only = self.service._combine_api_data(self.mock_marine_response, None)
+        marine_only["hourly"]["wave_height"] = [9.0, 9.0, 9.0]
+        WeatherData.create_from_open_meteo(self.test_spot, marine_only)
+
+        record.refresh_from_db()
+        assert record.wind_speed == 5.2  # preserved
+        assert record.gust == 8.5  # preserved
+        assert record.wave_height == 9.0  # updated
+
+    @patch.object(OpenMeteoWeatherService, "_get_marine_data")
+    @patch.object(OpenMeteoWeatherService, "_get_weather_data")
+    def test_get_raw_data_raises_on_marine_failure(self, mock_weather, mock_marine):
+        """get_raw_data raises APIRequestFailedError when marine API fails."""
+        from weather.services import APIRequestFailedError
+
+        mock_marine.return_value = None
+        mock_weather.return_value = self.mock_weather_response
+
+        with pytest.raises(APIRequestFailedError, match="Marine"):
+            self.service.get_raw_data(self.test_spot.latitude, self.test_spot.longitude)
+
+    @patch.object(OpenMeteoWeatherService, "_get_marine_data")
+    @patch.object(OpenMeteoWeatherService, "_get_weather_data")
+    def test_get_raw_data_raises_on_weather_failure(self, mock_weather, mock_marine):
+        """get_raw_data raises APIRequestFailedError when weather API fails."""
+        from weather.services import APIRequestFailedError
+
+        mock_marine.return_value = self.mock_marine_response
+        mock_weather.return_value = None
+
+        with pytest.raises(APIRequestFailedError, match="Weather"):
+            self.service.get_raw_data(self.test_spot.latitude, self.test_spot.longitude)
 
 
 class TestAnalyzeHistoricalDataGaps(TestCase):

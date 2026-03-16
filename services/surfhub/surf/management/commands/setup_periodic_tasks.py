@@ -1,7 +1,7 @@
 """Management command to set up periodic tasks for surf analytics."""
 
 from django.core.management.base import BaseCommand
-from django_celery_beat.models import CrontabSchedule, IntervalSchedule, PeriodicTask
+from django_celery_beat.models import CrontabSchedule, PeriodicTask
 
 
 class Command(BaseCommand):
@@ -14,43 +14,58 @@ class Command(BaseCommand):
         self.stdout.write("Setting up periodic tasks...")
 
         # Create or get schedules
-        hourly_schedule, created = IntervalSchedule.objects.get_or_create(
-            every=1,
-            period=IntervalSchedule.HOURS,
-        )
-        if created:
-            self.stdout.write(f"Created hourly schedule: {hourly_schedule}")
-
-        twelve_hour_schedule, created = IntervalSchedule.objects.get_or_create(
-            every=12,
-            period=IntervalSchedule.HOURS,
-        )
-        if created:
-            self.stdout.write(f"Created 12-hour schedule: {twelve_hour_schedule}")
-
-        weekly_schedule, created = CrontabSchedule.objects.get_or_create(
-            minute=0,
-            hour=3,
-            day_of_week=1,  # Monday
+        # Every 3h, offset 15min after Open-Meteo model runs (00, 06, 12, 18 UTC)
+        forecast_schedule, created = CrontabSchedule.objects.get_or_create(
+            minute=15,
+            hour="0,3,6,9,12,15,18,21",
+            day_of_week="*",
             day_of_month="*",
             month_of_year="*",
         )
         if created:
-            self.stdout.write(f"Created weekly schedule: {weekly_schedule}")
+            self.stdout.write(f"Created forecast schedule: {forecast_schedule}")
+
+        # Session stats: 0:30 and 12:30 UTC
+        stats_schedule, created = CrontabSchedule.objects.get_or_create(
+            minute=30,
+            hour="0,12",
+            day_of_week="*",
+            day_of_month="*",
+            month_of_year="*",
+        )
+        if created:
+            self.stdout.write(f"Created stats schedule: {stats_schedule}")
+
+        # Historical gaps: 0:45 and 12:45 UTC (after stats)
+        gaps_schedule, created = CrontabSchedule.objects.get_or_create(
+            minute=45,
+            hour="0,12",
+            day_of_week="*",
+            day_of_month="*",
+            month_of_year="*",
+        )
+        if created:
+            self.stdout.write(f"Created gaps schedule: {gaps_schedule}")
 
         # Create periodic tasks
         tasks_to_create = [
             {
                 "name": "Update Spot Forecasts",
                 "task": "weather.tasks.update_spot_forecasts",
-                "schedule": hourly_schedule,
-                "description": "Update weather forecasts for all surf spots every hour",
+                "schedule": forecast_schedule,
+                "description": "Update weather forecasts for all surf spots every 3h (aligned to Open-Meteo model runs)",
+            },
+            {
+                "name": "Update Spot Session Stats",
+                "task": "surf.tasks.update_spot_session_stats",
+                "schedule": stats_schedule,
+                "description": "Recalculate session condition stats for all spots (0:30, 12:30 UTC)",
             },
             {
                 "name": "Analyze Historical Data Gaps",
                 "task": "weather.tasks.analyze_historical_data_gaps",
-                "schedule": twelve_hour_schedule,
-                "description": "Analyze surf sessions to identify and queue missing historical data (every 12 hours)",
+                "schedule": gaps_schedule,
+                "description": "Identify and queue missing historical weather data (0:45, 12:45 UTC)",
             },
         ]
 
@@ -59,12 +74,8 @@ class Command(BaseCommand):
                 name=task_config["name"],
                 defaults={
                     "task": task_config["task"],
-                    "interval": task_config["schedule"]
-                    if isinstance(task_config["schedule"], IntervalSchedule)
-                    else None,
-                    "crontab": task_config["schedule"]
-                    if isinstance(task_config["schedule"], CrontabSchedule)
-                    else None,
+                    "interval": None,
+                    "crontab": task_config["schedule"],
                     "enabled": True,
                     "description": task_config["description"],
                 },

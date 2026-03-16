@@ -1,6 +1,6 @@
 # System Specification
 
-Last updated: 2026-03-12
+Last updated: 2026-03-16
 
 Central source of truth for how the system works. Update this when features change system behavior or data models.
 
@@ -46,11 +46,14 @@ Per-user, per-spot preference model (`unique_together = [user, spot]`):
 - **Swell**: `best_swell_direction_min/max` (degrees 0-360), `best_swell_size_min/max` (meters), `best_swell_wave_period_min/max` (seconds)
 - **Wind**: `best_wind_direction_min/max` (degrees 0-360), `best_wind_speed_min/max` (km/h)
 
-Helper methods handle 360-degree wraparound for direction ranges:
-- `is_swell_direction_in_range(direction)`
-- `is_wind_direction_in_range(direction)`
-- `is_swell_size_in_range(size)`
-- `is_wind_speed_in_range(speed)`
+Helper methods handle 360-degree wraparound for direction ranges via shared `_is_in_range(value, min_attr, max_attr, circular=False)`:
+- `is_swell_direction_in_range(direction)` — circular
+- `is_wind_direction_in_range(direction)` — circular
+- `is_swell_size_in_range(size)` — linear
+- `is_swell_wave_period_in_range(period)` — linear
+- `is_wind_speed_in_range(speed)` — linear
+
+Convenience classmethod: `UserSurfSpotPreferences.for_user_spot(user, spot)` — get-or-create preferences for a user-spot pair.
 
 Preferences are managed exclusively via the **Insights tab** on spot detail (HTMX inline editing), not on spot create/edit forms.
 
@@ -85,6 +88,14 @@ Plus `sessions_count` and `last_updated`. Avg = mean of per-session extremes. Tr
 - **AnglePicker**: Interactive Leaflet map widget showing swell (blue) and wind (teal) direction windows. Readonly in display mode, editable with draggable handles in edit mode. Built-in Leaflet L.Control legend.
 - **My Optimal Conditions**: HTMX inline editing. Display mode shows preference summary + "Edit" link. Edit mode shows AnglePicker + all preference fields. Saves via HTMX POST without page reload.
 - **CTA logic** (no preferences set): <5 sessions → "Set Your Optimal Conditions" button. >=5 sessions → "Auto-suggest from X Sessions" button.
+- **Condition Charts** (6 Plotly charts): Merge sessions + spot checks into unified visualizations colored by rating bucket. Charts: swell height histogram, swell direction polar, swell scatter (period vs height), wind gust histogram, wind direction polar, wind scatter (direction vs speed).
+  - **Rating buckets**: favorite (emerald-700), good 4-5 (emerald-500), neutral 3 (gray-400), poor 1-2 (violet-500), unrated (blue-500). Color-blind friendly purple-grey-green palette. Favorites override rating — a favorite session always goes into the "favorite" bucket.
+  - **Histograms**: Stacked bars by rating bucket (`barmode: 'stack'`). Best range shown as shaded region.
+  - **Polar charts**: Stacked barpolar by rating bucket. Best range shown as dashed arc trace.
+  - **Scatter plots**: Points colored by rating with distinct markers for sessions (circle) vs spot checks (diamond). Clickable — navigates to session/check detail. Best range shown as shaded rectangle.
+  - **Legend**: Shared HTML legend above charts (not per-chart Plotly legends). Shows rating color key + session/check count.
+  - **Best ranges**: Only best-range colors vary by chart type (blue tint for swell, teal tint for wind). Bar/polar fills use unified rating colors across all charts.
+  - **JS**: `condition-charts.js` (renamed from `session-charts.js`)
 
 ---
 
@@ -154,11 +165,11 @@ Plus `sessions_count` and `last_updated`. Avg = mean of per-session extremes. Tr
 - **Spot detail Log tab**: "Spot Checks" section below sessions list
 
 ### Spot Check URLs
-- `/spots/<id>/checks/create/` - Create check for spot
-- `/checks/<id>/` - Check detail + weather
-- `/checks/<id>/edit/` - Edit check
-- `/checks/<id>/delete/` - Delete check (POST)
-- `/checks/<id>/convert/` - Convert check to session
+- `/spots/<id>/spot-checks/create/` - Create check for spot
+- `/spot-checks/<id>/` - Check detail + weather
+- `/spot-checks/<id>/edit/` - Edit check
+- `/spot-checks/<id>/delete/` - Delete check (POST)
+- `/spot-checks/<id>/convert/` - Convert check to session
 
 ---
 
@@ -346,9 +357,9 @@ Legacy data had local-as-UTC bugs (Garmin local times stored as UTC, OpenMeteo w
 - `/spots/<id>/upload/` - CSV upload
 - `/spots/<id>/favorite/toggle/` - Toggle spot favorite (HTMX POST)
 - `/spots/<id>/log/sessions/` - HTMX endpoint: paginated sessions for log tab (5/page, infinite scroll)
-- `/spots/<id>/log/checks/` - HTMX endpoint: paginated checks for log tab (5/page, infinite scroll)
+- `/spots/<id>/log/spot-checks/` - HTMX endpoint: paginated checks for log tab (5/page, infinite scroll)
 - `/sessions/` - Log / session list (filterable, sortable, paginated 20/page with HTMX infinite scroll)
-- `/checks/` - HTMX endpoint: paginated spot checks for session list page (20/page, infinite scroll)
+- `/spot-checks/` - HTMX endpoint: paginated spot checks for session list page (20/page, infinite scroll)
 - `/sessions/<id>/` - Session detail + hourly weather
 - `/spots/<id>/sessions/create/` - Create session for spot
 - `/sessions/<id>/edit/` - Edit session
@@ -367,7 +378,7 @@ Legacy data had local-as-UTC bugs (Garmin local times stored as UTC, OpenMeteo w
 
 | Module | Functions | Responsibility |
 |--------|-----------|---------------|
-| `analytics.py` | `get_session_condition_chart_data`, `derive_spot_preferences`, `get_insights_tab_context` | Chart data, preference derivation from session history |
+| `analytics.py` | `get_session_condition_chart_data`, `derive_spot_preferences`, `get_insights_tab_context` | Chart data (merged sessions + spot checks, rating-bucketed), preference derivation from positive observations |
 | `forecast.py` | `serialize_forecast_day`, `ensure_forecast_fresh`, `get_spot_detail_forecast_context`, `get_forecast_day_context` | Forecast serialization, staleness check, Celery dispatch |
 | `garmin.py` | `GarminCSVParser`, `process_garmin_csv_upload_for_spot`, `create_session_from_activity_for_spot`, `update_session_garmin_data` | Garmin CSV import pipeline |
 | `queries.py` | `visible_spots`, `can_view_spot`, `can_edit_spot`, `annotate_favorites`, `get_filtered_spots`, `get_filtered_sessions` | Queryset builders, permissions, filtering/sorting |
@@ -393,8 +404,9 @@ All tokens defined in Tailwind v4 `@theme` directive. Single source of truth for
 | Accent | `--color-accent`, `-hover`, `-light`, `-border` | amber-500, 600, 50, 300 |
 | Swell | `--color-swell`, `--color-swell-2nd` | blue-600, blue-400 |
 | Wind | `--color-wind` | teal-500 |
+| Rating | `--color-rating-favorite`, `-good`, `-neutral`, `-poor`, `-unrated` | emerald-700, emerald-500, gray-400, violet-500, blue-500 |
 
-Weather colors: JS visualizations use `weather-colors.js` (WC global, hardcoded hex), templates use Tailwind utilities (`bg-swell`, `bg-wind`, `text-swell`, etc.). Best-range colors are variable-specific (blue for swell, teal for wind).
+Chart colors: JS visualizations use `chart-colors.js` (WC global, hardcoded hex), templates use Tailwind utilities (`bg-swell`, `bg-wind`, `bg-rating-favorite`, etc.). Weather best-range colors are variable-specific (blue for swell, teal for wind). Rating colors are color-blind friendly (purple-grey-green).
 
 ### Component Library (`templates/components/`)
 

@@ -1,0 +1,26 @@
+{% comment %}
+Spot info box — blue info banner showing spot name and location.
+
+Usage:
+  {% include "components/spot_info_box.html" with spot=spot %}
+
+Parameters:
+  spot — SurfSpot object (required)
+{% endcomment %}
+
+<div class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+    <div class="flex items-center">
+        <div class="flex-shrink-0">
+            <svg class="h-5 w-5 text-blue-400" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" />
+            </svg>
+        </div>
+        <div class="ml-3">
+            <p class="text-sm text-blue-700">
+                <strong>{{ spot.name }}</strong>
+                {% if spot.country.name %} · {{ spot.country.name }}{% endif %}
+                {% if spot.region %}, {{ spot.region }}{% endif %}
+            </p>
+        </div>
+    </div>
+</div>

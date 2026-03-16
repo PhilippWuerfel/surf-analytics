@@ -40,7 +40,7 @@ All major items shipped (and exceeded original plan):
 - Tide curve as smooth Bezier in time slider + high/low extremes
 - Synced sparkline rows (swell height, period, wind speed, gust, directions)
 - Interactive pointer drag across time slider + sparklines
-- Weather colors from centralized `weather-colors.js` tokens
+- Chart colors from centralized `chart-colors.js` tokens (weather + rating)
 
 **Nothing to do.**
 

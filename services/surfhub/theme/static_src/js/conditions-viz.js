@@ -1,16 +1,16 @@
 /**
- * Forecast visualization component for the Today's Forecast tab.
+ * Conditions visualization component (forecast + historical weather).
  * Time slider with tide curve, SVG compass, bar charts, and sparkline charts.
  * All driven by Alpine.js reactivity.
  *
- * Colors from weather-colors.js (WC) — CSS tokens defined in styles.css @theme:
+ * Colors from chart-colors.js (WC) — CSS tokens defined in styles.css @theme:
  *   Swell:     blue-500  — primary swell data
  *   2nd Swell: blue-300  — secondary swell
  *   Wind:      teal-500  — wind / gusts
  *   Best ranges are variable-colored (blue for swell, teal for wind)
  */
 
-// Color constants from centralized weather tokens (WC global from weather-colors.js)
+// Color constants from centralized tokens (WC global from chart-colors.js)
 const FC = {
     swell:       WC.swell,
     swellFill:   WC.swellFill,
@@ -23,7 +23,7 @@ const FC = {
 };
 
 /* eslint-disable no-unused-vars */
-function forecastViz(rawData) {
+function conditionsViz(rawData) {
     return {
         data: rawData,
         sliderHour: Math.min(23, Math.max(0, Math.round(rawData.now_hour || 12))),
@@ -185,6 +185,19 @@ function forecastViz(rawData) {
                 const x = hourToX(i);
                 html += `<line x1="${x}" y1="${H - PAD_BOT}" x2="${x}" y2="${H - PAD_BOT + 4}" stroke="#d1d5db" stroke-width="0.5"/>`;
                 html += `<text x="${x}" y="${H - 8}" text-anchor="middle" fill="#9ca3af" font-size="8">${String(i).padStart(2, '0')}</text>`;
+            }
+
+            // Highlight bands (session duration, spot check marker, etc.)
+            for (const hl of (this.data.highlights || [])) {
+                const x1 = hourToX(hl.startHour);
+                if (hl.endHour != null) {
+                    const x2 = hourToX(hl.endHour);
+                    html += `<rect x="${x1}" y="0" width="${x2 - x1}" height="${H - PAD_BOT}" fill="${hl.color}" opacity="0.10" rx="2"/>`;
+                    html += `<line x1="${x1}" y1="0" x2="${x1}" y2="${H - PAD_BOT}" stroke="${hl.color}" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/>`;
+                    html += `<line x1="${x2}" y1="0" x2="${x2}" y2="${H - PAD_BOT}" stroke="${hl.color}" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/>`;
+                } else {
+                    html += `<line x1="${x1}" y1="0" x2="${x1}" y2="${H - PAD_BOT}" stroke="${hl.color}" stroke-width="1.5" stroke-dasharray="4 2" opacity="0.7"/>`;
+                }
             }
 
             // Sun indicator
@@ -540,6 +553,19 @@ function forecastViz(rawData) {
                 const plotTop = yOff + LABEL_H;
                 const plotBot = yOff + ROW_H;
                 html += `<text x="${PAD}" y="${yOff + LABEL_H / 2}" dominant-baseline="central" fill="${chart.color}" font-size="10" font-weight="500">${chart.label}</text>`;
+
+                // Highlight bands (session duration, spot check marker, etc.)
+                for (const hl of (this.data.highlights || [])) {
+                    const hx1 = hourToX(hl.startHour);
+                    if (hl.endHour != null) {
+                        const hx2 = hourToX(hl.endHour);
+                        html += `<rect x="${hx1}" y="${plotTop}" width="${hx2 - hx1}" height="${PLOT_H}" fill="${hl.color}" opacity="0.10" rx="1"/>`;
+                        html += `<line x1="${hx1}" y1="${plotTop}" x2="${hx1}" y2="${plotBot}" stroke="${hl.color}" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/>`;
+                        html += `<line x1="${hx2}" y1="${plotTop}" x2="${hx2}" y2="${plotBot}" stroke="${hl.color}" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/>`;
+                    } else {
+                        html += `<line x1="${hx1}" y1="${plotTop}" x2="${hx1}" y2="${plotBot}" stroke="${hl.color}" stroke-width="1.5" stroke-dasharray="4 2" opacity="0.7"/>`;
+                    }
+                }
 
                 if (chart.type === 'direction') {
                     // Range label next to name

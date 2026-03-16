@@ -102,6 +102,12 @@ class UserSurfSpotPreferences(models.Model):
         SurfSpot, on_delete=models.CASCADE, related_name="user_preferences"
     )
 
+    @classmethod
+    def for_user_spot(cls, user, spot):
+        """Get or create preferences for a user-spot pair."""
+        prefs, _ = cls.objects.get_or_create(user=user, spot=spot)
+        return prefs
+
     # Sea level preferences (meters)
     best_sea_level_min = models.DecimalField(
         max_digits=5, decimal_places=2, null=True, blank=True
@@ -203,51 +209,45 @@ class UserSurfSpotPreferences(models.Model):
                 data[field.name] = value
         return data
 
-    def is_swell_direction_in_range(self, direction):
-        """Check if a swell direction (in degrees) falls within the optimal range."""
-        if not self.best_swell_direction_min or not self.best_swell_direction_max:
+    def _is_in_range(self, value, min_attr, max_attr, circular=False):
+        min_val = getattr(self, min_attr)
+        max_val = getattr(self, max_attr)
+        if min_val is None or max_val is None:
             return None
+        if circular and min_val > max_val:
+            return value >= min_val or value <= max_val
+        return min_val <= value <= max_val
 
-        min_dir = self.best_swell_direction_min
-        max_dir = self.best_swell_direction_max
-
-        if min_dir <= max_dir:
-            return min_dir <= direction <= max_dir
-        else:
-            # Wraparound range (e.g., 315° to 45°)
-            return direction >= min_dir or direction <= max_dir
+    def is_swell_direction_in_range(self, direction):
+        """Check if swell direction falls within optimal range."""
+        return self._is_in_range(
+            direction,
+            "best_swell_direction_min",
+            "best_swell_direction_max",
+            circular=True,
+        )
 
     def is_wind_direction_in_range(self, direction):
-        """Check if a wind direction (in degrees) falls within the optimal range."""
-        if not self.best_wind_direction_min or not self.best_wind_direction_max:
-            return None
-
-        min_dir = self.best_wind_direction_min
-        max_dir = self.best_wind_direction_max
-
-        if min_dir <= max_dir:
-            return min_dir <= direction <= max_dir
-        else:
-            return direction >= min_dir or direction <= max_dir
+        """Check if wind direction falls within optimal range."""
+        return self._is_in_range(
+            direction,
+            "best_wind_direction_min",
+            "best_wind_direction_max",
+            circular=True,
+        )
 
     def is_swell_size_in_range(self, size):
-        """Check if a swell size (in meters) falls within the optimal range."""
-        if not self.best_swell_size_min or not self.best_swell_size_max:
-            return None
-        return self.best_swell_size_min <= size <= self.best_swell_size_max
+        """Check if swell size falls within optimal range."""
+        return self._is_in_range(size, "best_swell_size_min", "best_swell_size_max")
 
     def is_wind_speed_in_range(self, speed):
-        """Check if a wind speed (in km/h) falls within the optimal range."""
-        if not self.best_wind_speed_min or not self.best_wind_speed_max:
-            return None
-        return self.best_wind_speed_min <= speed <= self.best_wind_speed_max
+        """Check if wind speed falls within optimal range."""
+        return self._is_in_range(speed, "best_wind_speed_min", "best_wind_speed_max")
 
     def is_swell_wave_period_in_range(self, period):
-        """Check if a swell wave period (in seconds) falls within the optimal range."""
-        if not self.best_swell_wave_period_min or not self.best_swell_wave_period_max:
-            return None
-        return (
-            self.best_swell_wave_period_min <= period <= self.best_swell_wave_period_max
+        """Check if swell wave period falls within optimal range."""
+        return self._is_in_range(
+            period, "best_swell_wave_period_min", "best_swell_wave_period_max"
         )
 
 
