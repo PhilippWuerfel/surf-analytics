@@ -513,7 +513,12 @@ function conditionsViz(rawData) {
             const p = this.data.prefs || {};
             if (!hrs.length) return;
 
+            // Conditions Rating sparkline — first row, color-coded by score bucket
+            const hasScores = hrs.some(h => h.pref_score != null);
+            const scoreColor = hasScores ? WC.ratingGood : WC.ratingUnrated;
+
             const charts = [
+                { field: 'pref_score', label: 'Conditions Rating', unit: '%', color: scoreColor, scoreRow: true },
                 { field: 'swell_height', label: 'Swell Height', unit: 'm', color: FC.swell, prefMin: p.swell_size_min, prefMax: p.swell_size_max, bestFill: WC.bestSwellFill, bestLine: WC.bestSwellLine },
                 { field: 'swell_period', label: 'Swell Period', unit: 's', color: FC.swell, prefMin: p.swell_period_min, prefMax: p.swell_period_max, bestFill: WC.bestSwellFill, bestLine: WC.bestSwellLine },
                 { field: 'swell_direction', label: 'Swell Direction', type: 'direction', color: FC.swell, zeroField: 'swell_height' },
@@ -590,22 +595,31 @@ function conditionsViz(rawData) {
                         html += this._svgMiniArrow(cx, cy, arrowLen, dir, chart.color, 0.55);
                     }
                 } else {
-                    // Standard sparkline row
+                    // Standard sparkline row (or score row)
                     const rawVals = hrs.map(h => h[chart.field]).filter(v => v != null);
                     const vals = hrs.map(h => h[chart.field]).map(v => v != null ? v : 0);
-                    const maxV = Math.max(...vals, 0.1) * 1.15;
+                    // Score rows use fixed 0-1 scale; standard rows use dynamic max
+                    const maxV = chart.scoreRow ? 1.0 : Math.max(...vals, 0.1) * 1.15;
                     const valToY = (v) => plotBot - 4 - ((v / maxV) * (PLOT_H - 8));
 
                     // Range label next to name
-                    if (rawVals.length) {
+                    if (chart.scoreRow) {
+                        if (rawVals.length) {
+                            const lo = Math.round(Math.min(...rawVals) * 100);
+                            const hi = Math.round(Math.max(...rawVals) * 100);
+                            html += `<text x="${W - PAD}" y="${yOff + LABEL_H / 2}" dominant-baseline="central" text-anchor="end" fill="${chart.color}" font-size="10" font-weight="500">${lo} - ${hi}%</text>`;
+                        } else {
+                            html += `<text x="${W - PAD}" y="${yOff + LABEL_H / 2}" dominant-baseline="central" text-anchor="end" fill="${WC.ratingUnrated}" font-size="10" font-weight="500">–</text>`;
+                        }
+                    } else if (rawVals.length) {
                         const fmtR = (v) => Number.isInteger(v) ? v : v.toFixed(1);
                         const lo = fmtR(Math.min(...rawVals));
                         const hi = fmtR(Math.max(...rawVals));
                         html += `<text x="${W - PAD}" y="${yOff + LABEL_H / 2}" dominant-baseline="central" text-anchor="end" fill="${chart.color}" font-size="10" font-weight="500">${lo} - ${hi}${chart.unit}</text>`;
                     }
 
-                    // Best range band
-                    if (chart.prefMin != null && chart.prefMax != null) {
+                    // Best range band (not for score rows)
+                    if (!chart.scoreRow && chart.prefMin != null && chart.prefMax != null) {
                         const y1 = Math.max(plotTop, valToY(chart.prefMax));
                         const y2 = Math.min(plotBot, valToY(chart.prefMin));
                         if (y2 > y1) {
@@ -616,15 +630,34 @@ function conditionsViz(rawData) {
                     }
 
                     // Area fill + line
-                    const points = hrs.map((h, i) => ({
-                        x: hourToX(h.hour),
-                        y: valToY(vals[i]),
-                    }));
-                    const linePath = this._smoothPath(points);
-                    const lastPt = points[points.length - 1];
-                    const firstPt = points[0];
-                    html += `<path d="${linePath} L ${lastPt.x},${plotBot - 4} L ${firstPt.x},${plotBot - 4} Z" fill="${chart.color}" opacity="0.08"/>`;
-                    html += `<path d="${linePath}" fill="none" stroke="${chart.color}" stroke-width="1.5" opacity="0.7"/>`;
+                    if (rawVals.length) {
+                        // Score rows: color segments by bucket
+                        if (chart.scoreRow) {
+                            for (let i = 0; i < hrs.length - 1; i++) {
+                                const v0 = hrs[i][chart.field];
+                                const v1 = hrs[i + 1][chart.field];
+                                if (v0 == null && v1 == null) continue;
+                                const avg = ((v0 || 0) + (v1 || 0)) / 2;
+                                const segColor = avg >= 0.7 ? WC.ratingGood : avg >= 0.4 ? WC.ratingNeutral : WC.ratingPoor;
+                                const x0 = hourToX(hrs[i].hour);
+                                const x1 = hourToX(hrs[i + 1].hour);
+                                const y0 = valToY(vals[i]);
+                                const y1 = valToY(vals[i + 1]);
+                                html += `<path d="M ${x0},${y0} L ${x1},${y1} L ${x1},${plotBot - 4} L ${x0},${plotBot - 4} Z" fill="${segColor}" opacity="0.15"/>`;
+                                html += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${segColor}" stroke-width="1.5" opacity="0.7"/>`;
+                            }
+                        } else {
+                            const points = hrs.map((h, i) => ({
+                                x: hourToX(h.hour),
+                                y: valToY(vals[i]),
+                            }));
+                            const linePath = this._smoothPath(points);
+                            const lastPt = points[points.length - 1];
+                            const firstPt = points[0];
+                            html += `<path d="${linePath} L ${lastPt.x},${plotBot - 4} L ${firstPt.x},${plotBot - 4} Z" fill="${chart.color}" opacity="0.08"/>`;
+                            html += `<path d="${linePath}" fill="none" stroke="${chart.color}" stroke-width="1.5" opacity="0.7"/>`;
+                        }
+                    }
                 }
                 yOff += ROW_H;
             });
@@ -702,9 +735,22 @@ function conditionsViz(rawData) {
                     const v = rawVal != null ? rawVal : 0;
                     const dotY = cm.valToY(v);
 
-                    vhtml += `<circle cx="${x}" cy="${dotY}" r="3" fill="${chart.color}" stroke="white" stroke-width="1.5"/>`;
-                    const label = fmtV(rawVal) + ' ' + chart.unit;
-                    vhtml += `<text x="${centerX}" y="${labelY}" text-anchor="middle" dominant-baseline="central" fill="${chart.color}" font-size="9" font-weight="600" paint-order="stroke" stroke="white" stroke-width="3">${label}</text>`;
+                    // Score rows: show percentage and use bucket color for dot
+                    let dotColor = chart.color;
+                    let label;
+                    if (chart.scoreRow) {
+                        label = rawVal != null ? Math.round(rawVal * 100) + '%' : '–';
+                        if (rawVal != null) {
+                            dotColor = rawVal >= 0.7 ? WC.ratingGood : rawVal >= 0.4 ? WC.ratingNeutral : WC.ratingPoor;
+                        }
+                    } else {
+                        label = fmtV(rawVal) + ' ' + chart.unit;
+                    }
+
+                    if (rawVal != null) {
+                        vhtml += `<circle cx="${x}" cy="${dotY}" r="3" fill="${dotColor}" stroke="white" stroke-width="1.5"/>`;
+                    }
+                    vhtml += `<text x="${centerX}" y="${labelY}" text-anchor="middle" dominant-baseline="central" fill="${dotColor}" font-size="9" font-weight="600" paint-order="stroke" stroke="white" stroke-width="3">${label}</text>`;
                 }
             }
             valuesGroup.innerHTML = vhtml;

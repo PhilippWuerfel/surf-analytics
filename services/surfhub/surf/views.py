@@ -18,6 +18,7 @@ from .forms import (
 )
 from .models import SurfSession, SurfSpot, SurfSpotCheck, UserSurfSpotPreferences
 from .services import (
+    DEFAULT_WEIGHTS,
     MIN_SESSIONS_FOR_SUGGEST,
     can_edit_spot,
     can_view_spot,
@@ -35,6 +36,16 @@ from .services import (
 from .utils import format_local_datetime, get_spot_timezone, paginate_queryset
 
 User = get_user_model()
+
+
+def _weight_context(prefs):
+    """Build weight display context for the preferences partial."""
+    has_custom = any(getattr(prefs, f"weight_{k}") is not None for k in DEFAULT_WEIGHTS)
+    display = {}
+    for k, default in DEFAULT_WEIGHTS.items():
+        val = getattr(prefs, f"weight_{k}", None)
+        display[k] = round(val) if val is not None else round(default * 100)
+    return {"has_custom_weights": has_custom, "weight_display": display}
 
 
 @login_required
@@ -568,6 +579,7 @@ def spot_preferences_partial(request, spot_id):
             "min_sessions_for_suggest": MIN_SESSIONS_FOR_SUGGEST,
             "sessions_until_suggest": max(0, MIN_SESSIONS_FOR_SUGGEST - session_count),
             "edit_mode": edit_mode,
+            **_weight_context(prefs),
         },
     )
 
@@ -624,6 +636,11 @@ def spot_preferences_save(request, spot_id):
         "best_wind_direction_max",
         "best_wind_speed_min",
         "best_wind_speed_max",
+        "weight_swell_direction",
+        "weight_swell_size",
+        "weight_swell_period",
+        "weight_wind_direction",
+        "weight_wind_speed",
     ]
     for field in float_fields:
         value = request.POST.get(field)
@@ -646,6 +663,7 @@ def spot_preferences_save(request, spot_id):
             "min_sessions_for_suggest": MIN_SESSIONS_FOR_SUGGEST,
             "sessions_until_suggest": max(0, MIN_SESSIONS_FOR_SUGGEST - session_count),
             "edit_mode": False,
+            **_weight_context(prefs),
         },
     )
 
@@ -676,6 +694,7 @@ def spot_preferences_suggest(request, spot_id):
             "min_sessions_for_suggest": MIN_SESSIONS_FOR_SUGGEST,
             "sessions_until_suggest": max(0, MIN_SESSIONS_FOR_SUGGEST - session_count),
             "edit_mode": True,
+            **_weight_context(prefs),
         },
     )
 

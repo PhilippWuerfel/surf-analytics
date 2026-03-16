@@ -173,6 +173,14 @@ class UserSurfSpotPreferences(models.Model):
         null=True, blank=True, help_text="Maximum optimal wind speed in km/h"
     )
 
+    # Scoring dimension weights (0-1, normalized in scoring.py)
+    # None = use system defaults from scoring.DEFAULT_WEIGHTS
+    weight_swell_direction = models.FloatField(null=True, blank=True)
+    weight_swell_size = models.FloatField(null=True, blank=True)
+    weight_swell_period = models.FloatField(null=True, blank=True)
+    weight_wind_direction = models.FloatField(null=True, blank=True)
+    weight_wind_speed = models.FloatField(null=True, blank=True)
+
     class Meta:
         constraints = [
             models.UniqueConstraint(

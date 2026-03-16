@@ -59,6 +59,12 @@ class TestSerializeForecastDay:
         prefs.best_wind_direction_max = 90
         prefs.best_wind_speed_min = 0
         prefs.best_wind_speed_max = 20
+        # Weight fields — None means use defaults
+        prefs.weight_swell_direction = None
+        prefs.weight_swell_size = None
+        prefs.weight_swell_period = None
+        prefs.weight_wind_direction = None
+        prefs.weight_wind_speed = None
         return prefs
 
     @pytest.fixture
@@ -93,6 +99,9 @@ class TestSerializeForecastDay:
         assert result["hours"][0]["wind_speed"] == 15
         assert "sunrise_hour" in result
         assert "sunset_hour" in result
+        # pref_score injected per hour
+        assert "pref_score" in result["hours"][0]
+        assert result["hours"][0]["pref_score"] is not None
 
     @patch("surf.services.forecast.get_sun_times")
     @patch("surf.services.forecast.timezone")

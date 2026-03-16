@@ -27,6 +27,13 @@ from .queries import (
     visible_spots,
 )
 from .recommendations import SpotRecommendationService, recommendation_service
+from .scoring import (
+    DEFAULT_DIRECTION_SIGMA,
+    DEFAULT_WEIGHTS,
+    SURFABILITY_GATES,
+    preference_score,
+    preference_score_breakdown,
+)
 from .weather import (
     get_hourly_weather,
     get_session_detail_context,
@@ -56,6 +63,12 @@ __all__ = [
     # recommendations
     "SpotRecommendationService",
     "recommendation_service",
+    # scoring
+    "DEFAULT_DIRECTION_SIGMA",
+    "DEFAULT_WEIGHTS",
+    "SURFABILITY_GATES",
+    "preference_score",
+    "preference_score_breakdown",
     # utils
     "localize_to_utc",
     # weather

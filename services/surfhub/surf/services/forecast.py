@@ -70,6 +70,13 @@ def serialize_forecast_day(
 
     hours.sort(key=lambda h: h["hour"])
 
+    # Preference scoring per hour
+    from .scoring import preference_score
+
+    for h in hours:
+        s = preference_score(h, prefs)
+        h["pref_score"] = round(s, 3) if s is not None else None
+
     now_local = timezone.now().astimezone(spot_tz)
     is_today = target_date == now_local.date()
 

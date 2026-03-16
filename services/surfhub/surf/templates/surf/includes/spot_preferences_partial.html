@@ -15,10 +15,17 @@
 
     <form hx-post="{% url 'surf:spot_preferences_save' spot.id %}"
           hx-target="#preferences-section"
-          hx-swap="outerHTML">
+          hx-swap="outerHTML"
+          x-data="{ wsd: {{ weight_display.swell_direction }}, wss: {{ weight_display.swell_size }}, wsp: {{ weight_display.swell_period }}, wwd: {{ weight_display.wind_direction }}, wws: {{ weight_display.wind_speed }} }">
         {% csrf_token %}
 
         <!-- Direction ranges (synced with insightsMap AnglePicker) -->
+        <div class="flex items-center gap-2 mb-1">
+            <span class="text-xs text-gray-400 shrink-0">Weight</span>
+            <input type="range" min="0" max="100" step="1" name="weight_swell_direction"
+                   x-model="wsd" class="flex-1 h-1 accent-primary">
+            <span class="text-xs text-gray-400 w-8 text-right" x-text="wsd + '%'"></span>
+        </div>
         <div class="grid grid-cols-2 gap-3 mb-3">
             <div>
                 <label class="block text-xs text-gray-500 mb-1">Swell Dir Min</label>
@@ -34,6 +41,12 @@
                        class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
                        placeholder="&deg;">
             </div>
+        </div>
+        <div class="flex items-center gap-2 mb-1">
+            <span class="text-xs text-gray-400 shrink-0">Weight</span>
+            <input type="range" min="0" max="100" step="1" name="weight_wind_direction"
+                   x-model="wwd" class="flex-1 h-1 accent-primary">
+            <span class="text-xs text-gray-400 w-8 text-right" x-text="wwd + '%'"></span>
         </div>
         <div class="grid grid-cols-2 gap-3 mb-3">
             <div>
@@ -53,6 +66,12 @@
         </div>
 
         <!-- Swell Size & Period -->
+        <div class="flex items-center gap-2 mb-1">
+            <span class="text-xs text-gray-400 shrink-0">Weight</span>
+            <input type="range" min="0" max="100" step="1" name="weight_swell_size"
+                   x-model="wss" class="flex-1 h-1 accent-primary">
+            <span class="text-xs text-gray-400 w-8 text-right" x-text="wss + '%'"></span>
+        </div>
         <div class="grid grid-cols-2 gap-3 mb-3">
             <div>
                 <label class="block text-xs text-gray-500 mb-1">Swell Size Min</label>
@@ -68,6 +87,12 @@
                        class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
                        placeholder="m">
             </div>
+        </div>
+        <div class="flex items-center gap-2 mb-1">
+            <span class="text-xs text-gray-400 shrink-0">Weight</span>
+            <input type="range" min="0" max="100" step="1" name="weight_swell_period"
+                   x-model="wsp" class="flex-1 h-1 accent-primary">
+            <span class="text-xs text-gray-400 w-8 text-right" x-text="wsp + '%'"></span>
         </div>
         <div class="grid grid-cols-2 gap-3 mb-3">
             <div>
@@ -87,6 +112,12 @@
         </div>
 
         <!-- Wind Speed -->
+        <div class="flex items-center gap-2 mb-1">
+            <span class="text-xs text-gray-400 shrink-0">Weight</span>
+            <input type="range" min="0" max="100" step="1" name="weight_wind_speed"
+                   x-model="wws" class="flex-1 h-1 accent-primary">
+            <span class="text-xs text-gray-400 w-8 text-right" x-text="wws + '%'"></span>
+        </div>
         <div class="grid grid-cols-2 gap-3 mb-3">
             <div>
                 <label class="block text-xs text-gray-500 mb-1">Wind Speed Min</label>
@@ -117,6 +148,14 @@
                 <option value="high" {% if prefs.best_tide == "high" %}selected{% endif %}>High</option>
                 <option value="any" {% if prefs.best_tide == "any" %}selected{% endif %}>Any</option>
             </select>
+        </div>
+
+        <div class="flex items-center justify-between mb-3">
+            <button type="button"
+                    @click="wsd=25; wss=20; wsp=15; wwd=22; wws=18"
+                    class="text-xs text-gray-400 hover:text-gray-600">
+                Reset weights to defaults
+            </button>
         </div>
 
         <button type="submit"
@@ -227,6 +266,9 @@
             <p>Sea Level: Any</p>
         {% elif prefs.best_sea_level_min and prefs.best_sea_level_max %}
             <p>Sea Level: {{ prefs.best_sea_level_min }}{{ spot_pref_units.best_sea_level_min }} - {{ prefs.best_sea_level_max }}{{ spot_pref_units.best_sea_level_max }}</p>
+        {% endif %}
+        {% if has_custom_weights %}
+            <p class="text-gray-400 text-xs mt-2">Custom weights: Swell Dir {{ weight_display.swell_direction }}%, Size {{ weight_display.swell_size }}%, Period {{ weight_display.swell_period }}%, Wind Dir {{ weight_display.wind_direction }}%, Wind Spd {{ weight_display.wind_speed }}%</p>
         {% endif %}
     </div>
     {% else %}
