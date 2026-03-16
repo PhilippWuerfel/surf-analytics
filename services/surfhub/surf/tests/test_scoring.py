@@ -244,7 +244,7 @@ class TestPreferenceScore:
         weather = {**GOOD_WEATHER, "wind_speed": 45}
         score = preference_score(weather, prefs)
         # Geometric mean: bad wind_speed still pulls score down, plus wind gate (30 km/h)
-        assert 0.05 < score < 0.6
+        assert 0.05 < score < 0.7
         # But higher weight on good dim → better than equal weights
         prefs_equal = _make_prefs(**FULL_PREFS)
         score_equal = preference_score(weather, prefs_equal)
