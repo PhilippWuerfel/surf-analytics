@@ -1147,6 +1147,67 @@ Surfing,2025-10-11 17:26:25,true,"Test Session","6,70","715","1:35","117","171",
     assert session.comment == "Epic session!"  # Preserved
 
 
+@pytest.mark.django_db
+def test_csv_upload_near_duplicate_detection(user_for_update, spot_for_update):
+    """Test that CSV import skips sessions within 5 min with matching Garmin data."""
+    from surf.services.garmin import process_garmin_csv_upload_for_spot
+
+    # First upload with timestamp ending in :25
+    csv_first = '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Surfing,2025-10-11 17:26:25,true,"Test Session","6,70","715","1:35","117","171","2,3","4,2","23,1","0,0","-6","No","01:34:42","1","20","205","23,1","15:33","2,47","11,0","01:05:02","01:34:42"'''
+
+    results1 = process_garmin_csv_upload_for_spot(
+        user_for_update, csv_first, spot_for_update
+    )
+    assert results1["sessions_created"] == 1
+
+    # Second upload with timestamp ending in :00 (12 seconds earlier)
+    # Same distance (6.70) and waves (20) — should be detected as near-duplicate
+    csv_second = '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Surfing,2025-10-11 17:26:00,true,"Test Session","6,70","715","1:35","117","171","2,3","4,2","23,1","0,0","-6","No","01:34:42","1","20","205","23,1","15:33","2,47","11,0","01:05:02","01:34:42"'''
+
+    results2 = process_garmin_csv_upload_for_spot(
+        user_for_update, csv_second, spot_for_update
+    )
+    assert results2["sessions_created"] == 0
+    assert results2["sessions_skipped"] == 1
+    assert (
+        SurfSession.objects.filter(
+            user=user_for_update, surfspot=spot_for_update
+        ).count()
+        == 1
+    )
+
+
+@pytest.mark.django_db
+def test_csv_upload_outside_time_window_not_duplicate(user_for_update, spot_for_update):
+    """Test that sessions outside the 5-min window are not treated as duplicates."""
+    from surf.services.garmin import process_garmin_csv_upload_for_spot
+
+    csv_first = '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Surfing,2025-10-11 17:26:25,true,"Morning Session","6,70","715","1:35","117","171","2,3","4,2","23,1","0,0","-6","No","01:34:42","1","20","205","23,1","15:33","2,47","11,0","01:05:02","01:34:42"'''
+
+    results1 = process_garmin_csv_upload_for_spot(
+        user_for_update, csv_first, spot_for_update
+    )
+    assert results1["sessions_created"] == 1
+
+    # 6 minutes later — outside the window, should create a new session
+    csv_second = '''Activity Type,Date,Favorite,Title,Distance,Calories,session_time_surf,Avg HR,Max HR,Aerobic TE,Avg Speed,Max Speed,Training Stress Score®,Body Battery Drain,Decompression,Best Lap Time,Number of Laps,Total Waves,Longest Wave,Max Speed,Surf Time,Total Surf Distance,Avg Surf Speed,Moving Time,Elapsed Time
+Surfing,2025-10-11 17:32:26,true,"Evening Session","4,50","500","1:00","110","160","2,0","3,0","20,0","0,0","-5","No","01:00:00","1","10","150","20,0","10:00","1,50","10,0","00:45:00","01:00:00"'''
+
+    results2 = process_garmin_csv_upload_for_spot(
+        user_for_update, csv_second, spot_for_update
+    )
+    assert results2["sessions_created"] == 1
+    assert (
+        SurfSession.objects.filter(
+            user=user_for_update, surfspot=spot_for_update
+        ).count()
+        == 2
+    )
+
+
 # ---- SurfSpotSessionStats + Units Tests ----
 
 
