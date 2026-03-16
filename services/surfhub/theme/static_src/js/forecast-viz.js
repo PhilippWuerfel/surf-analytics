@@ -3,14 +3,14 @@
  * Time slider with tide curve, SVG compass, bar charts, and sparkline charts.
  * All driven by Alpine.js reactivity.
  *
- * Colors from weather-colors.js (WC) — CSS tokens defined in styles.css @theme:
+ * Colors from chart-colors.js (WC) — CSS tokens defined in styles.css @theme:
  *   Swell:     blue-500  — primary swell data
  *   2nd Swell: blue-300  — secondary swell
  *   Wind:      teal-500  — wind / gusts
  *   Best ranges are variable-colored (blue for swell, teal for wind)
  */
 
-// Color constants from centralized weather tokens (WC global from weather-colors.js)
+// Color constants from centralized tokens (WC global from chart-colors.js)
 const FC = {
     swell:       WC.swell,
     swellFill:   WC.swellFill,

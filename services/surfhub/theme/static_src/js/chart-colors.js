@@ -1,15 +1,30 @@
 /**
- * Weather color tokens — single source of truth for JS visualizations.
- * Matching CSS tokens defined in styles.css @theme (--color-swell, --color-wind).
+ * Chart color tokens — single source of truth for JS visualizations.
+ * Matching CSS tokens defined in styles.css @theme.
  *
- *   swell     blue-600  #2563eb   Primary swell
- *   swell-2nd blue-400  #60a5fa   Secondary swell
- *   wind      teal-500  #14b8a6   Wind / gusts
+ * Weather colors:
+ *   swell     blue-600    #2563eb   Primary swell
+ *   swell-2nd blue-400    #60a5fa   Secondary swell
+ *   wind      teal-500    #14b8a6   Wind / gusts
+ *
+ * Rating bucket colors (color-blind friendly, purple-grey-green):
+ *   favorite  emerald-700 #047857
+ *   good      emerald-500 #10b981
+ *   neutral   gray-400    #9ca3af
+ *   poor      violet-500  #8b5cf6
+ *   unrated   blue-500    #3b82f6
  */
 const WC = (function () {
     const swell = '#2563eb';
     const swell2nd = '#60a5fa';
     const wind = '#14b8a6';
+
+    // Rating bucket colors
+    const ratingFavorite = '#047857';
+    const ratingGood = '#10b981';
+    const ratingNeutral = '#9ca3af';
+    const ratingPoor = '#8b5cf6';
+    const ratingUnrated = '#3b82f6';
 
     function hexToRgb(hex) {
         const n = parseInt(hex.replace('#', ''), 16);
@@ -39,6 +54,13 @@ const WC = (function () {
         bestSwellFill: rgba(swell, 0.1),
         bestWindLine:  rgba(wind, 0.7),
         bestWindFill:  rgba(wind, 0.1),
+
+        // Rating bucket colors
+        ratingFavorite,
+        ratingGood,
+        ratingNeutral,
+        ratingPoor,
+        ratingUnrated,
 
         rgba,
     };

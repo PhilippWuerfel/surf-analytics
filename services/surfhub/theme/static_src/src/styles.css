@@ -38,6 +38,13 @@
   --color-swell: var(--color-blue-600);
   --color-swell-2nd: var(--color-blue-400);
   --color-wind: var(--color-teal-500);
+
+  /* Rating bucket colors — color-blind friendly (purple-grey-green) */
+  --color-rating-favorite: var(--color-emerald-700);
+  --color-rating-good: var(--color-emerald-500);
+  --color-rating-neutral: var(--color-gray-400);
+  --color-rating-poor: var(--color-violet-500);
+  --color-rating-unrated: var(--color-blue-500);
 }
 
 /* Base form input styles — replaces inline <style> blocks in templates.

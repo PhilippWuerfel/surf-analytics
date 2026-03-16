@@ -7,23 +7,9 @@
  * Lazy-initializes when Insights tab becomes visible.
  */
 
-// Weather colors from centralized tokens (WC global from weather-colors.js)
-// Only best-range colors vary by chart type (swell=blue, wind=teal)
-const COLORS = {
-    bestSwellLine: WC.bestSwellLine,
-    bestSwellFill: WC.bestSwellFill,
-    bestWindLine: WC.bestWindLine,
-    bestWindFill: WC.bestWindFill,
-};
-
-// Rating bucket colors — color-blind friendly (shared with HTML legend)
-const RATING = {
-    favorite: '#047857',  // emerald-700 — dark green
-    good: '#10b981',      // emerald-500 — green
-    neutral: '#9ca3af',   // gray-400
-    poor: '#8b5cf6',      // violet-500 — purple
-    unrated: '#3b82f6',   // blue-500
-};
+// All colors from centralized WC global (chart-colors.js)
+// Best-range colors: swell=blue, wind=teal
+// Rating bucket colors: color-blind friendly purple-grey-green
 
 const PLOTLY_CONFIG = {
     displayModeBar: false,
@@ -48,11 +34,11 @@ const LEGEND_DEFAULTS = {
 
 
 function _ratingColor(rating, isFavorite) {
-    if (isFavorite) return RATING.favorite;
-    if (rating >= 4) return RATING.good;
-    if (rating === 3) return RATING.neutral;
-    if (rating >= 1) return RATING.poor;
-    return RATING.unrated;
+    if (isFavorite) return WC.ratingFavorite;
+    if (rating >= 4) return WC.ratingGood;
+    if (rating === 3) return WC.ratingNeutral;
+    if (rating >= 1) return WC.ratingPoor;
+    return WC.ratingUnrated;
 }
 
 
@@ -67,11 +53,11 @@ function createHistogram(elementId, data, bestLine, bestFill) {
 
     // Stacked bars: unrated (bottom) → poor → neutral → good → favorite (top)
     const buckets = [
-        { key: 'unrated', color: RATING.unrated },
-        { key: 'poor', color: RATING.poor },
-        { key: 'neutral', color: RATING.neutral },
-        { key: 'good', color: RATING.good },
-        { key: 'favorite', color: RATING.favorite },
+        { key: 'unrated', color: WC.ratingUnrated },
+        { key: 'poor', color: WC.ratingPoor },
+        { key: 'neutral', color: WC.ratingNeutral },
+        { key: 'good', color: WC.ratingGood },
+        { key: 'favorite', color: WC.ratingFavorite },
     ];
 
     for (const b of buckets) {
@@ -158,11 +144,11 @@ function createPolarChart(elementId, data, bestLine, bestFill) {
 
     // Stacked barpolar: unrated (bottom) → poor → neutral → good → favorite (top)
     const buckets = [
-        { key: 'unrated', color: RATING.unrated },
-        { key: 'poor', color: RATING.poor },
-        { key: 'neutral', color: RATING.neutral },
-        { key: 'good', color: RATING.good },
-        { key: 'favorite', color: RATING.favorite },
+        { key: 'unrated', color: WC.ratingUnrated },
+        { key: 'poor', color: WC.ratingPoor },
+        { key: 'neutral', color: WC.ratingNeutral },
+        { key: 'good', color: WC.ratingGood },
+        { key: 'favorite', color: WC.ratingFavorite },
     ];
 
     for (const b of buckets) {
@@ -409,15 +395,15 @@ function initSessionCharts() {
     const data = JSON.parse(dataEl.textContent);
 
     createHistogram('chart-swell-height', data.swell_height,
-        COLORS.bestSwellLine, COLORS.bestSwellFill);
+        WC.bestSwellLine, WC.bestSwellFill);
     createPolarChart('chart-swell-direction', data.swell_direction,
-        COLORS.bestSwellLine, COLORS.bestSwellFill);
+        WC.bestSwellLine, WC.bestSwellFill);
     createScatterChart('chart-swell-scatter', data.swell_scatter,
-        COLORS.bestSwellLine, COLORS.bestSwellFill);
+        WC.bestSwellLine, WC.bestSwellFill);
     createHistogram('chart-wind-gust', data.wind_gust,
-        COLORS.bestWindLine, COLORS.bestWindFill);
+        WC.bestWindLine, WC.bestWindFill);
     createPolarChart('chart-wind-direction', data.wind_direction,
-        COLORS.bestWindLine, COLORS.bestWindFill);
+        WC.bestWindLine, WC.bestWindFill);
     createScatterChart('chart-wind-scatter', data.wind_scatter,
-        COLORS.bestWindLine, COLORS.bestWindFill, { circularX: true });
+        WC.bestWindLine, WC.bestWindFill, { circularX: true });
 }
