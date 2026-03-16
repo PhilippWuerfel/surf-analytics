@@ -107,6 +107,8 @@ Each doc has a distinct purpose — no duplication across them:
 - Be critical and concise
 - Don't add features beyond what's requested
 - Don't refactor surrounding code unless asked
+- Before writing new code, check if an existing function, template, or component already does most of what you need — extend it with a parameter rather than duplicating
+- When extending something to serve a broader purpose, rename it if the current name no longer reflects its scope (function, file, template, variable, class)
 - **Removing or relocating significant UI components (interactive widgets, map integrations, complex JS features) requires explicit confirmation.** A data model change does not imply the associated UI moves. Describe what will be removed and ask before editing.
 - Run `uv run ruff format . && uv run ruff check .` from `services/surfhub/` after code changes
 - Prefer editing `services/surfhub/` files (the active Django service)
