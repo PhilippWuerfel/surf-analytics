@@ -125,7 +125,9 @@ Each doc has a distinct purpose — no duplication across them:
 #### Design System (`theme/static_src/src/styles.css`)
 - **Design tokens** defined via Tailwind v4 `@theme` directive (not JS config)
 - **Colors**: Use semantic tokens (`bg-primary`, `text-danger`, `bg-accent`) not raw Tailwind colors (`bg-blue-600`). Tokens: `primary`, `danger`, `success`, `accent` with `-hover`/`-light` variants
-- **Weather colors**: `swell` (blue-600), `swell-2nd` (blue-400), `wind` (teal-500). Use `bg-swell`, `text-wind` etc. in templates. JS reads via `WC.*` global from `weather-colors.js`. Best ranges are variable-colored (blue for swell, teal for wind).
+- **Weather colors**: `swell` (blue-600), `swell-2nd` (blue-400), `wind` (teal-500). Use `bg-swell`, `text-wind` etc. in templates. Best ranges are variable-colored (blue for swell, teal for wind).
+- **Rating colors**: `rating-favorite` (emerald-700), `rating-good` (emerald-500), `rating-neutral` (gray-400), `rating-poor` (violet-500), `rating-unrated` (blue-500). Color-blind friendly purple-grey-green palette. Use `bg-rating-favorite` etc. in templates.
+- **JS chart colors**: `WC.*` global from `chart-colors.js` (loaded in `base.html`). Contains weather colors (`WC.swell`, `WC.wind`, `WC.bestSwellLine`, etc.) and rating colors (`WC.ratingFavorite`, `WC.ratingGood`, etc.). Hex values hardcoded because Tailwind v4 compiles to oklch.
 - **Text colors**: `text-text`, `text-text-secondary`, `text-text-muted`, `text-text-placeholder` (adopt incrementally when touching templates)
 - **Fonts**: `--font-sans` (Inter + system fallback), `--font-mono` — change in one place
 - **Form inputs**: Base styles in `@layer base`. Inputs in `<form>` get `block w-full` automatically. Filter toolbars use `class="toolbar"` on `<form>` to opt out
@@ -446,7 +448,7 @@ Each service has its own `.venv` (managed by uv):
 - Spot checks (quick observations without surfing, convertible to sessions)
 - Today's forecast interactive visualization (SVG compass, sparklines, time slider with tide curve)
 - 7-day forecast with HTMX day pagination
-- Session condition analysis charts (6 Plotly charts on Insights tab)
+- Rating-colored condition charts (6 Plotly charts on Insights tab — sessions + spot checks merged, stacked by rating bucket, color-blind friendly)
 - Session detail with historical weather context
 - Filtering, sorting, and search for spots and sessions
 - Metric/imperial unit conversion
