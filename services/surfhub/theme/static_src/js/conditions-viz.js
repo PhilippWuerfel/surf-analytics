@@ -1,5 +1,5 @@
 /**
- * Forecast visualization component for the Today's Forecast tab.
+ * Conditions visualization component (forecast + historical weather).
  * Time slider with tide curve, SVG compass, bar charts, and sparkline charts.
  * All driven by Alpine.js reactivity.
  *
@@ -23,7 +23,7 @@ const FC = {
 };
 
 /* eslint-disable no-unused-vars */
-function forecastViz(rawData) {
+function conditionsViz(rawData) {
     return {
         data: rawData,
         sliderHour: Math.min(23, Math.max(0, Math.round(rawData.now_hour || 12))),

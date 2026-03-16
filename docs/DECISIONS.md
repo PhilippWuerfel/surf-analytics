@@ -301,7 +301,7 @@ This caused weather timelines to misalign with session times, and session times 
 - Chart.js / Plotly for sparklines: Overkill for simple line + area charts. Raw SVG with Catmull-Rom smoothing is ~50 lines
 - Keep Leaflet map on Today tab: Redundant with Map page and Insights tab
 
-**File**: `theme/static/js/forecast-viz.js` (~550 lines, Alpine.js component)
+**File**: `theme/static_src/js/conditions-viz.js` (~550 lines, Alpine.js component)
 
 ---
 

@@ -20,7 +20,7 @@ FORECAST_STALE_HOURS = 4
 def serialize_forecast_day(
     forecast_hours, prefs, spot, spot_tz, unit_system, target_date
 ):
-    """Serialize a single day's hourly forecast + preferences for the forecastViz JS component.
+    """Serialize a single day's hourly forecast + preferences for the conditionsViz JS component.
 
     Args:
         forecast_hours: WeatherData queryset/list for the day
@@ -176,7 +176,7 @@ def get_forecast_day_context(spot, day_date_str, user, highlights=None):
         spot: SurfSpot instance
         day_date_str: date string in YYYY-MM-DD format
         user: User instance
-        highlights: optional list of highlight band dicts for forecastViz
+        highlights: optional list of highlight band dicts for conditionsViz
 
     Returns dict with forecast_json, has_data, and spot_tz.
 

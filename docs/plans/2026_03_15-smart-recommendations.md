@@ -78,12 +78,12 @@ Fallback: if `UserSurfSpotPreferences` has nulls but `SurfSpotSessionStats` exis
 
 Show preference score per forecast hour on the existing forecast visualization. Users see immediately which hours match their preferences.
 
-**Approach**: Add `pref_scores` array to the `serialize_forecast_day()` output. Each hour gets a 0-1 score (or null). The `forecastViz` Alpine component renders a color-coded bar or background tint on the time slider.
+**Approach**: Add `pref_scores` array to the `serialize_forecast_day()` output. Each hour gets a 0-1 score (or null). The `conditionsViz` Alpine component renders a color-coded bar or background tint on the time slider.
 
 **Files**:
 - `surf/services/forecast.py` — call `preference_score()` per hour, include in serialized output
 - `surf/services/scoring.py` — already built in 2a
-- `theme/static_src/src/js/forecast-viz.js` — render score indicator (color gradient on time slider track, or small score badge per hour)
+- `theme/static_src/src/js/conditions-viz.js` — render score indicator (color gradient on time slider track, or small score badge per hour)
 - `surf/templates/surf/includes/forecast_day_partial.html` — if needed
 
 **Visualization options** (pick one, iterate):
@@ -141,7 +141,7 @@ When preference score is `None` (no prefs set), fall back to baseline only.
 
 Update forecast serialization to include `total_scores` alongside `pref_scores`.
 
-**Files**: `surf/services/scoring.py` (combine function), `surf/services/forecast.py`, `forecast-viz.js`
+**Files**: `surf/services/scoring.py` (combine function), `surf/services/forecast.py`, `conditions-viz.js`
 
 **Test**: verify combined score on forecast. Spot with no prefs shows baseline only. Spot with prefs shows blend.
 
@@ -222,7 +222,7 @@ Graceful degradation:
 
 Update forecast tab to show the full combined score.
 
-**Files**: `surf/services/scoring.py`, `surf/services/forecast.py`, `forecast-viz.js`
+**Files**: `surf/services/scoring.py`, `surf/services/forecast.py`, `conditions-viz.js`
 
 **Test**: unit tests for all degradation paths. Manual test on spots with varying data richness.
 
@@ -368,7 +368,7 @@ Step 2a is the next starting point (independent of completed Step 1).
 | `surf/templates/surf/includes/insights_tab_partial.html` | Edit | ~~1b~~, 2c, 3c, 4d, 4e | Step 1 done |
 | `surf/templates/surf/includes/forecast_day_partial.html` | Edit | 2b, 3b | |
 | `theme/static_src/js/condition-charts.js` | Edit | ~~1b~~, 4d | Step 1 done (renamed from session-charts.js) |
-| `theme/static_src/src/js/forecast-viz.js` | Edit | 2b, 3b | |
+| `theme/static_src/src/js/conditions-viz.js` | Edit | 2b, 3b | |
 | `surf/tests/test_scoring.py` | **New** | 2a, 3a, 4a, 4b, 4c | |
 | `surf/tests/test_recommendations.py` | **New** | 5a, 5b | |
 | `surf/tests/test_existing.py` | Edit | ~~1b~~ | Step 1 done |

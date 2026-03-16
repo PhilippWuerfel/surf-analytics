@@ -1,4 +1,4 @@
-<div x-data="forecastViz({{ forecast_json }})"
+<div x-data="conditionsViz({{ forecast_json }})"
      x-init="init()" x-cloak>
 
     {% if has_data %}
@@ -102,7 +102,7 @@
     </div>
     {% else %}
     <div class="text-center py-8 text-gray-500">
-        <p>No hourly forecast available for this day</p>
+        <p>No hourly data available for this day</p>
         <p class="text-sm mt-2">Weather data may be loading in the background.</p>
     </div>
     {% endif %}
