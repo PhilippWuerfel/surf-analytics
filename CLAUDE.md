@@ -107,8 +107,7 @@ Each doc has a distinct purpose — no duplication across them:
 - Be critical and concise
 - Don't add features beyond what's requested
 - Don't refactor surrounding code unless asked
-- Before writing new code, check if an existing function, template, or component already does most of what you need — extend it with a parameter rather than duplicating
-- When extending something to serve a broader purpose, rename it if the current name no longer reflects its scope (function, file, template, variable, class)
+- **DRY is a hard rule**: before writing new code, check if an existing function, template, or component already does most of what you need — extend it with a parameter rather than duplicating. When extending something to serve a broader purpose, rename it if the current name no longer reflects its scope
 - **Removing or relocating significant UI components (interactive widgets, map integrations, complex JS features) requires explicit confirmation.** A data model change does not imply the associated UI moves. Describe what will be removed and ask before editing.
 - Run `uv run ruff format . && uv run ruff check .` from `services/surfhub/` after code changes
 - Prefer editing `services/surfhub/` files (the active Django service)
@@ -168,7 +167,10 @@ Standard Tailwind classes — no CSS custom properties for spacing.
 - **Buttons** (`button.html`): Use `{% include "components/button.html" with variant="primary" label="Save" %}`. Variants: `primary`, `secondary`, `danger`, `accent`, `ghost`. Sizes: `sm`, `md`. Icons: `pencil`, `trash`, `plus`, `arrow-left`, `check`, `x`, `upload`, `swap`. Supports `tag="a"` for links, `alpine_click` for Alpine.js `@click` handlers
 - **Badges** (`badge.html`): Use `{% include "components/badge.html" with label="Text" variant="info" %}`. Variants: `info`, `accent`, `success`, `warning`, `danger`, `muted`
 - **Alerts** (`alert.html`): Use `{% include "components/alert.html" with variant="info" title="Title" body="Text" %}`. Variants: `info`, `warning`, `success`, `danger`. Optional icon per variant. For complex body content with template vars, use matching color classes directly
-- **Delete confirmation**: Use Alpine.js modal pattern with button component (`alpine_click="showDelete = true"`), not `onsubmit="return confirm(...)"`
+- **Delete confirmation** (`delete_modal.html`): Use `{% include "components/delete_modal.html" with title="Delete Session" delete_url=url %}`. Requires `showDelete` in parent `x-data`. Trigger with button component (`alpine_click="showDelete = true"`). Optional `description` parameter.
+- **Form fields** (`form_field.html`): Use `{% include "components/form_field.html" with field=form.title %}`. Renders label, widget, help text, and errors. Handles checkbox layout automatically (`CheckboxInput` detected).
+- **Spot info box** (`spot_info_box.html`): Use `{% include "components/spot_info_box.html" with spot=spot %}`. Blue info banner showing spot name + country + region.
+- **Infinite scroll** (`infinite_scroll_trigger.html`): Use `{% include "components/infinite_scroll_trigger.html" with base_url=url container_id="my-list" %}`. Requires `has_next`, `next_page`, `query_string` in context (provided by `paginate_queryset()`).
 - **Back links**: Use `{% include "components/button.html" with variant="ghost" tag="a" href=url icon="arrow-left" label="Back" size="sm" %}`
 - **Icons**: Heroicons (inline SVG) — pencil for edit, trash for delete, plus for add, arrow-left for back
 - **Hints** (`hint.html`): Use `{% include "components/hint.html" with text="..." %}` for `(?)` tooltips next to section headings. Hover on desktop, tap on mobile. Keep text under ~25 words describing user benefit and feature connections, not implementation details. When adding/changing/removing a non-obvious feature, check if an associated hint needs adding or updating. Constants used in both Python and templates (like `MIN_SESSIONS_FOR_SUGGEST`) must be passed via context, never hardcoded in templates.
@@ -364,7 +366,7 @@ surf-analytics/
         recommendations.py           # Spot recommendation service (stub)
       tasks.py                       # update_spot_session_stats
       forms.py                       # CSV upload, spot/session forms
-      utils.py                       # Timezone helpers (get_spot_timezone, localize_to_utc)
+      utils.py                       # Timezone helpers, pagination, datetime formatting
       urls.py                        # /spots/*, /sessions/*
       templates/surf/                # HTMX templates
       tests/                         # Test package

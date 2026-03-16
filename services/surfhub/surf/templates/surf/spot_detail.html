@@ -34,20 +34,8 @@
             {% include "components/button.html" with variant="ghost" tag="a" href=spot_edit_url icon="pencil" title="Edit spot" size="sm" %}
             <div x-data="{ showDelete: false }">
                 {% include "components/button.html" with variant="ghost" icon="trash" title="Delete spot" size="sm" alpine_click="showDelete = true" %}
-                <!-- Delete Modal -->
-                <div x-show="showDelete" x-cloak class="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-                    <div @click.away="showDelete = false" class="bg-white rounded-lg p-6 max-w-md w-full shadow-lg">
-                        <h3 class="text-lg font-semibold text-gray-900 mb-2">Delete {{ spot.name }}?</h3>
-                        <p class="text-gray-600 mb-6 text-sm">This will permanently remove all weather data and sessions. This action cannot be undone.</p>
-                        <div class="flex justify-end gap-3">
-                            {% include "components/button.html" with variant="secondary" label="Cancel" alpine_click="showDelete = false" %}
-                            <form method="post" action="{% url 'surf:spot_delete' spot.id %}" class="inline">
-                                {% csrf_token %}
-                                {% include "components/button.html" with variant="danger" type="submit" icon="trash" label="Delete" %}
-                            </form>
-                        </div>
-                    </div>
-                </div>
+                {% url 'surf:spot_delete' spot.id as delete_url %}
+                {% include "components/delete_modal.html" with title="Delete "|add:spot.name|add:"?" description="This will permanently remove all weather data and sessions. This action cannot be undone." delete_url=delete_url %}
             </div>
             {% endif %}
         </div>

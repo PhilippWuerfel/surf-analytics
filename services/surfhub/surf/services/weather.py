@@ -63,63 +63,40 @@ def get_hourly_weather(spot, dt, duration_hours=0):
     return closest, hourly_weather
 
 
+def _log_entry_detail_context(entry, context_key, highlight_label, duration_hours=None):
+    """Shared logic for session/check detail context assembly."""
+    spot = entry.surfspot
+    spot_tz = get_spot_timezone(spot)
+    local_dt = entry.datetime.astimezone(spot_tz)
+    start_hour = local_dt.hour + local_dt.minute / 60
+
+    highlight = {
+        "startHour": round(start_hour, 2),
+        "endHour": round(min(24, start_hour + duration_hours), 2)
+        if duration_hours
+        else None,
+        "color": "#ef4444",
+        "label": highlight_label,
+    }
+
+    ctx = get_forecast_day_context(
+        spot, local_dt.date().isoformat(), entry.user, highlights=[highlight]
+    )
+
+    return {context_key: entry, **ctx}
+
+
 def get_session_detail_context(session):
     """Assemble weather context for session detail page."""
-    spot = session.surfspot
-    spot_tz = get_spot_timezone(spot)
-    local_dt = session.datetime.astimezone(spot_tz)
-    target_date = local_dt.date()
-
-    # Session duration in hours
     duration_hours = 2
     if hasattr(session, "elapsed_time") and session.elapsed_time:
         duration_hours = session.elapsed_time.total_seconds() / 3600
 
-    start_hour = local_dt.hour + local_dt.minute / 60
-    end_hour = min(24, start_hour + duration_hours)
-
-    highlights = [
-        {
-            "startHour": round(start_hour, 2),
-            "endHour": round(end_hour, 2),
-            "color": "#ef4444",
-            "label": "Session",
-        }
-    ]
-
-    ctx = get_forecast_day_context(
-        spot, target_date.isoformat(), session.user, highlights=highlights
+    return _log_entry_detail_context(
+        session, "session", "Session", duration_hours=duration_hours
     )
-
-    return {
-        "session": session,
-        **ctx,
-    }
 
 
 def get_spot_check_detail_context(spot_check):
     """Assemble weather context for spot check detail page."""
-    spot = spot_check.surfspot
-    spot_tz = get_spot_timezone(spot)
-    local_dt = spot_check.datetime.astimezone(spot_tz)
-    target_date = local_dt.date()
-
-    marker_hour = local_dt.hour + local_dt.minute / 60
-
-    highlights = [
-        {
-            "startHour": round(marker_hour, 2),
-            "endHour": None,
-            "color": "#ef4444",
-            "label": "Observation",
-        }
-    ]
-
-    ctx = get_forecast_day_context(
-        spot, target_date.isoformat(), spot_check.user, highlights=highlights
-    )
-
-    return {
-        "spot_check": spot_check,
-        **ctx,
-    }
+    return _log_entry_detail_context(spot_check, "spot_check", "Observation")

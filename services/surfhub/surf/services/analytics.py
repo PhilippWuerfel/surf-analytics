@@ -539,7 +539,7 @@ def get_insights_tab_context(spot, user):
     from ..utils import get_spot_timezone
 
     spot_tz = get_spot_timezone(spot)
-    prefs, _ = UserSurfSpotPreferences.objects.get_or_create(user=user, spot=spot)
+    prefs = UserSurfSpotPreferences.for_user_spot(user, spot)
     session_stats = spot.session_stats_set.filter(user=user).first()
     chart_data = get_session_condition_chart_data(spot, user, prefs=prefs)
     session_count = spot.sessions.filter(user=user).count()

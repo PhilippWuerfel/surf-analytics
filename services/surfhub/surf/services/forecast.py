@@ -143,7 +143,7 @@ def get_spot_detail_forecast_context(spot, user):
     if forecast_incomplete or is_stale:
         fetch_forecast_for_spot.delay(spot.id, hours=168)
 
-    prefs, _ = UserSurfSpotPreferences.objects.get_or_create(user=user, spot=spot)
+    prefs = UserSurfSpotPreferences.for_user_spot(user, spot)
 
     forecast_json = serialize_forecast_day(
         today_forecast, prefs, spot, spot_tz, user.preferred_units, today
@@ -195,7 +195,7 @@ def get_forecast_day_context(spot, day_date_str, user, highlights=None):
         units=user.preferred_units,
     )
 
-    prefs, _ = UserSurfSpotPreferences.objects.get_or_create(user=user, spot=spot)
+    prefs = UserSurfSpotPreferences.for_user_spot(user, spot)
 
     forecast_data = serialize_forecast_day(
         forecast, prefs, spot, spot_tz, user.preferred_units, target_date

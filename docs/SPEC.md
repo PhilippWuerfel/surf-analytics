@@ -46,11 +46,14 @@ Per-user, per-spot preference model (`unique_together = [user, spot]`):
 - **Swell**: `best_swell_direction_min/max` (degrees 0-360), `best_swell_size_min/max` (meters), `best_swell_wave_period_min/max` (seconds)
 - **Wind**: `best_wind_direction_min/max` (degrees 0-360), `best_wind_speed_min/max` (km/h)
 
-Helper methods handle 360-degree wraparound for direction ranges:
-- `is_swell_direction_in_range(direction)`
-- `is_wind_direction_in_range(direction)`
-- `is_swell_size_in_range(size)`
-- `is_wind_speed_in_range(speed)`
+Helper methods handle 360-degree wraparound for direction ranges via shared `_is_in_range(value, min_attr, max_attr, circular=False)`:
+- `is_swell_direction_in_range(direction)` — circular
+- `is_wind_direction_in_range(direction)` — circular
+- `is_swell_size_in_range(size)` — linear
+- `is_swell_wave_period_in_range(period)` — linear
+- `is_wind_speed_in_range(speed)` — linear
+
+Convenience classmethod: `UserSurfSpotPreferences.for_user_spot(user, spot)` — get-or-create preferences for a user-spot pair.
 
 Preferences are managed exclusively via the **Insights tab** on spot detail (HTMX inline editing), not on spot create/edit forms.
 

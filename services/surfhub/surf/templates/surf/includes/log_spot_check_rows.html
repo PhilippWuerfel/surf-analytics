@@ -31,11 +31,6 @@
     </div>
 {% endfor %}
 
-{% if has_next %}
-<div hx-get="{% url 'surf:spot_log_spot_checks' spot.id %}?page={{ next_page }}"
-     hx-trigger="intersect root:#log-spot-checks"
-     hx-swap="outerHTML">
-    {% include "components/spinner.html" %}
-</div>
-{% endif %}
+{% url 'surf:spot_log_spot_checks' spot.id as base_url %}
+{% include "components/infinite_scroll_trigger.html" with base_url=base_url container_id="log-spot-checks" %}
 {% endtimezone %}

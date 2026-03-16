@@ -1,7 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.core.paginator import Paginator
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -33,7 +32,7 @@ from .services import (
     localize_to_utc,
     process_garmin_csv_upload_for_spot,
 )
-from .utils import get_spot_timezone
+from .utils import format_local_datetime, get_spot_timezone, paginate_queryset
 
 User = get_user_model()
 
@@ -166,7 +165,7 @@ def spot_forecast_day(request, spot_id, day_date):
 def spot_tab_insights(request, spot_id):
     """HTMX endpoint: return Insights tab content for a spot."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
-    if spot.created_by != request.user and spot.visibility != "public":
+    if not can_view_spot(request.user, spot):
         return HttpResponse("")
 
     context = get_insights_tab_context(spot, request.user)
@@ -177,7 +176,7 @@ def spot_tab_insights(request, spot_id):
 def spot_tab_log(request, spot_id):
     """HTMX endpoint: return Log tab content for a spot."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
-    if spot.created_by != request.user and spot.visibility != "public":
+    if not can_view_spot(request.user, spot):
         return HttpResponse("")
 
     return render(
@@ -191,25 +190,17 @@ def spot_tab_log(request, spot_id):
 def spot_log_sessions(request, spot_id):
     """HTMX endpoint: paginated sessions for a spot's log tab."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
-    if spot.created_by != request.user and spot.visibility != "public":
+    if not can_view_spot(request.user, spot):
         return HttpResponse("")
 
     spot_tz = get_spot_timezone(spot)
     sessions = spot.sessions.filter(user=request.user).order_by("-datetime")
-
-    paginator = Paginator(sessions, 5)
-    page_obj = paginator.get_page(request.GET.get("page", 1))
+    page_obj, pag_ctx = paginate_queryset(sessions, request, 5)
 
     return render(
         request,
         "surf/includes/log_session_rows.html",
-        {
-            "spot": spot,
-            "spot_tz": spot_tz,
-            "sessions": page_obj,
-            "has_next": page_obj.has_next(),
-            "next_page": page_obj.next_page_number() if page_obj.has_next() else None,
-        },
+        {"spot": spot, "spot_tz": spot_tz, "sessions": page_obj, **pag_ctx},
     )
 
 
@@ -217,25 +208,17 @@ def spot_log_sessions(request, spot_id):
 def spot_log_spot_checks(request, spot_id):
     """HTMX endpoint: paginated spot checks for a spot's log tab."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
-    if spot.created_by != request.user and spot.visibility != "public":
+    if not can_view_spot(request.user, spot):
         return HttpResponse("")
 
     spot_tz = get_spot_timezone(spot)
     spot_checks = spot.checks.filter(user=request.user).order_by("-datetime")
-
-    paginator = Paginator(spot_checks, 5)
-    page_obj = paginator.get_page(request.GET.get("page", 1))
+    page_obj, pag_ctx = paginate_queryset(spot_checks, request, 5)
 
     return render(
         request,
         "surf/includes/log_spot_check_rows.html",
-        {
-            "spot": spot,
-            "spot_tz": spot_tz,
-            "spot_checks": page_obj,
-            "has_next": page_obj.has_next(),
-            "next_page": page_obj.next_page_number() if page_obj.has_next() else None,
-        },
+        {"spot": spot, "spot_tz": spot_tz, "spot_checks": page_obj, **pag_ctx},
     )
 
 
@@ -243,35 +226,17 @@ def spot_log_spot_checks(request, spot_id):
 def session_list(request):
     """Display user's surf sessions with filtering and sorting."""
     context = get_filtered_sessions(request.user, request.GET)
-
-    # Paginate the filtered sessions queryset
-    paginator = Paginator(context.pop("sessions"), 20)
-    page_number = request.GET.get("page", 1)
-    page_obj = paginator.get_page(page_number)
-
-    # Build query string without page param for load-more URLs
-    query_params = request.GET.copy()
-    query_params.pop("page", None)
-    query_string = query_params.urlencode()
+    page_obj, pag_ctx = paginate_queryset(context.pop("sessions"), request, 20)
 
     context["sessions"] = page_obj
-    context["has_next"] = page_obj.has_next()
-    context["next_page"] = page_obj.next_page_number() if page_obj.has_next() else None
-    context["query_string"] = query_string
+    context.update(pag_ctx)
 
     # HTMX pagination: return rows partial only
     if request.headers.get("HX-Request"):
         return render(
             request,
             "surf/includes/session_list_rows.html",
-            {
-                "sessions": page_obj,
-                "has_next": page_obj.has_next(),
-                "next_page": page_obj.next_page_number()
-                if page_obj.has_next()
-                else None,
-                "query_string": query_string,
-            },
+            {"sessions": page_obj, **pag_ctx},
         )
 
     context["nav_active"] = "logbook"
@@ -288,23 +253,12 @@ def spot_check_list(request):
     if surf_spot_filter:
         spot_checks = spot_checks.filter(surfspot__name__icontains=surf_spot_filter)
     spot_checks = spot_checks.order_by("-datetime")
-
-    paginator = Paginator(spot_checks, 20)
-    page_obj = paginator.get_page(request.GET.get("page", 1))
-
-    query_params = request.GET.copy()
-    query_params.pop("page", None)
-    query_string = query_params.urlencode()
+    page_obj, pag_ctx = paginate_queryset(spot_checks, request, 20)
 
     return render(
         request,
         "surf/includes/spot_check_list_rows.html",
-        {
-            "spot_checks": page_obj,
-            "has_next": page_obj.has_next(),
-            "next_page": page_obj.next_page_number() if page_obj.has_next() else None,
-            "query_string": query_string,
-        },
+        {"spot_checks": page_obj, **pag_ctx},
     )
 
 
@@ -324,8 +278,7 @@ def spot_csv_upload(request, spot_id):
     """Handle CSV file upload for a specific spot."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
 
-    # Permission: user owns spot or spot is public
-    if spot.created_by != request.user and spot.visibility != "public":
+    if not can_view_spot(request.user, spot):
         messages.error(request, "You do not have permission to upload to this spot.")
         return redirect("surf:spot_list")
 
@@ -395,8 +348,7 @@ def session_create(request, spot_id):
     """Create a new surf session for a specific spot."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
 
-    # Permission: user owns spot or spot is public
-    if spot.created_by != request.user and spot.visibility != "public":
+    if not can_view_spot(request.user, spot):
         messages.error(request, "You do not have permission to add sessions here.")
         return redirect("surf:spot_list")
 
@@ -441,9 +393,7 @@ def session_edit(request, session_id):
             return redirect("surf:session_detail", session_id=session.id)
     else:
         form = SurfSessionForm(instance=session)
-        # Convert stored UTC to spot-local for form display
-        local_dt = session.datetime.astimezone(spot_tz)
-        form.initial["datetime"] = local_dt.strftime("%Y-%m-%dT%H:%M")
+        form.initial["datetime"] = format_local_datetime(session.datetime, spot_tz)
 
     context = {
         "form": form,
@@ -570,16 +520,13 @@ def spot_preferences_edit(request, spot_id):
     """Edit user's condition preferences for a spot."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
 
-    # Permission: user owns spot or spot is public
-    if spot.created_by != request.user and spot.visibility != "public":
+    if not can_view_spot(request.user, spot):
         messages.error(
             request, "You do not have permission to edit preferences for this spot."
         )
         return redirect("surf:spot_list")
 
-    prefs, _created = UserSurfSpotPreferences.objects.get_or_create(
-        user=request.user, spot=spot
-    )
+    prefs = UserSurfSpotPreferences.for_user_spot(request.user, spot)
 
     if request.method == "POST":
         form = UserSurfSpotPreferencesForm(request.POST, instance=prefs)
@@ -604,12 +551,10 @@ def spot_preferences_edit(request, spot_id):
 def spot_preferences_partial(request, spot_id):
     """HTMX partial: display or edit preferences inline on spot_detail."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
-    if spot.created_by != request.user and spot.visibility != "public":
+    if not can_view_spot(request.user, spot):
         return render(request, "surf/includes/spot_preferences_partial.html", {})
 
-    prefs, _ = UserSurfSpotPreferences.objects.get_or_create(
-        user=request.user, spot=spot
-    )
+    prefs = UserSurfSpotPreferences.for_user_spot(request.user, spot)
     session_count = spot.sessions.filter(user=request.user).count()
     edit_mode = request.GET.get("edit") == "1"
 
@@ -632,9 +577,7 @@ def spot_preferences_partial(request, spot_id):
 def spot_favorite_toggle(request, spot_id):
     """HTMX endpoint: toggle favorite status for a spot."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
-    prefs, _ = UserSurfSpotPreferences.objects.get_or_create(
-        user=request.user, spot=spot
-    )
+    prefs = UserSurfSpotPreferences.for_user_spot(request.user, spot)
     prefs.is_favorite = not prefs.is_favorite
     prefs.save(update_fields=["is_favorite"])
     return render(
@@ -649,9 +592,7 @@ def spot_favorite_toggle(request, spot_id):
 def spot_notes_save(request, spot_id):
     """HTMX endpoint: save user notes for a spot and return display partial."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
-    prefs, _ = UserSurfSpotPreferences.objects.get_or_create(
-        user=request.user, spot=spot
-    )
+    prefs = UserSurfSpotPreferences.for_user_spot(request.user, spot)
     prefs.notes = request.POST.get("notes", "").strip()
     prefs.save(update_fields=["notes"])
     return render(
@@ -666,12 +607,10 @@ def spot_notes_save(request, spot_id):
 def spot_preferences_save(request, spot_id):
     """HTMX endpoint: save preferences and return display partial."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
-    if spot.created_by != request.user and spot.visibility != "public":
+    if not can_view_spot(request.user, spot):
         return render(request, "surf/includes/spot_preferences_partial.html", {})
 
-    prefs, _ = UserSurfSpotPreferences.objects.get_or_create(
-        user=request.user, spot=spot
-    )
+    prefs = UserSurfSpotPreferences.for_user_spot(request.user, spot)
 
     # Update all preference fields from POST data
     float_fields = [
@@ -715,12 +654,10 @@ def spot_preferences_save(request, spot_id):
 def spot_preferences_suggest(request, spot_id):
     """HTMX endpoint: derive preferences from session history and return edit partial with suggested values."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
-    if spot.created_by != request.user and spot.visibility != "public":
+    if not can_view_spot(request.user, spot):
         return render(request, "surf/includes/spot_preferences_partial.html", {})
 
-    prefs, _ = UserSurfSpotPreferences.objects.get_or_create(
-        user=request.user, spot=spot
-    )
+    prefs = UserSurfSpotPreferences.for_user_spot(request.user, spot)
 
     suggestions = derive_spot_preferences(spot, request.user)
     if suggestions:
@@ -748,7 +685,7 @@ def spot_check_create(request, spot_id):
     """Create a quick spot check observation."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
 
-    if spot.created_by != request.user and spot.visibility != "public":
+    if not can_view_spot(request.user, spot):
         messages.error(request, "You do not have permission to check this spot.")
         return redirect("surf:spot_list")
 
@@ -765,10 +702,8 @@ def spot_check_create(request, spot_id):
             messages.success(request, f"Spot check at {spot.name} saved.")
             return redirect("surf:spot_check_detail", spot_check_id=spot_check.id)
     else:
-        # Pre-fill datetime with now in spot-local timezone
-        local_now = timezone.now().astimezone(spot_tz)
         form = SurfSpotCheckForm(
-            initial={"datetime": local_now.strftime("%Y-%m-%dT%H:%M")}
+            initial={"datetime": format_local_datetime(timezone.now(), spot_tz)}
         )
 
     context = {
@@ -813,8 +748,7 @@ def spot_check_edit(request, spot_check_id):
             return redirect("surf:spot_check_detail", spot_check_id=spot_check.id)
     else:
         form = SurfSpotCheckForm(instance=spot_check)
-        local_dt = spot_check.datetime.astimezone(spot_tz)
-        form.initial["datetime"] = local_dt.strftime("%Y-%m-%dT%H:%M")
+        form.initial["datetime"] = format_local_datetime(spot_check.datetime, spot_tz)
 
     context = {
         "form": form,
@@ -866,11 +800,9 @@ def convert_spot_check_to_session(request, spot_check_id):
             )
             return redirect("surf:session_detail", session_id=session.id)
     else:
-        # Pre-fill form with spot check data in spot-local timezone
-        local_dt = spot_check.datetime.astimezone(spot_tz)
         form = SurfSessionForm(
             initial={
-                "datetime": local_dt.strftime("%Y-%m-%dT%H:%M"),
+                "datetime": format_local_datetime(spot_check.datetime, spot_tz),
                 "wave_size": spot_check.wave_size,
                 "surf_condition_rating": spot_check.surf_condition_rating,
                 "crowd_rating": spot_check.crowd_rating,

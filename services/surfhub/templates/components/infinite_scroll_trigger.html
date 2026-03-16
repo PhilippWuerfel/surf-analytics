@@ -1,0 +1,22 @@
+{% comment %}
+Infinite scroll trigger — loads next page on intersect via HTMX.
+
+Usage:
+  {% url 'surf:session_list' as base_url %}
+  {% include "components/infinite_scroll_trigger.html" with base_url=base_url container_id="session-rows" %}
+
+Parameters:
+  base_url     — URL path without query params (required)
+  container_id — ID of the scrollable container for intersection root (required)
+  query_string — existing filter params to preserve (optional)
+  has_next     — whether there's a next page (from pagination context)
+  next_page    — next page number (from pagination context)
+{% endcomment %}
+
+{% if has_next %}
+<div hx-get="{{ base_url }}?{% if query_string %}{{ query_string }}&{% endif %}page={{ next_page }}"
+     hx-trigger="intersect root:#{{ container_id }}"
+     hx-swap="outerHTML">
+    {% include "components/spinner.html" %}
+</div>
+{% endif %}

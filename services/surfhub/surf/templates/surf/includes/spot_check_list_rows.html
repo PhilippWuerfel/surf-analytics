@@ -25,10 +25,5 @@
     </div>
 {% endfor %}
 
-{% if has_next %}
-<div hx-get="{% url 'surf:spot_check_list' %}?{{ query_string }}&page={{ next_page }}"
-     hx-trigger="intersect root:#spot-check-rows"
-     hx-swap="outerHTML">
-    {% include "components/spinner.html" %}
-</div>
-{% endif %}
+{% url 'surf:spot_check_list' as base_url %}
+{% include "components/infinite_scroll_trigger.html" with base_url=base_url container_id="spot-check-rows" %}

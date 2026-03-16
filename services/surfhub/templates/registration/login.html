@@ -20,35 +20,8 @@
             {% csrf_token %}
 
             <div class="space-y-4">
-                <!-- Email Field -->
-                <div>
-                    <label for="{{ form.username.id_for_label }}" class="block text-sm font-medium text-gray-700">
-                        Email Address
-                    </label>
-                    <div class="mt-1">
-                        {{ form.username }}
-                        {% if form.username.errors %}
-                            <div class="text-red-600 text-sm mt-1">
-                                {{ form.username.errors.0 }}
-                            </div>
-                        {% endif %}
-                    </div>
-                </div>
-
-                <!-- Password Field -->
-                <div>
-                    <label for="{{ form.password.id_for_label }}" class="block text-sm font-medium text-gray-700">
-                        Password
-                    </label>
-                    <div class="mt-1">
-                        {{ form.password }}
-                        {% if form.password.errors %}
-                            <div class="text-red-600 text-sm mt-1">
-                                {{ form.password.errors.0 }}
-                            </div>
-                        {% endif %}
-                    </div>
-                </div>
+                {% include "components/form_field.html" with field=form.username %}
+                {% include "components/form_field.html" with field=form.password %}
             </div>
 
             {% if form.non_field_errors %}

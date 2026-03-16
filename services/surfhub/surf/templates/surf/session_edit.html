@@ -33,152 +33,20 @@
             <form method="post" class="space-y-6">
                 {% csrf_token %}
 
-                <!-- Title -->
-                <div>
-                    <label for="{{ form.title.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
-                        {{ form.title.label }}
-                    </label>
-                    {{ form.title }}
-                    {% if form.title.help_text %}
-                        <p class="mt-1 text-sm text-gray-500">{{ form.title.help_text }}</p>
-                    {% endif %}
-                    {% if form.title.errors %}
-                        <div class="mt-1 text-sm text-red-600">
-                            {{ form.title.errors }}
-                        </div>
-                    {% endif %}
-                </div>
+                {% include "components/form_field.html" with field=form.title %}
+                {% include "components/form_field.html" with field=form.datetime %}
+                {% include "components/form_field.html" with field=form.elapsed_time %}
+                {% include "components/form_field.html" with field=form.total_waves %}
+                {% include "components/form_field.html" with field=form.wave_size %}
 
-                <!-- Date and Time -->
-                <div>
-                    <label for="{{ form.datetime.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
-                        {{ form.datetime.label }}
-                    </label>
-                    {{ form.datetime }}
-                    {% if form.datetime.help_text %}
-                        <p class="mt-1 text-sm text-gray-500">{{ form.datetime.help_text }}</p>
-                    {% endif %}
-                    {% if form.datetime.errors %}
-                        <div class="mt-1 text-sm text-red-600">
-                            {{ form.datetime.errors }}
-                        </div>
-                    {% endif %}
-                </div>
-
-                <!-- Session Duration -->
-                <div>
-                    <label for="{{ form.elapsed_time.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
-                        {{ form.elapsed_time.label }}
-                    </label>
-                    {{ form.elapsed_time }}
-                    {% if form.elapsed_time.help_text %}
-                        <p class="mt-1 text-sm text-gray-500">{{ form.elapsed_time.help_text }}</p>
-                    {% endif %}
-                    {% if form.elapsed_time.errors %}
-                        <div class="mt-1 text-sm text-red-600">
-                            {{ form.elapsed_time.errors }}
-                        </div>
-                    {% endif %}
-                </div>
-
-                <!-- Total Waves -->
-                <div>
-                    <label for="{{ form.total_waves.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
-                        {{ form.total_waves.label }}
-                    </label>
-                    {{ form.total_waves }}
-                    {% if form.total_waves.help_text %}
-                        <p class="mt-1 text-sm text-gray-500">{{ form.total_waves.help_text }}</p>
-                    {% endif %}
-                    {% if form.total_waves.errors %}
-                        <div class="mt-1 text-sm text-red-600">
-                            {{ form.total_waves.errors }}
-                        </div>
-                    {% endif %}
-                </div>
-
-                <!-- Wave Size -->
-                <div>
-                    <label for="{{ form.wave_size.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
-                        {{ form.wave_size.label }}
-                    </label>
-                    {{ form.wave_size }}
-                    {% if form.wave_size.errors %}
-                        <div class="mt-1 text-sm text-red-600">
-                            {{ form.wave_size.errors }}
-                        </div>
-                    {% endif %}
-                </div>
-
-                <!-- Ratings -->
                 <div class="space-y-6">
-                    <div>
-                        <label for="{{ form.surf_condition_rating.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
-                            {{ form.surf_condition_rating.label }}
-                        </label>
-                        {{ form.surf_condition_rating }}
-                        {% if form.surf_condition_rating.errors %}
-                            <div class="mt-1 text-sm text-red-600">
-                                {{ form.surf_condition_rating.errors }}
-                            </div>
-                        {% endif %}
-                    </div>
-
-                    <div>
-                        <label for="{{ form.personal_rating.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
-                            {{ form.personal_rating.label }}
-                        </label>
-                        {{ form.personal_rating }}
-                        {% if form.personal_rating.errors %}
-                            <div class="mt-1 text-sm text-red-600">
-                                {{ form.personal_rating.errors }}
-                            </div>
-                        {% endif %}
-                    </div>
-
-                    <div>
-                        <label for="{{ form.crowd_rating.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
-                            {{ form.crowd_rating.label }}
-                        </label>
-                        {{ form.crowd_rating }}
-                        {% if form.crowd_rating.errors %}
-                            <div class="mt-1 text-sm text-red-600">
-                                {{ form.crowd_rating.errors }}
-                            </div>
-                        {% endif %}
-                    </div>
+                    {% include "components/form_field.html" with field=form.surf_condition_rating %}
+                    {% include "components/form_field.html" with field=form.personal_rating %}
+                    {% include "components/form_field.html" with field=form.crowd_rating %}
                 </div>
 
-                <!-- Comment -->
-                <div>
-                    <label for="{{ form.comment.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
-                        {{ form.comment.label }}
-                    </label>
-                    {{ form.comment }}
-                    {% if form.comment.help_text %}
-                        <p class="mt-1 text-sm text-gray-500">{{ form.comment.help_text }}</p>
-                    {% endif %}
-                    {% if form.comment.errors %}
-                        <div class="mt-1 text-sm text-red-600">
-                            {{ form.comment.errors }}
-                        </div>
-                    {% endif %}
-                </div>
-
-                <!-- Favorite -->
-                <div>
-                    <div class="flex items-center">
-                        {{ form.favorite }}
-                        <label for="{{ form.favorite.id_for_label }}" class="ml-2 block text-sm text-gray-700">
-                            {{ form.favorite.label }}
-                        </label>
-                    </div>
-                    {% if form.favorite.errors %}
-                        <div class="mt-1 text-sm text-red-600">
-                            {{ form.favorite.errors }}
-                        </div>
-                    {% endif %}
-                </div>
+                {% include "components/form_field.html" with field=form.comment %}
+                {% include "components/form_field.html" with field=form.favorite checkbox=True %}
 
                 <!-- Submit Buttons -->
                 {% url 'surf:session_detail' session.id as session_detail_url %}

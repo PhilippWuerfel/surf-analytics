@@ -13,82 +13,21 @@
             {% include "components/button.html" with variant="ghost" tag="a" href=back_url icon="arrow-left" label=spot.name size="sm" %}
         </div>
 
-        <!-- Spot Info -->
-        <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
-            <div class="flex items-center">
-                <div class="flex-shrink-0">
-                    <svg class="h-5 w-5 text-blue-400" fill="currentColor" viewBox="0 0 20 20">
-                        <path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" />
-                    </svg>
-                </div>
-                <div class="ml-3">
-                    <p class="text-sm text-blue-700">
-                        <strong>{{ spot.name }}</strong>
-                        {% if spot.country.name %} · {{ spot.country.name }}{% endif %}
-                        {% if spot.region %}, {{ spot.region }}{% endif %}
-                    </p>
-                </div>
-            </div>
-        </div>
+        {% include "components/spot_info_box.html" with spot=spot %}
 
         <div class="bg-white rounded-lg shadow-sm border p-6">
             <form method="post" class="space-y-4">
                 {% csrf_token %}
 
-                <!-- When -->
-                <div>
-                    <label for="{{ form.datetime.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
-                        {{ form.datetime.label }}
-                    </label>
-                    {{ form.datetime }}
-                    {% if form.datetime.errors %}
-                        <div class="mt-1 text-sm text-red-600">{{ form.datetime.errors }}</div>
-                    {% endif %}
-                </div>
+                {% include "components/form_field.html" with field=form.datetime %}
+                {% include "components/form_field.html" with field=form.wave_size %}
 
-                <!-- Wave Size -->
-                <div>
-                    <label for="{{ form.wave_size.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
-                        {{ form.wave_size.label }}
-                    </label>
-                    {{ form.wave_size }}
-                    {% if form.wave_size.errors %}
-                        <div class="mt-1 text-sm text-red-600">{{ form.wave_size.errors }}</div>
-                    {% endif %}
-                </div>
-
-                <!-- Ratings side by side -->
                 <div class="grid grid-cols-2 gap-4">
-                    <div>
-                        <label for="{{ form.surf_condition_rating.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
-                            {{ form.surf_condition_rating.label }}
-                        </label>
-                        {{ form.surf_condition_rating }}
-                        {% if form.surf_condition_rating.errors %}
-                            <div class="mt-1 text-sm text-red-600">{{ form.surf_condition_rating.errors }}</div>
-                        {% endif %}
-                    </div>
-                    <div>
-                        <label for="{{ form.crowd_rating.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
-                            {{ form.crowd_rating.label }}
-                        </label>
-                        {{ form.crowd_rating }}
-                        {% if form.crowd_rating.errors %}
-                            <div class="mt-1 text-sm text-red-600">{{ form.crowd_rating.errors }}</div>
-                        {% endif %}
-                    </div>
+                    {% include "components/form_field.html" with field=form.surf_condition_rating %}
+                    {% include "components/form_field.html" with field=form.crowd_rating %}
                 </div>
 
-                <!-- Notes -->
-                <div>
-                    <label for="{{ form.comment.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
-                        {{ form.comment.label }}
-                    </label>
-                    {{ form.comment }}
-                    {% if form.comment.errors %}
-                        <div class="mt-1 text-sm text-red-600">{{ form.comment.errors }}</div>
-                    {% endif %}
-                </div>
+                {% include "components/form_field.html" with field=form.comment %}
 
                 <!-- Submit -->
                 {% url 'surf:spot_detail' spot.id as spot_detail_url %}
