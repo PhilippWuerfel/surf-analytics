@@ -1751,10 +1751,10 @@ class SpotDetailStalenessTest(TestCase):
     def test_triggers_fetch_when_stale(
         self, mock_wsm, mock_task, mock_render, mock_serialize
     ):
-        """Spot updated >2h ago triggers background fetch."""
+        """Spot updated >4h ago triggers background fetch."""
         mock_wsm.get_forecast_from_db.return_value = self._make_mock_hours(24)
         mock_render.return_value = HttpResponse()
-        self.spot.last_forecast_update = timezone.now() - timedelta(hours=3)
+        self.spot.last_forecast_update = timezone.now() - timedelta(hours=5)
         self.spot.save(update_fields=["last_forecast_update"])
 
         self.client.get(reverse("surf:spot_detail", args=[self.spot.id]))
@@ -1768,7 +1768,7 @@ class SpotDetailStalenessTest(TestCase):
     def test_no_fetch_when_recently_updated(
         self, mock_wsm, mock_task, mock_render, mock_serialize
     ):
-        """Spot updated <2h ago with full forecast does NOT trigger fetch."""
+        """Spot updated <4h ago with full forecast does NOT trigger fetch."""
         mock_wsm.get_forecast_from_db.return_value = self._make_mock_hours(24)
         mock_render.return_value = HttpResponse()
         self.spot.last_forecast_update = timezone.now() - timedelta(minutes=30)

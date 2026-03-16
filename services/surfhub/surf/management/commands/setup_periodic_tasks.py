@@ -14,12 +14,12 @@ class Command(BaseCommand):
         self.stdout.write("Setting up periodic tasks...")
 
         # Create or get schedules
-        hourly_schedule, created = IntervalSchedule.objects.get_or_create(
-            every=1,
+        three_hour_schedule, created = IntervalSchedule.objects.get_or_create(
+            every=3,
             period=IntervalSchedule.HOURS,
         )
         if created:
-            self.stdout.write(f"Created hourly schedule: {hourly_schedule}")
+            self.stdout.write(f"Created 3-hour schedule: {three_hour_schedule}")
 
         twelve_hour_schedule, created = IntervalSchedule.objects.get_or_create(
             every=12,
@@ -43,8 +43,8 @@ class Command(BaseCommand):
             {
                 "name": "Update Spot Forecasts",
                 "task": "weather.tasks.update_spot_forecasts",
-                "schedule": hourly_schedule,
-                "description": "Update weather forecasts for all surf spots every hour",
+                "schedule": three_hour_schedule,
+                "description": "Update weather forecasts for all surf spots every 3 hours",
             },
             {
                 "name": "Analyze Historical Data Gaps",

@@ -173,7 +173,7 @@ class TestGetSpotDetailForecastContext:
     ):
         mock_tz.return_value = ZoneInfo("Europe/Lisbon")
         mock_wsm.get_forecast_from_db.return_value = [MagicMock() for _ in range(24)]
-        spot.last_forecast_update = timezone.now() - timedelta(hours=3)
+        spot.last_forecast_update = timezone.now() - timedelta(hours=5)
         spot.save()
 
         with patch(

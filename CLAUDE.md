@@ -422,7 +422,7 @@ Each service has its own `.venv` (managed by uv):
 ### Background Tasks
 | Task | Schedule | Description |
 |------|----------|-------------|
-| `update_spot_forecasts` | Hourly | Orchestrator: dispatches per-spot tasks with 2s staggered countdown |
+| `update_spot_forecasts` | Every 3h | Orchestrator: dispatches per-spot tasks with 2s staggered countdown |
 | `fetch_forecast_for_spot` | On-demand / dispatched | Fetch 7-day forecast for single spot |
 | `analyze_historical_data_gaps` | Manual | Find sessions missing historical weather data |
 | `fetch_historical_conditions_date_range` | On-demand | StormGlass historical fetch with retry (3x, 15min delay) |
