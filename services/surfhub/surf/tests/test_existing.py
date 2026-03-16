@@ -1684,16 +1684,20 @@ class FetchForecastForSpotTaskTest(TestCase):
         assert before <= self.spot.last_forecast_update <= after
 
     @patch("weather.tasks.WeatherServiceManager")
-    def test_error_when_no_forecast_data(self, mock_wsm_class):
-        """When fetch_and_save_forecast raises, task returns error status."""
+    def test_error_when_no_forecast_data_triggers_retry(self, mock_wsm_class):
+        """When fetch_and_save_forecast raises, task retries via Celery.
+
+        self.retry(exc=e) re-raises the original exception when called
+        outside a Celery worker, so we catch ValueError here.
+        """
         from weather.tasks import fetch_forecast_for_spot
 
         mock_wsm = mock_wsm_class.return_value
         mock_wsm.fetch_and_save_forecast.side_effect = ValueError("No forecast data")
 
-        result = fetch_forecast_for_spot(self.spot.id, hours=168)
+        with pytest.raises(ValueError, match="No forecast data"):
+            fetch_forecast_for_spot(self.spot.id, hours=168)
 
-        assert result["status"] == "error"
         self.spot.refresh_from_db()
         assert self.spot.last_forecast_update is None
 
