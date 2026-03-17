@@ -5,7 +5,14 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
-from surf.tasks import _collect_session_weather_stats, _compute_stats_defaults
+from surf.models import UserSurfSpotPreferences
+from surf.services.scoring import DEFAULT_WEIGHTS
+from surf.tasks import (
+    _collect_session_weather_stats,
+    _compute_stats_defaults,
+    derive_all_preferences,
+    derive_all_weights,
+)
 
 
 @pytest.mark.django_db
@@ -80,3 +87,88 @@ class TestComputeStatsDefaults:
         defaults = _compute_stats_defaults(stats)
 
         assert defaults["sessions_count"] == 3
+
+
+# ---------------------------------------------------------------------------
+# derive_all_preferences
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+class TestDeriveAllPreferences:
+    def test_skips_opted_out(self, user, spot, make_session, make_weather, now):
+        """Prefs with auto_derive_preferences=False are skipped."""
+        prefs = UserSurfSpotPreferences.for_user_spot(user, spot)
+        prefs.auto_derive_preferences = False
+        prefs.save()
+
+        # Create enough sessions for derivation
+        for i in range(6):
+            make_session(dt=now - timedelta(days=i))
+            make_weather(dt=now - timedelta(days=i))
+
+        result = derive_all_preferences()
+        assert result["updated"] == 0
+
+    def test_derives_for_opted_in(self, user, spot, make_session, make_weather, now):
+        """Prefs with auto_derive_preferences=True get ranges derived."""
+        prefs = UserSurfSpotPreferences.for_user_spot(user, spot)
+        assert prefs.auto_derive_preferences is True
+        assert prefs.best_swell_size_min is None
+
+        for i in range(6):
+            make_session(dt=now - timedelta(days=i), surf_condition_rating=5)
+            make_weather(dt=now - timedelta(days=i), swell_wave_height=1.0 + i * 0.2)
+
+        result = derive_all_preferences()
+        assert result["updated"] == 1
+
+        prefs.refresh_from_db()
+        assert prefs.best_swell_size_min is not None
+
+    def test_skips_insufficient_data(self, user, spot, make_session, make_weather, now):
+        """Spots with too few sessions are skipped."""
+        UserSurfSpotPreferences.for_user_spot(user, spot)
+        make_session(dt=now)
+        make_weather(dt=now)
+
+        result = derive_all_preferences()
+        assert result["skipped"] == 1
+
+
+# ---------------------------------------------------------------------------
+# derive_all_weights
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+class TestDeriveAllWeights:
+    def test_writes_defaults_for_opted_in(self, user, spot):
+        """Opted-in prefs get DEFAULT_WEIGHTS values."""
+        prefs = UserSurfSpotPreferences.for_user_spot(user, spot)
+        # Manually set different weights
+        prefs.weight_swell_direction = 50
+        prefs.weight_swell_size = 50
+        prefs.save()
+
+        result = derive_all_weights()
+        assert result["updated"] == 1
+
+        prefs.refresh_from_db()
+        assert prefs.weight_wind_direction == round(
+            DEFAULT_WEIGHTS["wind_direction"] * 100
+        )
+        assert prefs.weight_swell_size == round(DEFAULT_WEIGHTS["swell_size"] * 100)
+
+    def test_skips_opted_out(self, user, spot):
+        """Prefs with auto_derive_weights=False are not touched."""
+        prefs = UserSurfSpotPreferences.for_user_spot(user, spot)
+        prefs.auto_derive_weights = False
+        prefs.weight_swell_direction = 99
+        prefs.save()
+
+        result = derive_all_weights()
+        assert result["updated"] == 0
+
+        prefs.refresh_from_db()
+        assert prefs.weight_swell_direction == 99

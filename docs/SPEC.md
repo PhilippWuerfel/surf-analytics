@@ -45,6 +45,8 @@ Per-user, per-spot preference model (`unique_together = [user, spot]`):
 - **Tide**: `best_tide` (low, low-mid, mid, mid-high, high, any)
 - **Swell**: `best_swell_direction_min/max` (degrees 0-360), `best_swell_size_min/max` (meters), `best_swell_wave_period_min/max` (seconds)
 - **Wind**: `best_wind_direction_min/max` (degrees 0-360), `best_wind_speed_min/max` (km/h)
+- **Dimension weights**: `weight_swell_direction`, `weight_swell_size`, `weight_swell_period`, `weight_wind_direction`, `weight_wind_speed` (non-nullable floats, stored as 0-100 percentages, default from `DEFAULT_WEIGHTS` in `scoring.py`)
+- **Auto-derive flags**: `auto_derive_preferences` (boolean, default True) — Celery derives condition ranges; `auto_derive_weights` (boolean, default True) — Celery resets weights to defaults
 
 Helper methods handle 360-degree wraparound for direction ranges via shared `_is_in_range(value, min_attr, max_attr, circular=False)`:
 - `is_swell_direction_in_range(direction)` — circular
@@ -55,9 +57,11 @@ Helper methods handle 360-degree wraparound for direction ranges via shared `_is
 
 Convenience classmethod: `UserSurfSpotPreferences.for_user_spot(user, spot)` — get-or-create preferences for a user-spot pair.
 
-Preferences are managed exclusively via the **Insights tab** on spot detail (HTMX inline editing), not on spot create/edit forms.
+Preferences are managed exclusively via the **Insights tab** on spot detail (HTMX inline editing), not on spot create/edit forms. The edit form has two sections: Condition Ranges and Dimension Weights, each with its own auto-derive toggle.
 
-**Auto-suggest**: `derive_spot_preferences()` service calculates suggested values from session weather data (P10-P90 percentiles + tolerance). Requires minimum 5 sessions. Available as "Auto-suggest from X Sessions" button.
+**Auto-derive behavior**: When an auto-derive flag is ON, the corresponding inputs are disabled in the UI. On save, the server ignores missing POST data and writes derived values server-side (condition ranges via `derive_spot_preferences()`, weights via `DEFAULT_WEIGHTS`). Celery tasks (`derive_all_preferences`, `derive_all_weights`) periodically update opted-in preferences.
+
+**Auto-suggest**: `derive_spot_preferences()` service calculates suggested values from session weather data (P10-P90 percentiles + tolerance). Requires minimum 5 positive observations. Populates the edit form in-memory as a suggestion — user reviews and clicks Save to persist. Auto-derive flags are temporarily unchecked so inputs are enabled for review.
 
 ### Session-Based Stats (`SurfSpotSessionStats`)
 Aggregated condition statistics per user per spot (`unique_together = [spot, user]`), stored in `SurfSpotSessionStats` model. Calculated by `update_spot_session_stats` Celery task.

@@ -40,12 +40,9 @@ User = get_user_model()
 
 def _weight_context(prefs):
     """Build weight display context for the preferences partial."""
-    has_custom = any(getattr(prefs, f"weight_{k}") is not None for k in DEFAULT_WEIGHTS)
-    display = {}
-    for k, default in DEFAULT_WEIGHTS.items():
-        val = getattr(prefs, f"weight_{k}", None)
-        display[k] = round(val) if val is not None else round(default * 100)
-    return {"has_custom_weights": has_custom, "weight_display": display}
+    display = {k: round(getattr(prefs, f"weight_{k}")) for k in DEFAULT_WEIGHTS}
+    defaults = {k: round(v * 100) for k, v in DEFAULT_WEIGHTS.items()}
+    return {"weight_display": display, "default_weights": defaults}
 
 
 @login_required
@@ -624,32 +621,51 @@ def spot_preferences_save(request, spot_id):
 
     prefs = UserSurfSpotPreferences.for_user_spot(request.user, spot)
 
-    # Update all preference fields from POST data
-    float_fields = [
-        "best_swell_direction_min",
-        "best_swell_direction_max",
-        "best_swell_size_min",
-        "best_swell_size_max",
-        "best_swell_wave_period_min",
-        "best_swell_wave_period_max",
-        "best_wind_direction_min",
-        "best_wind_direction_max",
-        "best_wind_speed_min",
-        "best_wind_speed_max",
-        "weight_swell_direction",
-        "weight_swell_size",
-        "weight_swell_period",
-        "weight_wind_direction",
-        "weight_wind_speed",
-    ]
-    for field in float_fields:
-        value = request.POST.get(field)
-        if value:
-            setattr(prefs, field, float(value))
-        else:
-            setattr(prefs, field, None)
+    # Auto-derive flags (checkboxes: present in POST = checked = True)
+    prefs.auto_derive_preferences = "auto_derive_preferences" in request.POST
+    prefs.auto_derive_weights = "auto_derive_weights" in request.POST
 
-    prefs.best_tide = request.POST.get("best_tide", "") or ""
+    # Condition ranges: auto-derive ON → server-side reset; OFF → read from POST
+    if prefs.auto_derive_preferences:
+        suggestions = derive_spot_preferences(spot, request.user)
+        if suggestions:
+            for field, value in suggestions.items():
+                setattr(prefs, field, value)
+        # No suggestions (insufficient sessions) → keep current DB values
+    else:
+        range_fields = [
+            "best_swell_direction_min",
+            "best_swell_direction_max",
+            "best_swell_size_min",
+            "best_swell_size_max",
+            "best_swell_wave_period_min",
+            "best_swell_wave_period_max",
+            "best_wind_direction_min",
+            "best_wind_direction_max",
+            "best_wind_speed_min",
+            "best_wind_speed_max",
+        ]
+        for field in range_fields:
+            value = request.POST.get(field)
+            setattr(prefs, field, float(value) if value else None)
+        prefs.best_tide = request.POST.get("best_tide", "") or ""
+
+    # Weights: auto-derive ON → apply defaults; OFF → read from POST
+    if prefs.auto_derive_weights:
+        for k, v in DEFAULT_WEIGHTS.items():
+            setattr(prefs, f"weight_{k}", round(v * 100))
+    else:
+        weight_fields = [
+            "weight_swell_direction",
+            "weight_swell_size",
+            "weight_swell_period",
+            "weight_wind_direction",
+            "weight_wind_speed",
+        ]
+        for field in weight_fields:
+            value = request.POST.get(field)
+            if value:
+                setattr(prefs, field, float(value))
     prefs.save()
 
     session_count = spot.sessions.filter(user=request.user).count()
@@ -679,9 +695,14 @@ def spot_preferences_suggest(request, spot_id):
 
     suggestions = derive_spot_preferences(spot, request.user)
     if suggestions:
-        # Apply suggestions to prefs object (in-memory, not saved yet)
+        # In-memory only — user reviews suggested values, then clicks Save
         for field, value in suggestions.items():
             setattr(prefs, field, value)
+        for k, v in DEFAULT_WEIGHTS.items():
+            setattr(prefs, f"weight_{k}", round(v * 100))
+        # Show enabled inputs so user can review/tweak before saving
+        prefs.auto_derive_preferences = False
+        prefs.auto_derive_weights = False
 
     session_count = spot.sessions.filter(user=request.user).count()
     return render(

@@ -161,15 +161,16 @@ def _make_prefs(**kwargs):
     ]:
         setattr(prefs, dim_cfg[0], kwargs.get(dim_cfg[0], None))
         setattr(prefs, dim_cfg[1], kwargs.get(dim_cfg[1], None))
-    # Weight fields default to None
-    for w in [
-        "weight_swell_direction",
-        "weight_swell_size",
-        "weight_swell_period",
-        "weight_wind_direction",
-        "weight_wind_speed",
-    ]:
-        setattr(prefs, w, kwargs.get(w, None))
+    # Weight fields default to model defaults (0-100 percentages)
+    weight_defaults = {
+        "weight_swell_direction": 12,
+        "weight_swell_size": 25,
+        "weight_swell_period": 8,
+        "weight_wind_direction": 30,
+        "weight_wind_speed": 25,
+    }
+    for w, default in weight_defaults.items():
+        setattr(prefs, w, kwargs.get(w, default))
     return prefs
 
 

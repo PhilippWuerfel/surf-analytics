@@ -549,13 +549,7 @@ def get_insights_tab_context(spot, user):
 
     from .scoring import DEFAULT_WEIGHTS
 
-    has_custom_weights = any(
-        getattr(prefs, f"weight_{k}") is not None for k in DEFAULT_WEIGHTS
-    )
-    weight_display = {}
-    for k, default in DEFAULT_WEIGHTS.items():
-        val = getattr(prefs, f"weight_{k}", None)
-        weight_display[k] = round(val) if val is not None else round(default * 100)
+    weight_display = {k: round(getattr(prefs, f"weight_{k}")) for k in DEFAULT_WEIGHTS}
 
     return {
         "spot": spot,
@@ -567,6 +561,5 @@ def get_insights_tab_context(spot, user):
         "min_sessions_for_suggest": MIN_SESSIONS_FOR_SUGGEST,
         "sessions_until_suggest": sessions_until_suggest,
         "chart_data": chart_data,
-        "has_custom_weights": has_custom_weights,
         "weight_display": weight_display,
     }

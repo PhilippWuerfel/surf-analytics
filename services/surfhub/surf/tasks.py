@@ -211,3 +211,74 @@ def update_spot_session_stats_single(spot_id):
     except Exception as e:
         logger.error(f"Error updating metrics for spot {spot_id}: {str(e)}")
         return {"status": "error", "spot_id": spot_id, "message": str(e)}
+
+
+@shared_task
+def derive_all_preferences():
+    """Re-derive P25-P75 preference ranges for all opted-in user+spot pairs."""
+    try:
+        from surf.models import UserSurfSpotPreferences
+        from surf.services.analytics import derive_spot_preferences
+
+        prefs_qs = UserSurfSpotPreferences.objects.filter(
+            auto_derive_preferences=True
+        ).select_related("spot", "user")
+
+        updated = skipped = errors = 0
+        for pref in prefs_qs:
+            try:
+                suggestions = derive_spot_preferences(pref.spot, pref.user)
+                if suggestions is None:
+                    skipped += 1
+                    continue
+                for field, value in suggestions.items():
+                    setattr(pref, field, value)
+                pref.save(update_fields=list(suggestions.keys()))
+                updated += 1
+            except Exception as e:
+                errors += 1
+                logger.error(
+                    f"Error deriving prefs for user={pref.user_id} "
+                    f"spot={pref.spot_id}: {e}"
+                )
+
+        logger.info(
+            f"Preference derivation: {updated} updated, "
+            f"{skipped} skipped (insufficient data), {errors} errors"
+        )
+        return {
+            "status": "completed",
+            "updated": updated,
+            "skipped": skipped,
+            "errors": errors,
+        }
+
+    except Exception as e:
+        logger.error(f"Error in preference derivation: {e}")
+        return {"status": "error", "message": str(e)}
+
+
+@shared_task
+def derive_all_weights():
+    """Write default scoring weights for all opted-in user+spot pairs.
+
+    Today: writes DEFAULT_WEIGHTS. Future: replace body with data-driven computation.
+    """
+    try:
+        from surf.models import UserSurfSpotPreferences
+        from surf.services.scoring import DEFAULT_WEIGHTS
+
+        weight_fields = {
+            f"weight_{k}": round(v * 100) for k, v in DEFAULT_WEIGHTS.items()
+        }
+
+        updated = UserSurfSpotPreferences.objects.filter(
+            auto_derive_weights=True
+        ).update(**weight_fields)
+
+        logger.info(f"Weight derivation: {updated} prefs updated with defaults")
+        return {"status": "completed", "updated": updated}
+
+    except Exception as e:
+        logger.error(f"Error in weight derivation: {e}")
+        return {"status": "error", "message": str(e)}

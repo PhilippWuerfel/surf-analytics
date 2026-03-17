@@ -165,18 +165,13 @@ _DIMENSIONS = {
 
 
 def _get_weights(prefs: UserSurfSpotPreferences) -> dict[str, float]:
-    """Get dimension weights — custom if all 5 set on prefs, else defaults."""
+    """Read and normalize dimension weights from prefs."""
     fields = list(DEFAULT_WEIGHTS.keys())
-    custom = {}
-    for f in fields:
-        val = getattr(prefs, f"weight_{f}", None)
-        if val is None:
-            return dict(DEFAULT_WEIGHTS)
-        custom[f] = val
-    total = sum(custom.values())
+    raw = {f: getattr(prefs, f"weight_{f}") for f in fields}
+    total = sum(raw.values())
     if total <= 0:
-        return dict(DEFAULT_WEIGHTS)
-    return {k: v / total for k, v in custom.items()}
+        return dict(DEFAULT_WEIGHTS)  # defensive
+    return {k: v / total for k, v in raw.items()}
 
 
 def _apply_surfability_gates(score: float, weather_row: dict) -> float:

@@ -47,6 +47,28 @@ class Command(BaseCommand):
         if created:
             self.stdout.write(f"Created gaps schedule: {gaps_schedule}")
 
+        # Auto-derive preferences: daily 1:00 UTC
+        prefs_schedule, created = CrontabSchedule.objects.get_or_create(
+            minute=0,
+            hour="1",
+            day_of_week="*",
+            day_of_month="*",
+            month_of_year="*",
+        )
+        if created:
+            self.stdout.write(f"Created prefs schedule: {prefs_schedule}")
+
+        # Auto-derive weights: daily 1:15 UTC
+        weights_schedule, created = CrontabSchedule.objects.get_or_create(
+            minute=15,
+            hour="1",
+            day_of_week="*",
+            day_of_month="*",
+            month_of_year="*",
+        )
+        if created:
+            self.stdout.write(f"Created weights schedule: {weights_schedule}")
+
         # Create periodic tasks
         tasks_to_create = [
             {
@@ -66,6 +88,18 @@ class Command(BaseCommand):
                 "task": "weather.tasks.analyze_historical_data_gaps",
                 "schedule": gaps_schedule,
                 "description": "Identify and queue missing historical weather data (0:45, 12:45 UTC)",
+            },
+            {
+                "name": "Derive Spot Preferences",
+                "task": "surf.tasks.derive_all_preferences",
+                "schedule": prefs_schedule,
+                "description": "Re-derive P25-P75 preference ranges for opted-in spots (daily 1:00 UTC)",
+            },
+            {
+                "name": "Derive Dimension Weights",
+                "task": "surf.tasks.derive_all_weights",
+                "schedule": weights_schedule,
+                "description": "Update scoring weights for opted-in spots (daily 1:15 UTC)",
             },
         ]
 

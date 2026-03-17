@@ -313,7 +313,7 @@ Views → Services → Data Access (ADR-024). Views handle HTTP (5-15 lines each
 ### Key Models
 - **`CustomUser`**: Email-based auth (`USERNAME_FIELD = "email"`), preferred_units (metric/imperial), email verification
 - **`SurfSpot`**: Coordinates, break type, visibility (private/public). No condition preferences — those live on `UserSurfSpotPreferences`.
-- **`UserSurfSpotPreferences`**: Per-user, per-spot condition preferences (swell/wind direction/size/period/speed ranges, tide, sea level) + `is_favorite` flag. Managed via Insights tab HTMX inline editing.
+- **`UserSurfSpotPreferences`**: Per-user, per-spot condition preferences (swell/wind direction/size/period/speed ranges, tide, sea level) + `is_favorite` flag + `auto_derive_preferences`/`auto_derive_weights` flags + non-nullable `weight_*` fields (stored as 0-100 percentages). Managed via Insights tab HTMX inline editing.
 - **`SurfSpotSessionStats`**: Per-user, per-spot aggregated session condition stats (avg + true min/max for swell direction/size/period, wind direction/speed)
 - **`SurfLogBase`**: Abstract base for session/check models — shared fields: datetime, crowd/condition ratings, wave_size, comment
 - **`SurfSession`**: Extends `SurfLogBase`. Garmin data (distance, waves, speed), personal_rating, favorite, title
@@ -326,7 +326,8 @@ Views → Services → Data Access (ADR-024). Views handle HTTP (5-15 lines each
 2. **Views read from DB**: `weather_service_manager.get_forecast_from_db()` serves cached data, triggers async refresh if stale (>2h)
 3. **Historical data**: StormGlass API fetched on-demand for past session dates via Celery tasks with retry logic
 4. **Session import**: Garmin CSV upload parsed by `process_garmin_csv_upload_for_spot()` utility
-5. **Recommendations**: `SpotRecommendationService` (currently returns user's spots; ML scoring planned)
+5. **Scoring**: `score_hour()` geometric weighted mean (0-1) per forecast hour against user preferences; `DEFAULT_WEIGHTS` canonical weight defaults
+6. **Recommendations**: `SpotRecommendationService` (currently returns user's spots; scoring engine available)
 
 ### External APIs
 - **Open-Meteo Marine API**: Wave height, swell, wind wave data (free, no key)
@@ -363,8 +364,9 @@ surf-analytics/
         queries.py                   # Queryset builders, permissions, spot/session filtering
         weather.py                   # Session/check hourly weather context
         garmin.py                    # Garmin CSV import pipeline
+        scoring.py                   # Condition scoring (geometric weighted mean, DEFAULT_WEIGHTS)
         recommendations.py           # Spot recommendation service (stub)
-      tasks.py                       # update_spot_session_stats
+      tasks.py                       # update_spot_session_stats, derive_all_preferences, derive_all_weights
       forms.py                       # CSV upload, spot/session forms
       utils.py                       # Timezone helpers, pagination, datetime formatting
       urls.py                        # /spots/*, /sessions/*
@@ -427,6 +429,8 @@ Each service has its own `.venv` (managed by uv):
 | `update_spot_session_stats` | 2x/day (0:30, 12:30 UTC) | Recalculate session condition stats (avg + true min/max) for all spots |
 | `analyze_historical_data_gaps` | 2x/day (0:45, 12:45 UTC) | Find sessions missing historical weather data |
 | `fetch_historical_conditions_date_range` | On-demand | StormGlass historical fetch with retry (3x, 15min delay) |
+| `derive_all_preferences` | Daily (1:00 UTC) | Re-derive P25-P75 preference ranges for opted-in spots |
+| `derive_all_weights` | Daily (1:15 UTC) | Update scoring weights for opted-in spots (currently writes defaults) |
 | `merge_spots` | Management cmd | `manage.py merge_spots <src> <tgt> [--apply] [--keep-weather]` — merge duplicate spots |
 
 ### Observability
