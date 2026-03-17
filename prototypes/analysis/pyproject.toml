@@ -37,5 +37,8 @@ dependencies = [
     "pyarrow>=23.0.1",
     "folium>=0.20.0",
     "nbconvert>=7.17.0",
-    "astral>=3.2",  # Sunrise/sunset calculation from coordinates
+    "astral>=3.2", # Sunrise/sunset calculation from coordinates
+    "pytmd>=3.0.4",
+    "h5py>=3.16.0",
+    "netcdf4>=1.7.4",
 ]
