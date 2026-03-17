@@ -70,6 +70,28 @@ class Command(BaseCommand):
             self.stdout.write(f"Created weights schedule: {weights_schedule}")
 
         # Create periodic tasks
+        # Tide predictions: daily 2:00 UTC
+        tide_schedule, created = CrontabSchedule.objects.get_or_create(
+            minute=0,
+            hour="2",
+            day_of_week="*",
+            day_of_month="*",
+            month_of_year="*",
+        )
+        if created:
+            self.stdout.write(f"Created tide schedule: {tide_schedule}")
+
+        # Tide cleanup: daily 2:30 UTC
+        tide_cleanup_schedule, created = CrontabSchedule.objects.get_or_create(
+            minute=30,
+            hour="2",
+            day_of_week="*",
+            day_of_month="*",
+            month_of_year="*",
+        )
+        if created:
+            self.stdout.write(f"Created tide cleanup schedule: {tide_cleanup_schedule}")
+
         tasks_to_create = [
             {
                 "name": "Update Spot Forecasts",
@@ -100,6 +122,18 @@ class Command(BaseCommand):
                 "task": "surf.tasks.derive_all_weights",
                 "schedule": weights_schedule,
                 "description": "Update scoring weights for opted-in spots (daily 1:15 UTC)",
+            },
+            {
+                "name": "Update Tide Predictions",
+                "task": "weather.tasks.update_tide_predictions",
+                "schedule": tide_schedule,
+                "description": "Predict 8-day tide heights for all spots with constituents (daily 2:00 UTC)",
+            },
+            {
+                "name": "Cleanup Old Tide Predictions",
+                "task": "weather.tasks.cleanup_old_tide_predictions",
+                "schedule": tide_cleanup_schedule,
+                "description": "Delete tide predictions older than 2 days (daily 2:30 UTC)",
             },
         ]
 

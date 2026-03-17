@@ -32,11 +32,11 @@ Critical findings:
 - Subset to 1-degree bounding box around spot → ~1.4 MB peak
 - Interpolate amplitude + phase to spot lat/lon via `scipy.interpolate.RegularGridInterpolator`
 - Convert to complex: `amplitude * exp(-i * phase_rad)`
-- Store as JSON on SurfSpot model (~2.2KB per spot)
+- Store in separate `TideConstituent` model (OneToOne with SurfSpot, ~2.2KB per spot)
 - Runs as management command on VPS (safe at 1.4 MB)
 
 ### Prediction (daily Celery task)
-- Read stored constants from `spot.tide_constituents` JSON field
+- Read stored constants from `spot.tide_constants.data`
 - Build xr.Dataset from complex numbers (in-memory, ~2KB)
 - Call `pyTMD.predict.time_series()` — pure trig, no file I/O
 - 0.4 MB, 0.07s per spot
@@ -53,7 +53,7 @@ celery-worker:
       limits:
         memory: 512M
   volumes:
-    - ./data/ocean/fes2022b:/data/fes2022b:ro
+    - ./data/ocean/fes2022b/ocean_tide_extrapolated:/data/fes2022b:ro
 ```
 
 ## Phase 1: Implementation
@@ -62,33 +62,39 @@ celery-worker:
 
 **File**: `services/surfhub/pyproject.toml` — add `"pyTMD>=3.0.4"`, `"h5py"`, `"netCDF4"`, `"scipy"`
 
-### 2. Add `tide_constituents` field to SurfSpot
+### 2. `TideConstituent` model (separate from SurfSpot)
 
-**File**: `services/surfhub/surf/models.py`
+**File**: `services/surfhub/weather/models.py`
 
 ```python
-tide_constituents = models.JSONField(
-    null=True, blank=True,
-    help_text="FES2022b harmonic constants: {constituent: [real, imag], ...}"
-)
+class TideConstituent(models.Model):
+    surfspot = models.OneToOneField("surf.SurfSpot", on_delete=models.CASCADE, related_name="tide_constants")
+    data = models.JSONField(help_text="FES2022b harmonic constants: {constituent: [real, imag], ...}")
+    extracted_at = models.DateTimeField(auto_now=True)
 ```
+
+Separate model instead of JSONField on SurfSpot because:
+- SurfSpot queried with ALL fields in 18+ places (no `.defer()`/`.only()`)
+- 2.2KB JSON x 100 spots = 220KB extra per spot list page if on SurfSpot
+- Constituents only needed in tide prediction Celery task
+- OneToOne accessed via `spot.tide_constants.data` only when needed
 
 ### 3. `TidePrediction` model
 
 **File**: `services/surfhub/weather/models.py`
 
-```
-TidePrediction
-  surfspot   FK → SurfSpot (CASCADE, related_name="tide_predictions")
-  datetime   DateTimeField (UTC)
-  height     FloatField (meters MSL)
-  is_high    BooleanField (default=False)
-  is_low     BooleanField (default=False)
+```python
+class TidePrediction(models.Model):
+    surfspot = models.ForeignKey("surf.SurfSpot", on_delete=models.CASCADE, related_name="tide_predictions")
+    datetime = models.DateTimeField()
+    height = models.FloatField(help_text="Tide height MSL (m)")
+    is_high = models.BooleanField(default=False)
+    is_low = models.BooleanField(default=False)
 
-  Meta:
-    UniqueConstraint(fields=["surfspot", "datetime"])
-    ordering = ["datetime"]
-    Index(fields=["surfspot", "datetime"])
+    class Meta:
+        constraints = [UniqueConstraint(fields=["surfspot", "datetime"], name="unique_tide_per_spot_time")]
+        ordering = ["datetime"]
+        indexes = [models.Index(fields=["surfspot", "datetime"])]
 ```
 
 ~144 rows/day/spot, ~10k rows steady-state for 10 spots.
@@ -105,9 +111,25 @@ Two functions (ported from validated `prototypes/tide_prototype.py`):
 
 Settings in `base.py`: `TIDE_MODEL_DIR = os.environ.get("TIDE_MODEL_DIR", "/data/fes2022b")`
 
-### 5. Management command for extraction
+### 5. Celery tasks
 
-**New file**: `services/surfhub/surf/management/commands/extract_tide_constituents.py`
+**File**: `services/surfhub/weather/tasks.py`
+
+Extraction:
+- `extract_tide_for_spot(spot_id)` — calls `extract_constituents()`, saves/updates `TideConstituent`
+
+Prediction:
+- `update_tide_predictions()` — orchestrator, dispatches per-spot with 1s stagger
+- `compute_tide_for_spot(spot_id, days=8)` — reads `spot.tide_constants.data`, predicts, bulk upserts
+- `cleanup_old_tide_predictions()` — delete rows older than 2 days
+
+### 6. Extraction triggers
+
+**Automatic** (`post_save` signal on SurfSpot):
+- Spot created → `extract_tide_for_spot.delay(spot.id)`
+- Coordinates changed → `extract_tide_for_spot.delay(spot.id)`
+
+**Manual** (management command for bulk/debug):
 
 ```bash
 python manage.py extract_tide_constituents          # spots missing constituents
@@ -115,13 +137,7 @@ python manage.py extract_tide_constituents --all     # force re-extract all
 python manage.py extract_tide_constituents --spot-id 42
 ```
 
-### 6. Celery tasks
-
-**File**: `services/surfhub/weather/tasks.py`
-
-- `update_tide_predictions()` — orchestrator, dispatches per-spot with 1s stagger
-- `compute_tide_for_spot(spot_id, days=8)` — reads constants, predicts, bulk upserts
-- `cleanup_old_tide_predictions()` — delete rows older than 2 days
+Thin dispatcher — calls `extract_tide_for_spot.delay()` per spot.
 
 ### 7. Periodic task registration
 
@@ -158,7 +174,7 @@ python manage.py extract_tide_constituents --spot-id 42
 ### 12. Documentation
 
 - `docs/DECISIONS.md`: ADR — two-phase tide architecture
-- `docs/SPEC.md`: TidePrediction model, tide_constituents field
+- `docs/SPEC.md`: TideConstituent + TidePrediction models
 - `CLAUDE.md`: `TIDE_MODEL_DIR`, `extract_tide_constituents` command, update Background Tasks
 
 ## NOT in scope
@@ -168,24 +184,25 @@ python manage.py extract_tide_constituents --spot-id 42
 - Dedicated Celery queue (not needed — tasks are lightweight)
 
 ## Critical files
-- `surf/models.py` — add `tide_constituents` JSONField to SurfSpot
+- `weather/models.py` — new TideConstituent model (OneToOne with SurfSpot)
 - `weather/models.py` — new TidePrediction model
 - `weather/tide.py` — extraction + prediction service
-- `surf/management/commands/extract_tide_constituents.py` — extraction command
-- `weather/tasks.py` — Celery tasks
+- `weather/tasks.py` — extraction + prediction Celery tasks
+- `surf/signals.py` — post_save signal for auto-extraction on spot create/coordinate change
+- `surf/management/commands/extract_tide_constituents.py` — bulk extraction dispatcher
 - `surf/services/forecast.py` — integrate tide data
 - `theme/static_src/js/conditions-viz.js` — smooth tide curve + extremes
 - `docker-compose.prod.yml` — memory limit + volume mount
 
 ## Execution order
 1. Dependencies (pyTMD, h5py, netCDF4, scipy)
-2. `tide_constituents` field on SurfSpot + migration
-3. `TidePrediction` model + migration
-4. `weather/tide.py` (from prototype)
-5. `extract_tide_constituents` management command
-6. Docker changes (volume mount, memory limit, env var)
-7. Run extraction for all spots
-8. Celery tasks + periodic registration
+2. `TideConstituent` + `TidePrediction` models in `weather/models.py` + migration
+3. `weather/tide.py` (extract + predict, ported from prototype)
+4. Celery tasks (extraction + prediction + cleanup)
+5. `post_save` signal on SurfSpot for auto-extraction
+6. `extract_tide_constituents` management command (bulk dispatcher)
+7. Docker changes (volume mount, memory limit, env var)
+8. Periodic task registration
 9. Tests
 10. Forecast integration
 11. Frontend update

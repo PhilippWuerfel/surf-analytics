@@ -17,6 +17,51 @@ from ..utils import get_spot_timezone
 FORECAST_STALE_HOURS = 4
 
 
+def _get_tide_data(spot, target_date, spot_tz):
+    """Get tide predictions for a target day.
+
+    Returns (tide_points, tide_extremes) where:
+    - tide_points: [{hour: float, height: float}, ...] (~144 per day)
+    - tide_extremes: [{type: "high"|"low", hour: float, height: float, time_label: str}, ...]
+    """
+    from weather.models import TidePrediction
+
+    spot_id = getattr(spot, "id", None)
+    if not isinstance(spot_id, int):
+        return [], []
+
+    day_start_local = datetime(
+        target_date.year, target_date.month, target_date.day, tzinfo=spot_tz
+    )
+    day_end_local = day_start_local + timedelta(days=1)
+    day_start_utc = day_start_local.astimezone(ZoneInfo("UTC"))
+    day_end_utc = day_end_local.astimezone(ZoneInfo("UTC"))
+
+    predictions = TidePrediction.objects.filter(
+        surfspot_id=spot_id,
+        datetime__gte=day_start_utc,
+        datetime__lt=day_end_utc,
+    ).order_by("datetime")
+
+    tide = []
+    tide_extremes = []
+    for p in predictions:
+        local_dt = p.datetime.astimezone(spot_tz)
+        hour = local_dt.hour + local_dt.minute / 60
+        tide.append({"hour": round(hour, 2), "height": round(p.height, 4)})
+        if p.is_high or p.is_low:
+            tide_extremes.append(
+                {
+                    "type": "high" if p.is_high else "low",
+                    "hour": round(hour, 2),
+                    "height": round(p.height, 4),
+                    "time_label": local_dt.strftime("%H:%M"),
+                }
+            )
+
+    return tide, tide_extremes
+
+
 def serialize_forecast_day(
     forecast_hours, prefs, spot, spot_tz, unit_system, target_date
 ):
@@ -57,6 +102,9 @@ def serialize_forecast_day(
             }
         )
 
+    # Tide predictions (fine-grained from pyTMD)
+    tide, tide_extremes = _get_tide_data(spot, target_date, spot_tz)
+
     sun_times = get_sun_times(spot.latitude, spot.longitude, target_date)
     sunrise = sun_times.get("sunrise")
     sunset = sun_times.get("sunset")
@@ -82,6 +130,8 @@ def serialize_forecast_day(
 
     return {
         "hours": hours,
+        "tide": tide,
+        "tide_extremes": tide_extremes,
         "is_today": is_today,
         "day_label": target_date.strftime("%a - %d.%m"),
         "tz_label": now_local.strftime("%Z") or str(spot_tz),

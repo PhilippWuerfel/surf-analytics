@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from django.db import models
+from django.db.models import UniqueConstraint
 from django.utils import timezone
 
 
@@ -492,3 +493,53 @@ class WeatherData(models.Model):
         )
 
         return weather_instances
+
+
+class TideConstituent(models.Model):
+    """FES2022b harmonic constants for a single surf spot (extracted once)."""
+
+    surfspot = models.OneToOneField(
+        "surf.SurfSpot",
+        on_delete=models.CASCADE,
+        related_name="tide_constants",
+    )
+    data = models.JSONField(
+        help_text="FES2022b harmonic constants: {constituent: [real, imag], ...}"
+    )
+    extracted_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        count = len(self.data) if self.data else 0
+        return f"{self.surfspot.name} - {count} constituents"
+
+
+class TidePrediction(models.Model):
+    """Predicted tide height at a specific time for a surf spot."""
+
+    surfspot = models.ForeignKey(
+        "surf.SurfSpot",
+        on_delete=models.CASCADE,
+        related_name="tide_predictions",
+    )
+    datetime = models.DateTimeField()
+    height = models.FloatField(help_text="Tide height MSL (m)")
+    is_high = models.BooleanField(default=False)
+    is_low = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            UniqueConstraint(
+                fields=["surfspot", "datetime"],
+                name="unique_tide_per_spot_time",
+            ),
+        ]
+        ordering = ["datetime"]
+        indexes = [models.Index(fields=["surfspot", "datetime"])]
+
+    def __str__(self):
+        label = ""
+        if self.is_high:
+            label = " HIGH"
+        elif self.is_low:
+            label = " LOW"
+        return f"{self.surfspot.name} - {self.datetime:%Y-%m-%d %H:%M} {self.height:+.2f}m{label}"
