@@ -359,14 +359,15 @@ class TestBackfillTidePredictions:
         SurfSession.objects.create(
             surfspot=spot_with_constituents, user=user, datetime=dt
         )
-        # Signal already computed tide for this date
+        # Clear any signal-created predictions (signal may or may not run
+        # eagerly depending on Celery config) so we test backfill in isolation
+        TidePrediction.objects.filter(surfspot=spot_with_constituents).delete()
         mock_predict.reset_mock()
 
         result = backfill_tide_predictions()
 
-        # Signal already covered the date, so backfill skips it
-        assert result["computed"] == 0
-        assert result["skipped"] == 1
+        assert result["computed"] == 1
+        assert result["skipped"] == 0
 
     @patch("weather.tide.predict_tide_heights")
     def test_includes_spot_checks(self, mock_predict, user, spot_with_constituents):
@@ -381,14 +382,14 @@ class TestBackfillTidePredictions:
         SurfSpotCheck.objects.create(
             surfspot=spot_with_constituents, user=user, datetime=dt
         )
-        # Signal already computed tide for this date
+        # Clear any signal-created predictions so we test backfill in isolation
+        TidePrediction.objects.filter(surfspot=spot_with_constituents).delete()
         mock_predict.reset_mock()
 
         result = backfill_tide_predictions()
 
-        # Signal already covered the date, so backfill skips it
-        assert result["computed"] == 0
-        assert result["skipped"] == 1
+        assert result["computed"] == 1
+        assert result["skipped"] == 0
 
     @patch("weather.tide.predict_tide_heights")
     def test_skips_covered_dates(self, mock_predict, user, spot_with_constituents):
