@@ -81,6 +81,19 @@ class Command(BaseCommand):
         if created:
             self.stdout.write(f"Created tide schedule: {tide_schedule}")
 
+        # Tide backfill: daily 2:15 UTC (after forward predictions, before cleanup)
+        tide_backfill_schedule, created = CrontabSchedule.objects.get_or_create(
+            minute=15,
+            hour="2",
+            day_of_week="*",
+            day_of_month="*",
+            month_of_year="*",
+        )
+        if created:
+            self.stdout.write(
+                f"Created tide backfill schedule: {tide_backfill_schedule}"
+            )
+
         # Tide cleanup: daily 2:30 UTC
         tide_cleanup_schedule, created = CrontabSchedule.objects.get_or_create(
             minute=30,
@@ -128,6 +141,12 @@ class Command(BaseCommand):
                 "task": "weather.tasks.update_tide_predictions",
                 "schedule": tide_schedule,
                 "description": "Predict 8-day tide heights for all spots with constituents (daily 2:00 UTC)",
+            },
+            {
+                "name": "Backfill Tide Predictions",
+                "task": "weather.tasks.backfill_tide_predictions",
+                "schedule": tide_backfill_schedule,
+                "description": "Compute historical tide data for session/check dates (daily 2:15 UTC)",
             },
             {
                 "name": "Cleanup Old Tide Predictions",

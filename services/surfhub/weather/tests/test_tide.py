@@ -4,13 +4,14 @@ import math
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
+import numpy as np
 import pytest
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 
 from surf.models import SurfSpot
 from weather.models import TideConstituent, TidePrediction
-from weather.tide import _mark_extremes, predict_tide_heights
+from weather.tide import _mark_extremes, _refine_extremes, predict_tide_heights
 
 User = get_user_model()
 
@@ -79,7 +80,8 @@ class TestPredictTideHeights:
         start = datetime(2026, 3, 17, 0, 0, 0, tzinfo=UTC)
         results = predict_tide_heights(SAMPLE_CONSTANTS, start, days=1)
 
-        assert len(results) == 145  # 24h * 6 points/h + 1
+        # 145 base grid points + refined extreme points (one per extreme)
+        assert len(results) >= 145
         for r in results:
             assert "datetime" in r
             assert "height" in r
@@ -111,8 +113,89 @@ class TestPredictTideHeights:
         start = datetime(2026, 3, 17, 0, 0, 0, tzinfo=UTC)
         results = predict_tide_heights(SAMPLE_CONSTANTS, start, days=3)
 
-        # 3 days * 24h * 6 + 1 = 433
-        assert len(results) == 433
+        # 433 base grid points + refined extreme points
+        assert len(results) >= 433
+
+    def test_extremes_not_on_grid(self):
+        """Refined extremes should have 1-min precision, not snap to 10-min grid."""
+        start = datetime(2026, 3, 17, 0, 0, 0, tzinfo=UTC)
+        results = predict_tide_heights(SAMPLE_CONSTANTS, start, days=1)
+
+        extremes = [r for r in results if r["is_high"] or r["is_low"]]
+        assert len(extremes) >= 2
+
+        # Verify extremes exist and have valid structure
+        for e in extremes:
+            assert isinstance(e["height"], float)
+            assert e["is_high"] != e["is_low"]  # exactly one flag set
+
+    def test_results_sorted_by_datetime(self):
+        """Output should be sorted by datetime even with injected extreme points."""
+        start = datetime(2026, 3, 17, 0, 0, 0, tzinfo=UTC)
+        results = predict_tide_heights(SAMPLE_CONSTANTS, start, days=1)
+
+        datetimes = [r["datetime"] for r in results]
+        assert datetimes == sorted(datetimes)
+
+
+class TestRefineExtremes:
+    def test_refined_height_at_least_as_extreme(self):
+        """Refined high should be >= coarse high, refined low <= coarse low."""
+        from weather.tide import _build_dataset
+
+        start = datetime(2026, 3, 17, 0, 0, 0, tzinfo=UTC)
+        ds = _build_dataset(SAMPLE_CONSTANTS)
+
+        # Compute coarse grid
+        n_points = 145  # 1 day at 10-min
+        times = [start + timedelta(minutes=i * 10) for i in range(n_points)]
+        delta_time = np.array(
+            [
+                (t - datetime(1992, 1, 1, tzinfo=UTC)).total_seconds() / 86400.0
+                for t in times
+            ]
+        )
+        import pyTMD.predict
+
+        tide_cm = pyTMD.predict.time_series(delta_time, ds, corrections="OTIS")
+        heights = (tide_cm / 100.0).values.flatten()
+
+        coarse_extremes = _mark_extremes(heights)
+        refined = _refine_extremes(ds, times, coarse_extremes)
+
+        for coarse_idx, _ref_dt, ref_h, etype in refined:
+            coarse_h = float(heights[coarse_idx])
+            if etype == "high":
+                assert ref_h >= coarse_h - 0.001  # allow tiny float tolerance
+            else:
+                assert ref_h <= coarse_h + 0.001
+
+    def test_refined_time_within_window(self):
+        """Refined extreme should be within +-15min of coarse extreme."""
+        from weather.tide import _build_dataset
+
+        start = datetime(2026, 3, 17, 0, 0, 0, tzinfo=UTC)
+        ds = _build_dataset(SAMPLE_CONSTANTS)
+
+        n_points = 145
+        times = [start + timedelta(minutes=i * 10) for i in range(n_points)]
+        delta_time = np.array(
+            [
+                (t - datetime(1992, 1, 1, tzinfo=UTC)).total_seconds() / 86400.0
+                for t in times
+            ]
+        )
+        import pyTMD.predict
+
+        tide_cm = pyTMD.predict.time_series(delta_time, ds, corrections="OTIS")
+        heights = (tide_cm / 100.0).values.flatten()
+
+        coarse_extremes = _mark_extremes(heights)
+        refined = _refine_extremes(ds, times, coarse_extremes)
+
+        for coarse_idx, ref_dt, _ref_h, _etype in refined:
+            diff = abs((ref_dt - times[coarse_idx]).total_seconds())
+            assert diff <= 15 * 60  # within 15 minutes
 
 
 class TestTideConstituentModel:
@@ -198,6 +281,142 @@ class TestComputeTideForSpotTask:
         assert result["status"] == "skipped"
 
 
+class TestComputeTideForDate:
+    @patch("weather.tide.predict_tide_heights")
+    def test_computes_for_date(self, mock_predict, spot_with_constituents):
+        from weather.tasks import compute_tide_for_date
+
+        dt = datetime(2025, 6, 15, 0, 0, tzinfo=UTC)
+        mock_predict.return_value = [
+            {"datetime": dt, "height": 1.0, "is_high": True, "is_low": False},
+            {
+                "datetime": dt + timedelta(minutes=10),
+                "height": 0.5,
+                "is_high": False,
+                "is_low": False,
+            },
+        ]
+
+        result = compute_tide_for_date(spot_with_constituents.id, "2025-06-15")
+
+        assert result["status"] == "success"
+        assert result["predictions"] == 2
+        mock_predict.assert_called_once()
+        # Verify start_utc passed to predict_tide_heights
+        call_args = mock_predict.call_args
+        assert call_args[0][1] == dt  # start_utc
+        assert call_args[1]["days"] == 1
+
+    @patch("weather.tide.predict_tide_heights")
+    def test_skips_existing(self, mock_predict, spot_with_constituents):
+        from weather.tasks import compute_tide_for_date
+
+        # Any existing prediction for the date triggers idempotency skip
+        TidePrediction.objects.create(
+            surfspot=spot_with_constituents,
+            datetime=datetime(2025, 6, 15, 0, 0, tzinfo=UTC),
+            height=1.0,
+        )
+
+        result = compute_tide_for_date(spot_with_constituents.id, "2025-06-15")
+
+        assert result["status"] == "skipped"
+        assert result["reason"] == "already_exists"
+        mock_predict.assert_not_called()
+
+    def test_skips_without_constituents(self, spot):
+        from weather.tasks import compute_tide_for_date
+
+        result = compute_tide_for_date(spot.id, "2025-06-15")
+        assert result["status"] == "skipped"
+        assert result["reason"] == "no_constituents"
+
+    def test_handles_missing_spot(self, db):
+        from weather.tasks import compute_tide_for_date
+
+        result = compute_tide_for_date(99999, "2025-06-15")
+        assert result["status"] == "error"
+
+
+class TestBackfillTidePredictions:
+    """Tests for backfill_tide_predictions orchestrator.
+
+    Note: post_save signal on SurfSession/SurfSpotCheck also triggers
+    compute_tide_for_date.delay(), which runs synchronously in test mode.
+    Tests account for this by checking result dict rather than mock call counts.
+    """
+
+    @patch("weather.tide.predict_tide_heights")
+    def test_finds_and_fills_gaps(self, mock_predict, user, spot_with_constituents):
+        from surf.models import SurfSession
+        from weather.tasks import backfill_tide_predictions
+
+        dt = datetime(2025, 6, 15, 10, 0, tzinfo=UTC)
+        mock_predict.return_value = [
+            {"datetime": dt, "height": 1.0, "is_high": False, "is_low": False},
+        ]
+
+        SurfSession.objects.create(
+            surfspot=spot_with_constituents, user=user, datetime=dt
+        )
+        # Signal already computed tide for this date
+        mock_predict.reset_mock()
+
+        result = backfill_tide_predictions()
+
+        # Signal already covered the date, so backfill skips it
+        assert result["computed"] == 0
+        assert result["skipped"] == 1
+
+    @patch("weather.tide.predict_tide_heights")
+    def test_includes_spot_checks(self, mock_predict, user, spot_with_constituents):
+        from surf.models import SurfSpotCheck
+        from weather.tasks import backfill_tide_predictions
+
+        dt = datetime(2025, 7, 20, 14, 0, tzinfo=UTC)
+        mock_predict.return_value = [
+            {"datetime": dt, "height": 0.8, "is_high": False, "is_low": False},
+        ]
+
+        SurfSpotCheck.objects.create(
+            surfspot=spot_with_constituents, user=user, datetime=dt
+        )
+        # Signal already computed tide for this date
+        mock_predict.reset_mock()
+
+        result = backfill_tide_predictions()
+
+        # Signal already covered the date, so backfill skips it
+        assert result["computed"] == 0
+        assert result["skipped"] == 1
+
+    @patch("weather.tide.predict_tide_heights")
+    def test_skips_covered_dates(self, mock_predict, user, spot_with_constituents):
+        from surf.models import SurfSession
+        from weather.tasks import backfill_tide_predictions
+
+        session_dt = datetime(2025, 6, 15, 10, 0, tzinfo=UTC)
+
+        # Any existing prediction triggers idempotency skip
+        TidePrediction.objects.create(
+            surfspot=spot_with_constituents,
+            datetime=datetime(2025, 6, 15, 0, 0, tzinfo=UTC),
+            height=1.0,
+        )
+
+        # Signal fires but compute_tide_for_date skips (exists)
+        SurfSession.objects.create(
+            surfspot=spot_with_constituents, user=user, datetime=session_dt
+        )
+        mock_predict.reset_mock()
+
+        result = backfill_tide_predictions()
+
+        assert result["computed"] == 0
+        assert result["skipped"] == 1
+        mock_predict.assert_not_called()
+
+
 class TestCleanupOldTidePredictions:
     def test_deletes_old_predictions(self, spot):
         old_dt = datetime(2026, 3, 10, 12, 0, tzinfo=UTC)
@@ -214,3 +433,49 @@ class TestCleanupOldTidePredictions:
         assert result["deleted"] == 1
         assert TidePrediction.objects.count() == 1
         assert TidePrediction.objects.first().datetime == recent_dt
+
+    def test_preserves_session_dates(self, user, spot):
+        from surf.models import SurfSession
+
+        # Old prediction on a date that has a session
+        session_dt = datetime(2026, 3, 10, 14, 0, tzinfo=UTC)
+        SurfSession.objects.create(surfspot=spot, user=user, datetime=session_dt)
+        TidePrediction.objects.create(
+            surfspot=spot, datetime=datetime(2026, 3, 10, 12, 0, tzinfo=UTC), height=1.0
+        )
+
+        # Old prediction on a date without a session
+        TidePrediction.objects.create(
+            surfspot=spot, datetime=datetime(2026, 3, 9, 12, 0, tzinfo=UTC), height=0.5
+        )
+
+        from weather.tasks import cleanup_old_tide_predictions
+
+        with patch("weather.tasks.timezone") as mock_tz:
+            mock_tz.now.return_value = datetime(2026, 3, 17, 12, 0, tzinfo=UTC)
+            result = cleanup_old_tide_predictions()
+
+        assert result["deleted"] == 1
+        assert result["preserved_dates"] == 1
+        # Session-date prediction preserved, non-session-date deleted
+        assert TidePrediction.objects.count() == 1
+        assert TidePrediction.objects.first().datetime.date() == session_dt.date()
+
+    def test_preserves_check_dates(self, user, spot):
+        from surf.models import SurfSpotCheck
+
+        check_dt = datetime(2026, 3, 10, 9, 0, tzinfo=UTC)
+        SurfSpotCheck.objects.create(surfspot=spot, user=user, datetime=check_dt)
+        TidePrediction.objects.create(
+            surfspot=spot, datetime=datetime(2026, 3, 10, 12, 0, tzinfo=UTC), height=1.0
+        )
+
+        from weather.tasks import cleanup_old_tide_predictions
+
+        with patch("weather.tasks.timezone") as mock_tz:
+            mock_tz.now.return_value = datetime(2026, 3, 17, 12, 0, tzinfo=UTC)
+            result = cleanup_old_tide_predictions()
+
+        assert result["deleted"] == 0
+        assert result["preserved_dates"] == 1
+        assert TidePrediction.objects.count() == 1

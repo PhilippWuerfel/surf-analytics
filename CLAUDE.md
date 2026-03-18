@@ -437,7 +437,9 @@ Each service has its own `.venv` (managed by uv):
 | `extract_tide_for_spot` | post_save signal on SurfSpot / management cmd | Extract FES2022b harmonic constants for a spot |
 | `update_tide_predictions` | Daily (2:00 UTC) | Orchestrator: dispatches per-spot tide prediction with 1s stagger |
 | `compute_tide_for_spot` | On-demand / dispatched | Predict 8-day tide heights from stored constants, bulk upsert |
-| `cleanup_old_tide_predictions` | Daily (2:30 UTC) | Delete TidePrediction rows older than 2 days |
+| `backfill_tide_predictions` | Daily (2:15 UTC) | Compute historical tide data for session/check dates missing predictions |
+| `compute_tide_for_date` | On-demand / dispatched / post_save signal | Predict 1-day tide heights for a specific date, idempotent |
+| `cleanup_old_tide_predictions` | Daily (2:30 UTC) | Delete old TidePrediction rows, preserving session/check dates |
 | `merge_spots` | Management cmd | `manage.py merge_spots <src> <tgt> [--apply] [--keep-weather]` — merge duplicate spots |
 
 ### Observability

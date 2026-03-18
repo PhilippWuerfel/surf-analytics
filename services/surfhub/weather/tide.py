@@ -70,22 +70,18 @@ def predict_tide_heights(constituents_dict, start_utc, days=8, resolution_min=10
     """Predict tide heights from pre-extracted harmonic constants.
 
     Pure math — no file I/O, no netCDF. Uses pyTMD.predict.time_series().
+    Extremes are refined to 1-min precision via a second pass.
 
     Returns: list of dicts [{datetime, height, is_high, is_low}, ...]
+             sorted by datetime. Includes 10-min grid points plus
+             injected 1-min refined extreme points.
     """
     total_minutes = days * 24 * 60
     n_points = total_minutes // resolution_min + 1
     times = [start_utc + timedelta(minutes=i * resolution_min) for i in range(n_points)]
 
     # Build xr.Dataset from stored constants
-    data_vars = {}
-    for c, (real_part, imag_part) in constituents_dict.items():
-        data_vars[c] = xr.DataArray(
-            complex(real_part, imag_part),
-            attrs={"units": "cm"},
-        )
-    ds = xr.Dataset(data_vars)
-    ds.attrs["constituents"] = list(constituents_dict.keys())
+    ds = _build_dataset(constituents_dict)
 
     # Time as days since 1992-01-01 (pyTMD epoch)
     delta_time = np.array([(t - _EPOCH_1992).total_seconds() / 86400.0 for t in times])
@@ -94,23 +90,45 @@ def predict_tide_heights(constituents_dict, start_utc, days=8, resolution_min=10
     tide_cm = pyTMD.predict.time_series(delta_time, ds, corrections="OTIS")
     heights = (tide_cm / 100.0).values.flatten()
 
-    # Mark extremes
-    extreme_indices = _mark_extremes(heights)
-    high_indices = {idx for idx, etype in extreme_indices if etype == "high"}
-    low_indices = {idx for idx, etype in extreme_indices if etype == "low"}
+    # Detect approximate extremes on coarse grid, then refine to 1-min
+    coarse_extremes = _mark_extremes(heights)
+    refined = _refine_extremes(ds, times, coarse_extremes)
+    refined_by_coarse_idx = {r[0]: r for r in refined}
 
+    # Build results: 10-min grid + injected refined extreme points
     results = []
     for i, (t, h) in enumerate(zip(times, heights, strict=True)):
-        results.append(
-            {
-                "datetime": t,
-                "height": float(h),
-                "is_high": i in high_indices,
-                "is_low": i in low_indices,
+        entry = {"datetime": t, "height": float(h), "is_high": False, "is_low": False}
+        if i in refined_by_coarse_idx:
+            _, ref_dt, ref_h, etype = refined_by_coarse_idx[i]
+            extreme = {
+                "datetime": ref_dt,
+                "height": ref_h,
+                "is_high": etype == "high",
+                "is_low": etype == "low",
             }
-        )
+            if ref_dt == t:
+                entry = extreme  # refined coincides with grid point
+            else:
+                results.append(entry)
+                entry = extreme  # inject refined between grid points
+        results.append(entry)
 
+    results.sort(key=lambda r: r["datetime"])
     return results
+
+
+def _build_dataset(constituents_dict):
+    """Build xr.Dataset from stored harmonic constants."""
+    data_vars = {}
+    for c, (real_part, imag_part) in constituents_dict.items():
+        data_vars[c] = xr.DataArray(
+            complex(real_part, imag_part),
+            attrs={"units": "cm"},
+        )
+    ds = xr.Dataset(data_vars)
+    ds.attrs["constituents"] = list(constituents_dict.keys())
+    return ds
 
 
 def _mark_extremes(heights):
@@ -125,3 +143,49 @@ def _mark_extremes(heights):
         elif heights[i] < heights[i - 1] and heights[i] < heights[i + 1]:
             extremes.append((i, "low"))
     return extremes
+
+
+def _refine_extremes(ds, coarse_times, coarse_extremes, window_min=15):
+    """Refine coarse extremes to 1-min precision in a single batch.
+
+    For each detected extreme, creates a +-window_min minute window at 1-min
+    resolution. All windows are batched into one pyTMD.predict.time_series()
+    call, then split back to find the true peak/trough per extreme.
+
+    Returns: list of (coarse_index, refined_datetime, refined_height, type)
+    """
+    if not coarse_extremes:
+        return []
+
+    window_size = 2 * window_min + 1  # e.g. 31 points for +-15min
+
+    # Collect all 1-min time points across all extreme windows
+    all_fine_times = []
+    for idx, _etype in coarse_extremes:
+        center = coarse_times[idx]
+        window_start = center - timedelta(minutes=window_min)
+        for m in range(window_size):
+            all_fine_times.append(window_start + timedelta(minutes=m))
+
+    # Single batched prediction
+    delta_time = np.array(
+        [(t - _EPOCH_1992).total_seconds() / 86400.0 for t in all_fine_times]
+    )
+    tide_cm = pyTMD.predict.time_series(delta_time, ds, corrections="OTIS")
+    fine_heights = (tide_cm / 100.0).values.flatten()
+
+    # Split back per extreme and find true peak/trough
+    refined = []
+    for i, (coarse_idx, etype) in enumerate(coarse_extremes):
+        start = i * window_size
+        window_h = fine_heights[start : start + window_size]
+        window_t = all_fine_times[start : start + window_size]
+
+        if etype == "high":
+            best = int(np.argmax(window_h))
+        else:
+            best = int(np.argmin(window_h))
+
+        refined.append((coarse_idx, window_t[best], float(window_h[best]), etype))
+
+    return refined

@@ -50,3 +50,18 @@ def trigger_tide_extraction(sender, instance, created, **kwargs):
             instance.name,
         )
         extract_tide_for_spot.delay(instance.id)
+
+
+@receiver(post_save, sender="surf.SurfSession")
+@receiver(post_save, sender="surf.SurfSpotCheck")
+def backfill_tide_on_log_save(sender, instance, **kwargs):
+    """Compute historical tide data when a session or check is saved."""
+    from weather.models import TideConstituent
+
+    if not TideConstituent.objects.filter(surfspot_id=instance.surfspot_id).exists():
+        return
+
+    from weather.tasks import compute_tide_for_date
+
+    date_str = instance.datetime.date().isoformat()
+    compute_tide_for_date.delay(instance.surfspot_id, date_str)
