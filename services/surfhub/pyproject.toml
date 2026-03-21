@@ -22,6 +22,10 @@ dependencies = [
     "django-countries>=7.6.1",
     "astral>=3.2",  # Sunrise/sunset calculation from coordinates
     "timezonefinder>=6.5",  # Derive timezone from coordinates (lat/lng)
+    "pyTMD>=3.0.4",  # Tide prediction from harmonic constants
+    "h5py>=3.16.0",  # HDF5 support for FES2022b netCDF files
+    "netCDF4>=1.7.4",  # netCDF4 file format support
+    "scipy>=1.14.0",  # RegularGridInterpolator for tide constituent extraction
 ]
 
 [project.optional-dependencies]

@@ -1,6 +1,6 @@
 # System Specification
 
-Last updated: 2026-03-16
+Last updated: 2026-03-17
 
 Central source of truth for how the system works. Update this when features change system behavior or data models.
 
@@ -45,6 +45,8 @@ Per-user, per-spot preference model (`unique_together = [user, spot]`):
 - **Tide**: `best_tide` (low, low-mid, mid, mid-high, high, any)
 - **Swell**: `best_swell_direction_min/max` (degrees 0-360), `best_swell_size_min/max` (meters), `best_swell_wave_period_min/max` (seconds)
 - **Wind**: `best_wind_direction_min/max` (degrees 0-360), `best_wind_speed_min/max` (km/h)
+- **Dimension weights**: `weight_swell_direction`, `weight_swell_size`, `weight_swell_period`, `weight_wind_direction`, `weight_wind_speed` (non-nullable floats, stored as 0-100 percentages, default from `DEFAULT_WEIGHTS` in `scoring.py`)
+- **Auto-derive flags**: `auto_derive_preferences` (boolean, default True) — Celery derives condition ranges; `auto_derive_weights` (boolean, default True) — Celery resets weights to defaults
 
 Helper methods handle 360-degree wraparound for direction ranges via shared `_is_in_range(value, min_attr, max_attr, circular=False)`:
 - `is_swell_direction_in_range(direction)` — circular
@@ -55,9 +57,11 @@ Helper methods handle 360-degree wraparound for direction ranges via shared `_is
 
 Convenience classmethod: `UserSurfSpotPreferences.for_user_spot(user, spot)` — get-or-create preferences for a user-spot pair.
 
-Preferences are managed exclusively via the **Insights tab** on spot detail (HTMX inline editing), not on spot create/edit forms.
+Preferences are managed exclusively via the **Insights tab** on spot detail (HTMX inline editing), not on spot create/edit forms. The edit form has two sections: Condition Ranges and Dimension Weights, each with its own auto-derive toggle.
 
-**Auto-suggest**: `derive_spot_preferences()` service calculates suggested values from session weather data (P10-P90 percentiles + tolerance). Requires minimum 5 sessions. Available as "Auto-suggest from X Sessions" button.
+**Auto-derive behavior**: When an auto-derive flag is ON, the corresponding inputs are disabled in the UI. On save, the server ignores missing POST data and writes derived values server-side (condition ranges via `derive_spot_preferences()`, weights via `DEFAULT_WEIGHTS`). Celery tasks (`derive_all_preferences`, `derive_all_weights`) periodically update opted-in preferences.
+
+**Auto-suggest**: `derive_spot_preferences()` service calculates suggested values from session weather data (P10-P90 percentiles + tolerance). Requires minimum 5 positive observations. Populates the edit form in-memory as a suggestion — user reviews and clicks Save to persist. Auto-derive flags are temporarily unchecked so inputs are enabled for review.
 
 ### Session-Based Stats (`SurfSpotSessionStats`)
 Aggregated condition statistics per user per spot (`unique_together = [spot, user]`), stored in `SurfSpotSessionStats` model. Calculated by `update_spot_session_stats` Celery task.
@@ -193,6 +197,25 @@ Plus `sessions_count` and `last_updated`. Avg = mean of per-session extremes. Tr
 - `WeatherData.create_from_stormglass(spot, data, source)` - creates from StormGlass response
 - Both use `bulk_create` with `update_conflicts` for upsert behavior
 
+### TideConstituent Model (`weather/models.py`)
+- OneToOne with `SurfSpot` (related_name=`"tide_constants"`)
+- `data` (JSONField): FES2022b harmonic constants `{constituent: [real, imag], ...}` (~2.2KB per spot)
+- `extracted_at` (DateTimeField, auto_now): when constants were last extracted
+- Extracted once per spot from FES2022b netCDF files via `extract_tide_for_spot` Celery task
+- Auto-triggered by `post_save` signal on SurfSpot (create or coordinate change)
+
+### TidePrediction Model (`weather/models.py`)
+- ForeignKey to `SurfSpot` (related_name=`"tide_predictions"`)
+- `datetime` (DateTimeField), `height` (FloatField, meters MSL), `is_high`/`is_low` (BooleanField)
+- Unique constraint: `(surfspot, datetime)`
+- ~144 rows/day/spot (10-minute resolution), 8-day rolling window
+- Predicted daily from stored harmonic constants via `compute_tide_for_spot` Celery task
+
+### Tide Service (`weather/tide.py`)
+- `extract_constituents(lat, lon, model_dir)` → dict: loads FES2022b files individually with geographic subsetting, interpolates to spot coordinates
+- `predict_tide_heights(constituents_dict, start_utc, days, resolution_min)` → list[dict]: pure math prediction from stored constants via `pyTMD.predict.time_series()`
+- `_mark_extremes(heights)` → list of (index, type) tuples: neighbor comparison for high/low detection
+
 ---
 
 ## 5. Weather Services
@@ -280,15 +303,21 @@ Legacy data had local-as-UTC bugs (Garmin local times stored as UTC, OpenMeteo w
 | Task | Trigger | Description |
 |------|---------|-------------|
 | `fetch_forecast_for_spot(spot_id, hours=168)` | On-demand (spot create, manual refresh, dispatched by orchestrator) | 7-day forecast for single spot |
-| `update_spot_forecasts()` | Hourly (Celery Beat) | Orchestrator: dispatches `fetch_forecast_for_spot` per spot with 2s staggered countdown to avoid API bursting |
-| `analyze_historical_data_gaps()` | Manual | Find sessions missing weather, queue fetch tasks |
+| `update_spot_forecasts()` | Every 3h (Celery Beat, :15 past hour, aligned to Open-Meteo) | Orchestrator: dispatches `fetch_forecast_for_spot` per spot with 2s staggered countdown to avoid API bursting |
+| `analyze_historical_data_gaps()` | 2x/day (0:45, 12:45 UTC, Celery Beat) | Find sessions missing weather, queue fetch tasks |
 | `fetch_historical_conditions_date_range(spot_id, start, end)` | Queued by gap analysis | StormGlass historical fetch, 3 retries, 15min delay |
+| `extract_tide_for_spot(spot_id)` | post_save signal on SurfSpot / management command | Extract FES2022b harmonic constants, save to TideConstituent |
+| `update_tide_predictions()` | Daily 2:00 UTC (Celery Beat) | Orchestrator: dispatches `compute_tide_for_spot` per spot with 1s stagger |
+| `compute_tide_for_spot(spot_id, days=8)` | Dispatched by orchestrator | Predict tide heights from stored constants, bulk upsert to TidePrediction |
+| `cleanup_old_tide_predictions()` | Daily 2:30 UTC (Celery Beat) | Delete TidePrediction rows older than 2 days |
 
 ### Surf Tasks (`surf/tasks.py`)
 | Task | Trigger | Description |
 |------|---------|-------------|
-| `update_spot_session_stats()` | Manual | Recalculate session condition stats (avg + true min/max) for all spots, writes to `SurfSpotSessionStats` |
+| `update_spot_session_stats()` | 2x/day (0:30, 12:30 UTC, Celery Beat) | Recalculate session condition stats (avg + true min/max) for all spots, writes to `SurfSpotSessionStats` |
 | `update_spot_session_stats_single(spot_id)` | On-demand | Same for single spot |
+| `derive_all_preferences()` | Daily (1:00 UTC, Celery Beat) | Re-derive P25-P75 preference ranges for opted-in spots |
+| `derive_all_weights()` | Daily (1:15 UTC, Celery Beat) | Update scoring weights for opted-in spots (currently writes defaults) |
 
 ### User Tasks (`users/tasks.py`)
 | Task | Trigger | Description |
@@ -307,6 +336,7 @@ Legacy data had local-as-UTC bugs (Garmin local times stored as UTC, OpenMeteo w
 |---------|-------------|
 | `setup_periodic_tasks` | Initialize default Celery Beat schedules |
 | `merge_spots <source_id> <target_id> [--apply] [--keep-weather]` | Merge duplicate spots. Moves sessions, preferences (skips conflicts), deletes stats. Weather deleted by default, `--keep-weather` migrates unique records. Aborts if spots >250m apart. Dry-run without `--apply`. Atomic transaction. |
+| `extract_tide_constituents [--all] [--spot-id ID]` | Dispatch tide constituent extraction tasks. Default: spots missing constituents. `--all`: force re-extract all. `--spot-id`: single spot. |
 
 ---
 

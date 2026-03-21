@@ -14,3 +14,6 @@ CELERY_BROKER_URL=redis://surfhub_redis:6379/0
 CELERY_RESULT_BACKEND=redis://surfhub_redis:6379/0
 
 # FLOWER_BASIC_AUTH=flower_admin:flower_admin
+
+# Tide prediction (FES2022b model data path inside container)
+TIDE_MODEL_DIR=/data/fes2022b

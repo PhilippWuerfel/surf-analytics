@@ -14,7 +14,7 @@ Surf analytics platform for tracking surf sessions, analyzing conditions, and pr
 | Background Tasks | Celery + Redis |
 | Scheduler | Django Celery Beat (database-backed) |
 | Maps | Leaflet.js + OpenStreetMap |
-| Surf Data | Open-Meteo Marine & Weather API (forecast) + StormGlass (historical) |
+| Surf Data | Open-Meteo Marine & Weather API (forecast) + StormGlass (historical) + pyTMD/FES2022b (tide predictions) |
 | Observability | Prometheus + Loki + Grafana + Alloy |
 | Package Manager | uv |
 | Deployment | Docker Compose + GitHub Actions CI/CD |
@@ -313,7 +313,7 @@ Views → Services → Data Access (ADR-024). Views handle HTTP (5-15 lines each
 ### Key Models
 - **`CustomUser`**: Email-based auth (`USERNAME_FIELD = "email"`), preferred_units (metric/imperial), email verification
 - **`SurfSpot`**: Coordinates, break type, visibility (private/public). No condition preferences — those live on `UserSurfSpotPreferences`.
-- **`UserSurfSpotPreferences`**: Per-user, per-spot condition preferences (swell/wind direction/size/period/speed ranges, tide, sea level) + `is_favorite` flag. Managed via Insights tab HTMX inline editing.
+- **`UserSurfSpotPreferences`**: Per-user, per-spot condition preferences (swell/wind direction/size/period/speed ranges, tide, sea level) + `is_favorite` flag + `auto_derive_preferences`/`auto_derive_weights` flags + non-nullable `weight_*` fields (stored as 0-100 percentages). Managed via Insights tab HTMX inline editing.
 - **`SurfSpotSessionStats`**: Per-user, per-spot aggregated session condition stats (avg + true min/max for swell direction/size/period, wind direction/speed)
 - **`SurfLogBase`**: Abstract base for session/check models — shared fields: datetime, crowd/condition ratings, wave_size, comment
 - **`SurfSession`**: Extends `SurfLogBase`. Garmin data (distance, waves, speed), personal_rating, favorite, title
@@ -326,12 +326,14 @@ Views → Services → Data Access (ADR-024). Views handle HTTP (5-15 lines each
 2. **Views read from DB**: `weather_service_manager.get_forecast_from_db()` serves cached data, triggers async refresh if stale (>2h)
 3. **Historical data**: StormGlass API fetched on-demand for past session dates via Celery tasks with retry logic
 4. **Session import**: Garmin CSV upload parsed by `process_garmin_csv_upload_for_spot()` utility
-5. **Recommendations**: `SpotRecommendationService` (currently returns user's spots; ML scoring planned)
+5. **Scoring**: `score_hour()` geometric weighted mean (0-1) per forecast hour against user preferences; `DEFAULT_WEIGHTS` canonical weight defaults
+6. **Recommendations**: `SpotRecommendationService` (currently returns user's spots; scoring engine available)
 
-### External APIs
+### External APIs & Data Sources
 - **Open-Meteo Marine API**: Wave height, swell, wind wave data (free, no key)
 - **Open-Meteo Weather API**: Wind, temperature, pressure, cloud cover (free, no key)
 - **StormGlass API**: Historical surf conditions (requires `STORMGLASS_API_KEY`, rate-limited)
+- **pyTMD + FES2022b**: Offline tide predictions from harmonic constants (no API, local data files)
 
 ## Project Structure
 
@@ -363,8 +365,9 @@ surf-analytics/
         queries.py                   # Queryset builders, permissions, spot/session filtering
         weather.py                   # Session/check hourly weather context
         garmin.py                    # Garmin CSV import pipeline
+        scoring.py                   # Condition scoring (geometric weighted mean, DEFAULT_WEIGHTS)
         recommendations.py           # Spot recommendation service (stub)
-      tasks.py                       # update_spot_session_stats
+      tasks.py                       # update_spot_session_stats, derive_all_preferences, derive_all_weights
       forms.py                       # CSV upload, spot/session forms
       utils.py                       # Timezone helpers, pagination, datetime formatting
       urls.py                        # /spots/*, /sessions/*
@@ -378,10 +381,11 @@ surf-analytics/
         test_queries_service.py      # annotate_favorites()
         test_tasks.py                # Task helper stats collection/computation
     weather/                         # Weather app
-      models.py                      # WeatherData, Source
+      models.py                      # WeatherData, Source, TideConstituent, TidePrediction
       services.py                    # WeatherServiceManager, OpenMeteo, StormGlass
-      tasks.py                       # Forecast fetching, historical data, cleanup
-      tests/                         # Unit, integration, deduplication tests
+      tide.py                        # Tide extraction + prediction service (pyTMD/FES2022b)
+      tasks.py                       # Forecast fetching, historical data, tide tasks, cleanup
+      tests/                         # Unit, integration, deduplication, tide tests
     users/                           # Users app
       models.py                      # CustomUser
       views.py                       # Signup, settings, email verification
@@ -413,6 +417,7 @@ surf-analytics/
 - `.envs/.app.prod`: Prod app config (untracked, see `.app.prod.example`)
 - `.envs/.postgres.prod`: Prod PostgreSQL credentials (untracked, see `.postgres.prod.example`)
 - `.envs/.backup`: Backup script config (untracked, see `.backup.example`)
+- `TIDE_MODEL_DIR`: Path to FES2022b model data (default: `/data/fes2022b`). Mounted read-only into celery-worker container. Required for tide constituent extraction.
 
 ### Virtual Environments
 Each service has its own `.venv` (managed by uv):
@@ -427,6 +432,14 @@ Each service has its own `.venv` (managed by uv):
 | `update_spot_session_stats` | 2x/day (0:30, 12:30 UTC) | Recalculate session condition stats (avg + true min/max) for all spots |
 | `analyze_historical_data_gaps` | 2x/day (0:45, 12:45 UTC) | Find sessions missing historical weather data |
 | `fetch_historical_conditions_date_range` | On-demand | StormGlass historical fetch with retry (3x, 15min delay) |
+| `derive_all_preferences` | Daily (1:00 UTC) | Re-derive P25-P75 preference ranges for opted-in spots |
+| `derive_all_weights` | Daily (1:15 UTC) | Update scoring weights for opted-in spots (currently writes defaults) |
+| `extract_tide_for_spot` | post_save signal on SurfSpot / management cmd | Extract FES2022b harmonic constants for a spot |
+| `update_tide_predictions` | Daily (2:00 UTC) | Orchestrator: dispatches per-spot tide prediction with 1s stagger |
+| `compute_tide_for_spot` | On-demand / dispatched | Predict 8-day tide heights from stored constants, bulk upsert |
+| `backfill_tide_predictions` | Daily (2:15 UTC) | Compute historical tide data for session/check dates missing predictions |
+| `compute_tide_for_date` | On-demand / dispatched / post_save signal | Predict 1-day tide heights for a specific date, idempotent |
+| `cleanup_old_tide_predictions` | Daily (2:30 UTC) | Delete old TidePrediction rows, preserving session/check dates |
 | `merge_spots` | Management cmd | `manage.py merge_spots <src> <tgt> [--apply] [--keep-weather]` — merge duplicate spots |
 
 ### Observability
@@ -456,6 +469,7 @@ Each service has its own `.venv` (managed by uv):
 - Session detail with historical weather context
 - Filtering, sorting, and search for spots and sessions
 - Metric/imperial unit conversion
+- Offline tide predictions via pyTMD + FES2022b (10-min resolution, smooth curves, exact extremes)
 - Background forecast updates (hourly via Celery Beat, staggered per-spot dispatch)
 - Session-based spot metric calculation
 - HTMX lazy-loaded tabs on spot detail (Insights + Log fetch on first click)
@@ -467,7 +481,7 @@ Each service has its own `.venv` (managed by uv):
 ### Current Phase: Core Hardening
 - Test coverage expansion (target: 70%+, services layer now covered)
 - Data pipeline reliability (cleanup tasks, forecast freshness optimization)
-- StormGlass historical tide data quality investigation (see ADR-007)
+- Tide predictions operational (ADR-027 resolves ADR-007 for tide data)
 
 ### Roadmap
 See `docs/roadmap.md` for the full 5-phase product roadmap:

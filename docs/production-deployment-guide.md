@@ -228,6 +228,69 @@ crontab -e
 
 See `scripts/BACKUP.md` for full docs.
 
+### FES2022b Tide Model Data
+
+Tide predictions require FES2022b ocean tide constituent files mounted into the celery-worker container.
+
+**Data setup (one-time, as surf user):**
+```bash
+# Create directory
+sudo mkdir -p /opt/git/surf-analytics/data/ocean/fes2022b/ocean_tide_extrapolated
+
+# Download FES2022b ocean_tide_extrapolated via SFTP from AVISO+
+# Register at: https://www.aviso.altimetry.fr/en/data/products/auxiliary-products/global-tide-fes.html
+# Enable product: "FES (Finite Element Solution - Oceanic Tides Heights)" in My Products
+# 34 constituent .nc files, ~11GB total
+
+# sftp (interactive)
+sftp://ftp-access.aviso.altimetry.fr:2221/auxiliary/tide_model
+sftp -P 2221 YOUR_USERNAME@ftp-access.aviso.altimetry.fr
+# cd /auxiliary/tide_model/fes2022b/ocean_tide_extrapolated
+# lcd /opt/git/surf-analytics/data/ocean/fes2022b/ocean_tide_extrapolated
+# mget *
+# quit
+
+# Verify: should have 34 .nc files + 1 mask file
+ls *_fes2022.nc | wc -l  # expect 34
+ls mask_fes2022B.nc       # mask file
+```
+
+**Docker volume mount** (already in `docker-compose.prod.yml`):
+```yaml
+celery-worker:
+  deploy:
+    resources:
+      limits:
+        memory: 512M    # OOM protection for tide extraction
+  volumes:
+    - ./data/ocean/fes2022b/ocean_tide_extrapolated:/data/fes2022b:ro
+```
+
+**Environment variable** (already in `.envs/.app.prod`):
+```
+TIDE_MODEL_DIR=/data/fes2022b
+```
+
+**After data is in place:**
+```bash
+# Run initial extraction for all spots
+sudo docker compose -f docker-compose.prod.yml exec surfhub \
+  uv run python manage.py extract_tide_constituents --all
+
+# Register periodic tasks (if not already done)
+sudo docker compose -f docker-compose.prod.yml exec surfhub \
+  uv run python manage.py setup_periodic_tasks
+
+# Verify extraction worked
+sudo docker compose -f docker-compose.prod.yml exec surfhub \
+  uv run python manage.py shell -c "
+from weather.models import TideConstituent
+print(f'{TideConstituent.objects.count()} spots have tide constants')
+"
+```
+
+**Ongoing**: `update_tide_predictions` runs daily at 2:00 UTC via Celery Beat. `cleanup_old_tide_predictions` runs at 2:30 UTC. No manual intervention needed after initial setup.
+
 ### Swap
 
 2GB swap configured as OOM safety net for PostgreSQL + Django running together:

@@ -2,7 +2,7 @@
 
 Log of significant technical decisions. Each entry captures what was decided, why, and what alternatives were considered.
 
-Last updated: 2026-03-16
+Last updated: 2026-03-17
 
 ---
 
@@ -95,18 +95,13 @@ Last updated: 2026-03-16
 ## ADR-007: StormGlass historical tide data quality
 
 **Date**: 2026-02-28
-**Status**: Under investigation
+**Status**: Resolved by ADR-027
 
 **Decision**: Acknowledged that StormGlass historical tide/sea level data is unreliable. Tracking for future resolution.
 
 **Problem**: Historical data fetched from StormGlass has inaccurate tide information. The `sea_level` field from StormGlass is mapped to both `WeatherData.sea_level` and `WeatherData.sea_level_height_msl`, which may represent different datums (chart datum vs mean sea level).
 
-**Potential solutions**:
-- Evaluate free tide APIs (WorldTides, NOAA CO-OPS) as alternatives
-- Derive tide state from sea level height trends rather than absolute values
-- Add a separate `TideDataService` abstraction
-
-**Impact**: Affects historical session weather display and future tide-based scoring in recommendations.
+**Resolution**: ADR-027 introduced offline tide predictions via pyTMD + FES2022b, replacing API-sourced sea level data with harmonic-model predictions at 10-minute resolution.
 
 ---
 
@@ -410,3 +405,44 @@ Color-blind friendly palette (purple-grey-green) replaces red-amber-green which 
 - Separate charts per source type: Doubles chart count, doesn't show the rating story
 - Red-amber-green palette: Not accessible for color-blind users
 - Per-chart swell/wind color distinction for fills: Unnecessary — rating is the primary dimension, swell/wind is already separated by chart position
+
+## ADR-026: Condition scoring with geometric weighted mean and auto-derive preferences
+
+**Date**: 2026-03-17
+**Status**: Active
+
+**Decision**: Score hourly forecast conditions against user preferences using a geometric weighted mean. Each dimension (swell direction, swell size, swell period, wind direction, wind speed) gets a 0-1 sub-score and a user-configurable weight (stored as 0-100 percentages on `UserSurfSpotPreferences`). `DEFAULT_WEIGHTS` in `scoring.py` is the single source of truth for weight defaults. Model fields use static literals matching these defaults but are not the canonical source.
+
+User preferences support three interaction modes:
+1. **Auto-suggest**: `derive_spot_preferences()` calculates P25-P75 ranges from positive session weather data, populates the edit form in-memory as a suggestion (not persisted until user saves)
+2. **Auto-derive (flags ON)**: Inputs disabled in UI. On save, server writes derived ranges / default weights server-side, ignoring missing POST data from disabled inputs. Celery tasks (`derive_all_preferences`, `derive_all_weights`) periodically refresh opted-in preferences
+3. **Manual (flags OFF)**: User edits freely, values read from POST on save
+
+**Rationale**: Geometric mean naturally handles dimensions where any single bad score (e.g. onshore wind) should tank the overall rating, unlike arithmetic mean which averages it away. Server-side reset on auto-derive save solves the HTML `disabled` inputs not POSTing — the server doesn't rely on form data when auto-derive is ON.
+
+**Alternatives considered**:
+- Arithmetic weighted mean: Over-rewards mediocre conditions, doesn't penalize one bad dimension enough
+- Remove disabled inputs entirely: Loses the UX signal that fields are system-managed
+- Client-side hidden inputs for disabled fields: Fragile, duplicates state between visible and hidden inputs
+
+## ADR-027: Offline tide predictions via pyTMD + FES2022b
+
+**Date**: 2026-03-17
+**Status**: Active (resolves ADR-007 for tide data)
+
+**Decision**: Use pyTMD harmonic model with FES2022b tidal constituent data for tide predictions instead of API-sourced sea level data. Two-phase architecture: (1) one-time extraction of harmonic constants per spot from FES2022b netCDF files, (2) daily prediction from stored constants using pure math.
+
+**Rationale**: API sea level data had two failure modes — hourly resolution missed actual extremes (high tide at 14:23 lost between 14:00 and 15:00), and StormGlass historical `seaLevel` returned near-constant values (ADR-007). Offline harmonic prediction solves both: 10-minute resolution captures exact extreme times, and predictions are pure math with no API dependency.
+
+Memory-safe on 4GB VPS: extraction loads each of 34 FES2022b files individually with geographic subsetting (1.4 MB peak), prediction is pure trig from stored constants (0.4 MB, 0.07s per spot). Worker container has 512M memory limit.
+
+**Key design choices**:
+- `TideConstituent` as separate OneToOne model (not JSONField on SurfSpot) — SurfSpot queried with all fields in 18+ places, 2.2KB JSON per spot would bloat every query
+- `TidePrediction` model with 10-min resolution (~144 rows/day/spot) — enables smooth frontend curves and precise extreme times
+- `post_save` signal on SurfSpot triggers extraction on create or coordinate change
+- FES2022b data mounted read-only into worker container only
+
+**Alternatives considered**:
+- WorldTides / NOAA CO-OPS APIs: External dependency, rate limits, doesn't cover all Atlantic spots
+- pyTMD's built-in `compute.tide_elevations()`: Loads all 34 global grids simultaneously → OOM on 4GB VPS
+- Store tide data on SurfSpot model: Bloats every SurfSpot query with 2.2KB of harmonic constants

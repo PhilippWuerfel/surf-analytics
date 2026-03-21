@@ -173,6 +173,17 @@ class UserSurfSpotPreferences(models.Model):
         null=True, blank=True, help_text="Maximum optimal wind speed in km/h"
     )
 
+    # Auto-derivation flags
+    auto_derive_preferences = models.BooleanField(default=True)
+    auto_derive_weights = models.BooleanField(default=True)
+
+    # Scoring dimension weights (stored as 0-100 percentages, normalized in scoring.py)
+    weight_swell_direction = models.FloatField(default=12)
+    weight_swell_size = models.FloatField(default=25)
+    weight_swell_period = models.FloatField(default=8)
+    weight_wind_direction = models.FloatField(default=30)
+    weight_wind_speed = models.FloatField(default=25)
+
     class Meta:
         constraints = [
             models.UniqueConstraint(

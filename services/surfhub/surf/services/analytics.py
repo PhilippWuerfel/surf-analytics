@@ -369,8 +369,8 @@ def get_session_condition_chart_data(spot, user, prefs=None):
 
 MIN_SESSIONS_FOR_SUGGEST = 5
 MIN_SPOT_CHECK_RATING_FOR_SUGGEST = 4
-_PERCENTILE_LOW = 10
-_PERCENTILE_HIGH = 90
+_PERCENTILE_LOW = 25
+_PERCENTILE_HIGH = 75
 _DIRECTION_TOLERANCE_DEG = 15
 _SCALAR_TOLERANCE_FRAC = 0.15
 
@@ -547,6 +547,10 @@ def get_insights_tab_context(spot, user):
 
     sessions_until_suggest = max(0, MIN_SESSIONS_FOR_SUGGEST - session_count)
 
+    from .scoring import DEFAULT_WEIGHTS
+
+    weight_display = {k: round(getattr(prefs, f"weight_{k}")) for k in DEFAULT_WEIGHTS}
+
     return {
         "spot": spot,
         "spot_tz": spot_tz,
@@ -557,4 +561,5 @@ def get_insights_tab_context(spot, user):
         "min_sessions_for_suggest": MIN_SESSIONS_FOR_SUGGEST,
         "sessions_until_suggest": sessions_until_suggest,
         "chart_data": chart_data,
+        "weight_display": weight_display,
     }

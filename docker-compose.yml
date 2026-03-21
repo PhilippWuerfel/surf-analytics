@@ -72,13 +72,18 @@ services:
       target: dev
     volumes:
       - ./services/surfhub:/app
+      - ./data/ocean/fes2022b/ocean_tide_extrapolated:/data/fes2022b:ro
     environment:
       - UV_PROJECT_ENVIRONMENT=/app/.venv-docker
       - DJANGO_SETTINGS_MODULE=surfhub.settings.development
     env_file:
     - ./.envs/.app.dev
     - ./.envs/.secrets.dev
-    command: uv run celery -A surfhub worker --loglevel=info
+    command: uv run celery -A surfhub worker --loglevel=info --concurrency=2
+    deploy:
+      resources:
+        limits:
+          memory: 512M
     depends_on:
       db-postgres:
         condition: service_healthy

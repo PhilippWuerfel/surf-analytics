@@ -146,6 +146,7 @@ CELERY_TASK_RESULT_EXPIRES = 86400  # Same for task results
 
 # Django Celery Beat Configuration
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
+CELERY_WORKER_MAX_TASKS_PER_CHILD = 50
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
@@ -189,3 +190,6 @@ TAILWIND_APP_NAME = "theme"
 INTERNAL_IPS = [
     "127.0.0.1",
 ]
+
+# Tide prediction (FES2022b model data)
+TIDE_MODEL_DIR = os.environ.get("TIDE_MODEL_DIR", "/data/fes2022b")

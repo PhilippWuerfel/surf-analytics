@@ -1,8 +1,11 @@
 """Background tasks for weather data processing."""
 
 import logging
+from datetime import timedelta
 
 from celery import shared_task
+from django.conf import settings
+from django.utils import timezone
 
 from .services import WeatherServiceManager
 
@@ -363,3 +366,257 @@ def fetch_historical_conditions_date_range(self, spot_id, start_date_str, end_da
             f"Error fetching historical conditions for spot {spot_id} ({start_date_str} to {end_date_str}): {str(e)}"
         )
         raise self.retry(exc=e) from e
+
+
+# --- Tide tasks ---
+
+TIDE_DELAY_SECONDS = 1  # Stagger between per-spot tide prediction tasks
+TIDE_EXTRACTION_DELAY_SECONDS = 30  # Stagger between per-spot extraction tasks (heavy)
+
+
+@shared_task(bind=True, max_retries=2, default_retry_delay=60)
+def extract_tide_for_spot(self, spot_id):
+    """Extract FES2022b harmonic constants for a spot and store in TideConstituent."""
+    try:
+        from surf.models import SurfSpot
+
+        from .models import TideConstituent
+        from .tide import extract_constituents
+
+        spot = SurfSpot.objects.get(id=spot_id)
+        model_dir = getattr(settings, "TIDE_MODEL_DIR", "/data/fes2022b")
+
+        logger.info("Extracting tide constituents for %s", spot.name)
+        constants = extract_constituents(
+            float(spot.latitude), float(spot.longitude), model_dir
+        )
+
+        TideConstituent.objects.update_or_create(
+            surfspot=spot,
+            defaults={"data": constants},
+        )
+
+        logger.info("Stored %d tide constituents for %s", len(constants), spot.name)
+        return {
+            "status": "success",
+            "spot_id": spot_id,
+            "constituents": len(constants),
+        }
+
+    except SurfSpot.DoesNotExist:
+        logger.error("Spot %d not found for tide extraction", spot_id)
+        return {"status": "error", "spot_id": spot_id, "message": "Spot not found"}
+    except Exception as e:
+        logger.error("Error extracting tide for spot %d: %s", spot_id, e)
+        raise self.retry(exc=e) from e
+
+
+@shared_task
+def update_tide_predictions():
+    """Dispatch tide prediction tasks for all spots with stored constituents."""
+    from .models import TideConstituent
+
+    spot_ids = list(TideConstituent.objects.values_list("surfspot_id", flat=True))
+
+    for i, spot_id in enumerate(spot_ids):
+        compute_tide_for_spot.apply_async(
+            args=[spot_id],
+            countdown=i * TIDE_DELAY_SECONDS,
+        )
+
+    logger.info("Dispatched tide prediction tasks for %d spots", len(spot_ids))
+    return {"status": "dispatched", "tasks_created": len(spot_ids)}
+
+
+def _predict_and_upsert_tide(spot, constituents, start_utc, days):
+    """Predict tide heights and bulk upsert to TidePrediction. Returns count."""
+    from .models import TidePrediction
+    from .tide import predict_tide_heights
+
+    predictions = predict_tide_heights(constituents, start_utc, days=days)
+
+    objects = [
+        TidePrediction(
+            surfspot=spot,
+            datetime=p["datetime"],
+            height=p["height"],
+            is_high=p["is_high"],
+            is_low=p["is_low"],
+        )
+        for p in predictions
+    ]
+
+    TidePrediction.objects.bulk_create(
+        objects,
+        update_conflicts=True,
+        unique_fields=["surfspot", "datetime"],
+        update_fields=["height", "is_high", "is_low"],
+    )
+
+    return len(objects)
+
+
+@shared_task(bind=True, max_retries=2, default_retry_delay=60)
+def compute_tide_for_spot(self, spot_id, days=8):
+    """Predict tide heights for a spot and store in TidePrediction."""
+    try:
+        from surf.models import SurfSpot
+
+        from .models import TideConstituent
+
+        spot = SurfSpot.objects.get(id=spot_id)
+
+        try:
+            constituents = spot.tide_constants.data
+        except TideConstituent.DoesNotExist:
+            logger.warning("No tide constituents for %s, skipping", spot.name)
+            return {"status": "skipped", "spot_id": spot_id}
+
+        now = timezone.now()
+        start_utc = now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+        count = _predict_and_upsert_tide(spot, constituents, start_utc, days)
+
+        logger.info(
+            "Stored %d tide predictions for %s (%d days)", count, spot.name, days
+        )
+        return {"status": "success", "spot_id": spot_id, "predictions": count}
+
+    except SurfSpot.DoesNotExist:
+        logger.error("Spot %d not found for tide prediction", spot_id)
+        return {"status": "error", "spot_id": spot_id}
+    except Exception as e:
+        logger.error("Error computing tide for spot %d: %s", spot_id, e)
+        raise self.retry(exc=e) from e
+
+
+@shared_task
+def compute_tide_for_date(spot_id, date_str):
+    """Predict tide heights for a spot on a specific date.
+
+    Pure math from stored harmonic constants — no external API calls.
+    Idempotent: skips if predictions already exist for the (spot, date).
+    """
+    from datetime import UTC, date, datetime
+
+    from surf.models import SurfSpot
+
+    from .models import TideConstituent, TidePrediction
+
+    target_date = date.fromisoformat(date_str)
+
+    try:
+        spot = SurfSpot.objects.get(id=spot_id)
+    except SurfSpot.DoesNotExist:
+        logger.error("Spot %d not found for tide backfill", spot_id)
+        return {"status": "error", "spot_id": spot_id}
+
+    try:
+        constituents = spot.tide_constants.data
+    except TideConstituent.DoesNotExist:
+        return {"status": "skipped", "reason": "no_constituents"}
+
+    if TidePrediction.objects.filter(
+        surfspot_id=spot_id, datetime__date=target_date
+    ).exists():
+        return {"status": "skipped", "reason": "already_exists"}
+
+    start_utc = datetime(
+        target_date.year, target_date.month, target_date.day, tzinfo=UTC
+    )
+    count = _predict_and_upsert_tide(spot, constituents, start_utc, days=1)
+
+    logger.info(
+        "Backfilled %d tide predictions for %s on %s", count, spot.name, date_str
+    )
+    return {"status": "success", "spot_id": spot_id, "predictions": count}
+
+
+def _get_log_spot_dates():
+    """Collect all (spot_id, date) pairs from sessions and spot checks."""
+    from surf.models import SurfSession, SurfSpotCheck
+
+    pairs = set()
+    for spot_id, dt in SurfSession.objects.values_list("surfspot_id", "datetime"):
+        pairs.add((spot_id, dt.date()))
+    for spot_id, dt in SurfSpotCheck.objects.values_list("surfspot_id", "datetime"):
+        pairs.add((spot_id, dt.date()))
+    return pairs
+
+
+@shared_task
+def backfill_tide_predictions():
+    """Compute historical tide predictions for all session and spot check dates.
+
+    Finds (spot, date) pairs that lack tide data, computes predictions inline
+    (pure math, ~10ms per day). Runs daily after forward predictions.
+    """
+    from collections import defaultdict
+    from datetime import UTC, datetime
+
+    from surf.models import SurfSpot
+
+    from .models import TideConstituent, TidePrediction
+
+    # Group dates by spot, filtered to spots with constituents
+    spots_with_tides = set(
+        TideConstituent.objects.values_list("surfspot_id", flat=True)
+    )
+    dates_by_spot = defaultdict(set)
+    for spot_id, d in _get_log_spot_dates():
+        if spot_id in spots_with_tides:
+            dates_by_spot[spot_id].add(d)
+
+    computed = 0
+    skipped = 0
+    for spot_id, dates in dates_by_spot.items():
+        spot = SurfSpot.objects.get(id=spot_id)
+        constituents = spot.tide_constants.data
+
+        for d in dates:
+            if TidePrediction.objects.filter(
+                surfspot_id=spot_id, datetime__date=d
+            ).exists():
+                skipped += 1
+                continue
+            start_utc = datetime(d.year, d.month, d.day, tzinfo=UTC)
+            _predict_and_upsert_tide(spot, constituents, start_utc, days=1)
+            computed += 1
+
+    logger.info(
+        "Tide backfill complete: %d dates computed, %d skipped", computed, skipped
+    )
+    return {"status": "success", "computed": computed, "skipped": skipped}
+
+
+@shared_task
+def cleanup_old_tide_predictions():
+    """Delete old tide predictions, preserving dates with sessions/checks."""
+    from django.db.models import Q
+
+    from .models import TidePrediction
+
+    cutoff = timezone.now() - timedelta(days=2)
+    cutoff_date = cutoff.date()
+
+    # Only need to protect session/check dates that fall before cutoff
+    old_preserve = {(sid, d) for sid, d in _get_log_spot_dates() if d < cutoff_date}
+
+    qs = TidePrediction.objects.filter(datetime__lt=cutoff)
+    if old_preserve:
+        exclude_q = Q()
+        for spot_id, d in old_preserve:
+            exclude_q |= Q(surfspot_id=spot_id, datetime__date=d)
+        qs = qs.exclude(exclude_q)
+
+    deleted, _ = qs.delete()
+    logger.info(
+        "Deleted %d old tide predictions (preserved %d session/check dates)",
+        deleted,
+        len(old_preserve),
+    )
+    return {
+        "status": "success",
+        "deleted": deleted,
+        "preserved_dates": len(old_preserve),
+    }

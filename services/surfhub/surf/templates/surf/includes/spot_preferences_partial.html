@@ -15,108 +15,204 @@
 
     <form hx-post="{% url 'surf:spot_preferences_save' spot.id %}"
           hx-target="#preferences-section"
-          hx-swap="outerHTML">
+          hx-swap="outerHTML"
+          x-data="{
+              wsd: {{ weight_display.swell_direction }}, wss: {{ weight_display.swell_size }}, wsp: {{ weight_display.swell_period }}, wwd: {{ weight_display.wind_direction }}, wws: {{ weight_display.wind_speed }},
+              autoPrefs: {{ prefs.auto_derive_preferences|yesno:'true,false' }}, autoWeights: {{ prefs.auto_derive_weights|yesno:'true,false' }},
+              get weightTotal() { return parseInt(this.wsd) + parseInt(this.wss) + parseInt(this.wsp) + parseInt(this.wwd) + parseInt(this.wws) }
+          }">
         {% csrf_token %}
 
-        <!-- Direction ranges (synced with insightsMap AnglePicker) -->
-        <div class="grid grid-cols-2 gap-3 mb-3">
-            <div>
-                <label class="block text-xs text-gray-500 mb-1">Swell Dir Min</label>
-                <input type="number" step="1" min="0" max="360" name="best_swell_direction_min" id="id_edit_swell_dir_min"
-                       value="{% if prefs.best_swell_direction_min != None %}{{ prefs.best_swell_direction_min|floatformat:0 }}{% endif %}"
-                       class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
-                       placeholder="&deg;">
+        <!-- ===== CONDITION RANGES ===== -->
+        <div class="mb-6">
+            <div class="flex items-center gap-2 mb-3">
+                <h4 class="text-sm font-medium text-gray-700">Condition Ranges</h4>
+                <label class="flex items-center gap-1.5 text-xs text-gray-500 ml-auto">
+                    <input type="checkbox" name="auto_derive_preferences" x-model="autoPrefs"
+                           class="rounded border-gray-300 text-primary focus:ring-primary-ring h-3.5 w-3.5">
+                    Auto-derive
+                </label>
             </div>
-            <div>
-                <label class="block text-xs text-gray-500 mb-1">Swell Dir Max</label>
-                <input type="number" step="1" min="0" max="360" name="best_swell_direction_max" id="id_edit_swell_dir_max"
-                       value="{% if prefs.best_swell_direction_max != None %}{{ prefs.best_swell_direction_max|floatformat:0 }}{% endif %}"
-                       class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
-                       placeholder="&deg;">
+            <p x-show="autoPrefs" class="text-xs text-gray-400 mb-2">Ranges auto-updated daily from your session data.</p>
+
+            <!-- Direction ranges (synced with insightsMap AnglePicker) -->
+            <div class="grid grid-cols-2 gap-3 mb-3">
+                <div>
+                    <label class="block text-xs text-gray-500 mb-1">Swell Dir Min</label>
+                    <input type="number" step="1" min="0" max="360" name="best_swell_direction_min" id="id_edit_swell_dir_min"
+                           value="{% if prefs.best_swell_direction_min != None %}{{ prefs.best_swell_direction_min|floatformat:0 }}{% endif %}"
+                           :disabled="autoPrefs"
+                           class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
+                           placeholder="&deg;">
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-500 mb-1">Swell Dir Max</label>
+                    <input type="number" step="1" min="0" max="360" name="best_swell_direction_max" id="id_edit_swell_dir_max"
+                           value="{% if prefs.best_swell_direction_max != None %}{{ prefs.best_swell_direction_max|floatformat:0 }}{% endif %}"
+                           :disabled="autoPrefs"
+                           class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
+                           placeholder="&deg;">
+                </div>
             </div>
-        </div>
-        <div class="grid grid-cols-2 gap-3 mb-3">
-            <div>
-                <label class="block text-xs text-gray-500 mb-1">Wind Dir Min</label>
-                <input type="number" step="1" min="0" max="360" name="best_wind_direction_min" id="id_edit_wind_dir_min"
-                       value="{% if prefs.best_wind_direction_min != None %}{{ prefs.best_wind_direction_min|floatformat:0 }}{% endif %}"
-                       class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
-                       placeholder="&deg;">
+            <div class="grid grid-cols-2 gap-3 mb-3">
+                <div>
+                    <label class="block text-xs text-gray-500 mb-1">Wind Dir Min</label>
+                    <input type="number" step="1" min="0" max="360" name="best_wind_direction_min" id="id_edit_wind_dir_min"
+                           value="{% if prefs.best_wind_direction_min != None %}{{ prefs.best_wind_direction_min|floatformat:0 }}{% endif %}"
+                           :disabled="autoPrefs"
+                           class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
+                           placeholder="&deg;">
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-500 mb-1">Wind Dir Max</label>
+                    <input type="number" step="1" min="0" max="360" name="best_wind_direction_max" id="id_edit_wind_dir_max"
+                           value="{% if prefs.best_wind_direction_max != None %}{{ prefs.best_wind_direction_max|floatformat:0 }}{% endif %}"
+                           :disabled="autoPrefs"
+                           class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
+                           placeholder="&deg;">
+                </div>
             </div>
+
+            <!-- Swell Size & Period -->
+            <div class="grid grid-cols-2 gap-3 mb-3">
+                <div>
+                    <label class="block text-xs text-gray-500 mb-1">Swell Size Min</label>
+                    <input type="number" step="0.1" name="best_swell_size_min"
+                           value="{% if prefs.best_swell_size_min != None %}{{ prefs.best_swell_size_min }}{% endif %}"
+                           :disabled="autoPrefs"
+                           class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
+                           placeholder="m">
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-500 mb-1">Swell Size Max</label>
+                    <input type="number" step="0.1" name="best_swell_size_max"
+                           value="{% if prefs.best_swell_size_max != None %}{{ prefs.best_swell_size_max }}{% endif %}"
+                           :disabled="autoPrefs"
+                           class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
+                           placeholder="m">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3 mb-3">
+                <div>
+                    <label class="block text-xs text-gray-500 mb-1">Period Min</label>
+                    <input type="number" step="0.5" name="best_swell_wave_period_min"
+                           value="{% if prefs.best_swell_wave_period_min != None %}{{ prefs.best_swell_wave_period_min }}{% endif %}"
+                           :disabled="autoPrefs"
+                           class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
+                           placeholder="s">
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-500 mb-1">Period Max</label>
+                    <input type="number" step="0.5" name="best_swell_wave_period_max"
+                           value="{% if prefs.best_swell_wave_period_max != None %}{{ prefs.best_swell_wave_period_max }}{% endif %}"
+                           :disabled="autoPrefs"
+                           class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
+                           placeholder="s">
+                </div>
+            </div>
+
+            <!-- Wind Speed -->
+            <div class="grid grid-cols-2 gap-3 mb-3">
+                <div>
+                    <label class="block text-xs text-gray-500 mb-1">Wind Speed Min</label>
+                    <input type="number" step="0.5" name="best_wind_speed_min"
+                           value="{% if prefs.best_wind_speed_min != None %}{{ prefs.best_wind_speed_min }}{% endif %}"
+                           :disabled="autoPrefs"
+                           class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
+                           placeholder="km/h">
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-500 mb-1">Wind Speed Max</label>
+                    <input type="number" step="0.5" name="best_wind_speed_max"
+                           value="{% if prefs.best_wind_speed_max != None %}{{ prefs.best_wind_speed_max }}{% endif %}"
+                           :disabled="autoPrefs"
+                           class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
+                           placeholder="km/h">
+                </div>
+            </div>
+
+            <!-- Tide -->
             <div>
-                <label class="block text-xs text-gray-500 mb-1">Wind Dir Max</label>
-                <input type="number" step="1" min="0" max="360" name="best_wind_direction_max" id="id_edit_wind_dir_max"
-                       value="{% if prefs.best_wind_direction_max != None %}{{ prefs.best_wind_direction_max|floatformat:0 }}{% endif %}"
-                       class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
-                       placeholder="&deg;">
+                <label class="block text-xs text-gray-500 mb-1">Best Tide</label>
+                <select name="best_tide" :disabled="autoPrefs"
+                        class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary">
+                    <option value="">--</option>
+                    <option value="low" {% if prefs.best_tide == "low" %}selected{% endif %}>Low</option>
+                    <option value="low-mid" {% if prefs.best_tide == "low-mid" %}selected{% endif %}>Low-Mid</option>
+                    <option value="mid" {% if prefs.best_tide == "mid" %}selected{% endif %}>Mid</option>
+                    <option value="mid-high" {% if prefs.best_tide == "mid-high" %}selected{% endif %}>Mid-High</option>
+                    <option value="high" {% if prefs.best_tide == "high" %}selected{% endif %}>High</option>
+                    <option value="any" {% if prefs.best_tide == "any" %}selected{% endif %}>Any</option>
+                </select>
             </div>
         </div>
 
-        <!-- Swell Size & Period -->
-        <div class="grid grid-cols-2 gap-3 mb-3">
-            <div>
-                <label class="block text-xs text-gray-500 mb-1">Swell Size Min</label>
-                <input type="number" step="0.1" name="best_swell_size_min"
-                       value="{% if prefs.best_swell_size_min != None %}{{ prefs.best_swell_size_min }}{% endif %}"
-                       class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
-                       placeholder="m">
-            </div>
-            <div>
-                <label class="block text-xs text-gray-500 mb-1">Swell Size Max</label>
-                <input type="number" step="0.1" name="best_swell_size_max"
-                       value="{% if prefs.best_swell_size_max != None %}{{ prefs.best_swell_size_max }}{% endif %}"
-                       class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
-                       placeholder="m">
-            </div>
-        </div>
-        <div class="grid grid-cols-2 gap-3 mb-3">
-            <div>
-                <label class="block text-xs text-gray-500 mb-1">Period Min</label>
-                <input type="number" step="0.5" name="best_swell_wave_period_min"
-                       value="{% if prefs.best_swell_wave_period_min != None %}{{ prefs.best_swell_wave_period_min }}{% endif %}"
-                       class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
-                       placeholder="s">
-            </div>
-            <div>
-                <label class="block text-xs text-gray-500 mb-1">Period Max</label>
-                <input type="number" step="0.5" name="best_swell_wave_period_max"
-                       value="{% if prefs.best_swell_wave_period_max != None %}{{ prefs.best_swell_wave_period_max }}{% endif %}"
-                       class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
-                       placeholder="s">
-            </div>
-        </div>
-
-        <!-- Wind Speed -->
-        <div class="grid grid-cols-2 gap-3 mb-3">
-            <div>
-                <label class="block text-xs text-gray-500 mb-1">Wind Speed Min</label>
-                <input type="number" step="0.5" name="best_wind_speed_min"
-                       value="{% if prefs.best_wind_speed_min != None %}{{ prefs.best_wind_speed_min }}{% endif %}"
-                       class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
-                       placeholder="km/h">
-            </div>
-            <div>
-                <label class="block text-xs text-gray-500 mb-1">Wind Speed Max</label>
-                <input type="number" step="0.5" name="best_wind_speed_max"
-                       value="{% if prefs.best_wind_speed_max != None %}{{ prefs.best_wind_speed_max }}{% endif %}"
-                       class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
-                       placeholder="km/h">
-            </div>
-        </div>
-
-        <!-- Tide -->
+        <!-- ===== DIMENSION WEIGHTS ===== -->
         <div class="mb-4">
-            <label class="block text-xs text-gray-500 mb-1">Best Tide</label>
-            <select name="best_tide"
-                    class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary">
-                <option value="">--</option>
-                <option value="low" {% if prefs.best_tide == "low" %}selected{% endif %}>Low</option>
-                <option value="low-mid" {% if prefs.best_tide == "low-mid" %}selected{% endif %}>Low-Mid</option>
-                <option value="mid" {% if prefs.best_tide == "mid" %}selected{% endif %}>Mid</option>
-                <option value="mid-high" {% if prefs.best_tide == "mid-high" %}selected{% endif %}>Mid-High</option>
-                <option value="high" {% if prefs.best_tide == "high" %}selected{% endif %}>High</option>
-                <option value="any" {% if prefs.best_tide == "any" %}selected{% endif %}>Any</option>
-            </select>
+            <div class="flex items-center gap-2 mb-3">
+                <h4 class="text-sm font-medium text-gray-700">Dimension Weights</h4>
+                <label class="flex items-center gap-1.5 text-xs text-gray-500 ml-auto">
+                    <input type="checkbox" name="auto_derive_weights" x-model="autoWeights"
+                           class="rounded border-gray-300 text-primary focus:ring-primary-ring h-3.5 w-3.5">
+                    Auto-derive
+                </label>
+            </div>
+
+            <div x-show="!autoWeights" class="space-y-2">
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-gray-500 w-20 shrink-0">Swell Dir</span>
+                    <input type="range" min="0" max="100" step="1" name="weight_swell_direction"
+                           x-model="wsd" class="flex-1 h-1 accent-primary">
+                    <span class="text-xs text-gray-400 w-8 text-right" x-text="wsd + '%'"></span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-gray-500 w-20 shrink-0">Swell Size</span>
+                    <input type="range" min="0" max="100" step="1" name="weight_swell_size"
+                           x-model="wss" class="flex-1 h-1 accent-primary">
+                    <span class="text-xs text-gray-400 w-8 text-right" x-text="wss + '%'"></span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-gray-500 w-20 shrink-0">Period</span>
+                    <input type="range" min="0" max="100" step="1" name="weight_swell_period"
+                           x-model="wsp" class="flex-1 h-1 accent-primary">
+                    <span class="text-xs text-gray-400 w-8 text-right" x-text="wsp + '%'"></span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-gray-500 w-20 shrink-0">Wind Dir</span>
+                    <input type="range" min="0" max="100" step="1" name="weight_wind_direction"
+                           x-model="wwd" class="flex-1 h-1 accent-primary">
+                    <span class="text-xs text-gray-400 w-8 text-right" x-text="wwd + '%'"></span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-gray-500 w-20 shrink-0">Wind Spd</span>
+                    <input type="range" min="0" max="100" step="1" name="weight_wind_speed"
+                           x-model="wws" class="flex-1 h-1 accent-primary">
+                    <span class="text-xs text-gray-400 w-8 text-right" x-text="wws + '%'"></span>
+                </div>
+
+                <!-- Total sum indicator -->
+                <div class="flex items-center justify-between pt-1 border-t border-gray-100">
+                    <span class="text-xs font-medium" :class="weightTotal === 100 ? 'text-gray-500' : 'text-red-500'"
+                          x-text="'Total: ' + weightTotal + '%'"></span>
+                    <button type="button"
+                            @click="wsd={{ default_weights.swell_direction }}; wss={{ default_weights.swell_size }}; wsp={{ default_weights.swell_period }}; wwd={{ default_weights.wind_direction }}; wws={{ default_weights.wind_speed }}"
+                            class="text-xs text-gray-400 hover:text-gray-600">
+                        Reset to defaults
+                    </button>
+                </div>
+            </div>
+
+            <!-- Hidden inputs when auto-derive is on (so form still submits weight values) -->
+            <template x-if="autoWeights">
+                <div>
+                    <input type="hidden" name="weight_swell_direction" :value="wsd">
+                    <input type="hidden" name="weight_swell_size" :value="wss">
+                    <input type="hidden" name="weight_swell_period" :value="wsp">
+                    <input type="hidden" name="weight_wind_direction" :value="wwd">
+                    <input type="hidden" name="weight_wind_speed" :value="wws">
+                    <p class="text-xs text-gray-400">Weights auto-updated daily.</p>
+                </div>
+            </template>
         </div>
 
         <button type="submit"
@@ -144,6 +240,7 @@
                 var prefix = type === 'swell' ? 'id_edit_swell_dir' : 'id_edit_wind_dir';
                 var minEl = document.getElementById(prefix + '_min');
                 var maxEl = document.getElementById(prefix + '_max');
+                if (minEl && minEl.disabled) return;
                 if (minEl) minEl.value = Math.round(min);
                 if (maxEl) maxEl.value = Math.round(max);
             }
@@ -227,6 +324,13 @@
             <p>Sea Level: Any</p>
         {% elif prefs.best_sea_level_min and prefs.best_sea_level_max %}
             <p>Sea Level: {{ prefs.best_sea_level_min }}{{ spot_pref_units.best_sea_level_min }} - {{ prefs.best_sea_level_max }}{{ spot_pref_units.best_sea_level_max }}</p>
+        {% endif %}
+        <p class="text-gray-400 text-xs mt-2">
+            Weights: Swell Dir {{ weight_display.swell_direction }}%, Size {{ weight_display.swell_size }}%, Period {{ weight_display.swell_period }}%, Wind Dir {{ weight_display.wind_direction }}%, Wind Spd {{ weight_display.wind_speed }}%
+            {% if prefs.auto_derive_weights %}(auto){% else %}(custom){% endif %}
+        </p>
+        {% if prefs.auto_derive_preferences %}
+            <p class="text-gray-400 text-xs">Ranges: auto-derived</p>
         {% endif %}
     </div>
     {% else %}
