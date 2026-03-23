@@ -2,20 +2,17 @@
 
 echo "Setting up Claude Code AI environment..."
 
+# Clean previous installs that no longer match the stack
+rm -rf .claude/skills/senior-backend .claude/skills/senior-frontend \
+       .claude/skills/code-reviewer .claude/agents/python-pro.md
+
 # Templates from https://www.aitmpl.com/skills
-# Installs skills and agents into .claude/skills/ and .claude/agents/
-
-# Skills
-npx claude-code-templates@latest --skill=development/senior-data-scientist --yes
-npx claude-code-templates@latest --skill=development/senior-backend --yes
+# Installs skills into .claude/skills/
 npx claude-code-templates@latest --skill=development/brainstorming --yes
-npx claude-code-templates@latest --skill=development/senior-frontend --yes
-
-# Agents
-npx claude-code-templates@latest --agent=programming-languages/python-pro --yes
+npx claude-code-templates@latest --skill=development/senior-data-scientist --yes
 
 # Playwright CLI https://github.com/microsoft/playwright-cli
 npm install -g @playwright/cli@latest
 playwright-cli install --skills
 
-echo "All skills and agents installed successfully!"
+echo "All skills installed successfully!"

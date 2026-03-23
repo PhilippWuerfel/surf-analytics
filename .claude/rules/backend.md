@@ -39,3 +39,4 @@ Views -> Services -> Data Access (ADR-024).
 - Write tests alongside implementation, run `make check` before marking complete
 - Mark slow/network-dependent tests with `@pytest.mark.integration`
 - Tests run against in-memory SQLite with migrations disabled (`surfhub/settings/testing.py`)
+- Celery tasks run synchronously in tests (eager mode via `surfhub/settings/testing.py`)

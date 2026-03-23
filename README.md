@@ -50,6 +50,12 @@ pytest .
 
 # Format + lint
 uv run ruff format . && uv run ruff check .
+
+# Tailwind CSS watch mode (for new utility classes)
+cd services/surfhub/theme/static_src && npm run dev
+
+# AI skills (Claude Code)
+bash tools/setup-ai.sh
 ```
 
 ## Architecture

@@ -37,6 +37,8 @@ observability/                 # Prometheus, Loki, Grafana, Alloy configs
 ```bash
 make install       # uv sync service deps
 make check         # lint + format check + tests (the pre-commit gate)
+make lint          # ruff check only
+make format        # format check only (no fix)
 make format-fix    # auto-format
 make test          # fast tests (excludes integration)
 make test-all      # all tests including integration
@@ -48,33 +50,17 @@ make smoke         # up + health check
 
 Single test: `cd services/surfhub && uv run pytest path/to/test_file.py::TestClass::test_name`
 
-### Additional setup (one-time)
-```bash
-uv sync --extra dev && pre-commit install            # root dev tools
-cd services/surfhub/theme/static_src && npm run dev  # Tailwind watch mode
-bash tools/setup-ai.sh                               # AI skills
-```
-
 ### Validation
 Feature work must pass before completion:
 - `make check` — lint, format, tests
 - `make smoke` — Docker build, stack up, health check
 
-## Architecture
+## Key Conventions
 
-- **Frontend**: HTMX + Alpine.js + Tailwind CSS v4 — server-rendered, no SPA
 - **Service layer**: `surf/services/` organized by capability (`forecast.py`, `analytics.py`, `queries.py`, `recommendations.py`), not by entity
 - **Settings**: Split into `surfhub/settings/{base,development,testing,production}.py`
-- **Units**: All data stored metric; imperial conversion via `surfhub/units.py`
-- **Timezones**: All DB timestamps true UTC; display via `get_spot_timezone(spot)` from `surf/utils.py`
-- **Linting**: Ruff for linting + formatting (line length 88, Python 3.12 target)
-
-## Testing
-
-- Integration tests: `@pytest.mark.integration`, excluded from `make test`
-- Test DB: in-memory SQLite, no migrations
-- Celery: tasks run synchronously in tests (eager mode)
-- Key fixtures in `surf/tests/conftest.py`: `user`, `spot`, `source`, `make_session()`, `make_weather()`
+- **Background tasks**: Celery Beat with database scheduler; `setup_periodic_tasks` management command initializes schedules. Flower to monitor celery tasks.
+- **Path-scoped rules**: Detailed backend and frontend conventions (architecture layers, testing, units, timezones, CSS, components) are in `.claude/rules/` and auto-loaded by path
 
 ## Rules
 
