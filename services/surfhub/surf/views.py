@@ -644,6 +644,8 @@ def spot_preferences_save(request, spot_id):
             "best_wind_direction_max",
             "best_wind_speed_min",
             "best_wind_speed_max",
+            "best_sea_level_min",
+            "best_sea_level_max",
         ]
         for field in range_fields:
             value = request.POST.get(field)
