@@ -1,6 +1,6 @@
 # Product Roadmap
 
-Last updated: 2026-03-14
+Last updated: 2026-03-23
 
 ## Vision
 
@@ -34,16 +34,14 @@ A personal surf analytics platform that differentiates from typical surf apps by
 - Weather color token centralization (ADR-020)
 - Timezone standardization — true UTC storage, spot-local display (ADR-014)
 - Self-hosted PostgreSQL migration (ADR-021)
+- Offline tide predictions via pyTMD + FES2022b (ADR-027, resolves ADR-007)
+- Service layer refactor — `surf/services/` package by capability (ADR-024)
+- Test coverage: ~396 tests total (surf/services/ fully covered, weather/tide covered)
+- Condition scoring engine (`surf/services/scoring.py`) — geometric weighted mean, dimension scorers, surfability gates
 
 ### Remaining
-- [ ] **Test coverage (target: 70%+)**
-  - `users/tests.py` has 22 tests — expand for auth flows, email verification, user settings
-  - Add tests for `surf/services.py` (chart data, preference derivation)
-  - Add tests for `weather/services.py` edge cases (API errors, rate limits, null handling)
-- [ ] **StormGlass tide data quality** (ADR-007)
-  - Historical tide/sea level data is unreliable
-  - Evaluate alternatives: free tide APIs (WorldTides, NOAA CO-OPS), or derive tide state from trends
-  - Not urgent but must not be forgotten
+- [ ] **Users app test expansion** — still at 22 tests, expand for auth flows, email verification, settings
+- [ ] **Weather service edge case tests** — API errors, rate limits, null handling
 
 ---
 
@@ -51,60 +49,46 @@ A personal surf analytics platform that differentiates from typical surf apps by
 
 **Goal**: Replace the stub recommendation service with a session-data-driven scoring engine. Core differentiator — users see today's best spots, best windows, and can plan trips.
 
-**Status**: Experimentation phase (Jupyter notebooks, app integration next)
+**Status**: Scoring engine built, integration pending
 
-### Approach: Notebook-First
-
-Validate scoring logic in Jupyter against real data before building into Django.
-- `prototypes/analysis/notebooks/20_recommendation_experiments.ipynb` — Centroid + KNN scoring approaches
-- `prototypes/analysis/notebooks/21_recommendation_centroid_scoring.ipynb` — Centroid-based actionable recommendations
-- `prototypes/analysis/notebooks/22_recommendation_derive_spot_preferences.ipynb` — Preferences derivation from session data
-- `prototypes/analysis/notebooks/23_session_data_scoring_potential.ipynb` — Session scoring exploration
-
-See `docs/plans/2026-02-28-recommendation-experiments-design.md` for detailed experiment design.
+### Done
+- Scoring engine (`surf/services/scoring.py`) — geometric weighted mean, Gaussian/linear dimension scorers, surfability gates, 53 tests
+- `DEFAULT_WEIGHTS` and `SURFABILITY_GATES` constants
+- Preference derivation from session data (P10-P90 percentiles)
+- Auto-derive preferences/weights Celery tasks
+- Notebook experiments (prototypes/analysis/notebooks/20-23)
 
 ### Scoring Strategy (Three Layers)
 
 1. **Session-Condition Scoring (~60%)** — primary signal
    - Centroid approach: quality-weighted ideal condition vector per spot from past sessions
-   - Quality = favorite(0.4) + session_time(0.2) + total_waves(0.2) + longest_wave(0.2)
    - Score = Gaussian similarity between forecast and centroid
    - Spots with <3 sessions: use SessionStats avg ranges as pseudo-centroid
 
 2. **Spot Preference Scoring (~25%)** — directional alignment
-   - `UserSurfSpotPreferences` best_* fields where available, SessionStats ranges as fallback
-   - Direction in-range with Gaussian decay, size/speed with linear decay
+   - `UserSurfSpotPreferences` best_* fields, SessionStats ranges as fallback
 
 3. **General Condition Quality (~15%)** — surfability baseline
-   - Swell period bonus (longer = better), wind speed penalty (lighter = cleaner)
-   - Minimum swell height threshold (too small = not surfable)
+   - Swell period bonus, wind speed penalty, minimum swell height threshold
+
+### Remaining — App Integration
+
+- [ ] `SpotRecommendationService` in `surf/services/recommendations.py` — replace stub with scoring logic
+- [ ] Celery task `calculate_spot_scores` chained after `update_spot_forecasts`
+- [ ] Home page: scored recommendation cards
+- [ ] Score visualization on Forecast tab
+- [ ] Plan page (`/plan/`): 7-day trip planner with distance tier selector
 
 ### Three Use Cases
 
 1. **Today**: Best spots within driving distance, ranked by current/remaining-hours score
 2. **3-Day Windows**: Best consecutive-hour windows across spots for next 3 days
-3. **7-Day Trip Planner**: Day-by-day itinerary per distance tier (1h / 3-5h / >5h drive)
-
-Distance: Haversine + ~50km/h coastal road heuristic. User provides origin coordinates.
-
-### App Integration (after notebook validation)
-
-- `SpotRecommendationService` in `surf/services.py` — replace stub with validated scoring logic
-- Celery task `calculate_spot_scores` chained after `update_spot_forecasts` (hourly)
-- Home page: replace placeholder sections with scored recommendation cards
-- Plan page (`/plan/`): 7-day trip planner with distance tier selector
-- Consider `SpotConditionScore` model for pre-computed scores if on-the-fly is too slow
+3. **7-Day Trip Planner**: Day-by-day itinerary per distance tier
 
 ### Future Enhancements
 - `spot_facing_direction` field for onshore/offshore wind classification
-- KNN approach for data-rich spots (5+ sessions, captures multiple condition sweet spots)
-- User ratings integration when data becomes available
-
-### Builds On
-- `UserSurfSpotPreferences` range-check helpers (`is_swell_direction_in_range`, etc.)
-- `SurfSpotSessionStats` (empirical condition ranges from Celery task)
-- `WeatherServiceManager.get_forecast_from_db()` for cached forecast data
-- Recommendation experiment notebooks (Centroid, KNN, quality scoring)
+- KNN approach for data-rich spots (5+ sessions)
+- `SpotConditionScore` model for pre-computed scores if on-the-fly is too slow
 
 ---
 

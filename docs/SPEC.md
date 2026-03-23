@@ -1,6 +1,6 @@
 # System Specification
 
-Last updated: 2026-03-17
+Last updated: 2026-03-23
 
 Central source of truth for how the system works. Update this when features change system behavior or data models.
 
@@ -289,11 +289,11 @@ Legacy data had local-as-UTC bugs (Garmin local times stored as UTC, OpenMeteo w
 
 ## 7. Recommendations
 
-### SpotRecommendationService (`surf/services.py`)
+### SpotRecommendationService (`surf/services/recommendations.py`)
 - **Current state**: Stub - returns user's own spots limited by count
 - Method: `get_recommended_spots_for_user(user, limit=10)`
 - Not yet used by any view. Home page uses placeholder text until scoring is built.
-- See `docs/roadmap.md` Phase 2 for planned scoring engine
+- See `docs/ROADMAP.md` Phase 2 for planned scoring engine
 
 ---
 
@@ -309,7 +309,9 @@ Legacy data had local-as-UTC bugs (Garmin local times stored as UTC, OpenMeteo w
 | `extract_tide_for_spot(spot_id)` | post_save signal on SurfSpot / management command | Extract FES2022b harmonic constants, save to TideConstituent |
 | `update_tide_predictions()` | Daily 2:00 UTC (Celery Beat) | Orchestrator: dispatches `compute_tide_for_spot` per spot with 1s stagger |
 | `compute_tide_for_spot(spot_id, days=8)` | Dispatched by orchestrator | Predict tide heights from stored constants, bulk upsert to TidePrediction |
-| `cleanup_old_tide_predictions()` | Daily 2:30 UTC (Celery Beat) | Delete TidePrediction rows older than 2 days |
+| `backfill_tide_predictions()` | Daily 2:15 UTC (Celery Beat) | Compute historical tide data for session/check dates missing predictions |
+| `compute_tide_for_date(spot_id, date)` | On-demand / dispatched / post_save signal | Predict 1-day tide heights for a specific date, idempotent |
+| `cleanup_old_tide_predictions()` | Daily 2:30 UTC (Celery Beat) | Delete old TidePrediction rows, preserving session/check dates |
 
 ### Surf Tasks (`surf/tasks.py`)
 | Task | Trigger | Description |
@@ -421,54 +423,15 @@ Services never import from `django.http`, `django.forms`, `django.views`, or `dj
 
 ## 11. UI Design System
 
-### Design Tokens (`theme/static_src/src/styles.css`)
-All tokens defined in Tailwind v4 `@theme` directive. Single source of truth for visual identity.
+### Design Tokens
+Defined in `theme/static_src/src/styles.css` via Tailwind v4 `@theme` directive — single source of truth. Read the file for available semantic colors, text hierarchy, and font tokens. Use semantic tokens (`bg-primary`, `text-danger`) not raw Tailwind colors.
 
-| Category | Tokens | Maps to |
-|----------|--------|---------|
-| Fonts | `--font-sans`, `--font-mono` | Inter + system fallback, monospace stack |
-| Text | `--color-text`, `-secondary`, `-muted`, `-placeholder` | gray-900, 600, 500, 400 |
-| Primary | `--color-primary`, `-hover`, `-light`, `-ring` | blue-600, 700, 50, 500 |
-| Danger | `--color-danger`, `-hover`, `-light` | red-600, 700, 50 |
-| Success | `--color-success`, `-hover` | green-600, 700 |
-| Accent | `--color-accent`, `-hover`, `-light`, `-border` | amber-500, 600, 50, 300 |
-| Swell | `--color-swell`, `--color-swell-2nd` | blue-600, blue-400 |
-| Wind | `--color-wind` | teal-500 |
-| Rating | `--color-rating-favorite`, `-good`, `-neutral`, `-poor`, `-unrated` | emerald-700, emerald-500, gray-400, violet-500, blue-500 |
+JS chart colors use `chart-colors.js` (`WC.*` global, hardcoded hex). Rating colors are color-blind friendly (purple-grey-green).
 
-Chart colors: JS visualizations use `chart-colors.js` (WC global, hardcoded hex), templates use Tailwind utilities (`bg-swell`, `bg-wind`, `bg-rating-favorite`, etc.). Weather best-range colors are variable-specific (blue for swell, teal for wind). Rating colors are color-blind friendly (purple-grey-green).
+### Component Library
+Reusable components in `templates/components/` — read the template files for available variants, sizes, and parameters. Components: `button.html`, `badge.html`, `alert.html`, `delete_modal.html`, `form_field.html`, `spot_info_box.html`, `infinite_scroll_trigger.html`, `hint.html`.
 
-### Component Library (`templates/components/`)
-
-**Button** (`button.html`): `{% include "components/button.html" with variant="primary" label="Save" %}`
-- Variants: `primary`, `secondary`, `danger`, `accent`, `ghost`
-- Sizes: `sm` (px-3 py-1.5 text-xs), `md` (px-4 py-2 text-sm, default)
-- Icons: `pencil`, `trash`, `plus`, `arrow-left`, `check`, `x`, `upload`, `swap`
-- Supports `tag="a"` for link buttons, `type="submit"` for form buttons
-- Supports `alpine_click` for Alpine.js `@click` handlers
-
-**Badge** (`badge.html`): `{% include "components/badge.html" with label="Text" variant="info" %}`
-- Variants: `info`, `accent`, `success`, `warning`, `danger`, `muted`
-- Sizes: `sm`, `md` (default)
-
-**Alert** (`alert.html`): `{% include "components/alert.html" with variant="info" title="Title" body="Text" %}`
-- Variants: `info` (blue), `warning` (yellow), `success` (green), `danger` (red)
-- Optional `title`, `body`, `icon` (default per variant), `border="left"` for accent border
-- Used for flash messages (base.html), info banners, warnings. Templates with complex inner content (template vars, lists) keep inline HTML with matching color classes.
-
-### UI Patterns
-
-| Pattern | Implementation | Used in |
-|---------|---------------|---------|
-| Back navigation | Ghost button with `arrow-left` icon | All form/edit pages |
-| Delete confirmation | Alpine.js modal (`x-data="{ showDelete: false }"`) | spot_detail, session_detail, check_detail |
-| Edit/Delete actions | Ghost icon buttons (pencil, trash) in action bar | Detail pages |
-| Filter toolbar | `<form class="toolbar">` exempts from full-width input styles | session_list, spot_list, map |
-| Form inputs | Auto `block w-full` inside `<form>` via base CSS layer | All form pages |
-
-### Icon Set
-Heroicons (outline, inline SVG). Standard mappings:
-- Edit = pencil, Delete = trash, Add = plus, Back = arrow-left, Favorite = star (emoji), Close = x
+Icons: Heroicons (outline, inline SVG).
 
 ---
 
@@ -506,24 +469,3 @@ Heroicons (outline, inline SVG). Standard mappings:
 - **App containers** (via docker compose prod): surfhub (8000 internal), celery worker, celery beat, flower (5555), redis (6379)
 - Docker managed by sudo user; `dev` user has no Docker access
 
----
-
-## 13. Development Tooling
-
-### Per-user tools (installed as `dev` user)
-| Tool | Install method | Location | Purpose |
-|------|---------------|----------|---------|
-| uv | `curl -LsSf https://astral.sh/uv/install.sh \| sh` | `~/.local/bin/` | Python package manager |
-| Playwright CLI | `npm install -g @playwright/cli@latest` | `~/.npm-global/bin/` | UX screenshots, browser automation |
-| Chromium (headless) | `playwright-cli install` | `~/.cache/ms-playwright/` | Browser engine for Playwright |
-
-### System-wide (installed via sudo)
-| Tool | Install method | Purpose |
-|------|---------------|---------|
-| Chromium dependencies | `sudo npx playwright install-deps` | Shared libraries (libatk, libnss, etc.) required by headless Chromium |
-
-### Claude Code configuration
-- **Skills**: `.claude/skills/` (code-reviewer, senior-data-scientist, senior-backend, brainstorming, playwright)
-- **Agents**: `.claude/agents/python-pro.md`
-- **Setup script**: `tools/setup-ai.sh`
-- `.claude/` is gitignored -- per-machine config, not shared

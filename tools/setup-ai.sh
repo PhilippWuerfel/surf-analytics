@@ -6,7 +6,6 @@ echo "Setting up Claude Code AI environment..."
 # Installs skills and agents into .claude/skills/ and .claude/agents/
 
 # Skills
-npx claude-code-templates@latest --skill=development/code-reviewer --yes
 npx claude-code-templates@latest --skill=development/senior-data-scientist --yes
 npx claude-code-templates@latest --skill=development/senior-backend --yes
 npx claude-code-templates@latest --skill=development/brainstorming --yes

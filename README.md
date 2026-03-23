@@ -9,7 +9,7 @@ Personal surf analytics platform for tracking sessions, analyzing conditions, an
 - **Forecast visualization** — Interactive SVG compass, sparklines, and time slider for today's forecast. 7-day forecast with hourly detail.
 - **Session analytics** — Plotly charts showing swell/wind distributions across your sessions. Auto-derived condition preferences from session history.
 - **Spot management** — Public and private spots with per-user preferences, interactive maps, and favorites.
-- **Smart recommendations** — Scoring engine based on session history and forecast data (in development, see [roadmap](docs/roadmap.md)).
+- **Smart recommendations** — Scoring engine based on session history and forecast data (in development, see [roadmap](docs/ROADMAP.md)).
 
 ## Tech Stack
 
@@ -19,7 +19,8 @@ Personal surf analytics platform for tracking sessions, analyzing conditions, an
 | Database | PostgreSQL 15 |
 | Frontend | HTMX + Alpine.js + Tailwind CSS v4 |
 | Background Tasks | Celery + Redis |
-| Surf Data | Open-Meteo (forecast) + StormGlass (historical) |
+| Surf Data | Open-Meteo (forecast) + StormGlass (historical) + pyTMD/FES2022b (tides) |
+| Scheduler | Django Celery Beat (database-backed) |
 | Maps | Leaflet.js + OpenStreetMap |
 | Observability | Prometheus + Loki + Grafana + Alloy |
 | Package Manager | uv |
@@ -61,7 +62,7 @@ Three Django apps inside `services/surfhub/`:
 
 Background: Celery workers fetch forecasts hourly (staggered per-spot), process historical data on demand, and calculate session statistics.
 
-See [roadmap](docs/roadmap.md) for planned features (recommendations, alerts, trip planner).
+See [roadmap](docs/ROADMAP.md) for planned features (recommendations, alerts, trip planner).
 
 ## Observability
 

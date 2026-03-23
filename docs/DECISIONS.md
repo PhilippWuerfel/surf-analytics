@@ -2,7 +2,7 @@
 
 Log of significant technical decisions. Each entry captures what was decided, why, and what alternatives were considered.
 
-Last updated: 2026-03-17
+Last updated: 2026-03-23
 
 ---
 
@@ -84,7 +84,7 @@ Last updated: 2026-03-17
 ## ADR-006: Business logic in services.py
 
 **Date**: 2025
-**Status**: Active
+**Status**: Superseded by ADR-024
 
 **Decision**: Keep business logic in dedicated `services.py` files per app. Views are thin (validate input, call service, return response). Models handle data structure and validation only.
 
@@ -287,7 +287,7 @@ This caused weather timelines to misalign with session times, and session times 
 - **Time slider**: Draggable sun on a daylight arc shaped by tide (sea_level). Night regions grayed out. Snaps to whole hours. Shows air temp + sea level at selected hour.
 - **SVG compass**: Direction arrows for primary swell, secondary swell, and wind. Best-range wedges from user preferences. Multi-line value labels (height/period for swell, speed/gusts for wind) with collision avoidance for close angles.
 - **Sparkline day overview**: 6 horizontal sparkline charts (swell height/period, 2nd swell height/period, wind speed, gusts) with best-range highlight bands and cursor-linked value dots.
-- **Data layer**: `_serialize_nowcast_json()` in views.py serializes hourly WeatherData + user preferences + sun times. Alpine.js `$watch('sliderHour')` triggers reactive updates across all three visualizations.
+- **Data layer**: `serialize_forecast_day()` in `surf/services/forecast.py` serializes hourly WeatherData + user preferences + sun times. Alpine.js `$watch('sliderHour')` triggers reactive updates across all three visualizations.
 
 **Rationale**: The previous layout was a wall of raw numbers requiring mental parsing. Direction values in degrees are meaningless without a compass. The time slider lets users scrub through the day's forecast intuitively, and sparklines show trends at a glance. Removing the per-spot Leaflet map reduces page weight (the map is already available on the Map nav page and Insights tab).
 
@@ -369,7 +369,7 @@ This caused weather timelines to misalign with session times, and session times 
 **Date**: 2026-03-14
 **Status**: Active (supersedes ADR-006)
 
-**Decision**: Split monolithic `services.py` into a `services/` package organized by capability: `forecast.py`, `analytics.py`, `queries.py`, `weather_context.py`, `recommendations.py`. Services decouple from Django HTTP (never import `django.http`, `django.forms`, `django.views`, `django.contrib.messages`) but use Django ORM freely. Views pass `form.cleaned_data` to services, never Form objects.
+**Decision**: Split monolithic `services.py` into a `services/` package organized by capability: `forecast.py`, `analytics.py`, `queries.py`, `weather.py`, `recommendations.py`. Services decouple from Django HTTP (never import `django.http`, `django.forms`, `django.views`, `django.contrib.messages`) but use Django ORM freely. Views pass `form.cleaned_data` to services, never Form objects.
 
 **Rationale**: 3-layer architecture (Views → Services → Data Access) following Sentry / HackSoft Django Styleguide patterns. Decoupling from HTTP (not ORM) is the practical professional consensus — wrapping ORM in pure Python adds boilerplate without enabling a realistic migration path. Capability-based organization (what question does this answer?) makes services reusable across views. Views stay organized by URL/resource.
 
