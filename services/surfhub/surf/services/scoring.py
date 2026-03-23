@@ -26,11 +26,22 @@ DEFAULT_DIRECTION_SIGMA = 20
 
 # NB21-validated default dimension weights for preference scoring
 DEFAULT_WEIGHTS = {
-    "swell_direction": 0.12,
-    "wind_direction": 0.30,
-    "swell_size": 0.25,
-    "wind_speed": 0.25,
-    "swell_period": 0.08,
+    "swell_direction": 0.11,
+    "wind_direction": 0.27,
+    "swell_size": 0.23,
+    "wind_speed": 0.23,
+    "swell_period": 0.07,
+    "tide": 0.09,
+}
+
+# Maps best_tide categorical preference to tide phase (0.0=low, 1.0=high) ranges.
+# Ranges overlap intentionally — mirrors how surfers describe conditions.
+TIDE_PHASE_RANGES = {
+    "low": (0.0, 0.2),
+    "low-mid": (0.1, 0.4),
+    "mid": (0.3, 0.7),
+    "mid-high": (0.6, 0.9),
+    "high": (0.8, 1.0),
 }
 
 # Physical surfability gates (NB21-validated defaults).
@@ -161,6 +172,13 @@ _DIMENSIONS = {
         "scorer": range_score,
         "label": "Wind Speed",
     },
+    "tide": {
+        "key": "tide_phase",
+        "pref_min": "best_tide_phase_min",
+        "pref_max": "best_tide_phase_max",
+        "scorer": range_score,
+        "label": "Tide",
+    },
 }
 
 
@@ -174,7 +192,9 @@ def _get_weights(prefs: UserSurfSpotPreferences) -> dict[str, float]:
     return {k: v / total for k, v in raw.items()}
 
 
-def _apply_surfability_gates(score: float, weather_row: dict) -> float:
+def _apply_surfability_gates(
+    score: float, weather_row: dict, prefs: UserSurfSpotPreferences | None = None
+) -> float:
     """Apply multiplicative penalties for physically unsurfable conditions."""
     sh = weather_row.get("swell_height")
     sp = weather_row.get("swell_period")
@@ -190,6 +210,23 @@ def _apply_surfability_gates(score: float, weather_row: dict) -> float:
         score *= max(0.2, sp / min_sp)
     if ws is not None and ws > max_ws:
         score *= max(0.0, 1.0 - (ws - max_ws) / 20.0)
+
+    # Sea level gate: penalize when tide height is outside auto-derived range.
+    # Only active when best_tide is set (not "any"/None) and sea level bounds exist.
+    if prefs is not None:
+        tide_pref = getattr(prefs, "best_tide", None)
+        if tide_pref and tide_pref != "any":
+            sl_min = getattr(prefs, "best_sea_level_min", None)
+            sl_max = getattr(prefs, "best_sea_level_max", None)
+            tide_h = weather_row.get("tide_height")
+            if sl_min is not None and sl_max is not None and tide_h is not None:
+                sl_min = float(sl_min)
+                sl_max = float(sl_max)
+                sl_range = sl_max - sl_min
+                if sl_range > 0 and tide_h < sl_min:
+                    score *= max(0.0, 1.0 - (sl_min - tide_h) / sl_range)
+                elif sl_range > 0 and tide_h > sl_max:
+                    score *= max(0.0, 1.0 - (tide_h - sl_max) / sl_range)
 
     return score
 
@@ -248,7 +285,7 @@ def preference_score(
 
     _attenuate_wind_direction(scores, weather_row)
     score = _geometric_mean(scores, weights)
-    score = _apply_surfability_gates(score, weather_row)
+    score = _apply_surfability_gates(score, weather_row, prefs)
     return round(score, 3)
 
 
@@ -297,7 +334,7 @@ def preference_score_breakdown(
             "configured_count": configured,
         }
 
-    total = _apply_surfability_gates(total, weather_row)
+    total = _apply_surfability_gates(total, weather_row, prefs)
     dimensions = {_DIMENSIONS[k]["label"]: round(v, 3) for k, v in scores.items()}
 
     return {

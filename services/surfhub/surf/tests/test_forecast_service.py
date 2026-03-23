@@ -62,11 +62,18 @@ class TestSerializeForecastDay:
         prefs.best_wind_speed_min = 0
         prefs.best_wind_speed_max = 20
         # Weight fields (model defaults, stored as 0-100 percentages)
-        prefs.weight_swell_direction = 12
-        prefs.weight_swell_size = 25
-        prefs.weight_swell_period = 8
-        prefs.weight_wind_direction = 30
-        prefs.weight_wind_speed = 25
+        prefs.weight_swell_direction = 11
+        prefs.weight_swell_size = 23
+        prefs.weight_swell_period = 7
+        prefs.weight_wind_direction = 27
+        prefs.weight_wind_speed = 23
+        prefs.weight_tide = 9
+        # Tide preference
+        prefs.best_tide = None
+        prefs.best_tide_phase_min = None
+        prefs.best_tide_phase_max = None
+        prefs.best_sea_level_min = None
+        prefs.best_sea_level_max = None
         return prefs
 
     @pytest.fixture

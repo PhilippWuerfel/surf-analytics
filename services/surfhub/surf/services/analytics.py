@@ -215,7 +215,21 @@ def _collect_log_weather(spot, user):
                 bool(entry.favorite) if source_type == "session" else False
             )
             record["surf_condition_rating"] = entry.surf_condition_rating
+            record["entry_datetime"] = entry.datetime
             results.append(record)
+
+    # Enrich with tide data (batch lookup)
+    from .tide_scoring import lookup_tide_at_datetime
+
+    for record in results:
+        dt = record.pop("entry_datetime", None)
+        if dt:
+            height, phase = lookup_tide_at_datetime(spot.id, dt)
+            record["tide_height"] = height
+            record["tide_phase"] = phase
+        else:
+            record["tide_height"] = None
+            record["tide_phase"] = None
 
     return results
 
@@ -251,11 +265,15 @@ def get_session_condition_chart_data(spot, user, prefs=None):
             return None
         return getattr(prefs, field_name, None)
 
-    def _build_histogram(field, best_min_field, best_max_field, unit):
+    def _build_histogram(
+        field, best_min_field, best_max_field, unit, bin_min=None, bin_max=None
+    ):
         all_vals = _extract(field)
         if not all_vals:
             return None
-        centers, counts, _, _ = _bin_linear_by_rating(session_means, field, num_bins=10)
+        centers, counts, _, _ = _bin_linear_by_rating(
+            session_means, field, num_bins=10, bin_min=bin_min, bin_max=bin_max
+        )
         return {
             "bin_centers": centers,
             "counts": counts,
@@ -344,6 +362,19 @@ def get_session_condition_chart_data(spot, user, prefs=None):
         },
     )
 
+    tide_scatter = _build_scatter(
+        "tide_height",
+        "swell_wave_height",
+        "Tide Height (m)",
+        "Swell Height (m)",
+        best_pref_fields={
+            "x_min": "best_sea_level_min",
+            "x_max": "best_sea_level_max",
+            "y_min": "best_swell_size_min",
+            "y_max": "best_swell_size_max",
+        },
+    )
+
     return {
         "swell_height": _build_histogram(
             "swell_wave_height", "best_swell_size_min", "best_swell_size_max", "m"
@@ -359,6 +390,15 @@ def get_session_condition_chart_data(spot, user, prefs=None):
             "wind_direction", "best_wind_direction_min", "best_wind_direction_max"
         ),
         "wind_scatter": wind_scatter,
+        "tide_phase": _build_histogram(
+            "tide_phase",
+            "best_tide_phase_min",
+            "best_tide_phase_max",
+            "",
+            bin_min=0.0,
+            bin_max=1.0,
+        ),
+        "tide_scatter": tide_scatter,
         "session_count": session_count,
         "fav_count": fav_count,
         "spot_check_count": spot_check_count,
@@ -530,6 +570,39 @@ def derive_spot_preferences(spot, user):
             max(0, lo - rng * _SCALAR_TOLERANCE_FRAC), 1
         )
         prefs["best_wind_speed_max"] = round(hi + rng * _SCALAR_TOLERANCE_FRAC, 1)
+
+    # Tide phase → best_tide category
+    tide_phases = [
+        r["tide_phase"] for r in session_weather if r.get("tide_phase") is not None
+    ]
+    if len(tide_phases) >= 2:
+        lo = _percentile(tide_phases, _PERCENTILE_LOW)
+        hi = _percentile(tide_phases, _PERCENTILE_HIGH)
+        # Map P25-P75 range to closest best_tide category by overlap
+        from .scoring import TIDE_PHASE_RANGES
+
+        best_cat = None
+        best_overlap = -1
+        for cat, (cat_lo, cat_hi) in TIDE_PHASE_RANGES.items():
+            overlap_lo = max(lo, cat_lo)
+            overlap_hi = min(hi, cat_hi)
+            overlap = max(0, overlap_hi - overlap_lo)
+            if overlap > best_overlap:
+                best_overlap = overlap
+                best_cat = cat
+        if best_cat:
+            prefs["best_tide"] = best_cat
+
+    # Tide height → best_sea_level_min/max (for sea level gate)
+    tide_heights = [
+        r["tide_height"] for r in session_weather if r.get("tide_height") is not None
+    ]
+    if len(tide_heights) >= 2:
+        lo = _percentile(tide_heights, _PERCENTILE_LOW)
+        hi = _percentile(tide_heights, _PERCENTILE_HIGH)
+        rng = max(hi - lo, 0.1)
+        prefs["best_sea_level_min"] = round(lo - rng * _SCALAR_TOLERANCE_FRAC, 2)
+        prefs["best_sea_level_max"] = round(hi + rng * _SCALAR_TOLERANCE_FRAC, 2)
 
     return prefs if prefs else None
 

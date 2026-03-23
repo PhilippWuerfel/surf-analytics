@@ -178,11 +178,12 @@ class UserSurfSpotPreferences(models.Model):
     auto_derive_weights = models.BooleanField(default=True)
 
     # Scoring dimension weights (stored as 0-100 percentages, normalized in scoring.py)
-    weight_swell_direction = models.FloatField(default=12)
-    weight_swell_size = models.FloatField(default=25)
-    weight_swell_period = models.FloatField(default=8)
-    weight_wind_direction = models.FloatField(default=30)
-    weight_wind_speed = models.FloatField(default=25)
+    weight_swell_direction = models.FloatField(default=11)
+    weight_swell_size = models.FloatField(default=23)
+    weight_swell_period = models.FloatField(default=7)
+    weight_wind_direction = models.FloatField(default=27)
+    weight_wind_speed = models.FloatField(default=23)
+    weight_tide = models.FloatField(default=9)
 
     class Meta:
         constraints = [
@@ -260,6 +261,22 @@ class UserSurfSpotPreferences(models.Model):
         return self._is_in_range(
             period, "best_swell_wave_period_min", "best_swell_wave_period_max"
         )
+
+    @property
+    def best_tide_phase_min(self):
+        """Lower bound of tide phase range for the selected best_tide category."""
+        from surf.services.scoring import TIDE_PHASE_RANGES
+
+        r = TIDE_PHASE_RANGES.get(self.best_tide)
+        return r[0] if r else None
+
+    @property
+    def best_tide_phase_max(self):
+        """Upper bound of tide phase range for the selected best_tide category."""
+        from surf.services.scoring import TIDE_PHASE_RANGES
+
+        r = TIDE_PHASE_RANGES.get(self.best_tide)
+        return r[1] if r else None
 
 
 class SurfLogBase(models.Model):

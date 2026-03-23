@@ -661,6 +661,7 @@ def spot_preferences_save(request, spot_id):
             "weight_swell_period",
             "weight_wind_direction",
             "weight_wind_speed",
+            "weight_tide",
         ]
         for field in weight_fields:
             value = request.POST.get(field)
