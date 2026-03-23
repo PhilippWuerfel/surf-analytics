@@ -459,3 +459,20 @@ Memory-safe on 4GB VPS: extraction loads each of 34 FES2022b files individually 
 **Alternatives considered**:
 - KS uniformity gate before deriving: Only derive when p < 0.05. Theoretically sound but requires rated data that doesn't exist yet
 - Spot-level `best_tide` as fallback: Use `SurfSpot.best_tide` as default for user preferences. Viable future enhancement but orthogonal to the derivation problem
+
+## ADR-029: Pydantic models + type hints for service layer
+
+**Date**: 2026-03-23
+**Status**: Active
+
+**Decision**: Use Pydantic v2 models for all structured data flowing through the service layer. One `schemas.py` per app (`surf/schemas.py`, `weather/schemas.py`). Type hints on all function signatures. mypy available via `make typecheck` (not yet in `make check`).
+
+**Key models**: `ForecastDay`, `ForecastHour`, `PreferenceRange`, `ScoreBreakdown` (surf); `TidePoint`, `TideExtreme`, `TidalInfo`, `WeatherRow` (weather).
+
+**Rationale**: Service functions returned untyped dicts everywhere — forecast data, chart data, scoring results. This made it hard to reason about data shapes flowing between services, views, and JS. Pydantic adds runtime validation and IDE support. Early-stage is the best time — no migration burden.
+
+**Conventions**:
+- Services construct Pydantic models, callers use `.model_dump()` for JSON serialization
+- Django templates access Pydantic attributes via dot notation (works identically to dicts)
+- Celery tasks continue returning plain dicts (fire-and-forget, no consumption in Python)
+- `frozen=True` for immutable data (e.g. `WeatherRow`)

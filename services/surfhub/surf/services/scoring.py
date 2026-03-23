@@ -12,10 +12,24 @@ Layers:
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING
+from collections.abc import Callable
+from typing import TYPE_CHECKING, TypedDict
+
+from surf.schemas import ScoreBreakdown
 
 if TYPE_CHECKING:
     from surf.models import UserSurfSpotPreferences
+
+
+class DimensionConfig(TypedDict):
+    """Maps a scoring dimension to its weather key, pref fields, and scorer."""
+
+    key: str
+    pref_min: str
+    pref_max: str
+    scorer: Callable[[float | None, float | None, float | None], float | None]
+    label: str
+
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -57,7 +71,7 @@ SURFABILITY_GATES = {
 # "pref_min"/"pref_max" are the UserSurfSpotPreferences field names.
 # "scorer" is the scoring function (direction_score or range_score).
 # Adding a new dimension (e.g. tide) = one dict entry.
-_DIMENSIONS: dict[str, dict] = {}  # populated after function definitions
+_DIMENSIONS: dict[str, DimensionConfig] = {}  # populated after function definitions
 
 
 # ---------------------------------------------------------------------------
@@ -290,19 +304,12 @@ def preference_score(
 
 
 def preference_score_breakdown(
-    weather_row: dict,
+    weather_row: dict[str, float | None],
     prefs: UserSurfSpotPreferences,
-) -> dict:
-    """Score with per-dimension breakdown for display.
-
-    Returns dict with:
-        total: float | None (0.0-1.0)
-        total_pct: int | None (0-100)
-        dimensions: dict[str, float] (label -> score, only configured dims)
-        configured_count: int (how many of 5 dimensions have ranges set)
-    """
+) -> ScoreBreakdown:
+    """Score with per-dimension breakdown for display."""
     weights = _get_weights(prefs)
-    scores = {}
+    scores: dict[str, float] = {}
     configured = 0
 
     for dim_name, dim_cfg in _DIMENSIONS.items():
@@ -317,29 +324,23 @@ def preference_score_breakdown(
             scores[dim_name] = s
 
     if not scores:
-        return {
-            "total": None,
-            "total_pct": None,
-            "dimensions": {},
-            "configured_count": configured,
-        }
+        return ScoreBreakdown(
+            total=None, total_pct=None, dimensions={}, configured_count=configured
+        )
 
     _attenuate_wind_direction(scores, weather_row)
     total = _geometric_mean(scores, weights)
     if total <= 0:
-        return {
-            "total": None,
-            "total_pct": None,
-            "dimensions": {},
-            "configured_count": configured,
-        }
+        return ScoreBreakdown(
+            total=None, total_pct=None, dimensions={}, configured_count=configured
+        )
 
     total = _apply_surfability_gates(total, weather_row, prefs)
     dimensions = {_DIMENSIONS[k]["label"]: round(v, 3) for k, v in scores.items()}
 
-    return {
-        "total": round(total, 3),
-        "total_pct": round(total * 100),
-        "dimensions": dimensions,
-        "configured_count": configured,
-    }
+    return ScoreBreakdown(
+        total=round(total, 3),
+        total_pct=round(total * 100),
+        dimensions=dimensions,
+        configured_count=configured,
+    )

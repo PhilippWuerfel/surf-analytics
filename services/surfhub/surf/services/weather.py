@@ -1,14 +1,22 @@
 """Session/check weather context assembly."""
 
-from datetime import timedelta
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from typing import TYPE_CHECKING, Any
 
 from weather.models import WeatherData
 
 from ..utils import get_spot_timezone
 from .forecast import get_forecast_day_context
 
+if TYPE_CHECKING:
+    from ..models import SurfSession, SurfSpot, SurfSpotCheck
 
-def get_hourly_weather(spot, dt, duration_hours=0):
+
+def get_hourly_weather(
+    spot: SurfSpot, dt: datetime, duration_hours: int = 0
+) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
     """Fetch hourly weather data around a datetime for a spot.
 
     Returns (session_weather, hourly_weather) where session_weather is the
@@ -63,7 +71,12 @@ def get_hourly_weather(spot, dt, duration_hours=0):
     return closest, hourly_weather
 
 
-def _log_entry_detail_context(entry, context_key, highlight_label, duration_hours=None):
+def _log_entry_detail_context(
+    entry: SurfSession | SurfSpotCheck,
+    context_key: str,
+    highlight_label: str,
+    duration_hours: float | None = None,
+) -> dict[str, Any]:
     """Shared logic for session/check detail context assembly."""
     spot = entry.surfspot
     spot_tz = get_spot_timezone(spot)
@@ -86,7 +99,7 @@ def _log_entry_detail_context(entry, context_key, highlight_label, duration_hour
     return {context_key: entry, **ctx}
 
 
-def get_session_detail_context(session):
+def get_session_detail_context(session: SurfSession) -> dict[str, Any]:
     """Assemble weather context for session detail page."""
     duration_hours = 2
     if hasattr(session, "elapsed_time") and session.elapsed_time:
@@ -97,6 +110,6 @@ def get_session_detail_context(session):
     )
 
 
-def get_spot_check_detail_context(spot_check):
+def get_spot_check_detail_context(spot_check: SurfSpotCheck) -> dict[str, Any]:
     """Assemble weather context for spot check detail page."""
     return _log_entry_detail_context(spot_check, "spot_check", "Observation")

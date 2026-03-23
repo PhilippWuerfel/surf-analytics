@@ -9,6 +9,7 @@ import pytest
 from django.utils import timezone
 
 from surf.models import UserSurfSpotPreferences
+from surf.schemas import ForecastDay, ForecastHour, PreferenceRange
 from surf.services.forecast import (
     _classify_tidal_strength,
     _get_spring_tidal_range,
@@ -16,6 +17,29 @@ from surf.services.forecast import (
     get_spot_detail_forecast_context,
     serialize_forecast_day,
 )
+
+_EMPTY_PREFS = PreferenceRange()
+
+
+def _empty_forecast_day(**kwargs):
+    """Create a minimal ForecastDay for mocking serialize_forecast_day."""
+    defaults = {
+        "hours": [],
+        "tide": [],
+        "tide_extremes": [],
+        "is_today": True,
+        "day_label": "",
+        "tz_label": "",
+        "now_hour": 12,
+        "now_time_label": "",
+        "prefs": _EMPTY_PREFS,
+        "sunrise_hour": 6,
+        "sunset_hour": 20,
+        "sunrise_label": "",
+        "sunset_label": "",
+    }
+    defaults.update(kwargs)
+    return ForecastDay(**defaults)
 
 
 def _make_weather_obj(**kwargs):
@@ -103,14 +127,13 @@ class TestSerializeForecastDay:
             forecast, prefs, spot_mock, spot_tz, "metric", target_date
         )
 
-        assert len(result["hours"]) == 3
-        assert result["hours"][0]["swell_height"] == 1.5
-        assert result["hours"][0]["wind_speed"] == 15
-        assert "sunrise_hour" in result
-        assert "sunset_hour" in result
+        assert len(result.hours) == 3
+        assert result.hours[0].swell_height == 1.5
+        assert result.hours[0].wind_speed == 15
+        assert result.sunrise_hour is not None
+        assert result.sunset_hour is not None
         # pref_score injected per hour
-        assert "pref_score" in result["hours"][0]
-        assert result["hours"][0]["pref_score"] is not None
+        assert result.hours[0].pref_score is not None
 
     @patch("surf.services.forecast.get_sun_times")
     @patch("surf.services.forecast.timezone")
@@ -129,7 +152,7 @@ class TestSerializeForecastDay:
             forecast, prefs, spot_mock, spot_tz, "metric", target_date
         )
 
-        assert len(result["hours"]) == 1
+        assert len(result.hours) == 1
 
     @patch("surf.services.forecast.get_sun_times")
     @patch("surf.services.forecast.timezone")
@@ -143,9 +166,9 @@ class TestSerializeForecastDay:
             [], prefs, spot_mock, spot_tz, "metric", target_date
         )
 
-        assert result["prefs"]["swell_dir_min"] == 270
-        assert result["prefs"]["swell_dir_max"] == 330
-        assert result["prefs"]["swell_size_min"] == 1.0
+        assert result.prefs.swell_dir_min == 270
+        assert result.prefs.swell_dir_max == 330
+        assert result.prefs.swell_size_min == 1.0
 
     @patch("surf.services.forecast.get_sun_times")
     @patch("surf.services.forecast.timezone")
@@ -159,9 +182,9 @@ class TestSerializeForecastDay:
             [], prefs, spot_mock, spot_tz, "metric", target_date
         )
 
-        assert result["hours"] == []
-        assert result["sunrise_hour"] == 6  # default fallback
-        assert result["sunset_hour"] == 20  # default fallback
+        assert result.hours == []
+        assert result.sunrise_hour == 6  # default fallback
+        assert result.sunset_hour == 20  # default fallback
 
 
 @pytest.mark.django_db
@@ -176,7 +199,8 @@ class TestGetSpotDetailForecastContext:
         spot.save()
 
         with patch(
-            "surf.services.forecast.serialize_forecast_day", return_value={"hours": []}
+            "surf.services.forecast.serialize_forecast_day",
+            return_value=_empty_forecast_day(),
         ):
             result = get_spot_detail_forecast_context(spot, user)
 
@@ -195,7 +219,8 @@ class TestGetSpotDetailForecastContext:
         spot.save()
 
         with patch(
-            "surf.services.forecast.serialize_forecast_day", return_value={"hours": []}
+            "surf.services.forecast.serialize_forecast_day",
+            return_value=_empty_forecast_day(),
         ):
             result = get_spot_detail_forecast_context(spot, user)
 
@@ -214,7 +239,8 @@ class TestGetSpotDetailForecastContext:
         spot.save()
 
         with patch(
-            "surf.services.forecast.serialize_forecast_day", return_value={"hours": []}
+            "surf.services.forecast.serialize_forecast_day",
+            return_value=_empty_forecast_day(),
         ):
             result = get_spot_detail_forecast_context(spot, user)
 
@@ -230,9 +256,10 @@ class TestGetForecastDayContext:
         mock_tz.return_value = ZoneInfo("Europe/Lisbon")
         mock_wsm.get_forecast_from_db.return_value = [MagicMock()]
 
+        mock_hour = ForecastHour(hour=10, time_label="10:00")
         with patch(
             "surf.services.forecast.serialize_forecast_day",
-            return_value={"hours": [{"hour": 10}]},
+            return_value=_empty_forecast_day(hours=[mock_hour]),
         ):
             result = get_forecast_day_context(spot, "2026-03-14", user)
 
@@ -247,7 +274,8 @@ class TestGetForecastDayContext:
         mock_wsm.get_forecast_from_db.return_value = []
 
         with patch(
-            "surf.services.forecast.serialize_forecast_day", return_value={"hours": []}
+            "surf.services.forecast.serialize_forecast_day",
+            return_value=_empty_forecast_day(),
         ):
             result = get_forecast_day_context(spot, "2026-03-14", user)
 

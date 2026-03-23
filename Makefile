@@ -1,4 +1,4 @@
-.PHONY: install lint format format-fix test test-all check ci up down logs migrate smoke
+.PHONY: install lint format format-fix test test-all check ci typecheck up down logs migrate smoke
 
 SVC := services/surfhub
 
@@ -25,6 +25,11 @@ test:
 
 test-all:
 	cd $(SVC) && uv run pytest
+
+# --- Type Check ---
+
+typecheck:
+	cd $(SVC) && uv run mypy surf/ weather/ users/ surfhub/
 
 # --- Aggregate ---
 
