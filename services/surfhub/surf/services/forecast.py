@@ -17,18 +17,50 @@ from ..utils import get_spot_timezone
 FORECAST_STALE_HOURS = 4
 
 
+def _get_spring_tidal_range(spot):
+    """Compute theoretical spring tidal range from harmonic constituents.
+
+    Spring range = 2 * (M2_amplitude + S2_amplitude), the maximum possible
+    tidal range when lunar and solar tides align.
+    """
+    try:
+        constituents = spot.tide_constants.data
+    except Exception:
+        return None
+    m2 = constituents.get("m2")
+    s2 = constituents.get("s2")
+    if not m2 or not s2:
+        return None
+    m2_amp = abs(complex(*m2))
+    s2_amp = abs(complex(*s2))
+    return 2 * (m2_amp + s2_amp) / 100  # cm -> m
+
+
+def _classify_tidal_strength(tidal_range, spring_range):
+    """Classify tidal strength as weak/moderate/strong relative to spring range."""
+    if not spring_range or spring_range <= 0:
+        return None
+    ratio = tidal_range / spring_range
+    if ratio < 0.5:
+        return "weak"
+    elif ratio < 0.8:
+        return "moderate"
+    return "strong"
+
+
 def _get_tide_data(spot, target_date, spot_tz):
     """Get tide predictions for a target day.
 
-    Returns (tide_points, tide_extremes) where:
+    Returns (tide_points, tide_extremes, tidal_info) where:
     - tide_points: [{hour: float, height: float}, ...] (~144 per day)
     - tide_extremes: [{type: "high"|"low", hour: float, height: float, time_label: str}, ...]
+    - tidal_info: {tidal_range: float, tidal_strength: str} or {}
     """
     from weather.models import TidePrediction
 
     spot_id = getattr(spot, "id", None)
     if not isinstance(spot_id, int):
-        return [], []
+        return [], [], {}
 
     day_start_local = datetime(
         target_date.year, target_date.month, target_date.day, tzinfo=spot_tz
@@ -59,7 +91,19 @@ def _get_tide_data(spot, target_date, spot_tz):
                 }
             )
 
-    return tide, tide_extremes
+    # Compute tidal range and strength from extremes
+    tidal_info = {}
+    highs = [e["height"] for e in tide_extremes if e["type"] == "high"]
+    lows = [e["height"] for e in tide_extremes if e["type"] == "low"]
+    if highs and lows:
+        tidal_range = max(highs) - min(lows)
+        tidal_info["tidal_range"] = round(tidal_range, 2)
+        spring_range = _get_spring_tidal_range(spot)
+        strength = _classify_tidal_strength(tidal_range, spring_range)
+        if strength:
+            tidal_info["tidal_strength"] = strength
+
+    return tide, tide_extremes, tidal_info
 
 
 def serialize_forecast_day(
@@ -103,7 +147,7 @@ def serialize_forecast_day(
         )
 
     # Tide predictions (fine-grained from pyTMD)
-    tide, tide_extremes = _get_tide_data(spot, target_date, spot_tz)
+    tide, tide_extremes, tidal_info = _get_tide_data(spot, target_date, spot_tz)
 
     sun_times = get_sun_times(spot.latitude, spot.longitude, target_date)
     sunrise = sun_times.get("sunrise")
@@ -132,6 +176,7 @@ def serialize_forecast_day(
         "hours": hours,
         "tide": tide,
         "tide_extremes": tide_extremes,
+        **tidal_info,
         "is_today": is_today,
         "day_label": target_date.strftime("%a - %d.%m"),
         "tz_label": now_local.strftime("%Z") or str(spot_tz),
