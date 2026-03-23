@@ -70,6 +70,10 @@ Background: Celery workers fetch forecasts hourly (staggered per-spot), process 
 
 See [roadmap](docs/ROADMAP.md) for planned features (recommendations, alerts, trip planner).
 
+## Deployment
+
+Docker Compose + GitHub Actions CI/CD. Version tags (`v{MAJOR}.{MINOR}.{PATCH}`) trigger production deployment.
+
 ## Observability
 
 - **Prometheus** for metrics (port 9090) with `django_prometheus` middleware
