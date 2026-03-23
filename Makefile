@@ -1,4 +1,4 @@
-.PHONY: install lint format format-fix test test-all check ci up down logs smoke
+.PHONY: install lint format format-fix test test-all check ci up down logs migrate smoke
 
 SVC := services/surfhub
 
@@ -42,7 +42,10 @@ down:
 logs:
 	docker compose logs -f
 
-smoke: up
+migrate:
+	docker compose exec surfhub uv run python manage.py migrate
+
+smoke: up migrate
 	@echo "Waiting for surfhub..."
 	@docker compose exec surfhub python -c "print('OK')" \
 		&& echo "\n=> Smoke test passed" \
