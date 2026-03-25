@@ -1,6 +1,6 @@
 # System Specification
 
-Last updated: 2026-03-23
+Last updated: 2026-03-25
 
 Central source of truth for how the system works. Update this when features change system behavior or data models.
 
@@ -45,7 +45,7 @@ Per-user, per-spot preference model (`unique_together = [user, spot]`):
 - **Tide**: `best_tide` (low, low-mid, mid, mid-high, high, any)
 - **Swell**: `best_swell_direction_min/max` (degrees 0-360), `best_swell_size_min/max` (meters), `best_swell_wave_period_min/max` (seconds)
 - **Wind**: `best_wind_direction_min/max` (degrees 0-360), `best_wind_speed_min/max` (km/h)
-- **Dimension weights**: `weight_swell_direction`, `weight_swell_size`, `weight_swell_period`, `weight_wind_direction`, `weight_wind_speed` (non-nullable floats, stored as 0-100 percentages, default from `DEFAULT_WEIGHTS` in `scoring.py`)
+- **Dimension weights**: `weight_swell_direction`, `weight_swell_size`, `weight_swell_period`, `weight_wind_direction`, `weight_wind_speed`, `weight_tide` (non-nullable floats, stored as 0-100 percentages, default from `DEFAULT_WEIGHTS` in `scoring.py`)
 - **Auto-derive flags**: `auto_derive_preferences` (boolean, default True) — Celery derives condition ranges; `auto_derive_weights` (boolean, default True) — Celery resets weights to defaults
 
 Helper methods handle 360-degree wraparound for direction ranges via shared `_is_in_range(value, min_attr, max_attr, circular=False)`:
@@ -54,6 +54,8 @@ Helper methods handle 360-degree wraparound for direction ranges via shared `_is
 - `is_swell_size_in_range(size)` — linear
 - `is_swell_wave_period_in_range(period)` — linear
 - `is_wind_speed_in_range(speed)` — linear
+
+Computed properties: `best_tide_phase_min` / `best_tide_phase_max` — derive tide phase range (0.0=low, 1.0=high) from the categorical `best_tide` field via `TIDE_PHASE_RANGES` in `scoring.py`.
 
 Convenience classmethod: `UserSurfSpotPreferences.for_user_spot(user, spot)` — get-or-create preferences for a user-spot pair.
 
@@ -289,11 +291,19 @@ Legacy data had local-as-UTC bugs (Garmin local times stored as UTC, OpenMeteo w
 
 ## 7. Recommendations
 
+### Condition Scoring (`surf/services/scoring.py`)
+- Geometric weighted mean across 6 dimensions: swell direction, swell size, swell period, wind direction, wind speed, tide phase
+- Each dimension scored 0-1 via Gaussian (directions) or linear (ranges) scorers
+- Surfability gates: minimum swell height, minimum swell period, maximum wind speed — scores below thresholds are penalized
+- User-configurable weights stored on `UserSurfSpotPreferences` (0-100 percentages, normalized at scoring time)
+- `DEFAULT_WEIGHTS` is the single source of truth for weight defaults
+- Tide scoring uses categorical `best_tide` mapped to phase ranges via `TIDE_PHASE_RANGES`
+
 ### SpotRecommendationService (`surf/services/recommendations.py`)
 - **Current state**: Stub - returns user's own spots limited by count
 - Method: `get_recommended_spots_for_user(user, limit=10)`
-- Not yet used by any view. Home page uses placeholder text until scoring is built.
-- See `docs/ROADMAP.md` Phase 2 for planned scoring engine
+- Not yet used by any view. Home page uses placeholder text until scoring engine is integrated.
+- See `docs/ROADMAP.md` Phase 2 for planned app integration
 
 ---
 
@@ -415,7 +425,8 @@ Legacy data had local-as-UTC bugs (Garmin local times stored as UTC, OpenMeteo w
 | `garmin.py` | `GarminCSVParser`, `process_garmin_csv_upload_for_spot`, `create_session_from_activity_for_spot`, `update_session_garmin_data` | Garmin CSV import pipeline |
 | `queries.py` | `visible_spots`, `can_view_spot`, `can_edit_spot`, `annotate_favorites`, `get_filtered_spots`, `get_filtered_sessions` | Queryset builders, permissions, filtering/sorting |
 | `weather.py` | `get_hourly_weather`, `get_session_detail_context`, `get_check_detail_context` | Hourly weather around session/check datetimes |
-| `recommendations.py` | `SpotRecommendationService` | Spot recommendation scoring (stub) |
+| `scoring.py` | `preference_score`, `preference_score_breakdown`, `DEFAULT_WEIGHTS`, `SURFABILITY_GATES`, `TIDE_PHASE_RANGES` | Geometric weighted mean scoring engine — 6 dimension scorers (swell direction/size/period, wind direction/speed, tide), surfability gates, weight normalization |
+| `recommendations.py` | `SpotRecommendationService` | Spot recommendation integration (stub — scoring engine built, app integration pending) |
 
 Services never import from `django.http`, `django.forms`, `django.views`, or `django.contrib.messages`. They return dicts or model instances — views decide rendering.
 
