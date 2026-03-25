@@ -1729,7 +1729,10 @@ class SpotDetailStalenessTest(TestCase):
             mocks.append(m)
         return mocks
 
-    @patch("surf.services.forecast.serialize_forecast_day", return_value={})
+    @patch(
+        "surf.services.forecast.serialize_forecast_day",
+        return_value=MagicMock(model_dump=lambda: {}),
+    )
     @patch("surf.views.render")
     @patch("surf.services.forecast.fetch_forecast_for_spot")
     @patch("surf.services.forecast.weather_service_manager")
@@ -1744,7 +1747,10 @@ class SpotDetailStalenessTest(TestCase):
 
         mock_task.delay.assert_called_once_with(self.spot.id, hours=168)
 
-    @patch("surf.services.forecast.serialize_forecast_day", return_value={})
+    @patch(
+        "surf.services.forecast.serialize_forecast_day",
+        return_value=MagicMock(model_dump=lambda: {}),
+    )
     @patch("surf.views.render")
     @patch("surf.services.forecast.fetch_forecast_for_spot")
     @patch("surf.services.forecast.weather_service_manager")
@@ -1761,7 +1767,10 @@ class SpotDetailStalenessTest(TestCase):
 
         mock_task.delay.assert_called_once_with(self.spot.id, hours=168)
 
-    @patch("surf.services.forecast.serialize_forecast_day", return_value={})
+    @patch(
+        "surf.services.forecast.serialize_forecast_day",
+        return_value=MagicMock(model_dump=lambda: {}),
+    )
     @patch("surf.views.render")
     @patch("surf.services.forecast.fetch_forecast_for_spot")
     @patch("surf.services.forecast.weather_service_manager")

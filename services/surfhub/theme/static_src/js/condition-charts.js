@@ -117,6 +117,7 @@ function createHistogram(elementId, data, bestLine, bestFill) {
             title: { text: data.unit, font: { size: 11 } },
             tickangle: -45,
             tickfont: { size: 10 },
+            ...(data.tick_vals ? { tickvals: data.tick_vals, ticktext: data.tick_text } : {}),
         },
         yaxis: {
             title: { text: 'Count', font: { size: 11 } },

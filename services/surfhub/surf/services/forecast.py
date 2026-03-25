@@ -1,12 +1,16 @@
 """Forecast data assembly and staleness management."""
 
+from __future__ import annotations
+
 import json
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from django.utils import timezone
 
+from surf.schemas import ForecastDay, ForecastHour, PreferenceRange
 from surfhub.units import convert_value
+from weather.schemas import TidalInfo, TideExtreme, TidePoint
 from weather.services import weather_service_manager
 from weather.sun import get_sun_times
 from weather.tasks import fetch_forecast_for_spot
@@ -60,7 +64,7 @@ def _get_tide_data(spot, target_date, spot_tz):
 
     spot_id = getattr(spot, "id", None)
     if not isinstance(spot_id, int):
-        return [], [], {}, [], []
+        return [], [], None, [], []
 
     day_start_local = datetime(
         target_date.year, target_date.month, target_date.day, tzinfo=spot_tz
@@ -78,27 +82,27 @@ def _get_tide_data(spot, target_date, spot_tz):
     ).order_by("datetime")
 
     # Separate display data (day only) from buffered data (for phase computation)
-    tide = []
-    tide_extremes = []
-    tide_points_buffered = []
-    tide_extremes_buffered = []
+    tide: list[TidePoint] = []
+    tide_extremes: list[TideExtreme] = []
+    tide_points_buffered: list[TidePoint] = []
+    tide_extremes_buffered: list[TideExtreme] = []
     for p in predictions:
         local_dt = p.datetime.astimezone(spot_tz)
         # Hours relative to day start (can be negative or >24 for buffer)
         offset_seconds = (local_dt - day_start_local).total_seconds()
         hour_offset = offset_seconds / 3600
         height = round(p.height, 4)
-        point = {"hour": round(hour_offset, 2), "height": height}
+        point = TidePoint(hour=round(hour_offset, 2), height=height)
         tide_points_buffered.append(point)
 
-        extreme = None
+        extreme: TideExtreme | None = None
         if p.is_high or p.is_low:
-            extreme = {
-                "type": "high" if p.is_high else "low",
-                "hour": round(hour_offset, 2),
-                "height": height,
-                "time_label": local_dt.strftime("%H:%M"),
-            }
+            extreme = TideExtreme(
+                type="high" if p.is_high else "low",
+                hour=round(hour_offset, 2),
+                height=height,
+                time_label=local_dt.strftime("%H:%M"),
+            )
             tide_extremes_buffered.append(extreme)
 
         # Only include points within the day for frontend display
@@ -109,16 +113,16 @@ def _get_tide_data(spot, target_date, spot_tz):
                 tide_extremes.append(extreme)
 
     # Compute tidal range and strength from buffered extremes
-    tidal_info = {}
-    highs = [e["height"] for e in tide_extremes_buffered if e["type"] == "high"]
-    lows = [e["height"] for e in tide_extremes_buffered if e["type"] == "low"]
+    tidal_info: TidalInfo | None = None
+    highs = [e.height for e in tide_extremes_buffered if e.type == "high"]
+    lows = [e.height for e in tide_extremes_buffered if e.type == "low"]
     if highs and lows:
         tidal_range = max(highs) - min(lows)
-        tidal_info["tidal_range"] = round(tidal_range, 2)
         spring_range = _get_spring_tidal_range(spot)
         strength = _classify_tidal_strength(tidal_range, spring_range)
-        if strength:
-            tidal_info["tidal_strength"] = strength
+        tidal_info = TidalInfo(
+            tidal_range=round(tidal_range, 2), tidal_strength=strength
+        )
 
     return tide, tide_extremes, tidal_info, tide_points_buffered, tide_extremes_buffered
 
@@ -139,12 +143,13 @@ def serialize_forecast_day(
     Returns dict with hours, prefs, sun times, and metadata.
 
     """
-    hours = []
+    # Build hour dicts first (tide + score injected before converting to models)
+    hour_dicts: list[dict] = []
     for wd in forecast_hours:
         local_dt = wd.datetime.astimezone(spot_tz)
         if local_dt.date() != target_date:
             continue
-        hours.append(
+        hour_dicts.append(
             {
                 "hour": local_dt.hour,
                 "time_label": local_dt.strftime("%H:%M"),
@@ -179,12 +184,12 @@ def serialize_forecast_day(
             return None
         return convert_value(float(value), field_name, unit_system)
 
-    hours.sort(key=lambda h: h["hour"])
+    hour_dicts.sort(key=lambda h: h["hour"])
 
     # Inject tide phase and height into each hour for scoring
     from .tide_scoring import compute_tide_phase, interpolate_tide_height
 
-    for h in hours:
+    for h in hour_dicts:
         height = interpolate_tide_height(h["hour"], tide_buf)
         h["tide_height"] = height
         h["tide_phase"] = compute_tide_phase(height, extremes_buf, h["hour"])
@@ -192,41 +197,45 @@ def serialize_forecast_day(
     # Preference scoring per hour
     from .scoring import preference_score
 
-    for h in hours:
+    for h in hour_dicts:
         s = preference_score(h, prefs)
         h["pref_score"] = round(s, 3) if s is not None else None
+
+    # Convert to typed models
+    hours: list[ForecastHour] = [ForecastHour(**h) for h in hour_dicts]
 
     now_local = timezone.now().astimezone(spot_tz)
     is_today = target_date == now_local.date()
 
-    return {
-        "hours": hours,
-        "tide": tide,
-        "tide_extremes": tide_extremes,
-        **tidal_info,
-        "is_today": is_today,
-        "day_label": target_date.strftime("%a - %d.%m"),
-        "tz_label": now_local.strftime("%Z") or str(spot_tz),
-        "now_hour": (now_local.hour + now_local.minute / 60) if is_today else 12,
-        "now_time_label": now_local.strftime("%H:%M") if is_today else "",
-        "prefs": {
-            "swell_dir_min": prefs.best_swell_direction_min,
-            "swell_dir_max": prefs.best_swell_direction_max,
-            "swell_size_min": _pref("swell_size", prefs.best_swell_size_min),
-            "swell_size_max": _pref("swell_size", prefs.best_swell_size_max),
-            "swell_period_min": prefs.best_swell_wave_period_min,
-            "swell_period_max": prefs.best_swell_wave_period_max,
-            "wind_dir_min": prefs.best_wind_direction_min,
-            "wind_dir_max": prefs.best_wind_direction_max,
-            "wind_speed_min": _pref("wind_speed", prefs.best_wind_speed_min),
-            "wind_speed_max": _pref("wind_speed", prefs.best_wind_speed_max),
-            "tide": prefs.best_tide,
-        },
-        "sunrise_hour": (sr_local.hour + sr_local.minute / 60 if sr_local else 6),
-        "sunset_hour": (ss_local.hour + ss_local.minute / 60 if ss_local else 20),
-        "sunrise_label": sr_local.strftime("%H:%M") if sr_local else "",
-        "sunset_label": ss_local.strftime("%H:%M") if ss_local else "",
-    }
+    return ForecastDay(
+        hours=hours,
+        tide=tide,
+        tide_extremes=tide_extremes,
+        tidal_range=tidal_info.tidal_range if tidal_info else None,
+        tidal_strength=tidal_info.tidal_strength if tidal_info else None,
+        is_today=is_today,
+        day_label=target_date.strftime("%a - %d.%m"),
+        tz_label=now_local.strftime("%Z") or str(spot_tz),
+        now_hour=(now_local.hour + now_local.minute / 60) if is_today else 12,
+        now_time_label=now_local.strftime("%H:%M") if is_today else "",
+        prefs=PreferenceRange(
+            swell_dir_min=prefs.best_swell_direction_min,
+            swell_dir_max=prefs.best_swell_direction_max,
+            swell_size_min=_pref("swell_size", prefs.best_swell_size_min),
+            swell_size_max=_pref("swell_size", prefs.best_swell_size_max),
+            swell_period_min=prefs.best_swell_wave_period_min,
+            swell_period_max=prefs.best_swell_wave_period_max,
+            wind_dir_min=prefs.best_wind_direction_min,
+            wind_dir_max=prefs.best_wind_direction_max,
+            wind_speed_min=_pref("wind_speed", prefs.best_wind_speed_min),
+            wind_speed_max=_pref("wind_speed", prefs.best_wind_speed_max),
+            tide=prefs.best_tide,
+        ),
+        sunrise_hour=(sr_local.hour + sr_local.minute / 60 if sr_local else 6),
+        sunset_hour=(ss_local.hour + ss_local.minute / 60 if ss_local else 20),
+        sunrise_label=sr_local.strftime("%H:%M") if sr_local else "",
+        sunset_label=ss_local.strftime("%H:%M") if ss_local else "",
+    )
 
 
 def ensure_forecast_fresh(spot, hours=168):
@@ -291,7 +300,7 @@ def get_spot_detail_forecast_context(spot, user):
     return {
         "spot_tz": spot_tz,
         "prefs": prefs,
-        "forecast_json": json.dumps(forecast_json),
+        "forecast_json": json.dumps(forecast_json.model_dump()),
         "forecast_days": forecast_days,
         "today_iso": today.isoformat(),
         "has_data": bool(today_forecast),
@@ -333,11 +342,12 @@ def get_forecast_day_context(spot, day_date_str, user, highlights=None):
         forecast, prefs, spot, spot_tz, user.preferred_units, target_date
     )
 
+    forecast_dict = forecast_data.model_dump()
     if highlights:
-        forecast_data["highlights"] = highlights
+        forecast_dict["highlights"] = highlights
 
     return {
-        "forecast_json": json.dumps(forecast_data),
+        "forecast_json": json.dumps(forecast_dict),
         "has_data": bool(forecast),
         "spot_tz": spot_tz,
     }

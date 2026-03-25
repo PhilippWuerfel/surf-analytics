@@ -1,28 +1,35 @@
 """Queryset builders and permission checks."""
 
-from django.db.models import Exists, OuterRef, Q
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from django.db.models import Exists, OuterRef, Q, QuerySet
 
 from ..models import SurfSession, SurfSpot, SurfSpotCheck, UserSurfSpotPreferences
 
+if TYPE_CHECKING:
+    from django.contrib.auth.models import AbstractUser
 
-def visible_spots(user):
+
+def visible_spots(user: AbstractUser) -> QuerySet:
     """Return queryset of spots visible to a user (own + public)."""
     return SurfSpot.objects.filter(Q(created_by=user) | Q(visibility="public"))
 
 
-def can_view_spot(user, spot):
+def can_view_spot(user: AbstractUser, spot: SurfSpot) -> bool:
     """Check if user can view a spot."""
     return spot.created_by == user or spot.visibility == "public"
 
 
-def can_edit_spot(user, spot):
+def can_edit_spot(user: AbstractUser, spot: SurfSpot) -> bool:
     """Check if user can edit a spot."""
     if spot.visibility == "public":
         return user.is_staff
     return spot.created_by == user
 
 
-def annotate_favorites(spots_qs, user):
+def annotate_favorites(spots_qs: QuerySet, user: AbstractUser) -> QuerySet:
     """Annotate a spot queryset with is_favorite for the given user."""
     return spots_qs.annotate(
         is_favorite=Exists(
@@ -58,7 +65,7 @@ _SESSION_SORT_FIELDS = {
 }
 
 
-def get_filtered_spots(user, params):
+def get_filtered_spots(user: AbstractUser, params: dict[str, str]) -> dict[str, Any]:
     """Filter, sort, and annotate spots based on request params.
 
     Returns dict with spots queryset, filter metadata, and dropdown options.
@@ -119,7 +126,7 @@ def get_filtered_spots(user, params):
     }
 
 
-def get_filtered_sessions(user, params):
+def get_filtered_sessions(user: AbstractUser, params: dict[str, str]) -> dict[str, Any]:
     """Filter, sort, and paginate sessions based on request params.
 
     Returns dict with sessions queryset, filter metadata, and dropdown options.

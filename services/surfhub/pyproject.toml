@@ -26,6 +26,7 @@ dependencies = [
     "h5py>=3.16.0",  # HDF5 support for FES2022b netCDF files
     "netCDF4>=1.7.4",  # netCDF4 file format support
     "scipy>=1.14.0",  # RegularGridInterpolator for tide constituent extraction
+    "pydantic>=2.0",  # Typed data structures for service layer
 ]
 
 [project.optional-dependencies]
@@ -59,4 +60,13 @@ packages = ["surf", "users", "weather", "surfhub"]
 [dependency-groups]
 dev = [
     "ruff>=0.15.4",
+    "mypy>=1.10",
+    "django-stubs>=5.0",
 ]
+
+[tool.mypy]
+plugins = ["pydantic.mypy"]
+python_version = "3.12"
+warn_return_any = true
+warn_unused_configs = true
+ignore_missing_imports = true

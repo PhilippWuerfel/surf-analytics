@@ -1,7 +1,9 @@
 """Spot recommendation service."""
 
+from __future__ import annotations
+
 from django.contrib.auth import get_user_model
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 
 from weather.services import weather_service_manager
 
@@ -13,10 +15,10 @@ User = get_user_model()
 class SpotRecommendationService:
     """Service for recommending surf spots based on conditions and user preferences."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.weather_service = weather_service_manager
 
-    def get_recommended_spots_for_user(self, user: User, limit: int = 10) -> list[dict]:
+    def get_recommended_spots_for_user(self, user: User, limit: int = 10) -> QuerySet:
         """Get recommended spots for a user. TODO: implement actual scoring."""
         return SurfSpot.objects.filter(Q(created_by=user) | Q(visibility="public"))[
             :limit

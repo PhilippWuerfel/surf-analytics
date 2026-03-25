@@ -4,6 +4,8 @@ All data is stored in metric units. This module provides a single source of trut
 for converting to imperial and getting unit labels, based on field name substrings.
 """
 
+from __future__ import annotations
+
 # Metric → Imperial conversion functions
 CONVERSIONS = {
     "length": lambda v: v * 3.28084,  # m → ft
@@ -61,7 +63,7 @@ _FIELD_TYPE_RULES = [
 ]
 
 
-def get_unit_type(field_name):
+def get_unit_type(field_name: str) -> str | None:
     """Map a field name to its physical unit type via substring matching.
 
     Returns None if the field doesn't have a recognized unit type.
@@ -72,7 +74,9 @@ def get_unit_type(field_name):
     return None
 
 
-def convert_value(value, field_name, to_system="imperial"):
+def convert_value(
+    value: float | None, field_name: str, to_system: str = "imperial"
+) -> float | None:
     """Convert a single metric value to the target unit system."""
     if value is None or to_system == "metric":
         return value
@@ -83,7 +87,7 @@ def convert_value(value, field_name, to_system="imperial"):
     return value
 
 
-def get_unit_label(field_name, unit_system="metric"):
+def get_unit_label(field_name: str, unit_system: str = "metric") -> str:
     """Get the unit label string for a field name."""
     unit_type = get_unit_type(field_name)
     if unit_type:
@@ -91,7 +95,9 @@ def get_unit_label(field_name, unit_system="metric"):
     return ""
 
 
-def get_units_for_fields(field_names, unit_system="metric"):
+def get_units_for_fields(
+    field_names: list[str], unit_system: str = "metric"
+) -> dict[str, str]:
     """Build a {field_name: unit_label} dict for a list of field names."""
     return {
         name: get_unit_label(name, unit_system)

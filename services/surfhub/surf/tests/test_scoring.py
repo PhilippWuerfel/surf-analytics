@@ -297,20 +297,20 @@ class TestPreferenceScoreBreakdown:
     def test_full_breakdown(self):
         prefs = _make_prefs(**FULL_PREFS)
         result = preference_score_breakdown(GOOD_WEATHER, prefs)
-        assert result["total"] == pytest.approx(1.0)
-        assert result["total_pct"] == 100
-        assert result["configured_count"] == 6
-        assert len(result["dimensions"]) == 6
-        assert "Swell Direction" in result["dimensions"]
-        assert "Tide" in result["dimensions"]
+        assert result.total == pytest.approx(1.0)
+        assert result.total_pct == 100
+        assert result.configured_count == 6
+        assert len(result.dimensions) == 6
+        assert "Swell Direction" in result.dimensions
+        assert "Tide" in result.dimensions
 
     def test_no_prefs_breakdown(self):
         prefs = _make_prefs()
         result = preference_score_breakdown(GOOD_WEATHER, prefs)
-        assert result["total"] is None
-        assert result["total_pct"] is None
-        assert result["configured_count"] == 0
-        assert result["dimensions"] == {}
+        assert result.total is None
+        assert result.total_pct is None
+        assert result.configured_count == 0
+        assert result.dimensions == {}
 
     def test_partial_prefs_configured_count(self):
         prefs = _make_prefs(
@@ -320,8 +320,8 @@ class TestPreferenceScoreBreakdown:
             best_wind_speed_max=15,
         )
         result = preference_score_breakdown(GOOD_WEATHER, prefs)
-        assert result["configured_count"] == 2
-        assert len(result["dimensions"]) == 2
+        assert result.configured_count == 2
+        assert len(result.dimensions) == 2
 
 
 # ---------------------------------------------------------------------------

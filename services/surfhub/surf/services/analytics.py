@@ -336,6 +336,13 @@ def get_session_condition_chart_data(spot, user, prefs=None):
             "y_label": y_label,
         }
 
+    def _add_tide_ticks(hist_data):
+        if hist_data is None:
+            return None
+        hist_data["tick_vals"] = [0.1, 0.25, 0.5, 0.75, 0.9]
+        hist_data["tick_text"] = ["Low", "Low-Mid", "Mid", "Mid-High", "High"]
+        return hist_data
+
     swell_scatter = _build_scatter(
         "swell_wave_period",
         "swell_wave_height",
@@ -390,13 +397,15 @@ def get_session_condition_chart_data(spot, user, prefs=None):
             "wind_direction", "best_wind_direction_min", "best_wind_direction_max"
         ),
         "wind_scatter": wind_scatter,
-        "tide_phase": _build_histogram(
-            "tide_phase",
-            "best_tide_phase_min",
-            "best_tide_phase_max",
-            "",
-            bin_min=0.0,
-            bin_max=1.0,
+        "tide_phase": _add_tide_ticks(
+            _build_histogram(
+                "tide_phase",
+                "best_tide_phase_min",
+                "best_tide_phase_max",
+                "",
+                bin_min=0.0,
+                bin_max=1.0,
+            )
         ),
         "tide_scatter": tide_scatter,
         "session_count": session_count,
@@ -479,11 +488,17 @@ def _is_positive_observation(record):
 
 
 def derive_spot_preferences(spot, user):
-    """Derive preference suggestions from positive observations using P10-P90 ranges.
+    """Derive preference suggestions from positive observations using P25-P75 ranges.
 
     Positive observations = sessions with rating >= 4 or unrated + spot checks
     with rating >= 4. Sessions rated <= 3 are excluded.
     Returns dict of suggested field values, or None if insufficient positive data.
+
+    Note: Tide phase and sea level height are excluded from derivation.
+    Tide phase at session time is near-uniformly distributed (surfers go when
+    their schedule allows), so percentile-based derivation always converges to
+    "mid" and is statistically meaningless. Users set best_tide manually.
+    See NB25 for analysis.
     """
     all_weather = _collect_log_weather(spot, user)
     session_weather = [r for r in all_weather if _is_positive_observation(r)]
@@ -571,38 +586,10 @@ def derive_spot_preferences(spot, user):
         )
         prefs["best_wind_speed_max"] = round(hi + rng * _SCALAR_TOLERANCE_FRAC, 1)
 
-    # Tide phase → best_tide category
-    tide_phases = [
-        r["tide_phase"] for r in session_weather if r.get("tide_phase") is not None
-    ]
-    if len(tide_phases) >= 2:
-        lo = _percentile(tide_phases, _PERCENTILE_LOW)
-        hi = _percentile(tide_phases, _PERCENTILE_HIGH)
-        # Map P25-P75 range to closest best_tide category by overlap
-        from .scoring import TIDE_PHASE_RANGES
-
-        best_cat = None
-        best_overlap = -1
-        for cat, (cat_lo, cat_hi) in TIDE_PHASE_RANGES.items():
-            overlap_lo = max(lo, cat_lo)
-            overlap_hi = min(hi, cat_hi)
-            overlap = max(0, overlap_hi - overlap_lo)
-            if overlap > best_overlap:
-                best_overlap = overlap
-                best_cat = cat
-        if best_cat:
-            prefs["best_tide"] = best_cat
-
-    # Tide height → best_sea_level_min/max (for sea level gate)
-    tide_heights = [
-        r["tide_height"] for r in session_weather if r.get("tide_height") is not None
-    ]
-    if len(tide_heights) >= 2:
-        lo = _percentile(tide_heights, _PERCENTILE_LOW)
-        hi = _percentile(tide_heights, _PERCENTILE_HIGH)
-        rng = max(hi - lo, 0.1)
-        prefs["best_sea_level_min"] = round(lo - rng * _SCALAR_TOLERANCE_FRAC, 2)
-        prefs["best_sea_level_max"] = round(hi + rng * _SCALAR_TOLERANCE_FRAC, 2)
+    # Tide phase and sea level height are NOT derived here.
+    # Tide phase at session time is near-uniformly distributed, making
+    # percentile-based derivation meaningless (always converges to "mid").
+    # Users set best_tide manually. See NB25 for analysis.
 
     return prefs if prefs else None
 

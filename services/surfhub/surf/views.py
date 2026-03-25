@@ -1,7 +1,9 @@
+from __future__ import annotations
+
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse
+from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
@@ -38,7 +40,7 @@ from .utils import format_local_datetime, get_spot_timezone, paginate_queryset
 User = get_user_model()
 
 
-def _weight_context(prefs):
+def _weight_context(prefs: UserSurfSpotPreferences) -> dict:
     """Build weight display context for the preferences partial."""
     display = {k: round(getattr(prefs, f"weight_{k}")) for k in DEFAULT_WEIGHTS}
     defaults = {k: round(v * 100) for k, v in DEFAULT_WEIGHTS.items()}
@@ -46,7 +48,7 @@ def _weight_context(prefs):
 
 
 @login_required
-def home(request):
+def home(request: HttpRequest) -> HttpResponse:
     """Home page: quick check cards + recent activity."""
     # Quick check spots: favorites first, then recent
     favorite_spots = list(
@@ -100,7 +102,7 @@ def home(request):
 
 
 @login_required
-def spot_list(request):
+def spot_list(request: HttpRequest) -> HttpResponse:
     """Display surf spots with persona-adaptive UI and live surf conditions."""
     context = get_filtered_spots(request.user, request.GET)
     context["user"] = request.user
@@ -109,7 +111,7 @@ def spot_list(request):
 
 
 @login_required
-def spot_map(request):
+def spot_map(request: HttpRequest) -> HttpResponse:
     """Display interactive map of all surf spots with optional filtering."""
     context = get_filtered_spots(request.user, request.GET)
     context["user"] = request.user
@@ -118,7 +120,7 @@ def spot_map(request):
 
 
 @login_required
-def spot_detail(request, spot_id):
+def spot_detail(request: HttpRequest, spot_id: int) -> HttpResponse:
     """Display surf spot details with weather data."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
 
@@ -151,7 +153,9 @@ def spot_detail(request, spot_id):
 
 
 @login_required
-def spot_forecast_day(request, spot_id, day_date):
+def spot_forecast_day(
+    request: HttpRequest, spot_id: int, day_date: str
+) -> HttpResponse:
     """HTMX endpoint: return forecast visualization partial for a specific day."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
 
@@ -170,7 +174,7 @@ def spot_forecast_day(request, spot_id, day_date):
 
 
 @login_required
-def spot_tab_insights(request, spot_id):
+def spot_tab_insights(request: HttpRequest, spot_id: int) -> HttpResponse:
     """HTMX endpoint: return Insights tab content for a spot."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
     if not can_view_spot(request.user, spot):
@@ -181,7 +185,7 @@ def spot_tab_insights(request, spot_id):
 
 
 @login_required
-def spot_tab_log(request, spot_id):
+def spot_tab_log(request: HttpRequest, spot_id: int) -> HttpResponse:
     """HTMX endpoint: return Log tab content for a spot."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
     if not can_view_spot(request.user, spot):
@@ -195,7 +199,7 @@ def spot_tab_log(request, spot_id):
 
 
 @login_required
-def spot_log_sessions(request, spot_id):
+def spot_log_sessions(request: HttpRequest, spot_id: int) -> HttpResponse:
     """HTMX endpoint: paginated sessions for a spot's log tab."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
     if not can_view_spot(request.user, spot):
@@ -213,7 +217,7 @@ def spot_log_sessions(request, spot_id):
 
 
 @login_required
-def spot_log_spot_checks(request, spot_id):
+def spot_log_spot_checks(request: HttpRequest, spot_id: int) -> HttpResponse:
     """HTMX endpoint: paginated spot checks for a spot's log tab."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
     if not can_view_spot(request.user, spot):
@@ -231,7 +235,7 @@ def spot_log_spot_checks(request, spot_id):
 
 
 @login_required
-def session_list(request):
+def session_list(request: HttpRequest) -> HttpResponse:
     """Display user's surf sessions with filtering and sorting."""
     context = get_filtered_sessions(request.user, request.GET)
     page_obj, pag_ctx = paginate_queryset(context.pop("sessions"), request, 20)
@@ -252,7 +256,7 @@ def session_list(request):
 
 
 @login_required
-def spot_check_list(request):
+def spot_check_list(request: HttpRequest) -> HttpResponse:
     """HTMX endpoint: paginated spot checks for the session list page."""
     spot_checks = SurfSpotCheck.objects.filter(user=request.user).select_related(
         "surfspot"
@@ -271,7 +275,7 @@ def spot_check_list(request):
 
 
 @login_required
-def session_detail(request, session_id):
+def session_detail(request: HttpRequest, session_id: int) -> HttpResponse:
     """Display surf session details."""
     session = get_object_or_404(
         SurfSession.objects.select_related("surfspot"), id=session_id, user=request.user
@@ -282,7 +286,7 @@ def session_detail(request, session_id):
 
 
 @login_required
-def spot_csv_upload(request, spot_id):
+def spot_csv_upload(request: HttpRequest, spot_id: int) -> HttpResponse:
     """Handle CSV file upload for a specific spot."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
 
@@ -352,7 +356,7 @@ def spot_csv_upload(request, spot_id):
 
 
 @login_required
-def session_create(request, spot_id):
+def session_create(request: HttpRequest, spot_id: int) -> HttpResponse:
     """Create a new surf session for a specific spot."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
 
@@ -383,7 +387,7 @@ def session_create(request, spot_id):
 
 
 @login_required
-def session_edit(request, session_id):
+def session_edit(request: HttpRequest, session_id: int) -> HttpResponse:
     """Edit surf session details."""
     session = get_object_or_404(
         SurfSession.objects.select_related("surfspot"), id=session_id, user=request.user
@@ -414,7 +418,7 @@ def session_edit(request, session_id):
 
 @login_required
 @require_http_methods(["POST"])
-def session_delete(request, session_id):
+def session_delete(request: HttpRequest, session_id: int) -> HttpResponse:
     """Delete surf session."""
     session = get_object_or_404(SurfSession, id=session_id, user=request.user)
 
@@ -427,7 +431,7 @@ def session_delete(request, session_id):
 
 @login_required
 @require_http_methods(["POST"])
-def session_bulk_delete(request):
+def session_bulk_delete(request: HttpRequest) -> HttpResponse:
     """Delete multiple surf sessions."""
     session_ids = request.POST.getlist("session_ids")
 
@@ -449,7 +453,7 @@ def session_bulk_delete(request):
 
 
 @login_required
-def spot_create(request):
+def spot_create(request: HttpRequest) -> HttpResponse:
     """Create a new surf spot."""
     if request.method == "POST":
         form = SurfSpotCreateForm(request.POST)
@@ -480,7 +484,7 @@ def spot_create(request):
 
 @login_required
 @require_http_methods(["POST"])
-def spot_delete(request, spot_id):
+def spot_delete(request: HttpRequest, spot_id: int) -> HttpResponse:
     """Delete surf spot and all related weather data."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
 
@@ -496,7 +500,7 @@ def spot_delete(request, spot_id):
 
 
 @login_required
-def spot_edit(request, spot_id):
+def spot_edit(request: HttpRequest, spot_id: int) -> HttpResponse:
     """Edit surf spot details."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
 
@@ -524,7 +528,7 @@ def spot_edit(request, spot_id):
 
 
 @login_required
-def spot_preferences_edit(request, spot_id):
+def spot_preferences_edit(request: HttpRequest, spot_id: int) -> HttpResponse:
     """Edit user's condition preferences for a spot."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
 
@@ -556,7 +560,7 @@ def spot_preferences_edit(request, spot_id):
 
 
 @login_required
-def spot_preferences_partial(request, spot_id):
+def spot_preferences_partial(request: HttpRequest, spot_id: int) -> HttpResponse:
     """HTMX partial: display or edit preferences inline on spot_detail."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
     if not can_view_spot(request.user, spot):
@@ -583,7 +587,7 @@ def spot_preferences_partial(request, spot_id):
 
 @login_required
 @require_http_methods(["POST"])
-def spot_favorite_toggle(request, spot_id):
+def spot_favorite_toggle(request: HttpRequest, spot_id: int) -> HttpResponse:
     """HTMX endpoint: toggle favorite status for a spot."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
     prefs = UserSurfSpotPreferences.for_user_spot(request.user, spot)
@@ -598,7 +602,7 @@ def spot_favorite_toggle(request, spot_id):
 
 @login_required
 @require_http_methods(["POST"])
-def spot_notes_save(request, spot_id):
+def spot_notes_save(request: HttpRequest, spot_id: int) -> HttpResponse:
     """HTMX endpoint: save user notes for a spot and return display partial."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
     prefs = UserSurfSpotPreferences.for_user_spot(request.user, spot)
@@ -613,7 +617,7 @@ def spot_notes_save(request, spot_id):
 
 @login_required
 @require_http_methods(["POST"])
-def spot_preferences_save(request, spot_id):
+def spot_preferences_save(request: HttpRequest, spot_id: int) -> HttpResponse:
     """HTMX endpoint: save preferences and return display partial."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
     if not can_view_spot(request.user, spot):
@@ -644,6 +648,8 @@ def spot_preferences_save(request, spot_id):
             "best_wind_direction_max",
             "best_wind_speed_min",
             "best_wind_speed_max",
+            "best_sea_level_min",
+            "best_sea_level_max",
         ]
         for field in range_fields:
             value = request.POST.get(field)
@@ -686,7 +692,7 @@ def spot_preferences_save(request, spot_id):
 
 
 @login_required
-def spot_preferences_suggest(request, spot_id):
+def spot_preferences_suggest(request: HttpRequest, spot_id: int) -> HttpResponse:
     """HTMX endpoint: derive preferences from session history and return edit partial with suggested values."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
     if not can_view_spot(request.user, spot):
@@ -722,7 +728,7 @@ def spot_preferences_suggest(request, spot_id):
 
 
 @login_required
-def spot_check_create(request, spot_id):
+def spot_check_create(request: HttpRequest, spot_id: int) -> HttpResponse:
     """Create a quick spot check observation."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
 
@@ -757,7 +763,7 @@ def spot_check_create(request, spot_id):
 
 
 @login_required
-def spot_check_detail(request, spot_check_id):
+def spot_check_detail(request: HttpRequest, spot_check_id: int) -> HttpResponse:
     """Display spot check details with weather context."""
     spot_check = get_object_or_404(
         SurfSpotCheck.objects.select_related("surfspot"),
@@ -770,7 +776,7 @@ def spot_check_detail(request, spot_check_id):
 
 
 @login_required
-def spot_check_edit(request, spot_check_id):
+def spot_check_edit(request: HttpRequest, spot_check_id: int) -> HttpResponse:
     """Edit a spot check."""
     spot_check = get_object_or_404(
         SurfSpotCheck.objects.select_related("surfspot"),
@@ -803,7 +809,7 @@ def spot_check_edit(request, spot_check_id):
 
 @login_required
 @require_http_methods(["POST"])
-def spot_check_delete(request, spot_check_id):
+def spot_check_delete(request: HttpRequest, spot_check_id: int) -> HttpResponse:
     """Delete a spot check."""
     spot_check = get_object_or_404(SurfSpotCheck, id=spot_check_id, user=request.user)
     spot_id = spot_check.surfspot_id
@@ -817,7 +823,9 @@ def spot_check_delete(request, spot_check_id):
 
 
 @login_required
-def convert_spot_check_to_session(request, spot_check_id):
+def convert_spot_check_to_session(
+    request: HttpRequest, spot_check_id: int
+) -> HttpResponse:
     """Convert a spot check into a full surf session."""
     spot_check = get_object_or_404(
         SurfSpotCheck.objects.select_related("surfspot"),
@@ -863,22 +871,22 @@ def convert_spot_check_to_session(request, spot_check_id):
     return render(request, "surf/session_create.html", context)
 
 
-def imprint(request):
+def imprint(request: HttpRequest) -> HttpResponse:
     """Display imprint page."""
     return render(request, "imprint.html")
 
 
-def privacy(request):
+def privacy(request: HttpRequest) -> HttpResponse:
     """Display privacy policy page."""
     return render(request, "privacy.html")
 
 
-def about(request):
+def about(request: HttpRequest) -> HttpResponse:
     """Display about page."""
     return render(request, "about.html")
 
 
 @login_required
-def plan(request):
+def plan(request: HttpRequest) -> HttpResponse:
     """Surf planning placeholder page."""
     return render(request, "surf/plan.html", {"nav_active": "plan"})

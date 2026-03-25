@@ -8,7 +8,7 @@ paths:
 ## Architecture Layers
 Views -> Services -> Data Access (ADR-024).
 - Views: thin HTTP handlers (5-15 lines), validate input, call services, return response
-- Services: business logic in `surf/services/` (by capability), return dicts or model instances, never HttpResponse
+- Services: business logic in `surf/services/` (by capability), return Pydantic models or model instances, never HttpResponse
 - Functions with `_context` suffix build dicts for `render()`
 - Services never import from `django.http`, `django.forms`, `django.views`, `django.contrib.messages`
 - Services can import from `django.db.models`, `django.utils.timezone`, app models, utils
@@ -23,6 +23,14 @@ Views -> Services -> Data Access (ADR-024).
 | Orchestrates multiple steps? | No | Yes |
 | Reusable in a different project? | Yes | No |
 | Pure data transformation or lookup? | Yes | No |
+
+## Typed Data Structures (ADR-029)
+- Service return values use Pydantic models defined in `schemas.py` per app (`surf/schemas.py`, `weather/schemas.py`)
+- All function signatures must have type hints (params + return)
+- Use `from __future__ import annotations` in all Python files
+- Use `TYPE_CHECKING` guard for imports only needed in type hints
+- Callers use `.model_dump()` for JSON serialization, `.model_dump_json()` for direct JSON strings
+- `make typecheck` runs mypy (not yet in `make check`)
 
 ## Code Style
 - All data stored in **metric units**; imperial conversion at display layer via `surfhub/units.py` and model `get_as_imperial()` methods
