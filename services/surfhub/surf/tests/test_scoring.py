@@ -150,6 +150,8 @@ class TestRangeScore:
 
 def _make_prefs(**kwargs):
     """Create a mock UserSurfSpotPreferences with given field values."""
+    from surf.services.scoring import TIDE_PHASE_RANGES
+
     prefs = MagicMock()
     # Set all pref fields to None by default
     for _dim_name, dim_cfg in [
@@ -161,13 +163,23 @@ def _make_prefs(**kwargs):
     ]:
         setattr(prefs, dim_cfg[0], kwargs.get(dim_cfg[0], None))
         setattr(prefs, dim_cfg[1], kwargs.get(dim_cfg[1], None))
+    # Tide phase properties (computed from best_tide)
+    best_tide = kwargs.get("best_tide", None)
+    prefs.best_tide = best_tide
+    r = TIDE_PHASE_RANGES.get(best_tide) if best_tide else None
+    prefs.best_tide_phase_min = r[0] if r else None
+    prefs.best_tide_phase_max = r[1] if r else None
+    # Sea level gate fields
+    prefs.best_sea_level_min = kwargs.get("best_sea_level_min", None)
+    prefs.best_sea_level_max = kwargs.get("best_sea_level_max", None)
     # Weight fields default to model defaults (0-100 percentages)
     weight_defaults = {
-        "weight_swell_direction": 12,
-        "weight_swell_size": 25,
-        "weight_swell_period": 8,
-        "weight_wind_direction": 30,
-        "weight_wind_speed": 25,
+        "weight_swell_direction": 11,
+        "weight_swell_size": 23,
+        "weight_swell_period": 7,
+        "weight_wind_direction": 27,
+        "weight_wind_speed": 23,
+        "weight_tide": 9,
     }
     for w, default in weight_defaults.items():
         setattr(prefs, w, kwargs.get(w, default))
@@ -181,6 +193,8 @@ GOOD_WEATHER = {
     "swell_period": 12,
     "wind_direction": 90,
     "wind_speed": 10,
+    "tide_phase": 0.1,
+    "tide_height": -0.3,
 }
 
 # Full prefs matching GOOD_WEATHER
@@ -195,6 +209,7 @@ FULL_PREFS = {
     "best_wind_direction_max": 120,
     "best_wind_speed_min": 0,
     "best_wind_speed_max": 15,
+    "best_tide": "low",
 }
 
 
@@ -244,8 +259,8 @@ class TestPreferenceScore:
         # Good swell direction, terrible wind speed (45 km/h, range 0-15)
         weather = {**GOOD_WEATHER, "wind_speed": 45}
         score = preference_score(weather, prefs)
-        # Geometric mean: bad wind_speed still pulls score down, plus wind gate (30 km/h)
-        assert 0.05 < score < 0.7
+        # Geometric mean: bad wind_speed still pulls score down, plus wind gate
+        assert 0.05 < score < 0.8
         # But higher weight on good dim → better than equal weights
         prefs_equal = _make_prefs(**FULL_PREFS)
         score_equal = preference_score(weather, prefs_equal)
@@ -284,9 +299,10 @@ class TestPreferenceScoreBreakdown:
         result = preference_score_breakdown(GOOD_WEATHER, prefs)
         assert result["total"] == pytest.approx(1.0)
         assert result["total_pct"] == 100
-        assert result["configured_count"] == 5
-        assert len(result["dimensions"]) == 5
+        assert result["configured_count"] == 6
+        assert len(result["dimensions"]) == 6
         assert "Swell Direction" in result["dimensions"]
+        assert "Tide" in result["dimensions"]
 
     def test_no_prefs_breakdown(self):
         prefs = _make_prefs()
@@ -455,3 +471,85 @@ class TestWindDirectionSpeedInteraction:
         # Both should be high (direction=1.0, attenuation of 0 gap = still 1.0)
         assert score_light > 0.9
         assert score_strong > 0.9
+
+
+# ---------------------------------------------------------------------------
+# Tide scoring
+# ---------------------------------------------------------------------------
+
+
+class TestTideScoring:
+    def test_tide_in_range_scores_1(self):
+        """Tide phase inside best_tide range → 1.0 for that dimension."""
+        prefs = _make_prefs(best_tide="low")  # phase 0.0-0.2
+        weather = {"tide_phase": 0.1, "swell_height": 1.5}
+        score = preference_score(weather, prefs)
+        assert score is not None
+        assert score == pytest.approx(1.0)
+
+    def test_tide_out_of_range_penalized(self):
+        """Tide phase far outside best_tide range → low score."""
+        prefs = _make_prefs(best_tide="low")  # phase 0.0-0.2
+        weather = {"tide_phase": 0.9, "swell_height": 1.5}
+        score = preference_score(weather, prefs)
+        assert score is not None
+        assert score < 0.1
+
+    def test_tide_any_skips_dimension(self):
+        """best_tide='any' → tide dimension not scored."""
+        prefs = _make_prefs(best_tide="any")
+        weather = {"tide_phase": 0.9, "swell_height": 1.5}
+        score = preference_score(weather, prefs)
+        # No dimensions configured → None
+        assert score is None
+
+    def test_tide_none_skips_dimension(self):
+        """best_tide=None → tide dimension not scored."""
+        prefs = _make_prefs(best_tide=None)
+        weather = {"tide_phase": 0.5, "swell_height": 1.5}
+        assert preference_score(weather, prefs) is None
+
+    def test_no_tide_data_skips_dimension(self):
+        """tide_phase=None in weather row → dimension skipped."""
+        prefs = _make_prefs(**FULL_PREFS)
+        weather = {**GOOD_WEATHER, "tide_phase": None}
+        score = preference_score(weather, prefs)
+        # 5 of 6 dimensions still score, all in range → 1.0
+        assert score == pytest.approx(1.0)
+
+    def test_mid_tide_in_range(self):
+        """Mid tide preference with mid-range phase → high score."""
+        prefs = _make_prefs(best_tide="mid")  # phase 0.3-0.7
+        weather = {"tide_phase": 0.5, "swell_height": 1.5}
+        score = preference_score(weather, prefs)
+        assert score == pytest.approx(1.0)
+
+    def test_sea_level_gate_penalty(self):
+        """Sea level gate penalizes when tide height is outside auto-derived range."""
+        prefs = _make_prefs(
+            **FULL_PREFS,
+            best_sea_level_min=-0.5,
+            best_sea_level_max=0.5,
+        )
+        # tide_height well below the gate range
+        weather = {**GOOD_WEATHER, "tide_height": -1.5}
+        score = preference_score(weather, prefs)
+        # Should be penalized vs. tide_height inside range
+        weather_ok = {**GOOD_WEATHER, "tide_height": 0.0}
+        score_ok = preference_score(weather_ok, prefs)
+        assert score < score_ok
+
+    def test_sea_level_gate_inactive_without_best_tide(self):
+        """Sea level gate doesn't fire when best_tide is not set."""
+        prefs = _make_prefs(
+            best_swell_size_min=1.0,
+            best_swell_size_max=2.0,
+            best_sea_level_min=-0.5,
+            best_sea_level_max=0.5,
+        )
+        weather = {"swell_height": 1.5, "tide_height": -2.0}
+        score = preference_score(weather, prefs)
+        # best_tide is None → gate doesn't fire, no penalty from tide
+        weather_ok = {**weather, "tide_height": 0.0}
+        score_ok = preference_score(weather_ok, prefs)
+        assert score == pytest.approx(score_ok)

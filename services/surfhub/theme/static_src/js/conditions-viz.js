@@ -130,7 +130,7 @@ function conditionsViz(rawData) {
             if (!svg) return;
 
             const W = 600, H = 80;
-            const PAD_TOP = 10, PAD_BOT = 18;
+            const PAD_TOP = 10, PAD_BOT = 12;
             const PLOT_H = H - PAD_TOP - PAD_BOT;
             const srH = this.data.sunrise_hour;
             const ssH = this.data.sunset_hour;

@@ -31,6 +31,7 @@ from .scoring import (
     DEFAULT_DIRECTION_SIGMA,
     DEFAULT_WEIGHTS,
     SURFABILITY_GATES,
+    TIDE_PHASE_RANGES,
     preference_score,
     preference_score_breakdown,
 )
@@ -67,6 +68,7 @@ __all__ = [
     "DEFAULT_DIRECTION_SIGMA",
     "DEFAULT_WEIGHTS",
     "SURFABILITY_GATES",
+    "TIDE_PHASE_RANGES",
     "preference_score",
     "preference_score_breakdown",
     # utils

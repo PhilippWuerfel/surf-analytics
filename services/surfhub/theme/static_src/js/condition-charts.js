@@ -406,4 +406,8 @@ function initSessionCharts() {
         WC.bestWindLine, WC.bestWindFill);
     createScatterChart('chart-wind-scatter', data.wind_scatter,
         WC.bestWindLine, WC.bestWindFill, { circularX: true });
+    createHistogram('chart-tide-phase', data.tide_phase,
+        WC.bestTideLine, WC.bestTideFill);
+    createScatterChart('chart-tide-scatter', data.tide_scatter,
+        WC.bestTideLine, WC.bestTideFill);
 }

@@ -17,9 +17,9 @@
           hx-target="#preferences-section"
           hx-swap="outerHTML"
           x-data="{
-              wsd: {{ weight_display.swell_direction }}, wss: {{ weight_display.swell_size }}, wsp: {{ weight_display.swell_period }}, wwd: {{ weight_display.wind_direction }}, wws: {{ weight_display.wind_speed }},
+              wsd: {{ weight_display.swell_direction }}, wss: {{ weight_display.swell_size }}, wsp: {{ weight_display.swell_period }}, wwd: {{ weight_display.wind_direction }}, wws: {{ weight_display.wind_speed }}, wtd: {{ weight_display.tide }},
               autoPrefs: {{ prefs.auto_derive_preferences|yesno:'true,false' }}, autoWeights: {{ prefs.auto_derive_weights|yesno:'true,false' }},
-              get weightTotal() { return parseInt(this.wsd) + parseInt(this.wss) + parseInt(this.wsp) + parseInt(this.wwd) + parseInt(this.wws) }
+              get weightTotal() { return parseInt(this.wsd) + parseInt(this.wss) + parseInt(this.wsp) + parseInt(this.wwd) + parseInt(this.wws) + parseInt(this.wtd) }
           }">
         {% csrf_token %}
 
@@ -189,13 +189,19 @@
                            x-model="wws" class="flex-1 h-1 accent-primary">
                     <span class="text-xs text-gray-400 w-8 text-right" x-text="wws + '%'"></span>
                 </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-gray-500 w-20 shrink-0">Tide</span>
+                    <input type="range" min="0" max="100" step="1" name="weight_tide"
+                           x-model="wtd" class="flex-1 h-1 accent-primary">
+                    <span class="text-xs text-gray-400 w-8 text-right" x-text="wtd + '%'"></span>
+                </div>
 
                 <!-- Total sum indicator -->
                 <div class="flex items-center justify-between pt-1 border-t border-gray-100">
                     <span class="text-xs font-medium" :class="weightTotal === 100 ? 'text-gray-500' : 'text-red-500'"
                           x-text="'Total: ' + weightTotal + '%'"></span>
                     <button type="button"
-                            @click="wsd={{ default_weights.swell_direction }}; wss={{ default_weights.swell_size }}; wsp={{ default_weights.swell_period }}; wwd={{ default_weights.wind_direction }}; wws={{ default_weights.wind_speed }}"
+                            @click="wsd={{ default_weights.swell_direction }}; wss={{ default_weights.swell_size }}; wsp={{ default_weights.swell_period }}; wwd={{ default_weights.wind_direction }}; wws={{ default_weights.wind_speed }}; wtd={{ default_weights.tide }}"
                             class="text-xs text-gray-400 hover:text-gray-600">
                         Reset to defaults
                     </button>
@@ -210,6 +216,7 @@
                     <input type="hidden" name="weight_swell_period" :value="wsp">
                     <input type="hidden" name="weight_wind_direction" :value="wwd">
                     <input type="hidden" name="weight_wind_speed" :value="wws">
+                    <input type="hidden" name="weight_tide" :value="wtd">
                     <p class="text-xs text-gray-400">Weights auto-updated daily.</p>
                 </div>
             </template>
@@ -326,7 +333,7 @@
             <p>Sea Level: {{ prefs.best_sea_level_min }}{{ spot_pref_units.best_sea_level_min }} - {{ prefs.best_sea_level_max }}{{ spot_pref_units.best_sea_level_max }}</p>
         {% endif %}
         <p class="text-gray-400 text-xs mt-2">
-            Weights: Swell Dir {{ weight_display.swell_direction }}%, Size {{ weight_display.swell_size }}%, Period {{ weight_display.swell_period }}%, Wind Dir {{ weight_display.wind_direction }}%, Wind Spd {{ weight_display.wind_speed }}%
+            Weights: Swell Dir {{ weight_display.swell_direction }}%, Size {{ weight_display.swell_size }}%, Period {{ weight_display.swell_period }}%, Wind Dir {{ weight_display.wind_direction }}%, Wind Spd {{ weight_display.wind_speed }}%, Tide {{ weight_display.tide }}%
             {% if prefs.auto_derive_weights %}(auto){% else %}(custom){% endif %}
         </p>
         {% if prefs.auto_derive_preferences %}

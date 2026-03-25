@@ -159,6 +159,7 @@ class TestDeriveAllWeights:
             DEFAULT_WEIGHTS["wind_direction"] * 100
         )
         assert prefs.weight_swell_size == round(DEFAULT_WEIGHTS["swell_size"] * 100)
+        assert prefs.weight_tide == round(DEFAULT_WEIGHTS["tide"] * 100)
 
     def test_skips_opted_out(self, user, spot):
         """Prefs with auto_derive_weights=False are not touched."""

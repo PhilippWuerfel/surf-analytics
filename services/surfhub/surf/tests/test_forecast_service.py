@@ -10,6 +10,8 @@ from django.utils import timezone
 
 from surf.models import UserSurfSpotPreferences
 from surf.services.forecast import (
+    _classify_tidal_strength,
+    _get_spring_tidal_range,
     get_forecast_day_context,
     get_spot_detail_forecast_context,
     serialize_forecast_day,
@@ -60,11 +62,18 @@ class TestSerializeForecastDay:
         prefs.best_wind_speed_min = 0
         prefs.best_wind_speed_max = 20
         # Weight fields (model defaults, stored as 0-100 percentages)
-        prefs.weight_swell_direction = 12
-        prefs.weight_swell_size = 25
-        prefs.weight_swell_period = 8
-        prefs.weight_wind_direction = 30
-        prefs.weight_wind_speed = 25
+        prefs.weight_swell_direction = 11
+        prefs.weight_swell_size = 23
+        prefs.weight_swell_period = 7
+        prefs.weight_wind_direction = 27
+        prefs.weight_wind_speed = 23
+        prefs.weight_tide = 9
+        # Tide preference
+        prefs.best_tide = None
+        prefs.best_tide_phase_min = None
+        prefs.best_tide_phase_max = None
+        prefs.best_sea_level_min = None
+        prefs.best_sea_level_max = None
         return prefs
 
     @pytest.fixture
@@ -243,3 +252,70 @@ class TestGetForecastDayContext:
             result = get_forecast_day_context(spot, "2026-03-14", user)
 
         assert result["has_data"] is False
+
+
+class TestClassifyTidalStrength:
+    def test_weak_tides(self):
+        assert _classify_tidal_strength(0.5, 2.0) == "weak"  # ratio 0.25
+
+    def test_moderate_tides(self):
+        assert _classify_tidal_strength(1.2, 2.0) == "moderate"  # ratio 0.6
+
+    def test_strong_tides(self):
+        assert _classify_tidal_strength(1.8, 2.0) == "strong"  # ratio 0.9
+
+    def test_boundary_weak_moderate(self):
+        assert _classify_tidal_strength(1.0, 2.0) == "moderate"  # ratio 0.5
+
+    def test_boundary_moderate_strong(self):
+        assert _classify_tidal_strength(1.6, 2.0) == "strong"  # ratio 0.8
+
+    def test_no_spring_range(self):
+        assert _classify_tidal_strength(1.0, None) is None
+
+    def test_zero_spring_range(self):
+        assert _classify_tidal_strength(1.0, 0) is None
+
+
+class TestGetSpringTidalRange:
+    def test_computes_from_constituents(self):
+        """M2 amp=100cm, S2 amp=30cm -> spring range = 2*(100+30)/100 = 2.6m."""
+        spot = MagicMock()
+        # Store as [real, imag] where amplitude = abs(complex(real, imag))
+        # For amp=100cm, phase=0: complex(100, 0)
+        # For amp=30cm, phase=0: complex(30, 0)
+        spot.tide_constants.data = {
+            "m2": [100.0, 0.0],
+            "s2": [30.0, 0.0],
+        }
+        result = _get_spring_tidal_range(spot)
+        assert result == pytest.approx(2.6)
+
+    def test_with_complex_phase(self):
+        """Amplitude is magnitude regardless of phase."""
+        import cmath
+
+        spot = MagicMock()
+        # M2: amp=80cm, phase=45deg
+        m2 = 80 * cmath.exp(-1j * 45 * cmath.pi / 180)
+        # S2: amp=25cm, phase=120deg
+        s2 = 25 * cmath.exp(-1j * 120 * cmath.pi / 180)
+        spot.tide_constants.data = {
+            "m2": [m2.real, m2.imag],
+            "s2": [s2.real, s2.imag],
+        }
+        result = _get_spring_tidal_range(spot)
+        assert result == pytest.approx(2 * (80 + 25) / 100, abs=0.01)
+
+    def test_missing_constituents(self):
+        spot = MagicMock()
+        spot.tide_constants.data = {"m2": [100.0, 0.0]}  # no s2
+        assert _get_spring_tidal_range(spot) is None
+
+    def test_no_tide_constants(self):
+        spot = MagicMock()
+        spot.tide_constants = MagicMock()
+        type(spot.tide_constants).data = property(
+            lambda self: (_ for _ in ()).throw(Exception("no constants"))
+        )
+        assert _get_spring_tidal_range(spot) is None

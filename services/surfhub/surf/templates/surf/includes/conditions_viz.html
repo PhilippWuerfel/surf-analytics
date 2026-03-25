@@ -54,6 +54,16 @@
                          xmlns="http://www.w3.org/2000/svg">
                     </svg>
                 </div>
+                <!-- Tidal strength -->
+                <template x-if="data.tidal_strength">
+                    <div class="flex items-center gap-1 text-xs font-medium"
+                         :class="{ 'text-green-600': data.tidal_strength === 'weak',
+                                    'text-amber-600': data.tidal_strength === 'moderate',
+                                    'text-red-600': data.tidal_strength === 'strong' }">
+                        <span x-text="data.tidal_range + 'm'"></span>
+                        <span x-text="data.tidal_strength"></span>
+                    </div>
+                </template>
                 <!-- Tide extremes -->
                 <div class="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-gray-500 mt-1">
                     <template x-for="t in tideExtremes" :key="t.label">
