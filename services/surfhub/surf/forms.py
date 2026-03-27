@@ -282,18 +282,16 @@ class SurfSpotCreateForm(forms.ModelForm):
                     "placeholder": "Enter spot name (e.g., Biscarrosse, Pipeline)",
                 }
             ),
-            "latitude": forms.NumberInput(
+            "latitude": forms.TextInput(
                 attrs={
                     "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
                     "placeholder": "43.123456",
-                    "step": "any",
                 }
             ),
-            "longitude": forms.NumberInput(
+            "longitude": forms.TextInput(
                 attrs={
                     "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
                     "placeholder": "-1.123456",
-                    "step": "any",
                 }
             ),
             "region": forms.TextInput(
