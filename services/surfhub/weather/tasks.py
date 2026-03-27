@@ -397,6 +397,7 @@ def extract_tide_for_spot(self, spot_id):
         )
 
         logger.info("Stored %d tide constituents for %s", len(constants), spot.name)
+        compute_tide_for_spot.delay(spot_id)
         return {
             "status": "success",
             "spot_id": spot_id,
@@ -406,6 +407,16 @@ def extract_tide_for_spot(self, spot_id):
     except SurfSpot.DoesNotExist:
         logger.error("Spot %d not found for tide extraction", spot_id)
         return {"status": "error", "spot_id": spot_id, "message": "Spot not found"}
+    except FileNotFoundError:
+        logger.warning(
+            "FES model files not available, skipping tide extraction for spot %d",
+            spot_id,
+        )
+        return {
+            "status": "skipped",
+            "spot_id": spot_id,
+            "message": "Model files not found",
+        }
     except Exception as e:
         logger.error("Error extracting tide for spot %d: %s", spot_id, e)
         raise self.retry(exc=e) from e

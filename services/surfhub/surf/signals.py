@@ -1,17 +1,9 @@
 import logging
-import os
 
-from django.conf import settings
 from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 
 logger = logging.getLogger(__name__)
-
-
-def _tide_model_dir_exists():
-    """Check if FES2022b model directory is available."""
-    model_dir = getattr(settings, "TIDE_MODEL_DIR", "/data/fes2022b")
-    return os.path.isdir(model_dir)
 
 
 @receiver(pre_save, sender="surf.SurfSpot")
@@ -34,9 +26,6 @@ def track_coordinate_change(sender, instance, **kwargs):
 @receiver(post_save, sender="surf.SurfSpot")
 def trigger_tide_extraction(sender, instance, created, **kwargs):
     """Extract tide constituents when a spot is created or coordinates change."""
-    if not _tide_model_dir_exists():
-        return
-
     from weather.tasks import extract_tide_for_spot
 
     if created:

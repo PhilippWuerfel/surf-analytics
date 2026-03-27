@@ -286,14 +286,12 @@ class SurfSpotCreateForm(forms.ModelForm):
                 attrs={
                     "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
                     "placeholder": "43.123456",
-                    "inputmode": "decimal",
                 }
             ),
             "longitude": forms.TextInput(
                 attrs={
                     "class": "block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500",
                     "placeholder": "-1.123456",
-                    "inputmode": "decimal",
                 }
             ),
             "region": forms.TextInput(

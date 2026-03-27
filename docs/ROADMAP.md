@@ -1,6 +1,6 @@
 # Product Roadmap
 
-Last updated: 2026-03-23
+Last updated: 2026-03-25
 
 ## Vision
 
@@ -36,7 +36,7 @@ A personal surf analytics platform that differentiates from typical surf apps by
 - Self-hosted PostgreSQL migration (ADR-021)
 - Offline tide predictions via pyTMD + FES2022b (ADR-027, resolves ADR-007)
 - Service layer refactor — `surf/services/` package by capability (ADR-024)
-- Test coverage: ~396 tests total (surf/services/ fully covered, weather/tide covered)
+- Test coverage: ~432 tests total (surf/services/ fully covered, weather/tide covered)
 - Condition scoring engine (`surf/services/scoring.py`) — geometric weighted mean, dimension scorers, surfability gates
 
 ### Remaining

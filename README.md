@@ -8,6 +8,7 @@ Personal surf analytics platform for tracking sessions, analyzing conditions, an
 - **Spot checks** — Quick condition observations without surfing. Convertible to full sessions.
 - **Forecast visualization** — Interactive SVG compass, sparklines, and time slider for today's forecast. 7-day forecast with hourly detail.
 - **Session analytics** — Plotly charts showing swell/wind distributions across your sessions. Auto-derived condition preferences from session history.
+- **Tide predictions** — Offline harmonic tide predictions (pyTMD + FES2022b) with tide curve on the forecast time slider and tide phase scoring.
 - **Spot management** — Public and private spots with per-user preferences, interactive maps, and favorites.
 - **Smart recommendations** — Scoring engine based on session history and forecast data (in development, see [roadmap](docs/ROADMAP.md)).
 
