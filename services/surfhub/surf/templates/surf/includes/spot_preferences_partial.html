@@ -119,7 +119,7 @@
                            value="{% if prefs.best_wind_speed_min != None %}{{ prefs.best_wind_speed_min }}{% endif %}"
                            :disabled="autoPrefs"
                            class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
-                           placeholder="km/h">
+                           placeholder="{{ spot_pref_units.best_wind_speed_min }}">
                 </div>
                 <div>
                     <label class="block text-xs text-gray-500 mb-1">Wind Speed Max</label>
@@ -127,7 +127,7 @@
                            value="{% if prefs.best_wind_speed_max != None %}{{ prefs.best_wind_speed_max }}{% endif %}"
                            :disabled="autoPrefs"
                            class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
-                           placeholder="km/h">
+                           placeholder="{{ spot_pref_units.best_wind_speed_max }}">
                 </div>
             </div>
 

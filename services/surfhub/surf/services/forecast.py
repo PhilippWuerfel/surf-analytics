@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 from django.utils import timezone
 
 from surf.schemas import ForecastDay, ForecastHour, PreferenceRange
-from surfhub.units import convert_value
+from surfhub.units import convert_value, get_units_for_fields, resolve_wind_speed_unit
 from weather.schemas import TidalInfo, TideExtreme, TidePoint
 from weather.services import weather_service_manager
 from weather.sun import get_sun_times
@@ -128,7 +128,7 @@ def _get_tide_data(spot, target_date, spot_tz):
 
 
 def serialize_forecast_day(
-    forecast_hours, prefs, spot, spot_tz, unit_system, target_date
+    forecast_hours, prefs, spot, spot_tz, unit_system, target_date, wind_speed_unit=""
 ):
     """Serialize a single day's hourly forecast + preferences for the conditionsViz JS component.
 
@@ -139,6 +139,7 @@ def serialize_forecast_day(
         spot_tz: ZoneInfo timezone for the spot
         unit_system: "metric" or "imperial"
         target_date: date object for the target day
+        wind_speed_unit: resolved wind speed unit key (e.g. "knots")
 
     Returns dict with hours, prefs, sun times, and metadata.
 
@@ -182,7 +183,7 @@ def serialize_forecast_day(
     def _pref(field_name, value):
         if value is None:
             return None
-        return convert_value(float(value), field_name, unit_system)
+        return convert_value(float(value), field_name, unit_system, wind_speed_unit)
 
     hour_dicts.sort(key=lambda h: h["hour"])
 
@@ -207,6 +208,18 @@ def serialize_forecast_day(
     now_local = timezone.now().astimezone(spot_tz)
     is_today = target_date == now_local.date()
 
+    # Build unit labels for the JS chart component
+    _viz_fields = [
+        "swell_height",
+        "swell_period",
+        "wind_speed",
+        "gust",
+        "air_temperature",
+        "water_temperature",
+        "sea_level",
+    ]
+    viz_units = get_units_for_fields(_viz_fields, unit_system, wind_speed_unit)
+
     return ForecastDay(
         hours=hours,
         tide=tide,
@@ -218,6 +231,7 @@ def serialize_forecast_day(
         tz_label=now_local.strftime("%Z") or str(spot_tz),
         now_hour=(now_local.hour + now_local.minute / 60) if is_today else 12,
         now_time_label=now_local.strftime("%H:%M") if is_today else "",
+        units=viz_units,
         prefs=PreferenceRange(
             swell_dir_min=prefs.best_swell_direction_min,
             swell_dir_max=prefs.best_swell_direction_max,
@@ -261,6 +275,9 @@ def get_spot_detail_forecast_context(spot, user):
     spot_tz = get_spot_timezone(spot)
     now_local = timezone.now().astimezone(spot_tz)
     today = now_local.date()
+    wsu = resolve_wind_speed_unit(
+        user.preferred_units, getattr(user, "preferred_wind_speed_unit", "")
+    )
 
     # Fetch only today's forecast (24h) for initial render
     day_start_local = datetime(today.year, today.month, today.day, tzinfo=spot_tz)
@@ -272,6 +289,7 @@ def get_spot_detail_forecast_context(spot, user):
         hours=24,
         start_midnight=False,
         units=user.preferred_units,
+        wind_speed_unit=wsu,
     )
 
     # Check staleness
@@ -287,7 +305,7 @@ def get_spot_detail_forecast_context(spot, user):
     prefs = UserSurfSpotPreferences.for_user_spot(user, spot)
 
     forecast_json = serialize_forecast_day(
-        today_forecast, prefs, spot, spot_tz, user.preferred_units, today
+        today_forecast, prefs, spot, spot_tz, user.preferred_units, today, wsu
     )
 
     # Generate day pills for 7-day selector
@@ -322,6 +340,9 @@ def get_forecast_day_context(spot, day_date_str, user, highlights=None):
     """
     target_date = datetime.strptime(day_date_str, "%Y-%m-%d").date()
     spot_tz = get_spot_timezone(spot)
+    wsu = resolve_wind_speed_unit(
+        user.preferred_units, getattr(user, "preferred_wind_speed_unit", "")
+    )
 
     day_start_local = datetime(
         target_date.year, target_date.month, target_date.day, tzinfo=spot_tz
@@ -334,12 +355,13 @@ def get_forecast_day_context(spot, day_date_str, user, highlights=None):
         hours=24,
         start_midnight=False,
         units=user.preferred_units,
+        wind_speed_unit=wsu,
     )
 
     prefs = UserSurfSpotPreferences.for_user_spot(user, spot)
 
     forecast_data = serialize_forecast_day(
-        forecast, prefs, spot, spot_tz, user.preferred_units, target_date
+        forecast, prefs, spot, spot_tz, user.preferred_units, target_date, wsu
     )
 
     forecast_dict = forecast_data.model_dump()

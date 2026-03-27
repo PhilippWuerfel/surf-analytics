@@ -197,29 +197,16 @@ class UserSurfSpotPreferences(models.Model):
         return f"{self.user.email} prefs for {self.spot.name}"
 
     @classmethod
-    def get_units(cls, unit_system: str = "metric") -> dict:
+    def get_units(cls, unit_system: str = "metric", wind_speed_unit: str = "") -> dict:
         """Return a dictionary of field names and their corresponding units."""
         from surfhub.units import get_unit_label, get_unit_type
 
         return {
-            f.name: get_unit_label(f.name, unit_system)
+            f.name: get_unit_label(f.name, unit_system, wind_speed_unit)
             for f in cls._meta.fields
             if isinstance(f, models.FloatField | models.DecimalField)
             and get_unit_type(f.name)
         }
-
-    def get_as_imperial(self):
-        """Return a dictionary of field names and their corresponding values in imperial units."""
-        from surfhub.units import convert_value, get_unit_type
-
-        data = {}
-        for field in self._meta.fields:
-            value = getattr(self, field.name)
-            if get_unit_type(field.name) and value is not None:
-                data[field.name] = convert_value(value, field.name)
-            else:
-                data[field.name] = value
-        return data
 
     def _is_in_range(self, value, min_attr, max_attr, circular=False):
         min_val = getattr(self, min_attr)

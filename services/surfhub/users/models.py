@@ -23,6 +23,21 @@ class CustomUser(AbstractUser):
         help_text=_("Preferred units for measurements"),
     )
 
+    WIND_SPEED_UNIT_CHOICES = [
+        ("", "System default"),
+        ("kmh", "km/h"),
+        ("mph", "mph"),
+        ("ms", "m/s"),
+        ("knots", "knots"),
+    ]
+    preferred_wind_speed_unit = models.CharField(
+        max_length=10,
+        choices=WIND_SPEED_UNIT_CHOICES,
+        default="",
+        blank=True,
+        help_text=_("Preferred unit for wind speed and gust display"),
+    )
+
     # Email verification
     email_verified = models.BooleanField(
         default=False,
