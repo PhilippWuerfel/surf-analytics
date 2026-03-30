@@ -20,8 +20,8 @@ _MAX_MATCH_HOURS = 2
 _NUM_SECTORS = 36
 _SECTOR_WIDTH = 360.0 / _NUM_SECTORS  # 10 degrees
 
-# Garmin metrics to include in chart data for bubble charts
-_GARMIN_FIELDS = [
+# Tracking metrics to include in chart data for bubble charts
+_TRACKING_FIELDS = [
     "total_waves",
     "max_speed",
     "longest_wave",
@@ -225,9 +225,9 @@ def _collect_log_weather(spot, user):
             )
             record["surf_condition_rating"] = entry.surf_condition_rating
             record["entry_datetime"] = entry.datetime
-            # Enrich sessions with Garmin performance metrics
+            # Enrich sessions with tracking metrics
             if source_type == "session":
-                for gfield in _GARMIN_FIELDS:
+                for gfield in _TRACKING_FIELDS:
                     val = getattr(entry, gfield, None)
                     if gfield == "session_time" and val is not None:
                         val = val.total_seconds() / 60.0  # convert to minutes
@@ -362,17 +362,17 @@ def get_session_condition_chart_data(spot, user, prefs=None):
     def _build_bubble_scatter(
         x_field, y_field, x_label, y_label, best_pref_fields=None
     ):
-        """Build bubble scatter data for sessions with Garmin metrics.
+        """Build bubble scatter data for sessions with tracking metrics.
 
         Like _build_scatter but only includes sessions (not spot checks) and
-        adds parallel arrays for each Garmin metric so the frontend can switch
+        adds parallel arrays for each tracking metric so the frontend can switch
         bubble size without re-fetching.
         """
         sx, sy = [], []
         s_id, s_rating, s_fav = [], [], []
-        garmin_arrays = {gf: [] for gf in _GARMIN_FIELDS}
+        tracking_arrays = {gf: [] for gf in _TRACKING_FIELDS}
 
-        has_any_garmin = False
+        has_any_tracking = False
         for s in session_means:
             if s["source_type"] != "session":
                 continue
@@ -383,13 +383,13 @@ def get_session_condition_chart_data(spot, user, prefs=None):
             s_id.append(s["id"])
             s_rating.append(s["surf_condition_rating"])
             s_fav.append(s["favorite"])
-            for gf in _GARMIN_FIELDS:
+            for gf in _TRACKING_FIELDS:
                 val = s.get(gf)
-                garmin_arrays[gf].append(val)
+                tracking_arrays[gf].append(val)
                 if val is not None:
-                    has_any_garmin = True
+                    has_any_tracking = True
 
-        if not sx or not has_any_garmin:
+        if not sx or not has_any_tracking:
             return None
 
         best_rect = None
@@ -412,8 +412,8 @@ def get_session_condition_chart_data(spot, user, prefs=None):
             "x_label": x_label,
             "y_label": y_label,
         }
-        for gf in _GARMIN_FIELDS:
-            result[gf] = garmin_arrays[gf]
+        for gf in _TRACKING_FIELDS:
+            result[gf] = tracking_arrays[gf]
         return result
 
     swell_scatter = _build_scatter(
@@ -455,7 +455,7 @@ def get_session_condition_chart_data(spot, user, prefs=None):
         },
     )
 
-    garmin_swell_bubble = _build_bubble_scatter(
+    tracking_swell_bubble = _build_bubble_scatter(
         "swell_wave_period",
         "swell_wave_height",
         "Period (s)",
@@ -468,7 +468,7 @@ def get_session_condition_chart_data(spot, user, prefs=None):
         },
     )
 
-    garmin_wind_bubble = _build_bubble_scatter(
+    tracking_wind_bubble = _build_bubble_scatter(
         "wind_direction",
         "wind_speed",
         "Direction (\u00b0)",
@@ -481,7 +481,9 @@ def get_session_condition_chart_data(spot, user, prefs=None):
         },
     )
 
-    has_garmin_data = garmin_swell_bubble is not None or garmin_wind_bubble is not None
+    has_tracking_data = (
+        tracking_swell_bubble is not None or tracking_wind_bubble is not None
+    )
 
     return {
         "swell_height": _build_histogram(
@@ -509,9 +511,9 @@ def get_session_condition_chart_data(spot, user, prefs=None):
             )
         ),
         "tide_scatter": tide_scatter,
-        "garmin_swell_bubble": garmin_swell_bubble,
-        "garmin_wind_bubble": garmin_wind_bubble,
-        "has_garmin_data": has_garmin_data,
+        "tracking_swell_bubble": tracking_swell_bubble,
+        "tracking_wind_bubble": tracking_wind_bubble,
+        "has_tracking_data": has_tracking_data,
         "session_count": session_count,
         "fav_count": fav_count,
         "spot_check_count": spot_check_count,
@@ -698,18 +700,18 @@ def derive_spot_preferences(spot, user):
     return prefs if prefs else None
 
 
-def _compute_garmin_stats(spot, user):
-    """Compute min/max/median for Garmin metrics across sessions at a spot.
+def _compute_tracking_stats(spot, user):
+    """Compute min/max/median for tracking metrics across sessions at a spot.
 
     Returns dict with keys like total_waves_min, total_waves_max, total_waves_median,
-    or None if no sessions have any Garmin data.
+    or None if no sessions have any tracking data.
     Median is computed in Python (works on both PostgreSQL and SQLite).
     """
     from ..models import SurfSession
 
     rows = list(
         SurfSession.objects.filter(surfspot=spot, user=user).values_list(
-            *_GARMIN_FIELDS, named=True
+            *_TRACKING_FIELDS, named=True
         )
     )
     if not rows:
@@ -717,7 +719,7 @@ def _compute_garmin_stats(spot, user):
 
     result = {}
     has_data = False
-    for f in _GARMIN_FIELDS:
+    for f in _TRACKING_FIELDS:
         vals = sorted(v for row in rows if (v := getattr(row, f)) is not None)
         if not vals:
             result[f"{f}_min"] = None
@@ -759,14 +761,14 @@ def get_insights_tab_context(spot, user):
     from .scoring import DEFAULT_WEIGHTS
 
     weight_display = {k: round(getattr(prefs, f"weight_{k}")) for k in DEFAULT_WEIGHTS}
-    garmin_stats = _compute_garmin_stats(spot, user)
+    tracking_stats = _compute_tracking_stats(spot, user)
 
     return {
         "spot": spot,
         "spot_tz": spot_tz,
         "prefs": prefs,
         "session_stats": session_stats,
-        "garmin_stats": garmin_stats,
+        "tracking_stats": tracking_stats,
         "session_count": session_count,
         "spot_check_count": spot_check_count,
         "min_sessions_for_suggest": MIN_SESSIONS_FOR_SUGGEST,

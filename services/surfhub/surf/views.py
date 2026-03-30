@@ -275,7 +275,7 @@ def spot_check_list(request: HttpRequest) -> HttpResponse:
     )
 
 
-_GARMIN_CONVERT_FIELDS = [
+_TRACKING_CONVERT_FIELDS = [
     "distance",
     "surf_distance",
     "avg_speed",
@@ -294,13 +294,13 @@ def session_detail(request: HttpRequest, session_id: int) -> HttpResponse:
     context = get_session_detail_context(session)
     context["nav_active"] = "logbook"
 
-    # Convert Garmin metrics for user's preferred unit system
+    # Convert tracking metrics for user's preferred unit system
     unit_system = getattr(request.user, "preferred_units", "metric")
-    garmin_display = {}
-    for field in _GARMIN_CONVERT_FIELDS:
+    tracking_display = {}
+    for field in _TRACKING_CONVERT_FIELDS:
         val = getattr(session, field, None)
-        garmin_display[field] = convert_value(val, field, unit_system)
-    context["garmin_display"] = garmin_display
+        tracking_display[field] = convert_value(val, field, unit_system)
+    context["tracking_display"] = tracking_display
 
     return render(request, "surf/session_detail.html", context)
 

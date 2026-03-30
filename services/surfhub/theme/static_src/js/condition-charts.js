@@ -389,13 +389,8 @@ function _buildArcTrace(minDeg, maxDeg, rMax, fillcolor, linecolor) {
 }
 
 
-const GARMIN_METRICS = [
-    { key: 'total_waves', label: 'Total Waves' },
-    { key: 'surf_distance', label: 'Surf Distance (m)' },
-    { key: 'max_speed', label: 'Max Speed (m/s)' },
-    { key: 'longest_wave', label: 'Longest Wave (m)' },
-    { key: 'session_time', label: 'Session Time (min)' },
-];
+// Tracking metric labels are read from the <select> option text at runtime
+// so that units come from the Django template (metric/imperial aware).
 
 
 function createBubbleChart(elementId, data, metricKey, metricLabel, bestLine, bestFill, opts) {
@@ -521,20 +516,20 @@ function createBubbleChart(elementId, data, metricKey, metricLabel, bestLine, be
 }
 
 
-function initGarminBubbleCharts(data) {
-    if (!data || !data.has_garmin_data) return;
+function initTrackingBubbleCharts(data) {
+    if (!data || !data.has_tracking_data) return;
 
-    const select = document.getElementById('garmin-metric-select');
+    const select = document.getElementById('tracking-metric-select');
     if (!select) return;
 
     function render() {
         const metricKey = select.value;
-        const metric = GARMIN_METRICS.find(m => m.key === metricKey);
-        const metricLabel = metric ? metric.label : metricKey;
+        const selectedOption = select.options[select.selectedIndex];
+        const metricLabel = selectedOption ? selectedOption.text : metricKey;
 
-        createBubbleChart('chart-garmin-swell-bubble', data.garmin_swell_bubble,
+        createBubbleChart('chart-tracking-swell-bubble', data.tracking_swell_bubble,
             metricKey, metricLabel, WC.bestSwellLine, WC.bestSwellFill);
-        createBubbleChart('chart-garmin-wind-bubble', data.garmin_wind_bubble,
+        createBubbleChart('chart-tracking-wind-bubble', data.tracking_wind_bubble,
             metricKey, metricLabel, WC.bestWindLine, WC.bestWindFill, { circularX: true });
     }
 
@@ -566,5 +561,5 @@ function initSessionCharts() {
     createScatterChart('chart-tide-scatter', data.tide_scatter,
         WC.bestTideLine, WC.bestTideFill);
 
-    initGarminBubbleCharts(data);
+    initTrackingBubbleCharts(data);
 }

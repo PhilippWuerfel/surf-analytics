@@ -101,10 +101,10 @@
         {% endif %}
     </div>
 </div>
-{% if chart_data.has_garmin_data %}
-<!-- Session Performance -->
+{% if chart_data.has_tracking_data %}
+<!-- Session Tracking -->
 <div class="mt-6">
-    <h2 class="text-xl font-semibold mb-2">Session Performance {% include "components/hint.html" with text="How your tracked session metrics (from Garmin) relate to surf conditions. Bubble size shows the selected metric — larger bubbles mean higher values. Discover which conditions lead to more waves, faster rides, or longer sessions." %}</h2>
+    <h2 class="text-xl font-semibold mb-2">Session Tracking {% include "components/hint.html" with text="How your tracked session metrics (from your smartwatch) relate to surf conditions. Bubble size shows the selected metric — larger bubbles mean higher values. Discover which conditions lead to more waves, faster rides, or longer sessions." %}</h2>
     <p class="text-sm text-gray-500 mb-4">
         Sessions with smartwatch data &middot; bubble size = selected metric
     </p>
@@ -115,8 +115,8 @@
         <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-sm bg-rating-poor"></span> Poor (1-2)</span>
         <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-sm bg-rating-unrated"></span> Unrated</span>
         <span class="ml-auto">
-            <label for="garmin-metric-select" class="sr-only">Metric</label>
-            <select id="garmin-metric-select" class="text-sm border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500">
+            <label for="tracking-metric-select" class="sr-only">Metric</label>
+            <select id="tracking-metric-select" class="text-sm border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500">
                 <option value="total_waves">Total Waves</option>
                 <option value="surf_distance">Surf Distance ({{ session_units.surf_distance }})</option>
                 <option value="max_speed">Max Speed ({{ session_units.max_speed }})</option>
@@ -126,17 +126,17 @@
         </span>
     </div>
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {% if chart_data.garmin_swell_bubble %}
+        {% if chart_data.tracking_swell_bubble %}
         <div class="bg-white rounded-lg shadow-sm border p-4">
             <h3 class="text-sm font-medium text-gray-700 mb-2">Swell Height vs Period</h3>
-            <div id="chart-garmin-swell-bubble" style="width:100%; height:260px;"
+            <div id="chart-tracking-swell-bubble" style="width:100%; height:260px;"
                  data-session-url="{% url 'surf:session_detail' session_id=0 %}"></div>
         </div>
         {% endif %}
-        {% if chart_data.garmin_wind_bubble %}
+        {% if chart_data.tracking_wind_bubble %}
         <div class="bg-white rounded-lg shadow-sm border p-4">
             <h3 class="text-sm font-medium text-gray-700 mb-2">Wind Speed vs Direction</h3>
-            <div id="chart-garmin-wind-bubble" style="width:100%; height:260px;"
+            <div id="chart-tracking-wind-bubble" style="width:100%; height:260px;"
                  data-session-url="{% url 'surf:session_detail' session_id=0 %}"></div>
         </div>
         {% endif %}
@@ -152,7 +152,7 @@
     </div>
 </div>
 {% endif %}
-{% if session_stats or garmin_stats %}
+{% if session_stats or tracking_stats %}
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-6">
     {% if session_stats %}
     <!-- Session Condition Stats -->
@@ -190,12 +190,12 @@
         {% endwith %}
     </div>
     {% endif %}
-    {% if garmin_stats %}
-    <!-- Session Performance Stats -->
+    {% if tracking_stats %}
+    <!-- Session Tracking Stats -->
     <div class="bg-white rounded-lg shadow-sm border p-6">
-        <h2 class="text-xl font-semibold mb-4">Session Performance Stats {% include "components/hint.html" with text="Aggregated smartwatch metrics across all your sessions at this spot — min, max, and median values from your Garmin data." %}</h2>
+        <h2 class="text-xl font-semibold mb-4">Session Tracking Stats {% include "components/hint.html" with text="Aggregated smartwatch metrics across all your sessions at this spot — min, max, and median values from your smartwatch data." %}</h2>
         <p class="text-sm text-gray-500 mb-3">Based on sessions with smartwatch data</p>
-        {% with g=garmin_stats u=session_units %}
+        {% with g=tracking_stats u=session_units %}
         <div class="text-gray-600 space-y-1 text-sm">
             {% if g.total_waves_min != None %}
                 <p>Total Waves: {{ g.total_waves_min }} - {{ g.total_waves_max }} <span class="text-gray-400">(median {{ g.total_waves_median|floatformat:0 }})</span></p>

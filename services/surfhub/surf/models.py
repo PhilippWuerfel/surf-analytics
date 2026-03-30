@@ -298,7 +298,7 @@ class SurfLogBase(models.Model):
 
 
 class SurfSession(SurfLogBase):
-    """Surf session with performance metrics from Garmin/smartwatch data."""
+    """Surf session with tracking metrics from smartwatch data."""
 
     # Core FKs (not in base to preserve existing related_name values)
     surfspot = models.ForeignKey(
@@ -316,7 +316,7 @@ class SurfSession(SurfLogBase):
         help_text="How was your personal session?",
     )
 
-    # Garmin/Smartwatch data fields
+    # Smartwatch tracking data fields
     favorite = models.BooleanField(default=False, null=True, blank=True)
     title = models.CharField(max_length=100, null=True, blank=True)
     distance = models.FloatField(

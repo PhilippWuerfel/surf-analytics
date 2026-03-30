@@ -8,7 +8,7 @@ from django.utils import timezone
 from surf.services.analytics import (
     _bin_linear_by_rating,
     _collect_log_weather,
-    _compute_garmin_stats,
+    _compute_tracking_stats,
     _rating_bucket,
     derive_spot_preferences,
     get_session_condition_chart_data,
@@ -364,10 +364,10 @@ class TestBinLinearByRating:
 
 
 @pytest.mark.django_db
-class TestCollectLogWeatherGarminFields:
-    """Test that Garmin fields are attached to session records."""
+class TestCollectLogWeatherTrackingFields:
+    """Test that tracking fields are attached to session records."""
 
-    def test_garmin_fields_present_on_session(
+    def test_tracking_fields_present_on_session(
         self, user, spot, make_session, make_weather, now
     ):
         make_session(dt=now, total_waves=15, max_speed=8.5, longest_wave=120.0)
@@ -392,7 +392,7 @@ class TestCollectLogWeatherGarminFields:
 
         assert results[0]["session_time"] == 90.0
 
-    def test_spot_check_has_no_garmin_fields(
+    def test_spot_check_has_no_tracking_fields(
         self, user, spot, make_spot_check, make_weather, now
     ):
         make_spot_check(dt=now, surf_condition_rating=4)
@@ -408,7 +408,7 @@ class TestCollectLogWeatherGarminFields:
 class TestBubbleScatterInChartData:
     """Test that get_session_condition_chart_data includes bubble scatter data."""
 
-    def test_has_garmin_data_true_when_garmin_present(
+    def test_has_tracking_data_true_when_tracking_present(
         self, user, spot, make_session, make_weather, now
     ):
         make_session(dt=now, total_waves=10)
@@ -417,19 +417,19 @@ class TestBubbleScatterInChartData:
         data = get_session_condition_chart_data(spot, user)
 
         assert data is not None
-        assert data["has_garmin_data"] is True
+        assert data["has_tracking_data"] is True
 
-    def test_has_garmin_data_false_when_no_garmin(
+    def test_has_tracking_data_false_when_no_tracking(
         self, user, spot, make_session, make_weather, now
     ):
-        make_session(dt=now)  # no Garmin fields set
+        make_session(dt=now)  # no tracking fields set
         make_weather(dt=now)
 
         data = get_session_condition_chart_data(spot, user)
 
         assert data is not None
-        assert data["has_garmin_data"] is False
-        assert data["garmin_swell_bubble"] is None
+        assert data["has_tracking_data"] is False
+        assert data["tracking_swell_bubble"] is None
 
     def test_bubble_scatter_structure(
         self, user, spot, make_session, make_weather, now
@@ -438,7 +438,7 @@ class TestBubbleScatterInChartData:
         make_weather(dt=now)
 
         data = get_session_condition_chart_data(spot, user)
-        bubble = data["garmin_swell_bubble"]
+        bubble = data["tracking_swell_bubble"]
 
         assert bubble is not None
         assert len(bubble["x"]) == 1
@@ -462,7 +462,7 @@ class TestBubbleScatterInChartData:
         make_weather(dt=now - timedelta(days=1))
 
         data = get_session_condition_chart_data(spot, user)
-        bubble = data["garmin_swell_bubble"]
+        bubble = data["tracking_swell_bubble"]
 
         assert bubble is not None
         assert len(bubble["x"]) == 1  # only the session
@@ -474,24 +474,24 @@ class TestBubbleScatterInChartData:
         make_weather(dt=now)
 
         data = get_session_condition_chart_data(spot, user)
-        bubble = data["garmin_swell_bubble"]
+        bubble = data["tracking_swell_bubble"]
 
         assert bubble["session_time"][0] == 120.0
 
 
 @pytest.mark.django_db
-class TestComputeGarminStats:
-    """Test _compute_garmin_stats aggregation."""
+class TestComputeTrackingStats:
+    """Test _compute_tracking_stats aggregation."""
 
-    def test_returns_none_when_no_garmin_data(self, user, spot, make_session, now):
-        make_session(dt=now)  # no Garmin fields
+    def test_returns_none_when_no_tracking_data(self, user, spot, make_session, now):
+        make_session(dt=now)  # no tracking fields
 
-        result = _compute_garmin_stats(spot, user)
+        result = _compute_tracking_stats(spot, user)
 
         assert result is None
 
     def test_returns_none_when_no_sessions(self, user, spot):
-        result = _compute_garmin_stats(spot, user)
+        result = _compute_tracking_stats(spot, user)
 
         assert result is None
 
@@ -500,7 +500,7 @@ class TestComputeGarminStats:
         make_session(dt=now - timedelta(days=1), total_waves=15, max_speed=10.0)
         make_session(dt=now - timedelta(days=2), total_waves=10, max_speed=8.0)
 
-        result = _compute_garmin_stats(spot, user)
+        result = _compute_tracking_stats(spot, user)
 
         assert result is not None
         assert result["total_waves_min"] == 5
@@ -516,7 +516,7 @@ class TestComputeGarminStats:
         make_session(dt=now - timedelta(days=2), total_waves=10)
         make_session(dt=now - timedelta(days=3), total_waves=20)
 
-        result = _compute_garmin_stats(spot, user)
+        result = _compute_tracking_stats(spot, user)
 
         # sorted: [5, 10, 15, 20] → median = (10 + 15) / 2 = 12.5
         assert result["total_waves_median"] == 12.5
@@ -525,17 +525,17 @@ class TestComputeGarminStats:
         make_session(dt=now, session_time=timedelta(hours=1))
         make_session(dt=now - timedelta(days=1), session_time=timedelta(hours=2))
 
-        result = _compute_garmin_stats(spot, user)
+        result = _compute_tracking_stats(spot, user)
 
         assert result["session_time_min"] == 60.0
         assert result["session_time_max"] == 120.0
         assert result["session_time_median"] == 90.0
 
-    def test_partial_garmin_data(self, user, spot, make_session, now):
+    def test_partial_tracking_data(self, user, spot, make_session, now):
         make_session(dt=now, total_waves=10)  # only total_waves set
-        make_session(dt=now - timedelta(days=1))  # no Garmin data
+        make_session(dt=now - timedelta(days=1))  # no tracking data
 
-        result = _compute_garmin_stats(spot, user)
+        result = _compute_tracking_stats(spot, user)
 
         assert result is not None
         assert result["total_waves_min"] == 10
