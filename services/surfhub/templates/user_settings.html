@@ -80,6 +80,23 @@
                         </p>
                     </div>
 
+                    <!-- Wind Speed Unit -->
+                    <div>
+                        <label for="{{ form.preferred_wind_speed_unit.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
+                            Wind Speed Unit
+                        </label>
+                        {{ form.preferred_wind_speed_unit }}
+                        {% if form.preferred_wind_speed_unit.errors %}
+                            <div class="text-red-600 text-sm mt-1">
+                                {{ form.preferred_wind_speed_unit.errors.0 }}
+                            </div>
+                        {% endif %}
+                        <p class="text-xs text-gray-500 mt-1">
+                            Override the wind speed and gust unit independently.<br>
+                            <strong>System default:</strong> km/h for Metric, mph for Imperial
+                        </p>
+                    </div>
+
                     <!-- Account Info -->
                     <div class="border-t pt-6">
                         <h3 class="text-lg font-semibold text-gray-900 mb-4">Account Information</h3>

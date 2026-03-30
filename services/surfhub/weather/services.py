@@ -591,6 +591,7 @@ class WeatherServiceManager:
         hours: int = 72,
         start_midnight: bool = False,
         units: str = "metric",
+        wind_speed_unit: str = "",
     ) -> list[dict]:
         """Get forecast data from database.
 
@@ -603,6 +604,7 @@ class WeatherServiceManager:
             hours: Number of hours of forecast data to retrieve (default: 72 = 3 days)
             start_midnight: If True, start from today's midnight instead of current hour of start_datetime
             units: "metric" or "imperial" for unit conversion (default: "metric")
+            wind_speed_unit: Wind speed unit override (e.g. "knots", "ms")
 
         Returns:
             list[dict]: List of conditions dictionaries ordered by datetime
@@ -665,22 +667,33 @@ class WeatherServiceManager:
                     data.secondary_swell_wave_direction
                 )
 
-        # Convert to imperial units if requested
-        if units == "imperial":
-            unique_forecast_data = self.convert_to_imperial_units(unique_forecast_data)
+        # Convert units if not metric, or if wind speed unit override is set
+        if units != "metric" or wind_speed_unit:
+            unique_forecast_data = self._convert_forecast_units(
+                unique_forecast_data, units, wind_speed_unit
+            )
 
         return unique_forecast_data
 
-    def convert_to_imperial_units(self, forecast_data):
-        """Convert forecast data to imperial units."""
+    @staticmethod
+    def _convert_forecast_units(
+        forecast_data: list,
+        unit_system: str,
+        wind_speed_unit: str = "",
+    ) -> list:
+        """Convert forecast data values using centralized unit conversion."""
+        from surfhub.units import convert_value, get_unit_type
+
         for data in forecast_data:
-            if hasattr(data, "get_as_imperial"):
-                # Get imperial values
-                imperial_data = data.get_as_imperial()
-                # Update the object with imperial values
-                for field_name, imperial_value in imperial_data.items():
-                    if imperial_value is not None:
-                        setattr(data, field_name, imperial_value)
+            for field in data._meta.fields:
+                if get_unit_type(field.name) is None:
+                    continue
+                value = getattr(data, field.name)
+                if value is not None:
+                    converted = convert_value(
+                        value, field.name, unit_system, wind_speed_unit
+                    )
+                    setattr(data, field.name, converted)
         return forecast_data
 
     def fetch_and_save_forecast(self, surfspot, hours: int = 72) -> int:

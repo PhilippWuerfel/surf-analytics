@@ -130,18 +130,13 @@ Last updated: 2026-03-23
 ## ADR-011: Centralized unit conversion utility
 
 **Date**: 2026-03-04
-**Status**: Active
+**Status**: Active (updated 2026-03-27)
 
-**Decision**: Create `surfhub/units.py` as a centralized utility for unit type detection, label generation, and metric-to-imperial conversion. Refactor `SurfSpot` to use it.
+**Decision**: Create `surfhub/units.py` as the single source of truth for unit type detection, label generation, and conversion. All models use it — no per-model hardcoded conversion logic.
 
-**Rationale**: `SurfSpot.get_as_imperial()` and `WeatherData.get_as_imperial()` had duplicated conversion logic. Adding `SurfSpotSessionStats` would have tripled it. The utility maps field name substrings to unit types (e.g., "swell_size" → "length" → m→ft), keeping conversion logic in one place.
+**Rationale**: Originally `SurfSpot.get_as_imperial()` and `WeatherData.get_as_imperial()` had duplicated conversion logic. The utility maps field name substrings to unit types (e.g., "swell_size" → "length" → m→ft), keeping conversion logic in one place.
 
-**Alternatives considered**:
-- Per-model `get_as_imperial()` methods: Current approach, duplicates conversion factors across models
-- Mixin class: Would require inheritance changes, less flexible than a utility
-- Django field subclass with unit metadata: Over-engineering for the current need
-
-**Scope**: `SurfSpot` refactored to use utility. `WeatherData` left as-is for now (different app, many more field types, separate refactor).
+**Update (2026-03-27)**: Completed migration — `WeatherData.get_as_imperial()` and `WeatherData.get_units()` hardcoded methods removed. All models now delegate to centralized utility. Added wind speed unit override support (`wind_speed_unit` parameter) for per-user wind unit preference (km/h, mph, m/s, knots).
 
 ---
 

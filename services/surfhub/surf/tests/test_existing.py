@@ -1524,31 +1524,122 @@ class CentralizedUnitsTest(TestCase):
         assert units["best_swell_size_min"] == "ft"
         assert units["best_wind_speed_max"] == "mph"
 
-    def test_user_surf_spot_prefs_get_as_imperial(self):
-        """UserSurfSpotPreferences.get_as_imperial() converts values correctly."""
-        user = User.objects.create_user(
-            email="units@example.com", password="testpass123"
+    def test_convert_value_imperial(self):
+        """convert_value() converts preference field values correctly."""
+        from surfhub.units import convert_value
+
+        assert convert_value(1.0, "best_swell_size_min", "imperial") == 3.28
+        assert convert_value(2.0, "best_swell_size_max", "imperial") == 6.56
+        assert convert_value(10.0, "best_wind_speed_min", "imperial") == 6.21
+        assert convert_value(20.0, "best_wind_speed_max", "imperial") == 12.43
+
+    # --- Wind speed unit override tests ---
+
+    def test_convert_value_wind_speed_knots(self):
+        """convert_value() with wind_speed_unit='knots' converts km/h to knots."""
+        from surfhub.units import convert_value
+
+        # 36 km/h ÷ 1.852 = 19.44 knots
+        assert (
+            convert_value(36.0, "wind_speed", "metric", wind_speed_unit="knots")
+            == 19.44
         )
-        spot = SurfSpot.objects.create(
-            name="Units Spot",
-            country="PT",
-            latitude=39.0,
-            longitude=-9.0,
-            created_by=user,
+        assert convert_value(36.0, "gust", "imperial", wind_speed_unit="knots") == 19.44
+
+    def test_convert_value_wind_speed_ms(self):
+        """convert_value() with wind_speed_unit='ms' converts km/h to m/s."""
+        from surfhub.units import convert_value
+
+        # 36 km/h ÷ 3.6 = 10.0 m/s
+        assert convert_value(36.0, "wind_speed", "metric", wind_speed_unit="ms") == 10.0
+
+    def test_convert_value_wind_speed_kmh_identity(self):
+        """convert_value() with wind_speed_unit='kmh' returns original value."""
+        from surfhub.units import convert_value
+
+        assert (
+            convert_value(36.0, "wind_speed", "metric", wind_speed_unit="kmh") == 36.0
         )
-        prefs = UserSurfSpotPreferences.objects.create(
-            user=user,
-            spot=spot,
-            best_swell_size_min=1.0,
-            best_swell_size_max=2.0,
-            best_wind_speed_min=10.0,
-            best_wind_speed_max=20.0,
+
+    def test_convert_value_wind_speed_mph(self):
+        """convert_value() with wind_speed_unit='mph' converts km/h to mph."""
+        from surfhub.units import convert_value
+
+        assert (
+            convert_value(10.0, "wind_speed", "metric", wind_speed_unit="mph") == 6.21
         )
-        data = prefs.get_as_imperial()
-        assert data["best_swell_size_min"] == 3.28
-        assert data["best_swell_size_max"] == 6.56
-        assert data["best_wind_speed_min"] == 6.21
-        assert data["best_wind_speed_max"] == 12.43
+
+    def test_convert_value_wind_speed_unit_does_not_affect_non_speed(self):
+        """wind_speed_unit param doesn't affect non-speed fields."""
+        from surfhub.units import convert_value
+
+        # Temperature should still use system conversion, not wind speed override
+        assert (
+            convert_value(20.0, "air_temperature", "imperial", wind_speed_unit="knots")
+            == 68.0
+        )
+        # Length should still convert normally
+        assert (
+            convert_value(
+                1.0, "swell_size_avg_min", "imperial", wind_speed_unit="knots"
+            )
+            == 3.28
+        )
+
+    def test_get_unit_label_wind_speed_override(self):
+        """get_unit_label() returns wind-speed-specific label when override is set."""
+        from surfhub.units import get_unit_label
+
+        assert (
+            get_unit_label("wind_speed", "metric", wind_speed_unit="knots") == "knots"
+        )
+        assert get_unit_label("gust", "imperial", wind_speed_unit="ms") == "m/s"
+        # Non-speed field unaffected
+        assert (
+            get_unit_label("air_temperature", "imperial", wind_speed_unit="knots")
+            == "°F"
+        )
+
+    def test_resolve_wind_speed_unit_explicit(self):
+        """resolve_wind_speed_unit() returns explicit choice when set."""
+        from surfhub.units import resolve_wind_speed_unit
+
+        assert resolve_wind_speed_unit("metric", "knots") == "knots"
+        assert resolve_wind_speed_unit("imperial", "ms") == "ms"
+
+    def test_resolve_wind_speed_unit_defaults(self):
+        """resolve_wind_speed_unit() falls back to system default when blank."""
+        from surfhub.units import resolve_wind_speed_unit
+
+        assert resolve_wind_speed_unit("metric", "") == "kmh"
+        assert resolve_wind_speed_unit("imperial", "") == "mph"
+
+    def test_get_units_for_fields_with_wind_speed_unit(self):
+        """get_units_for_fields() applies wind speed override to speed fields."""
+        from surfhub.units import get_units_for_fields
+
+        fields = ["wind_speed", "gust", "air_temperature", "swell_size"]
+        units = get_units_for_fields(fields, "metric", wind_speed_unit="knots")
+        assert units["wind_speed"] == "knots"
+        assert units["gust"] == "knots"
+        assert units["air_temperature"] == "°C"
+        assert units["swell_size"] == "m"
+
+    def test_weather_data_get_units_with_wind_speed_unit(self):
+        """WeatherData.get_units() applies wind speed override."""
+        from weather.models import WeatherData
+
+        units = WeatherData.get_units("metric", wind_speed_unit="knots")
+        assert units["wind_speed"] == "knots"
+        assert units["gust"] == "knots"
+        assert units["air_temperature"] == "°C"
+
+    def test_user_surf_spot_prefs_get_units_with_wind_speed_unit(self):
+        """UserSurfSpotPreferences.get_units() applies wind speed override."""
+        units = UserSurfSpotPreferences.get_units("metric", wind_speed_unit="ms")
+        assert units["best_wind_speed_min"] == "m/s"
+        assert units["best_wind_speed_max"] == "m/s"
+        assert units["best_swell_size_min"] == "m"
 
 
 class HomeViewTest(TestCase):

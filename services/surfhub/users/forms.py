@@ -25,4 +25,5 @@ class CustomUserChangeForm(UserChangeForm):
             "first_name",
             "last_name",
             "preferred_units",
+            "preferred_wind_speed_unit",
         )

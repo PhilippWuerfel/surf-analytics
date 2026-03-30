@@ -53,12 +53,14 @@ function conditionsViz(rawData) {
 
         get currentTemp() {
             const t = this.currentHour.air_temperature;
-            return t != null ? Math.round(t) + '°C' : '';
+            const u = (this.data.units || {}).air_temperature || '°C';
+            return t != null ? Math.round(t) + u : '';
         },
 
         get currentSeaLevel() {
             // Interpolate from fine-grained tide data at slider position
             const tide = this.data.tide;
+            const u = (this.data.units || {}).sea_level || 'm';
             if (tide && tide.length) {
                 const hr = this.sliderHour;
                 // Find bracketing points
@@ -69,23 +71,24 @@ function conditionsViz(rawData) {
                 }
                 if (lo && hi && lo !== hi) {
                     const t = (hr - lo.hour) / (hi.hour - lo.hour);
-                    return (lo.height + t * (hi.height - lo.height)).toFixed(2) + 'm';
+                    return (lo.height + t * (hi.height - lo.height)).toFixed(2) + u;
                 }
-                if (lo) return lo.height.toFixed(2) + 'm';
-                if (hi) return hi.height.toFixed(2) + 'm';
+                if (lo) return lo.height.toFixed(2) + u;
+                if (hi) return hi.height.toFixed(2) + u;
             }
             // Fallback to hourly sea_level
             const s = this.currentHour.sea_level;
-            return s != null ? s.toFixed(2) + 'm' : '';
+            return s != null ? s.toFixed(2) + u : '';
         },
 
         get tideExtremes() {
             // Use pre-computed extremes from server (pyTMD 10-min resolution)
             const extremes = this.data.tide_extremes;
+            const u = (this.data.units || {}).sea_level || 'm';
             if (extremes && extremes.length) {
                 return extremes.map(e => ({
                     type: e.type,
-                    label: `${e.height.toFixed(2)}m @ ${e.time_label}`,
+                    label: `${e.height.toFixed(2)}${u} @ ${e.time_label}`,
                 }));
             }
             // Fallback: detect from hourly sea_level
@@ -95,9 +98,9 @@ function conditionsViz(rawData) {
             const result = [];
             for (let i = 1; i < levels.length - 1; i++) {
                 if (levels[i] > levels[i - 1] && levels[i] > levels[i + 1]) {
-                    result.push({ type: 'high', label: `${levels[i].toFixed(2)}m @ ${hrs[i].time_label}` });
+                    result.push({ type: 'high', label: `${levels[i].toFixed(2)}${u} @ ${hrs[i].time_label}` });
                 } else if (levels[i] < levels[i - 1] && levels[i] < levels[i + 1]) {
-                    result.push({ type: 'low', label: `${levels[i].toFixed(2)}m @ ${hrs[i].time_label}` });
+                    result.push({ type: 'low', label: `${levels[i].toFixed(2)}${u} @ ${hrs[i].time_label}` });
                 }
             }
             return result;
@@ -376,24 +379,28 @@ function conditionsViz(rawData) {
 
             // Collect arrow info, then resolve label collisions
             const arrows = [];
+            const units = this.data.units || {};
+            const uHeight = units.swell_height || 'm';
+            const uPeriod = units.swell_period || 's';
+            const uWind = units.wind_speed || 'km/h';
             if (h.swell_direction != null) {
                 html += this._svgArrow(CX, CY, R * 0.85, h.swell_direction, FC.swell, 2.5);
                 arrows.push({
                     deg: h.swell_direction, color: FC.swell,
-                    lines: [`${Math.round(h.swell_direction)}°`, `${fmtV(h.swell_height)}m · ${fmtV(h.swell_period)}s`],
+                    lines: [`${Math.round(h.swell_direction)}°`, `${fmtV(h.swell_height)}${uHeight} · ${fmtV(h.swell_period)}${uPeriod}`],
                 });
             }
             if (h.secondary_swell_direction != null) {
                 html += this._svgArrow(CX, CY, R * 0.6, h.secondary_swell_direction, FC.swell2nd, 1.5);
                 arrows.push({
                     deg: h.secondary_swell_direction, color: FC.swell2nd,
-                    lines: [`${Math.round(h.secondary_swell_direction)}°`, `${fmtV(h.secondary_swell_height)}m · ${fmtV(h.secondary_swell_period)}s`],
+                    lines: [`${Math.round(h.secondary_swell_direction)}°`, `${fmtV(h.secondary_swell_height)}${uHeight} · ${fmtV(h.secondary_swell_period)}${uPeriod}`],
                 });
             }
             if (h.wind_direction != null) {
                 html += this._svgArrow(CX, CY, R * 0.75, h.wind_direction, FC.wind, 2);
-                const wLines = [`${Math.round(h.wind_direction)}°`, `${fmtV(h.wind_speed)} km/h`];
-                if (h.gust != null) wLines.push(`\u21E1 ${fmtV(h.gust)} km/h`);
+                const wLines = [`${Math.round(h.wind_direction)}°`, `${fmtV(h.wind_speed)} ${uWind}`];
+                if (h.gust != null) wLines.push(`\u21E1 ${fmtV(h.gust)} ${uWind}`);
                 arrows.push({ deg: h.wind_direction, color: FC.wind, lines: wLines });
             }
 
@@ -551,17 +558,18 @@ function conditionsViz(rawData) {
             const hasScores = hrs.some(h => h.pref_score != null);
             const scoreColor = hasScores ? WC.ratingGood : WC.ratingUnrated;
 
+            const u = this.data.units || {};
             const charts = [
                 { field: 'pref_score', label: 'Conditions Rating', unit: '%', color: scoreColor, scoreRow: true },
-                { field: 'swell_height', label: 'Swell Height', unit: 'm', color: FC.swell, prefMin: p.swell_size_min, prefMax: p.swell_size_max, bestFill: WC.bestSwellFill, bestLine: WC.bestSwellLine },
-                { field: 'swell_period', label: 'Swell Period', unit: 's', color: FC.swell, prefMin: p.swell_period_min, prefMax: p.swell_period_max, bestFill: WC.bestSwellFill, bestLine: WC.bestSwellLine },
+                { field: 'swell_height', label: 'Swell Height', unit: u.swell_height || 'm', color: FC.swell, prefMin: p.swell_size_min, prefMax: p.swell_size_max, bestFill: WC.bestSwellFill, bestLine: WC.bestSwellLine },
+                { field: 'swell_period', label: 'Swell Period', unit: u.swell_period || 's', color: FC.swell, prefMin: p.swell_period_min, prefMax: p.swell_period_max, bestFill: WC.bestSwellFill, bestLine: WC.bestSwellLine },
                 { field: 'swell_direction', label: 'Swell Direction', type: 'direction', color: FC.swell, zeroField: 'swell_height' },
                 { section: 'Secondary', color: FC.swell2nd },
-                { field: 'secondary_swell_height', label: 'Swell Height', unit: 'm', color: FC.swell2nd, prefMin: null, prefMax: null },
-                { field: 'secondary_swell_period', label: 'Swell Period', unit: 's', color: FC.swell2nd, prefMin: null, prefMax: null },
+                { field: 'secondary_swell_height', label: 'Swell Height', unit: u.swell_height || 'm', color: FC.swell2nd, prefMin: null, prefMax: null },
+                { field: 'secondary_swell_period', label: 'Swell Period', unit: u.swell_period || 's', color: FC.swell2nd, prefMin: null, prefMax: null },
                 { field: 'secondary_swell_direction', label: 'Swell Direction', type: 'direction', color: FC.swell2nd, zeroField: 'secondary_swell_height' },
-                { field: 'wind_speed', label: 'Wind Speed', unit: 'km/h', color: FC.wind, prefMin: p.wind_speed_min, prefMax: p.wind_speed_max, bestFill: WC.bestWindFill, bestLine: WC.bestWindLine },
-                { field: 'gust', label: 'Gusts', unit: 'km/h', color: FC.wind, prefMin: null, prefMax: null },
+                { field: 'wind_speed', label: 'Wind Speed', unit: u.wind_speed || 'km/h', color: FC.wind, prefMin: p.wind_speed_min, prefMax: p.wind_speed_max, bestFill: WC.bestWindFill, bestLine: WC.bestWindLine },
+                { field: 'gust', label: 'Gusts', unit: u.gust || 'km/h', color: FC.wind, prefMin: null, prefMax: null },
                 { field: 'wind_direction', label: 'Wind Direction', type: 'direction', color: FC.wind, zeroField: 'wind_speed' },
             ];
 

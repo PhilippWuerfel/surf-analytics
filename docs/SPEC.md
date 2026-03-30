@@ -22,6 +22,7 @@ Central source of truth for how the system works. Update this when features chan
 
 ### User Settings
 - Preferred units (metric/imperial) - affects all data display
+- Wind speed unit override (km/h, mph, m/s, knots) - overrides system default for speed fields; blank = follows metric/imperial default
 - Name fields (first_name, last_name)
 
 ---
@@ -249,11 +250,10 @@ Orchestrates multiple API sources through a singleton `weather_service_manager`.
 
 ### Unit Conversion
 - All data stored in metric
-- Centralized conversion utility in `surfhub/units.py`: `get_unit_type()`, `convert_value()`, `get_unit_label()`, `get_units_for_fields()`
-- `SurfSpot.get_as_imperial()` and `SurfSpot.get_units()` delegate to centralized utility
-- `WeatherData.get_as_imperial()` converts at display time (not yet migrated to centralized utility)
-- `SurfSpotSessionStats` uses centralized utility directly via context processor
-- Conversion driven by `CustomUser.preferred_units`
+- Centralized conversion utility in `surfhub/units.py`: `get_unit_type()`, `convert_value()`, `get_unit_label()`, `get_units_for_fields()`, `resolve_wind_speed_unit()`
+- All models (`WeatherData`, `UserSurfSpotPreferences`, `SurfSpotSessionStats`) use centralized utility for labels and conversion
+- Wind speed unit override: `convert_value()` and `get_unit_label()` accept optional `wind_speed_unit` param to override speed field conversion independently of metric/imperial system
+- Conversion driven by `CustomUser.preferred_units` + `CustomUser.preferred_wind_speed_unit`
 
 ---
 

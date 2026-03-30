@@ -72,3 +72,4 @@ class ForecastDay(BaseModel):
     sunset_hour: float
     sunrise_label: str
     sunset_label: str
+    units: dict[str, str] = {}
