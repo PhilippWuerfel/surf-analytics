@@ -102,15 +102,15 @@
                         </div>
                         <div class="flex justify-between">
                             <span class="text-gray-600">Total Distance:</span>
-                            <span class="font-medium">{{ session.distance|default:"N/A" }} {{ session_units.distance }}</span>
+                            <span class="font-medium">{{ garmin_display.distance|default:"N/A" }} {{ session_units.distance }}</span>
                         </div>
                         <div class="flex justify-between">
                             <span class="text-gray-600">Max Speed:</span>
-                            <span class="font-medium">{{ session.max_speed|default:"N/A" }} {{ session_units.max_speed }}</span>
+                            <span class="font-medium">{{ garmin_display.max_speed|default:"N/A" }} {{ session_units.max_speed }}</span>
                         </div>
                         <div class="flex justify-between">
                             <span class="text-gray-600">Average Speed:</span>
-                            <span class="font-medium">{{ session.avg_speed|default:"N/A" }} {{ session_units.avg_speed }}</span>
+                            <span class="font-medium">{{ garmin_display.avg_speed|default:"N/A" }} {{ session_units.avg_speed }}</span>
                         </div>
                     </div>
                 </div>
@@ -124,7 +124,7 @@
                         </div>
                         <div class="flex justify-between">
                             <span class="text-gray-600">Longest Wave:</span>
-                            <span class="font-medium">{{ session.longest_wave|default:"N/A" }} {{ session_units.longest_wave }}</span>
+                            <span class="font-medium">{{ garmin_display.longest_wave|default:"N/A" }} {{ session_units.longest_wave }}</span>
                         </div>
                         <div class="flex justify-between">
                             <span class="text-gray-600">Surf Time:</span>
@@ -132,11 +132,11 @@
                         </div>
                         <div class="flex justify-between">
                             <span class="text-gray-600">Surf Distance:</span>
-                            <span class="font-medium">{{ session.surf_distance|default:"N/A" }} {{ session_units.surf_distance }}</span>
+                            <span class="font-medium">{{ garmin_display.surf_distance|default:"N/A" }} {{ session_units.surf_distance }}</span>
                         </div>
                         <div class="flex justify-between">
                             <span class="text-gray-600">Avg Surf Speed:</span>
-                            <span class="font-medium">{{ session.avg_surf_speed|default:"N/A" }} {{ session_units.avg_surf_speed }}</span>
+                            <span class="font-medium">{{ garmin_display.avg_surf_speed|default:"N/A" }} {{ session_units.avg_surf_speed }}</span>
                         </div>
                     </div>
                 </div>

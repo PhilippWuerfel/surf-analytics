@@ -118,9 +118,9 @@
             <label for="garmin-metric-select" class="sr-only">Metric</label>
             <select id="garmin-metric-select" class="text-sm border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500">
                 <option value="total_waves">Total Waves</option>
-                <option value="surf_distance">Surf Distance (m)</option>
-                <option value="max_speed">Max Speed (m/s)</option>
-                <option value="longest_wave">Longest Wave (m)</option>
+                <option value="surf_distance">Surf Distance ({{ session_units.surf_distance }})</option>
+                <option value="max_speed">Max Speed ({{ session_units.max_speed }})</option>
+                <option value="longest_wave">Longest Wave ({{ session_units.longest_wave }})</option>
                 <option value="session_time">Session Time (min)</option>
             </select>
         </span>
@@ -195,22 +195,22 @@
     <div class="bg-white rounded-lg shadow-sm border p-6">
         <h2 class="text-xl font-semibold mb-4">Session Performance Stats {% include "components/hint.html" with text="Aggregated smartwatch metrics across all your sessions at this spot — min, max, and median values from your Garmin data." %}</h2>
         <p class="text-sm text-gray-500 mb-3">Based on sessions with smartwatch data</p>
-        {% with g=garmin_stats %}
+        {% with g=garmin_stats u=session_units %}
         <div class="text-gray-600 space-y-1 text-sm">
             {% if g.total_waves_min != None %}
                 <p>Total Waves: {{ g.total_waves_min }} - {{ g.total_waves_max }} <span class="text-gray-400">(median {{ g.total_waves_median|floatformat:0 }})</span></p>
             {% endif %}
             {% if g.surf_distance_min != None %}
-                <p>Surf Distance: {{ g.surf_distance_min|floatformat:0 }}m - {{ g.surf_distance_max|floatformat:0 }}m <span class="text-gray-400">(median {{ g.surf_distance_median|floatformat:0 }}m)</span></p>
+                <p>Surf Distance: {{ g.surf_distance_min|floatformat:2 }} {{ u.surf_distance }} - {{ g.surf_distance_max|floatformat:2 }} {{ u.surf_distance }} <span class="text-gray-400">(median {{ g.surf_distance_median|floatformat:2 }} {{ u.surf_distance }})</span></p>
             {% endif %}
             {% if g.max_speed_min != None %}
-                <p>Max Speed: {{ g.max_speed_min|floatformat:1 }}m/s - {{ g.max_speed_max|floatformat:1 }}m/s <span class="text-gray-400">(median {{ g.max_speed_median|floatformat:1 }}m/s)</span></p>
+                <p>Max Speed: {{ g.max_speed_min|floatformat:1 }} {{ u.max_speed }} - {{ g.max_speed_max|floatformat:1 }} {{ u.max_speed }} <span class="text-gray-400">(median {{ g.max_speed_median|floatformat:1 }} {{ u.max_speed }})</span></p>
             {% endif %}
             {% if g.longest_wave_min != None %}
-                <p>Longest Wave: {{ g.longest_wave_min|floatformat:0 }}m - {{ g.longest_wave_max|floatformat:0 }}m <span class="text-gray-400">(median {{ g.longest_wave_median|floatformat:0 }}m)</span></p>
+                <p>Longest Wave: {{ g.longest_wave_min|floatformat:0 }} {{ u.longest_wave }} - {{ g.longest_wave_max|floatformat:0 }} {{ u.longest_wave }} <span class="text-gray-400">(median {{ g.longest_wave_median|floatformat:0 }} {{ u.longest_wave }})</span></p>
             {% endif %}
             {% if g.session_time_min != None %}
-                <p>Session Time: {{ g.session_time_min|floatformat:0 }}min - {{ g.session_time_max|floatformat:0 }}min <span class="text-gray-400">(median {{ g.session_time_median|floatformat:0 }}min)</span></p>
+                <p>Session Time: {{ g.session_time_min|floatformat:0 }} min - {{ g.session_time_max|floatformat:0 }} min <span class="text-gray-400">(median {{ g.session_time_median|floatformat:0 }} min)</span></p>
             {% endif %}
         </div>
         {% endwith %}

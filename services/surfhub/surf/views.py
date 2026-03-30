@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
+from surfhub.units import convert_value
 from weather.tasks import fetch_forecast_for_spot
 
 from .forms import (
@@ -274,6 +275,16 @@ def spot_check_list(request: HttpRequest) -> HttpResponse:
     )
 
 
+_GARMIN_CONVERT_FIELDS = [
+    "distance",
+    "surf_distance",
+    "avg_speed",
+    "max_speed",
+    "avg_surf_speed",
+    "longest_wave",
+]
+
+
 @login_required
 def session_detail(request: HttpRequest, session_id: int) -> HttpResponse:
     """Display surf session details."""
@@ -282,6 +293,15 @@ def session_detail(request: HttpRequest, session_id: int) -> HttpResponse:
     )
     context = get_session_detail_context(session)
     context["nav_active"] = "logbook"
+
+    # Convert Garmin metrics for user's preferred unit system
+    unit_system = getattr(request.user, "preferred_units", "metric")
+    garmin_display = {}
+    for field in _GARMIN_CONVERT_FIELDS:
+        val = getattr(session, field, None)
+        garmin_display[field] = convert_value(val, field, unit_system)
+    context["garmin_display"] = garmin_display
+
     return render(request, "surf/session_detail.html", context)
 
 

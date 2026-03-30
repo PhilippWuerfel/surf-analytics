@@ -320,16 +320,16 @@ class SurfSession(SurfLogBase):
     favorite = models.BooleanField(default=False, null=True, blank=True)
     title = models.CharField(max_length=100, null=True, blank=True)
     distance = models.FloatField(
-        null=True, blank=True, help_text="Total distance in meters"
+        null=True, blank=True, help_text="Total distance in km"
     )
     session_time = models.DurationField(
         null=True, blank=True, help_text="Total duration of the session"
     )
     avg_speed = models.FloatField(
-        null=True, blank=True, help_text="Average speed in m/s"
+        null=True, blank=True, help_text="Average speed in km/h"
     )
     max_speed = models.FloatField(
-        null=True, blank=True, help_text="Maximum speed in m/s"
+        null=True, blank=True, help_text="Maximum speed in km/h"
     )
     total_waves = models.IntegerField(null=True, blank=True)
     longest_wave = models.FloatField(
@@ -339,10 +339,10 @@ class SurfSession(SurfLogBase):
         null=True, blank=True, help_text="Time actually surfing"
     )
     surf_distance = models.FloatField(
-        null=True, blank=True, help_text="Distance surfing waves"
+        null=True, blank=True, help_text="Distance surfing waves in km"
     )
     avg_surf_speed = models.FloatField(
-        null=True, blank=True, help_text="Average surfing speed"
+        null=True, blank=True, help_text="Average surfing speed in km/h"
     )
     moving_time = models.DurationField(null=True, blank=True)
     elapsed_time = models.DurationField(
