@@ -389,6 +389,160 @@ function _buildArcTrace(minDeg, maxDeg, rMax, fillcolor, linecolor) {
 }
 
 
+const GARMIN_METRICS = [
+    { key: 'total_waves', label: 'Total Waves' },
+    { key: 'surf_distance', label: 'Surf Distance (m)' },
+    { key: 'max_speed', label: 'Max Speed (m/s)' },
+    { key: 'longest_wave', label: 'Longest Wave (m)' },
+    { key: 'session_time', label: 'Session Time (min)' },
+];
+
+
+function createBubbleChart(elementId, data, metricKey, metricLabel, bestLine, bestFill, opts) {
+    opts = opts || {};
+    if (!data) return;
+    const el = document.getElementById(elementId);
+    if (!el) return;
+
+    const sizes = data[metricKey] || [];
+    const hasValues = sizes.some(v => v != null && v > 0);
+    if (!hasValues) {
+        el.innerHTML = '<p class="text-sm text-gray-400 text-center py-8">No data for this metric</p>';
+        return;
+    }
+
+    // Compute bubble sizes: normalize to area, with min size for null/0
+    const maxVal = Math.max(...sizes.filter(v => v != null && v > 0));
+    const MIN_SIZE = 6;
+    const MAX_SIZE = 30;
+    const displaySizes = sizes.map(v =>
+        (v != null && v > 0) ? MIN_SIZE + (MAX_SIZE - MIN_SIZE) * Math.sqrt(v / maxVal) : MIN_SIZE
+    );
+
+    const colors = [];
+    for (let i = 0; i < data.x.length; i++) {
+        colors.push(_ratingColor(data.rating[i], data.favorite[i]));
+    }
+
+    // Build hover text
+    const hoverText = [];
+    for (let i = 0; i < data.x.length; i++) {
+        const val = sizes[i] != null ? (metricKey === 'session_time' ? Math.round(sizes[i]) : sizes[i]) : '—';
+        hoverText.push(`${data.x_label}: ${data.x[i]}<br>${data.y_label}: ${data.y[i]}<br>${metricLabel}: ${val}`);
+    }
+
+    const traces = [{
+        x: data.x,
+        y: data.y,
+        customdata: data.id,
+        mode: 'markers',
+        type: 'scatter',
+        name: 'Sessions',
+        text: hoverText,
+        hoverinfo: 'text',
+        marker: {
+            color: colors,
+            size: displaySizes,
+            line: { color: '#374151', width: 1 },
+            symbol: 'circle',
+        },
+    }];
+
+    // Best range shapes (reuse scatter pattern)
+    const shapes = [];
+    if (data.best_rect) {
+        const br = data.best_rect;
+        if (opts.circularX && br.x_min > br.x_max) {
+            shapes.push({
+                type: 'rect', x0: br.x_min, x1: 360,
+                y0: br.y_min, y1: br.y_max,
+                line: { color: bestLine, width: 2, dash: 'dash' },
+                fillcolor: bestFill,
+            });
+            shapes.push({
+                type: 'rect', x0: 0, x1: br.x_max,
+                y0: br.y_min, y1: br.y_max,
+                line: { color: bestLine, width: 2, dash: 'dash' },
+                fillcolor: bestFill,
+            });
+        } else {
+            shapes.push({
+                type: 'rect', x0: br.x_min, x1: br.x_max,
+                y0: br.y_min, y1: br.y_max,
+                line: { color: bestLine, width: 2, dash: 'dash' },
+                fillcolor: bestFill,
+            });
+        }
+        traces.push({
+            x: [null], y: [null],
+            type: 'scatter', mode: 'lines',
+            name: 'Best range',
+            line: { color: bestLine, width: 2, dash: 'dash' },
+        });
+    }
+
+    const xaxis = {
+        title: { text: data.x_label, font: { size: 11 } },
+        tickfont: { size: 10 },
+        gridcolor: 'rgba(0,0,0,0.06)',
+    };
+    if (opts.circularX) {
+        xaxis.range = [0, 360];
+        xaxis.tickmode = 'array';
+        xaxis.tickvals = [0, 45, 90, 135, 180, 225, 270, 315, 360];
+        xaxis.ticktext = ['N', '45\u00B0', 'E', '135\u00B0', 'S', '225\u00B0', 'W', '315\u00B0', 'N'];
+    }
+
+    const layout = {
+        ...BASE_LAYOUT,
+        showlegend: true,
+        legend: LEGEND_DEFAULTS,
+        xaxis: xaxis,
+        yaxis: {
+            title: { text: data.y_label, font: { size: 11 } },
+            tickfont: { size: 10 },
+            gridcolor: 'rgba(0,0,0,0.06)',
+        },
+        shapes: shapes,
+    };
+
+    Plotly.newPlot(el, traces, layout, PLOTLY_CONFIG);
+
+    // Click handler: navigate to session detail
+    const sessionUrl = el.getAttribute('data-session-url');
+    if (sessionUrl) {
+        el.on('plotly_click', function(eventData) {
+            const pt = eventData.points[0];
+            if (!pt || pt.customdata == null) return;
+            window.location.href = sessionUrl.replace('/0/', '/' + pt.customdata + '/');
+        });
+        el.style.cursor = 'pointer';
+    }
+}
+
+
+function initGarminBubbleCharts(data) {
+    if (!data || !data.has_garmin_data) return;
+
+    const select = document.getElementById('garmin-metric-select');
+    if (!select) return;
+
+    function render() {
+        const metricKey = select.value;
+        const metric = GARMIN_METRICS.find(m => m.key === metricKey);
+        const metricLabel = metric ? metric.label : metricKey;
+
+        createBubbleChart('chart-garmin-swell-bubble', data.garmin_swell_bubble,
+            metricKey, metricLabel, WC.bestSwellLine, WC.bestSwellFill);
+        createBubbleChart('chart-garmin-wind-bubble', data.garmin_wind_bubble,
+            metricKey, metricLabel, WC.bestWindLine, WC.bestWindFill, { circularX: true });
+    }
+
+    select.addEventListener('change', render);
+    render();
+}
+
+
 function initSessionCharts() {
     const dataEl = document.getElementById('chart-data');
     if (!dataEl) return;
@@ -411,4 +565,6 @@ function initSessionCharts() {
         WC.bestTideLine, WC.bestTideFill);
     createScatterChart('chart-tide-scatter', data.tide_scatter,
         WC.bestTideLine, WC.bestTideFill);
+
+    initGarminBubbleCharts(data);
 }

@@ -20,6 +20,15 @@ _MAX_MATCH_HOURS = 2
 _NUM_SECTORS = 36
 _SECTOR_WIDTH = 360.0 / _NUM_SECTORS  # 10 degrees
 
+# Garmin metrics to include in chart data for bubble charts
+_GARMIN_FIELDS = [
+    "total_waves",
+    "max_speed",
+    "longest_wave",
+    "surf_distance",
+    "session_time",
+]
+
 
 def _mean_angle(angles):
     """Compute mean of circular angles (degrees)."""
@@ -216,6 +225,13 @@ def _collect_log_weather(spot, user):
             )
             record["surf_condition_rating"] = entry.surf_condition_rating
             record["entry_datetime"] = entry.datetime
+            # Enrich sessions with Garmin performance metrics
+            if source_type == "session":
+                for gfield in _GARMIN_FIELDS:
+                    val = getattr(entry, gfield, None)
+                    if gfield == "session_time" and val is not None:
+                        val = val.total_seconds() / 60.0  # convert to minutes
+                    record[gfield] = val
             results.append(record)
 
     # Enrich with tide data (batch lookup)
@@ -343,6 +359,63 @@ def get_session_condition_chart_data(spot, user, prefs=None):
         hist_data["tick_text"] = ["Low", "Low-Mid", "Mid", "Mid-High", "High"]
         return hist_data
 
+    def _build_bubble_scatter(
+        x_field, y_field, x_label, y_label, best_pref_fields=None
+    ):
+        """Build bubble scatter data for sessions with Garmin metrics.
+
+        Like _build_scatter but only includes sessions (not spot checks) and
+        adds parallel arrays for each Garmin metric so the frontend can switch
+        bubble size without re-fetching.
+        """
+        sx, sy = [], []
+        s_id, s_rating, s_fav = [], [], []
+        garmin_arrays = {gf: [] for gf in _GARMIN_FIELDS}
+
+        has_any_garmin = False
+        for s in session_means:
+            if s["source_type"] != "session":
+                continue
+            if s.get(x_field) is None or s.get(y_field) is None:
+                continue
+            sx.append(round(s[x_field], 2))
+            sy.append(round(s[y_field], 2))
+            s_id.append(s["id"])
+            s_rating.append(s["surf_condition_rating"])
+            s_fav.append(s["favorite"])
+            for gf in _GARMIN_FIELDS:
+                val = s.get(gf)
+                garmin_arrays[gf].append(val)
+                if val is not None:
+                    has_any_garmin = True
+
+        if not sx or not has_any_garmin:
+            return None
+
+        best_rect = None
+        if (
+            best_pref_fields
+            and prefs
+            and all(
+                getattr(prefs, f, None) is not None for f in best_pref_fields.values()
+            )
+        ):
+            best_rect = {k: getattr(prefs, f) for k, f in best_pref_fields.items()}
+
+        result = {
+            "x": sx,
+            "y": sy,
+            "id": s_id,
+            "rating": s_rating,
+            "favorite": s_fav,
+            "best_rect": best_rect,
+            "x_label": x_label,
+            "y_label": y_label,
+        }
+        for gf in _GARMIN_FIELDS:
+            result[gf] = garmin_arrays[gf]
+        return result
+
     swell_scatter = _build_scatter(
         "swell_wave_period",
         "swell_wave_height",
@@ -382,6 +455,34 @@ def get_session_condition_chart_data(spot, user, prefs=None):
         },
     )
 
+    garmin_swell_bubble = _build_bubble_scatter(
+        "swell_wave_period",
+        "swell_wave_height",
+        "Period (s)",
+        "Height (m)",
+        best_pref_fields={
+            "x_min": "best_swell_wave_period_min",
+            "x_max": "best_swell_wave_period_max",
+            "y_min": "best_swell_size_min",
+            "y_max": "best_swell_size_max",
+        },
+    )
+
+    garmin_wind_bubble = _build_bubble_scatter(
+        "wind_direction",
+        "wind_speed",
+        "Direction (\u00b0)",
+        "Speed (km/h)",
+        best_pref_fields={
+            "x_min": "best_wind_direction_min",
+            "x_max": "best_wind_direction_max",
+            "y_min": "best_wind_speed_min",
+            "y_max": "best_wind_speed_max",
+        },
+    )
+
+    has_garmin_data = garmin_swell_bubble is not None or garmin_wind_bubble is not None
+
     return {
         "swell_height": _build_histogram(
             "swell_wave_height", "best_swell_size_min", "best_swell_size_max", "m"
@@ -408,6 +509,9 @@ def get_session_condition_chart_data(spot, user, prefs=None):
             )
         ),
         "tide_scatter": tide_scatter,
+        "garmin_swell_bubble": garmin_swell_bubble,
+        "garmin_wind_bubble": garmin_wind_bubble,
+        "has_garmin_data": has_garmin_data,
         "session_count": session_count,
         "fav_count": fav_count,
         "spot_check_count": spot_check_count,
@@ -594,6 +698,51 @@ def derive_spot_preferences(spot, user):
     return prefs if prefs else None
 
 
+def _compute_garmin_stats(spot, user):
+    """Compute min/max/median for Garmin metrics across sessions at a spot.
+
+    Returns dict with keys like total_waves_min, total_waves_max, total_waves_median,
+    or None if no sessions have any Garmin data.
+    Median is computed in Python (works on both PostgreSQL and SQLite).
+    """
+    from ..models import SurfSession
+
+    rows = list(
+        SurfSession.objects.filter(surfspot=spot, user=user).values_list(
+            *_GARMIN_FIELDS, named=True
+        )
+    )
+    if not rows:
+        return None
+
+    result = {}
+    has_data = False
+    for f in _GARMIN_FIELDS:
+        vals = sorted(v for row in rows if (v := getattr(row, f)) is not None)
+        if not vals:
+            result[f"{f}_min"] = None
+            result[f"{f}_max"] = None
+            result[f"{f}_median"] = None
+            continue
+        has_data = True
+        result[f"{f}_min"] = vals[0]
+        result[f"{f}_max"] = vals[-1]
+        n = len(vals)
+        if n % 2 == 1:
+            result[f"{f}_median"] = vals[n // 2]
+        else:
+            result[f"{f}_median"] = (vals[n // 2 - 1] + vals[n // 2]) / 2
+
+    # Convert session_time (timedelta) to minutes
+    for suffix in ("_min", "_max", "_median"):
+        key = f"session_time{suffix}"
+        val = result.get(key)
+        if val is not None:
+            result[key] = val.total_seconds() / 60.0
+
+    return result if has_data else None
+
+
 def get_insights_tab_context(spot, user):
     """Assemble context for the spot Insights tab partial."""
     from ..utils import get_spot_timezone
@@ -610,12 +759,14 @@ def get_insights_tab_context(spot, user):
     from .scoring import DEFAULT_WEIGHTS
 
     weight_display = {k: round(getattr(prefs, f"weight_{k}")) for k in DEFAULT_WEIGHTS}
+    garmin_stats = _compute_garmin_stats(spot, user)
 
     return {
         "spot": spot,
         "spot_tz": spot_tz,
         "prefs": prefs,
         "session_stats": session_stats,
+        "garmin_stats": garmin_stats,
         "session_count": session_count,
         "spot_check_count": spot_check_count,
         "min_sessions_for_suggest": MIN_SESSIONS_FOR_SUGGEST,
