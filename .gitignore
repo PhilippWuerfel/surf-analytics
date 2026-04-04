@@ -185,6 +185,9 @@ cython_debug/
 # Node
 node_modules/
 
+# Vendored JS/CSS (downloaded via make vendor / fetch-vendor-js.sh)
+services/surfhub/theme/static_src/vendor/
+
 # Backups
 backups/
 

@@ -36,6 +36,7 @@ observability/                 # Prometheus, Loki, Grafana, Alloy configs
 
 ```bash
 make install       # uv sync service deps
+make vendor        # download vendored JS/CSS (Alpine, HTMX, Leaflet, Plotly)
 make check         # lint + format check + tests (the pre-commit gate)
 make lint          # ruff check only
 make format        # format check only (no fix)

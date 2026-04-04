@@ -10,8 +10,8 @@
     <style>
         [x-cloak] { display: none !important; }
     </style>
-    <script src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
-    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script src="{% static 'vendor/alpine/alpine.min.js' %}" defer></script>
+    <script src="{% static 'vendor/htmx/htmx.min.js' %}"></script>
     <script>
         document.addEventListener('htmx:configRequest', function(e) {
             var cookie = document.cookie.match('(^|;)\\s*csrftoken=([^;]*)');
