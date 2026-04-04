@@ -2,7 +2,7 @@
 
 Log of significant technical decisions. Each entry captures what was decided, why, and what alternatives were considered.
 
-Last updated: 2026-03-23
+Last updated: 2026-04-04
 
 ---
 
@@ -471,3 +471,25 @@ Memory-safe on 4GB VPS: extraction loads each of 34 FES2022b files individually 
 - Django templates access Pydantic attributes via dot notation (works identically to dicts)
 - Celery tasks continue returning plain dicts (fire-and-forget, no consumption in Python)
 - `frozen=True` for immutable data (e.g. `WeatherRow`)
+
+## ADR-030: Explicit `has_tracking_import` flag for tracking data detection
+
+**Date**: 2026-04-04
+**Status**: Active
+
+**Decision**: Use an explicit boolean `has_tracking_import` on `SurfSession` to detect whether a session has smartwatch data, instead of inferring from field values (`elapsed_time`, `distance`). The flag is set at the three import entry points: session creation from CSV, session update from CSV, and merge absorption.
+
+**Rationale**: The session form exposes `elapsed_time` as "Session duration" — users can manually enter it. Inferring tracking status from `elapsed_time is not None` caused false positives that blocked auto-merge. The app knows exactly when tracking data is imported (only in `garmin.py`), so recording that fact explicitly is more robust than field-sniffing.
+
+**Alternatives considered**:
+- Check `distance` only (never in form): Works today but breaks if `distance` is ever added to the form
+- `source` enum field (`manual`, `csv_import`, `merged`): Semantics become unclear after merge — does a merged session have source "manual" or "csv_import"? The flag answers the right question: "has this session received device data?"
+
+## ADR-031: Auto-merge decoupled from CSV update checkbox
+
+**Date**: 2026-04-04
+**Status**: Active
+
+**Decision**: Session auto-merge (combining a manual session with tracking data) always happens automatically during CSV upload, regardless of the "Update existing sessions" checkbox. The checkbox only controls whether previously imported sessions are overwritten with newer CSV data.
+
+**Rationale**: Merge is always safe — it only fills empty fields and never overwrites existing values. Gating merge behind the checkbox was a UX problem: users had to understand a technical distinction between "merge" and "update" to get expected behavior. Separating the concerns makes the upload flow intuitive.

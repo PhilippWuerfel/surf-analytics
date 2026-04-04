@@ -18,6 +18,7 @@ from .forecast import (
     serialize_forecast_day,
 )
 from .garmin import process_garmin_csv_upload_for_spot
+from .merge import find_overlapping_session
 from .queries import (
     annotate_favorites,
     can_edit_spot,
@@ -49,6 +50,8 @@ __all__ = [
     "get_session_condition_chart_data",
     # garmin
     "process_garmin_csv_upload_for_spot",
+    # merge
+    "find_overlapping_session",
     # forecast
     "ensure_forecast_fresh",
     "get_forecast_day_context",

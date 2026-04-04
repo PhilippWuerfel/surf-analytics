@@ -348,6 +348,10 @@ class SurfSession(SurfLogBase):
     elapsed_time = models.DurationField(
         null=True, blank=True, help_text="Total duration of the session (inlc. breaks)"
     )
+    has_tracking_import = models.BooleanField(
+        default=False,
+        help_text="True when smartwatch/device data has been imported",
+    )
 
     class Meta:
         ordering = ["-datetime"]

@@ -5,7 +5,9 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.safestring import mark_safe
 from django.views.decorators.http import require_http_methods
 
 from surfhub.units import convert_value
@@ -26,6 +28,7 @@ from .services import (
     can_edit_spot,
     can_view_spot,
     derive_spot_preferences,
+    find_overlapping_session,
     get_filtered_sessions,
     get_filtered_spots,
     get_forecast_day_context,
@@ -285,6 +288,34 @@ _TRACKING_CONVERT_FIELDS = [
 ]
 
 
+def _warn_if_overlap(
+    request: HttpRequest,
+    user,
+    spot,
+    start_dt,
+    duration=None,
+    exclude_id: int | None = None,
+) -> bool:
+    """Check for overlapping session. If found, add warning message."""
+    overlap = find_overlapping_session(
+        user=user,
+        spot=spot,
+        start_dt=start_dt,
+        duration=duration,
+        exclude_id=exclude_id,
+    )
+    if overlap:
+        url = reverse("surf:session_detail", args=[overlap.id])
+        messages.warning(
+            request,
+            mark_safe(  # noqa: S308 — url from reverse(), safe
+                f"A session already exists in this time range"
+                f' — <a href="{url}" class="underline font-medium">view existing session</a>.'
+            ),
+        )
+    return overlap is not None
+
+
 @login_required
 def session_detail(request: HttpRequest, session_id: int) -> HttpResponse:
     """Display surf session details."""
@@ -331,12 +362,15 @@ def spot_csv_upload(request: HttpRequest, spot_id: int) -> HttpResponse:
             if results["success"]:
                 sessions_created = results["sessions_created"]
                 sessions_updated = results.get("sessions_updated", 0)
+                sessions_merged = results.get("sessions_merged", 0)
                 sessions_skipped = results.get("sessions_skipped", 0)
 
                 # Build success message
                 parts = []
                 if sessions_created > 0:
                     parts.append(f"Created {sessions_created} new session(s)")
+                if sessions_merged > 0:
+                    parts.append(f"Merged {sessions_merged} session(s)")
                 if sessions_updated > 0:
                     parts.append(f"Updated {sessions_updated} session(s)")
                 if sessions_skipped > 0:
@@ -391,6 +425,16 @@ def session_create(request: HttpRequest, spot_id: int) -> HttpResponse:
             session.surfspot = spot
             session.user = request.user
             session.datetime = localize_to_utc(session.datetime, spot)
+
+            if _warn_if_overlap(
+                request,
+                request.user,
+                spot,
+                session.datetime,
+                duration=session.elapsed_time or session.session_time,
+            ):
+                return redirect("surf:spot_detail", spot_id=spot.id)
+
             session.save()
             messages.success(request, f"Session added to {spot.name} successfully.")
             return redirect("surf:spot_detail", spot_id=spot.id)
@@ -420,6 +464,17 @@ def session_edit(request: HttpRequest, session_id: int) -> HttpResponse:
         if form.is_valid():
             obj = form.save(commit=False)
             obj.datetime = localize_to_utc(obj.datetime, session.surfspot)
+
+            if _warn_if_overlap(
+                request,
+                request.user,
+                session.surfspot,
+                obj.datetime,
+                duration=obj.elapsed_time or obj.session_time,
+                exclude_id=session.pk,
+            ):
+                return redirect("surf:session_detail", session_id=session.id)
+
             obj.save()
             messages.success(request, "Session updated successfully.")
             return redirect("surf:session_detail", session_id=session.id)
@@ -862,6 +917,16 @@ def convert_spot_check_to_session(
             session.surfspot = spot
             session.user = request.user
             session.datetime = localize_to_utc(session.datetime, spot)
+
+            if _warn_if_overlap(
+                request,
+                request.user,
+                spot,
+                session.datetime,
+                duration=session.elapsed_time or session.session_time,
+            ):
+                return redirect("surf:spot_check_convert", spot_check_id=spot_check.id)
+
             session.save()
             spot_check.delete()
             messages.success(
