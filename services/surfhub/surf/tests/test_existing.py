@@ -442,7 +442,8 @@ class SurfViewsTest(TestCase):
         assert response.status_code == 200
         self.assertContains(response, "Add New Surf Spot")
 
-    def test_spot_create_post(self):
+    @patch("surf.views.fetch_forecast_for_spot")
+    def test_spot_create_post(self, mock_fetch):
         """Test creating a new spot via POST."""
         self.client.login(email="test@example.com", password="testpass123")
 

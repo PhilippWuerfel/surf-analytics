@@ -114,7 +114,7 @@ Plus `sessions_count` and `last_updated`. Avg = mean of per-session extremes. Tr
 - Unique constraint: one session per (surfspot, datetime, user)
 
 ### Wave Size
-- `wave_size` (CharField, optional) - body-relative scale: knee-waist, waist-chest, chest-head, overhead+
+- `wave_size` (CharField, optional) - body-relative scale: flat, knee-waist, waist-chest, chest-head, overhead+
 - Displayed as badge in session list and detail views
 
 ### Ratings (1-5 stars each)
@@ -123,10 +123,11 @@ Plus `sessions_count` and `last_updated`. Avg = mean of per-session extremes. Tr
 - `personal_rating` - overall personal experience
 - `comment` (max 500 chars)
 
-### Garmin/Smartwatch Data
-- `distance` (meters), `avg_speed` / `max_speed` / `avg_surf_speed` (m/s)
+### Smartwatch Tracking Data
+- `has_tracking_import` (boolean) — explicit flag set when smartwatch data is imported, used for merge eligibility
+- `distance` (km), `avg_speed` / `max_speed` / `avg_surf_speed` (km/h)
 - `session_time` / `elapsed_time` / `moving_time` / `surf_time` (DurationField)
-- `total_waves` (int), `longest_wave` (float), `surf_distance` (float)
+- `total_waves` (int), `longest_wave` (float), `surf_distance` (km)
 - `favorite` (boolean), `title` (max 100 chars)
 
 ### CSV Import
@@ -134,8 +135,21 @@ Plus `sessions_count` and `last_updated`. Avg = mean of per-session extremes. Tr
 - Parsed by `process_garmin_csv_upload_for_spot()` in `surf/services/garmin.py`
 - Handles German decimal format (comma separator)
 - Filters for "Surfing" activity type only
-- Update mode: can update existing sessions (preserves ratings/comments)
+- Update mode checkbox: controls whether previously imported sessions are updated with newer data
 - File validation: .csv only, max 5MB
+- **Matching tiers**:
+  1. **Near-duplicate (±5 min)**: If match has tracking data → re-import (skip, or update with checkbox). If match has no tracking data → auto-merge (always).
+  2. **Time-range overlap**: If a manually logged session's datetime falls within the activity's `[start, start + elapsed_time]` and has no tracking data → auto-merge (always). If overlap already has tracking data → fall through to create.
+
+### Session Auto-Merge
+- Generic overlap detection in `surf/services/merge.py`
+- Tracking data detection via `has_tracking_data()` which checks the `has_tracking_import` flag
+- When two sessions at the same spot overlap in time and have **complementary data** (one has tracking metrics, the other has manual ratings), they are automatically merged
+- **Merge rules**: user fields (ratings, comments, wave_size) and tracking fields (distance, speed, waves, times) are copied from the absorbed session where the kept session has no value; existing values are never overwritten
+- **Datetime**: updated to the more precise source (the session with tracking data)
+- **Triggers**: after session create, session edit, spot-check-to-session conversion, and CSV import (always for merge; checkbox only for re-import updates)
+- **No merge** when both sessions have tracking data or neither does
+- **Overlap warning**: when two manual sessions overlap (neither has tracking), the user is warned with a link to the existing session
 
 ### Session CRUD
 - Create: manual entry (title, datetime, elapsed_time, total_waves, ratings, comment, favorite)
@@ -422,7 +436,8 @@ Legacy data had local-as-UTC bugs (Garmin local times stored as UTC, OpenMeteo w
 |--------|-----------|---------------|
 | `analytics.py` | `get_session_condition_chart_data`, `derive_spot_preferences`, `get_insights_tab_context` | Chart data (merged sessions + spot checks, rating-bucketed), preference derivation from positive observations |
 | `forecast.py` | `serialize_forecast_day`, `ensure_forecast_fresh`, `get_spot_detail_forecast_context`, `get_forecast_day_context` | Forecast serialization, staleness check, Celery dispatch |
-| `garmin.py` | `GarminCSVParser`, `process_garmin_csv_upload_for_spot`, `create_session_from_activity_for_spot`, `update_session_garmin_data` | Garmin CSV import pipeline |
+| `garmin.py` | `GarminCSVParser`, `process_garmin_csv_upload_for_spot`, `create_session_from_activity_for_spot`, `update_session_tracking_data` | Garmin CSV import pipeline |
+| `merge.py` | `find_overlapping_session`, `has_tracking_data`, `merge_sessions`, `try_auto_merge` | Session overlap detection and auto-merge for complementary data |
 | `queries.py` | `visible_spots`, `can_view_spot`, `can_edit_spot`, `annotate_favorites`, `get_filtered_spots`, `get_filtered_sessions` | Queryset builders, permissions, filtering/sorting |
 | `weather.py` | `get_hourly_weather`, `get_session_detail_context`, `get_check_detail_context` | Hourly weather around session/check datetimes |
 | `scoring.py` | `preference_score`, `preference_score_breakdown`, `DEFAULT_WEIGHTS`, `SURFABILITY_GATES`, `TIDE_PHASE_RANGES` | Geometric weighted mean scoring engine — 6 dimension scorers (swell direction/size/period, wind direction/speed, tide), surfability gates, weight normalization |

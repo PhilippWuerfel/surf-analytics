@@ -5,6 +5,7 @@ from django_countries.fields import CountryField
 User = get_user_model()
 
 WAVE_SIZE_CHOICES = [
+    ("flat", "Flat"),
     ("knee-waist", "Knee to Waist"),
     ("waist-chest", "Waist to Chest"),
     ("chest-head", "Chest to Head"),
@@ -298,7 +299,7 @@ class SurfLogBase(models.Model):
 
 
 class SurfSession(SurfLogBase):
-    """Surf session with performance metrics from Garmin/smartwatch data."""
+    """Surf session with tracking metrics from smartwatch data."""
 
     # Core FKs (not in base to preserve existing related_name values)
     surfspot = models.ForeignKey(
@@ -316,20 +317,20 @@ class SurfSession(SurfLogBase):
         help_text="How was your personal session?",
     )
 
-    # Garmin/Smartwatch data fields
+    # Smartwatch tracking data fields
     favorite = models.BooleanField(default=False, null=True, blank=True)
     title = models.CharField(max_length=100, null=True, blank=True)
     distance = models.FloatField(
-        null=True, blank=True, help_text="Total distance in meters"
+        null=True, blank=True, help_text="Total distance in km"
     )
     session_time = models.DurationField(
         null=True, blank=True, help_text="Total duration of the session"
     )
     avg_speed = models.FloatField(
-        null=True, blank=True, help_text="Average speed in m/s"
+        null=True, blank=True, help_text="Average speed in km/h"
     )
     max_speed = models.FloatField(
-        null=True, blank=True, help_text="Maximum speed in m/s"
+        null=True, blank=True, help_text="Maximum speed in km/h"
     )
     total_waves = models.IntegerField(null=True, blank=True)
     longest_wave = models.FloatField(
@@ -339,14 +340,18 @@ class SurfSession(SurfLogBase):
         null=True, blank=True, help_text="Time actually surfing"
     )
     surf_distance = models.FloatField(
-        null=True, blank=True, help_text="Distance surfing waves"
+        null=True, blank=True, help_text="Distance surfing waves in km"
     )
     avg_surf_speed = models.FloatField(
-        null=True, blank=True, help_text="Average surfing speed"
+        null=True, blank=True, help_text="Average surfing speed in km/h"
     )
     moving_time = models.DurationField(null=True, blank=True)
     elapsed_time = models.DurationField(
         null=True, blank=True, help_text="Total duration of the session (inlc. breaks)"
+    )
+    has_tracking_import = models.BooleanField(
+        default=False,
+        help_text="True when smartwatch/device data has been imported",
     )
 
     class Meta:

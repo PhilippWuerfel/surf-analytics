@@ -57,9 +57,9 @@
             </form>
         </div>
 
-        <!-- Garmin Data Notice -->
+        <!-- Tracking Data Notice -->
         {% if session.title %}
-            {% include "components/alert.html" with variant="warning" title="Garmin Data Preserved" body="This session was imported from Garmin Connect. The original activity data (speed, waves, etc.) will be preserved even if you edit the session details." class="mt-6" %}
+            {% include "components/alert.html" with variant="warning" title="Tracking Data Preserved" body="This session was imported from a smartwatch. The original activity data (speed, waves, etc.) will be preserved even if you edit the session details." class="mt-6" %}
         {% endif %}
     </div>
 </div>

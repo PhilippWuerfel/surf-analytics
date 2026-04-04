@@ -6,10 +6,10 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
-from django.db import IntegrityError, transaction
 
 from ..models import SurfSession, SurfSpot
 from ..utils import get_spot_timezone
+from .merge import TRACKING_FIELDS, find_overlapping_session, has_tracking_data
 
 User = get_user_model()
 
@@ -233,48 +233,38 @@ def create_session_from_activity_for_spot(
         avg_surf_speed=activity_data.get("avg_surf_speed"),
         moving_time=activity_data.get("moving_time"),
         elapsed_time=activity_data.get("elapsed_time"),
+        has_tracking_import=True,
     )
 
     return session
 
 
-def update_session_garmin_data(
-    session: SurfSession, activity_data: dict
+def update_session_tracking_data(
+    session: SurfSession,
+    activity_data: dict,
+    update_datetime: datetime | None = None,
 ) -> dict[str, tuple]:
-    """Update existing session with new Garmin data, preserving user-entered fields.
+    """Update existing session with tracking data, preserving user-entered fields.
 
-    Updates only Garmin-sourced fields (session_time, distance, waves, etc.).
+    Updates only tracking fields (session_time, distance, waves, etc.).
     Preserves user-entered fields (ratings, comments).
 
     Args:
         session: Existing SurfSession to update
         activity_data: Parsed activity data from CSV
+        update_datetime: If provided, update the session's datetime to this value
+            (used when merging with a manually logged session that has a rough timestamp)
 
     Returns:
         Dictionary of changed fields with (old_value, new_value) tuples
 
     """
-    # Fields to update (Garmin data only)
-    garmin_fields = {
-        "title": activity_data.get("title"),
-        "favorite": activity_data.get("favorite"),
-        "distance": activity_data.get("distance"),
-        "session_time": activity_data.get("session_time"),
-        "elapsed_time": activity_data.get("elapsed_time"),
-        "moving_time": activity_data.get("moving_time"),
-        "avg_speed": activity_data.get("avg_speed"),
-        "max_speed": activity_data.get("max_speed"),
-        "total_waves": activity_data.get("total_waves"),
-        "longest_wave": activity_data.get("longest_wave"),
-        "surf_time": activity_data.get("surf_time"),
-        "surf_distance": activity_data.get("surf_distance"),
-        "avg_surf_speed": activity_data.get("avg_surf_speed"),
-    }
+    tracking_fields = {f: activity_data.get(f) for f in TRACKING_FIELDS}
 
     # Track changes for reporting
     changes = {}
 
-    for field_name, new_value in garmin_fields.items():
+    for field_name, new_value in tracking_fields.items():
         old_value = getattr(session, field_name)
 
         # Only update if value actually changed
@@ -282,7 +272,24 @@ def update_session_garmin_data(
             changes[field_name] = (old_value, new_value)
             setattr(session, field_name, new_value)
 
-    # Save if there were changes
+    # Update datetime if requested and no collision with another session
+    if update_datetime is not None and session.datetime != update_datetime:
+        collision = (
+            SurfSession.objects.filter(
+                user=session.user, surfspot=session.surfspot, datetime=update_datetime
+            )
+            .exclude(pk=session.pk)
+            .exists()
+        )
+        if not collision:
+            changes["datetime"] = (session.datetime, update_datetime)
+            session.datetime = update_datetime
+
+    # Mark as having tracking data
+    if not session.has_tracking_import:
+        session.has_tracking_import = True
+        changes.setdefault("has_tracking_import", (False, True))
+
     if changes:
         session.save()
 
@@ -314,19 +321,64 @@ def _find_near_duplicate(user, spot, activity_data):
     )
 
 
-def _append_duplicate_info(results, activity_data):
+def _activity_label(activity_data: dict) -> str:
+    """Format activity title and date for user-facing messages."""
     title = activity_data.get("title", "Unknown")
     dt = activity_data.get("datetime")
     date_str = dt.strftime("%Y-%m-%d %H:%M") if dt else "Unknown date"
-    results["duplicate_info"].append(f"'{title}' on {date_str}")
+    return f"'{title}' on {date_str}"
 
 
-def _append_change_info(results, activity_data, changes):
-    title = activity_data.get("title", "Unknown")
-    dt = activity_data.get("datetime")
-    date_str = dt.strftime("%Y-%m-%d %H:%M") if dt else "Unknown date"
-    change_desc = ", ".join(changes.keys())
-    results["update_info"].append(f"'{title}' on {date_str} ({change_desc})")
+def _process_single_activity(
+    user, spot, activity_data: dict, update_mode: bool
+) -> tuple[str, str]:
+    """Process one CSV activity row. Returns (action, detail_str).
+
+    Actions: "created", "updated", "merged", "skipped", "error".
+    """
+    label = _activity_label(activity_data)
+    activity_dt = activity_data.get("datetime")
+
+    # Tier 1: Near-duplicate (±5 min)
+    near_dup = _find_near_duplicate(user, spot, activity_data)
+    if near_dup is not None:
+        if not has_tracking_data(near_dup):
+            # Manual session → auto-merge tracking data into it
+            changes = update_session_tracking_data(
+                near_dup, activity_data, update_datetime=activity_dt
+            )
+            return ("merged", label) if changes else ("skipped", label)
+
+        # Re-import: existing tracked session
+        if not update_mode:
+            return "skipped", label
+        changes = update_session_tracking_data(near_dup, activity_data)
+        if changes:
+            change_desc = ", ".join(changes.keys())
+            return "updated", f"{label} ({change_desc})"
+        return "skipped", label
+
+    # Tier 2: Overlapping manual session (rough timestamp within activity range)
+    activity_duration = activity_data.get("elapsed_time") or activity_data.get(
+        "session_time"
+    )
+    overlap = find_overlapping_session(user, spot, activity_dt, activity_duration)
+    if overlap is not None and not has_tracking_data(overlap):
+        changes = update_session_tracking_data(
+            overlap, activity_data, update_datetime=activity_dt
+        )
+        return ("merged", label) if changes else ("skipped", label)
+
+    # Tier 3: Create new session
+    create_session_from_activity_for_spot(user, activity_data, spot)
+    return "created", label
+
+
+def _build_warning_summary(count: int, details: list[str], template: str) -> str:
+    """Build a truncated warning summary from a list of detail strings."""
+    shown = ", ".join(details[:5])
+    more = f" and {len(details) - 5} more" if len(details) > 5 else ""
+    return template.format(count=count, details=f"{shown}{more}")
 
 
 def process_garmin_csv_upload_for_spot(
@@ -334,15 +386,8 @@ def process_garmin_csv_upload_for_spot(
 ) -> dict:
     """Process Garmin CSV upload for a specific spot.
 
-    Args:
-        user: User uploading the CSV
-        csv_content: CSV file content as string
-        spot: SurfSpot to assign sessions to
-        update_mode: If True, update existing sessions with new Garmin data
-
-    Returns:
-        Dictionary with results: success, sessions_created, sessions_updated, sessions_skipped, etc.
-
+    Returns dict with counts (sessions_created/updated/merged/skipped),
+    detail lists, warnings, and errors.
     """
     spot_tz = get_spot_timezone(spot) if spot else None
     parser = GarminCSVParser(csv_content, spot_timezone=spot_tz)
@@ -350,113 +395,85 @@ def process_garmin_csv_upload_for_spot(
         "success": True,
         "sessions_created": 0,
         "sessions_updated": 0,
+        "sessions_merged": 0,
         "sessions_skipped": 0,
         "duplicate_info": [],
         "update_info": [],
+        "merge_info": [],
         "errors": [],
         "warnings": [],
     }
 
     try:
-        # Process activities summary CSV
-        activities = parser.parse_activities_csv()
-
-        for activity_data in activities:
+        for activity_data in parser.parse_activities_csv():
             try:
-                # Check for near-duplicate before creating: same spot/user
-                # within 5 minutes with matching Garmin fingerprint data.
-                # This catches re-imports where the datetime differs by
-                # seconds (e.g. manual entry vs raw Garmin timestamp).
-                near_dup = _find_near_duplicate(user, spot, activity_data)
-                if near_dup is not None:
-                    if update_mode:
-                        changes = update_session_garmin_data(near_dup, activity_data)
-                        if changes:
-                            results["sessions_updated"] += 1
-                            _append_change_info(results, activity_data, changes)
-                        else:
-                            results["sessions_skipped"] += 1
-                            _append_duplicate_info(results, activity_data)
-                    else:
-                        results["sessions_skipped"] += 1
-                        _append_duplicate_info(results, activity_data)
-                    continue
-
-                with transaction.atomic():
-                    create_session_from_activity_for_spot(user, activity_data, spot)
-                results["sessions_created"] += 1
-            except IntegrityError:
-                # Exact duplicate (violates unique_together constraint)
-                if update_mode:
-                    try:
-                        existing_session = SurfSession.objects.get(
-                            user=user,
-                            surfspot=spot,
-                            datetime=activity_data.get("datetime"),
-                        )
-                        changes = update_session_garmin_data(
-                            existing_session, activity_data
-                        )
-                        if changes:
-                            results["sessions_updated"] += 1
-                            _append_change_info(results, activity_data, changes)
-                        else:
-                            results["sessions_skipped"] += 1
-                            _append_duplicate_info(results, activity_data)
-                    except SurfSession.DoesNotExist:
-                        results["errors"].append(
-                            f"Could not find session to update: '{activity_data.get('title', 'Unknown')}'"
-                        )
-                else:
-                    results["sessions_skipped"] += 1
-                    _append_duplicate_info(results, activity_data)
+                action, detail = _process_single_activity(
+                    user, spot, activity_data, update_mode
+                )
             except Exception as e:
-                results["errors"].append(
-                    f"Error creating session for '{activity_data.get('title', 'Unknown')}': {str(e)}"
+                action, detail = (
+                    "error",
+                    (
+                        f"Error creating session for "
+                        f"'{activity_data.get('title', 'Unknown')}': {e}"
+                    ),
                 )
 
-        # Add summary of updates to warnings
-        if results["sessions_updated"] > 0:
-            update_list = ", ".join(results["update_info"][:5])  # Show first 5
-            more_updates = (
-                f" and {len(results['update_info']) - 5} more"
-                if len(results["update_info"]) > 5
-                else ""
+            if action == "created":
+                results["sessions_created"] += 1
+            elif action == "updated":
+                results["sessions_updated"] += 1
+                results["update_info"].append(detail)
+            elif action == "merged":
+                results["sessions_merged"] += 1
+                results["merge_info"].append(detail)
+            elif action == "skipped":
+                results["sessions_skipped"] += 1
+                results["duplicate_info"].append(detail)
+            elif action == "error":
+                results["errors"].append(detail)
+
+        # Build warning summaries
+        summaries = [
+            (
+                "sessions_merged",
+                "merge_info",
+                "Merged {count} session(s) with existing manually logged sessions: {details}",
+            ),
+            (
+                "sessions_updated",
+                "update_info",
+                "Updated {count} session(s) with new smartwatch data: {details}",
+            ),
+        ]
+        for count_key, info_key, template in summaries:
+            if results[count_key] > 0:
+                results["warnings"].append(
+                    _build_warning_summary(
+                        results[count_key], results[info_key], template
+                    )
+                )
+
+        if results["sessions_skipped"] > 0:
+            skip_template = (
+                "Skipped {count} identical session(s) (no changes needed): {details}"
+                if update_mode
+                else "Skipped {count} duplicate session(s): {details}"
             )
             results["warnings"].append(
-                f"Updated {results['sessions_updated']} session(s) with new Garmin data: {update_list}{more_updates}"
+                _build_warning_summary(
+                    results["sessions_skipped"],
+                    results["duplicate_info"],
+                    skip_template,
+                )
             )
 
-        # Add summary of duplicates to warnings
-        if results["sessions_skipped"] > 0 and not update_mode:
-            duplicate_list = ", ".join(results["duplicate_info"][:5])  # Show first 5
-            more_dups = (
-                f" and {len(results['duplicate_info']) - 5} more"
-                if len(results["duplicate_info"]) > 5
-                else ""
-            )
-            results["warnings"].append(
-                f"Skipped {results['sessions_skipped']} duplicate session(s): {duplicate_list}{more_dups}"
-            )
-        elif results["sessions_skipped"] > 0 and update_mode:
-            duplicate_list = ", ".join(results["duplicate_info"][:5])
-            more_dups = (
-                f" and {len(results['duplicate_info']) - 5} more"
-                if len(results["duplicate_info"]) > 5
-                else ""
-            )
-            results["warnings"].append(
-                f"Skipped {results['sessions_skipped']} identical session(s) (no changes needed): {duplicate_list}{more_dups}"
-            )
-
-        # Add parser errors
         results["errors"].extend(parser.errors)
-
         if results["errors"]:
             results["success"] = False
 
     except Exception as e:
         results["success"] = False
-        results["errors"].append(f"Processing error: {str(e)}")
+        results["errors"].append(f"Processing error: {e}")
 
     return results

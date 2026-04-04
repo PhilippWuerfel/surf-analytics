@@ -101,6 +101,48 @@
         {% endif %}
     </div>
 </div>
+{% if chart_data.has_tracking_data %}
+<!-- Session Tracking -->
+<div class="mt-6">
+    <h2 class="text-xl font-semibold mb-2">Session Tracking {% include "components/hint.html" with text="How your tracked session metrics (from your smartwatch) relate to surf conditions. Bubble size shows the selected metric — larger bubbles mean higher values. Discover which conditions lead to more waves, faster rides, or longer sessions." %}</h2>
+    <p class="text-sm text-gray-500 mb-4">
+        Sessions with smartwatch data &middot; bubble size = selected metric
+    </p>
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 mb-3">
+        <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-sm bg-rating-favorite"></span> Favorite</span>
+        <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-sm bg-rating-good"></span> Good (4-5)</span>
+        <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-sm bg-rating-neutral"></span> Neutral (3)</span>
+        <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-sm bg-rating-poor"></span> Poor (1-2)</span>
+        <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-sm bg-rating-unrated"></span> Unrated</span>
+        <span class="ml-auto">
+            <label for="tracking-metric-select" class="sr-only">Metric</label>
+            <select id="tracking-metric-select" class="text-sm border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                <option value="total_waves">Total Waves</option>
+                <option value="surf_distance">Surf Distance ({{ session_units.surf_distance }})</option>
+                <option value="max_speed">Max Speed ({{ session_units.max_speed }})</option>
+                <option value="longest_wave">Longest Wave ({{ session_units.longest_wave }})</option>
+                <option value="session_time">Session Time (min)</option>
+            </select>
+        </span>
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {% if chart_data.tracking_swell_bubble %}
+        <div class="bg-white rounded-lg shadow-sm border p-4">
+            <h3 class="text-sm font-medium text-gray-700 mb-2">Swell Height vs Period</h3>
+            <div id="chart-tracking-swell-bubble" style="width:100%; height:260px;"
+                 data-session-url="{% url 'surf:session_detail' session_id=0 %}"></div>
+        </div>
+        {% endif %}
+        {% if chart_data.tracking_wind_bubble %}
+        <div class="bg-white rounded-lg shadow-sm border p-4">
+            <h3 class="text-sm font-medium text-gray-700 mb-2">Wind Speed vs Direction</h3>
+            <div id="chart-tracking-wind-bubble" style="width:100%; height:260px;"
+                 data-session-url="{% url 'surf:session_detail' session_id=0 %}"></div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
 {{ chart_data|json_script:"chart-data" }}
 {% else %}
 <div class="bg-white rounded-lg shadow-sm border p-6 mt-6">
@@ -110,40 +152,70 @@
     </div>
 </div>
 {% endif %}
-{% if session_stats %}
-<!-- Session Condition Stats -->
-<div class="bg-white rounded-lg shadow-sm border p-6 mt-6">
-    <h2 class="text-xl font-semibold mb-4">Session Condition Stats {% include "components/hint.html" with text="Aggregated condition ranges across all your sessions — the actual conditions you've surfed in at this spot." %}</h2>
-    {% with s=session_stats u=session_stats_units %}
-    <p class="text-sm text-gray-500 mb-3">Based on {{ s.sessions_count }} session{{ s.sessions_count|pluralize }}</p>
-    <div class="text-gray-600 space-y-1 text-sm">
-        {% if s.swell_direction_true_min and s.swell_direction_true_max %}
-            <p>Swell Direction: {{ s.swell_direction_true_min|floatformat:0 }}° - {{ s.swell_direction_true_max|floatformat:0 }}° <span class="text-gray-400">(avg {{ s.swell_direction_avg_min|floatformat:0 }}° - {{ s.swell_direction_avg_max|floatformat:0 }}°)</span></p>
-        {% elif s.swell_direction_avg_min and s.swell_direction_avg_max %}
-            <p>Swell Direction: {{ s.swell_direction_avg_min|floatformat:0 }}° - {{ s.swell_direction_avg_max|floatformat:0 }}°</p>
-        {% endif %}
-        {% if s.swell_size_true_min and s.swell_size_true_max %}
-            <p>Swell Size: {{ s.swell_size_true_min|floatformat:1 }}{{ u.swell_size_avg_min }} - {{ s.swell_size_true_max|floatformat:1 }}{{ u.swell_size_avg_max }} <span class="text-gray-400">(avg {{ s.swell_size_avg_min|floatformat:1 }} - {{ s.swell_size_avg_max|floatformat:1 }})</span></p>
-        {% elif s.swell_size_avg_min and s.swell_size_avg_max %}
-            <p>Swell Size: {{ s.swell_size_avg_min|floatformat:1 }}{{ u.swell_size_avg_min }} - {{ s.swell_size_avg_max|floatformat:1 }}{{ u.swell_size_avg_max }}</p>
-        {% endif %}
-        {% if s.swell_wave_period_true_min and s.swell_wave_period_true_max %}
-            <p>Swell Period: {{ s.swell_wave_period_true_min|floatformat:1 }}{{ u.swell_wave_period_avg_min }} - {{ s.swell_wave_period_true_max|floatformat:1 }}{{ u.swell_wave_period_avg_max }} <span class="text-gray-400">(avg {{ s.swell_wave_period_avg_min|floatformat:1 }} - {{ s.swell_wave_period_avg_max|floatformat:1 }})</span></p>
-        {% elif s.swell_wave_period_avg_min and s.swell_wave_period_avg_max %}
-            <p>Swell Period: {{ s.swell_wave_period_avg_min|floatformat:1 }}{{ u.swell_wave_period_avg_min }} - {{ s.swell_wave_period_avg_max|floatformat:1 }}{{ u.swell_wave_period_avg_max }}</p>
-        {% endif %}
-        {% if s.wind_direction_true_min and s.wind_direction_true_max %}
-            <p>Wind Direction: {{ s.wind_direction_true_min|floatformat:0 }}° - {{ s.wind_direction_true_max|floatformat:0 }}° <span class="text-gray-400">(avg {{ s.wind_direction_avg_min|floatformat:0 }}° - {{ s.wind_direction_avg_max|floatformat:0 }}°)</span></p>
-        {% elif s.wind_direction_avg_min and s.wind_direction_avg_max %}
-            <p>Wind Direction: {{ s.wind_direction_avg_min|floatformat:0 }}° - {{ s.wind_direction_avg_max|floatformat:0 }}°</p>
-        {% endif %}
-        {% if s.wind_speed_true_min and s.wind_speed_true_max %}
-            <p>Wind Speed: {{ s.wind_speed_true_min|floatformat:1 }}{{ u.wind_speed_avg_min }} - {{ s.wind_speed_true_max|floatformat:1 }}{{ u.wind_speed_avg_max }} <span class="text-gray-400">(avg {{ s.wind_speed_avg_min|floatformat:1 }} - {{ s.wind_speed_avg_max|floatformat:1 }})</span></p>
-        {% elif s.wind_speed_avg_min and s.wind_speed_avg_max %}
-            <p>Wind Speed: {{ s.wind_speed_avg_min|floatformat:1 }}{{ u.wind_speed_avg_min }} - {{ s.wind_speed_avg_max|floatformat:1 }}{{ u.wind_speed_avg_max }}</p>
-        {% endif %}
+{% if session_stats or tracking_stats %}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-6">
+    {% if session_stats %}
+    <!-- Session Condition Stats -->
+    <div class="bg-white rounded-lg shadow-sm border p-6">
+        <h2 class="text-xl font-semibold mb-4">Session Condition Stats {% include "components/hint.html" with text="Aggregated condition ranges across all your sessions — the actual conditions you've surfed in at this spot." %}</h2>
+        {% with s=session_stats u=session_stats_units %}
+        <p class="text-sm text-gray-500 mb-3">Based on {{ s.sessions_count }} session{{ s.sessions_count|pluralize }}</p>
+        <div class="text-gray-600 space-y-1 text-sm">
+            {% if s.swell_direction_true_min and s.swell_direction_true_max %}
+                <p>Swell Direction: {{ s.swell_direction_true_min|floatformat:0 }}° - {{ s.swell_direction_true_max|floatformat:0 }}° <span class="text-gray-400">(avg {{ s.swell_direction_avg_min|floatformat:0 }}° - {{ s.swell_direction_avg_max|floatformat:0 }}°)</span></p>
+            {% elif s.swell_direction_avg_min and s.swell_direction_avg_max %}
+                <p>Swell Direction: {{ s.swell_direction_avg_min|floatformat:0 }}° - {{ s.swell_direction_avg_max|floatformat:0 }}°</p>
+            {% endif %}
+            {% if s.swell_size_true_min and s.swell_size_true_max %}
+                <p>Swell Size: {{ s.swell_size_true_min|floatformat:1 }}{{ u.swell_size_avg_min }} - {{ s.swell_size_true_max|floatformat:1 }}{{ u.swell_size_avg_max }} <span class="text-gray-400">(avg {{ s.swell_size_avg_min|floatformat:1 }} - {{ s.swell_size_avg_max|floatformat:1 }})</span></p>
+            {% elif s.swell_size_avg_min and s.swell_size_avg_max %}
+                <p>Swell Size: {{ s.swell_size_avg_min|floatformat:1 }}{{ u.swell_size_avg_min }} - {{ s.swell_size_avg_max|floatformat:1 }}{{ u.swell_size_avg_max }}</p>
+            {% endif %}
+            {% if s.swell_wave_period_true_min and s.swell_wave_period_true_max %}
+                <p>Swell Period: {{ s.swell_wave_period_true_min|floatformat:1 }}{{ u.swell_wave_period_avg_min }} - {{ s.swell_wave_period_true_max|floatformat:1 }}{{ u.swell_wave_period_avg_max }} <span class="text-gray-400">(avg {{ s.swell_wave_period_avg_min|floatformat:1 }} - {{ s.swell_wave_period_avg_max|floatformat:1 }})</span></p>
+            {% elif s.swell_wave_period_avg_min and s.swell_wave_period_avg_max %}
+                <p>Swell Period: {{ s.swell_wave_period_avg_min|floatformat:1 }}{{ u.swell_wave_period_avg_min }} - {{ s.swell_wave_period_avg_max|floatformat:1 }}{{ u.swell_wave_period_avg_max }}</p>
+            {% endif %}
+            {% if s.wind_direction_true_min and s.wind_direction_true_max %}
+                <p>Wind Direction: {{ s.wind_direction_true_min|floatformat:0 }}° - {{ s.wind_direction_true_max|floatformat:0 }}° <span class="text-gray-400">(avg {{ s.wind_direction_avg_min|floatformat:0 }}° - {{ s.wind_direction_avg_max|floatformat:0 }}°)</span></p>
+            {% elif s.wind_direction_avg_min and s.wind_direction_avg_max %}
+                <p>Wind Direction: {{ s.wind_direction_avg_min|floatformat:0 }}° - {{ s.wind_direction_avg_max|floatformat:0 }}°</p>
+            {% endif %}
+            {% if s.wind_speed_true_min and s.wind_speed_true_max %}
+                <p>Wind Speed: {{ s.wind_speed_true_min|floatformat:1 }}{{ u.wind_speed_avg_min }} - {{ s.wind_speed_true_max|floatformat:1 }}{{ u.wind_speed_avg_max }} <span class="text-gray-400">(avg {{ s.wind_speed_avg_min|floatformat:1 }} - {{ s.wind_speed_avg_max|floatformat:1 }})</span></p>
+            {% elif s.wind_speed_avg_min and s.wind_speed_avg_max %}
+                <p>Wind Speed: {{ s.wind_speed_avg_min|floatformat:1 }}{{ u.wind_speed_avg_min }} - {{ s.wind_speed_avg_max|floatformat:1 }}{{ u.wind_speed_avg_max }}</p>
+            {% endif %}
+        </div>
+        {% endwith %}
     </div>
-    {% endwith %}
+    {% endif %}
+    {% if tracking_stats %}
+    <!-- Session Tracking Stats -->
+    <div class="bg-white rounded-lg shadow-sm border p-6">
+        <h2 class="text-xl font-semibold mb-4">Session Tracking Stats {% include "components/hint.html" with text="Aggregated smartwatch metrics across all your sessions at this spot — min, max, and median values from your smartwatch data." %}</h2>
+        <p class="text-sm text-gray-500 mb-3">Based on sessions with smartwatch data</p>
+        {% with g=tracking_stats u=session_units %}
+        <div class="text-gray-600 space-y-1 text-sm">
+            {% if g.total_waves_min != None %}
+                <p>Total Waves: {{ g.total_waves_min }} - {{ g.total_waves_max }} <span class="text-gray-400">(median {{ g.total_waves_median|floatformat:0 }})</span></p>
+            {% endif %}
+            {% if g.surf_distance_min != None %}
+                <p>Surf Distance: {{ g.surf_distance_min|floatformat:2 }} {{ u.surf_distance }} - {{ g.surf_distance_max|floatformat:2 }} {{ u.surf_distance }} <span class="text-gray-400">(median {{ g.surf_distance_median|floatformat:2 }} {{ u.surf_distance }})</span></p>
+            {% endif %}
+            {% if g.max_speed_min != None %}
+                <p>Max Speed: {{ g.max_speed_min|floatformat:1 }} {{ u.max_speed }} - {{ g.max_speed_max|floatformat:1 }} {{ u.max_speed }} <span class="text-gray-400">(median {{ g.max_speed_median|floatformat:1 }} {{ u.max_speed }})</span></p>
+            {% endif %}
+            {% if g.longest_wave_min != None %}
+                <p>Longest Wave: {{ g.longest_wave_min|floatformat:0 }} {{ u.longest_wave }} - {{ g.longest_wave_max|floatformat:0 }} {{ u.longest_wave }} <span class="text-gray-400">(median {{ g.longest_wave_median|floatformat:0 }} {{ u.longest_wave }})</span></p>
+            {% endif %}
+            {% if g.session_time_min != None %}
+                <p>Session Time: {{ g.session_time_min|floatformat:0 }} min - {{ g.session_time_max|floatformat:0 }} min <span class="text-gray-400">(median {{ g.session_time_median|floatformat:0 }} min)</span></p>
+            {% endif %}
+        </div>
+        {% endwith %}
+    </div>
+    {% endif %}
 </div>
 {% endif %}
 

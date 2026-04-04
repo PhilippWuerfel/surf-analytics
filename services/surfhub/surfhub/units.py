@@ -10,7 +10,8 @@ from __future__ import annotations
 CONVERSIONS = {
     "length": lambda v: v * 3.28084,  # m → ft
     "speed": lambda v: v * 0.621371,  # km/h → mph
-    "session_speed": lambda v: v * 2.23694,  # m/s → mph
+    "session_speed": lambda v: v * 0.621371,  # km/h → mph
+    "distance": lambda v: v * 0.621371,  # km → mi
     "temperature": lambda v: (v * 9 / 5) + 32,  # °C → °F
     "precipitation": lambda v: v * 0.0393701,  # mm → in
     "pressure": lambda v: v * 0.029529983071445,  # hPa → inHg
@@ -21,7 +22,7 @@ UNIT_LABELS = {
     "metric": {
         "length": "m",
         "speed": "km/h",
-        "session_speed": "m/s",
+        "session_speed": "km/h",
         "direction": "°",
         "period": "s",
         "temperature": "°C",
@@ -57,8 +58,8 @@ _FIELD_TYPE_RULES = [
     ("swell_size", "length"),
     ("wave_height", "length"),
     ("longest_wave", "length"),
-    ("surf_distance", "length"),
-    ("distance", "length"),
+    ("surf_distance", "distance"),
+    ("distance", "distance"),
     ("avg_surf_speed", "session_speed"),
     ("avg_speed", "session_speed"),
     ("max_speed", "session_speed"),

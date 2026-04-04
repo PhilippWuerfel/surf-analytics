@@ -34,8 +34,8 @@ class CSVUploadForm(forms.Form):
     update_existing_sessions = forms.BooleanField(
         required=False,
         initial=False,
-        label="Update existing sessions if Garmin data differs",
-        help_text="When checked, sessions with the same spot and date will be updated with new Garmin data (session time, distance, waves, etc.). Your ratings and comments will be preserved.",
+        label="Update previously imported sessions",
+        help_text="When checked, previously imported sessions will be updated with newer smartwatch data. Merging with manually logged sessions always happens automatically.",
         widget=forms.CheckboxInput(
             attrs={
                 "class": "rounded border-gray-300 text-blue-600 shadow-sm focus:border-blue-500 focus:ring-blue-500"
