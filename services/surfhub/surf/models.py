@@ -5,6 +5,7 @@ from django_countries.fields import CountryField
 User = get_user_model()
 
 WAVE_SIZE_CHOICES = [
+    ("flat", "Flat"),
     ("knee-waist", "Knee to Waist"),
     ("waist-chest", "Waist to Chest"),
     ("chest-head", "Chest to Head"),

@@ -114,7 +114,7 @@ Plus `sessions_count` and `last_updated`. Avg = mean of per-session extremes. Tr
 - Unique constraint: one session per (surfspot, datetime, user)
 
 ### Wave Size
-- `wave_size` (CharField, optional) - body-relative scale: knee-waist, waist-chest, chest-head, overhead+
+- `wave_size` (CharField, optional) - body-relative scale: flat, knee-waist, waist-chest, chest-head, overhead+
 - Displayed as badge in session list and detail views
 
 ### Ratings (1-5 stars each)
