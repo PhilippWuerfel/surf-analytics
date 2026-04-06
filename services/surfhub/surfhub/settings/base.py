@@ -177,6 +177,7 @@ STATIC_URL = "static/"
 STATIC_ROOT = os.path.join(BASE_DIR, "static")
 STATICFILES_DIRS = [
     ("js", os.path.join(BASE_DIR, "theme", "static_src", "js")),
+    ("vendor", os.path.join(BASE_DIR, "theme", "static_src", "vendor")),
 ]
 
 # Default primary key field type

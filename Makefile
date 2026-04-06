@@ -1,4 +1,4 @@
-.PHONY: install lint format format-fix test test-all check ci typecheck up down logs migrate smoke
+.PHONY: install vendor lint format format-fix test test-all check ci typecheck up down logs migrate smoke
 
 SVC := services/surfhub
 
@@ -6,6 +6,9 @@ SVC := services/surfhub
 
 install:
 	cd $(SVC) && uv sync --extra test
+
+vendor:
+	cd $(SVC) && bash scripts/fetch-vendor-js.sh
 
 # --- Lint & Format ---
 

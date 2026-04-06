@@ -52,6 +52,9 @@ RUN uv sync --frozen
 # Copy application files
 COPY . .
 
+# Download vendored JS/CSS dependencies (self-hosted instead of CDN)
+RUN bash scripts/fetch-vendor-js.sh
+
 # Copy built CSS from css-builder stage
 COPY --from=css-builder /app/theme/static/css/dist /app/theme/static/css/dist
 
