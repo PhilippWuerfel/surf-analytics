@@ -522,7 +522,7 @@ def get_session_condition_chart_data(spot, user, prefs=None):
 
 # --- Derive preferences from session history ---
 
-MIN_SESSIONS_FOR_SUGGEST = 5
+MIN_OBSERVATIONS_FOR_SUGGEST = 5
 MIN_SPOT_CHECK_RATING_FOR_SUGGEST = 4
 _PERCENTILE_LOW = 25
 _PERCENTILE_HIGH = 75
@@ -608,7 +608,7 @@ def derive_spot_preferences(spot, user):
     """
     all_weather = _collect_log_weather(spot, user)
     session_weather = [r for r in all_weather if _is_positive_observation(r)]
-    if len(session_weather) < MIN_SESSIONS_FOR_SUGGEST:
+    if len(session_weather) < MIN_OBSERVATIONS_FOR_SUGGEST:
         return None
 
     prefs = {}
@@ -745,6 +745,23 @@ def _compute_tracking_stats(spot, user):
     return result if has_data else None
 
 
+def get_suggest_threshold_context(spot, user):
+    """Compute CTA threshold context for auto-suggest.
+
+    Uses the same logic as ``derive_spot_preferences`` — positive observations
+    are sessions (unless rated <= 3) plus spot checks rated >= threshold.
+    """
+    all_weather = _collect_log_weather(spot, user)
+    positive_count = sum(1 for r in all_weather if _is_positive_observation(r))
+    return {
+        "positive_observation_count": positive_count,
+        "min_observations_for_suggest": MIN_OBSERVATIONS_FOR_SUGGEST,
+        "observations_until_suggest": max(
+            0, MIN_OBSERVATIONS_FOR_SUGGEST - positive_count
+        ),
+    }
+
+
 def get_insights_tab_context(spot, user):
     """Assemble context for the spot Insights tab partial."""
     from ..utils import get_spot_timezone
@@ -755,8 +772,6 @@ def get_insights_tab_context(spot, user):
     chart_data = get_session_condition_chart_data(spot, user, prefs=prefs)
     session_count = spot.sessions.filter(user=user).count()
     spot_check_count = SurfSpotCheck.objects.filter(surfspot=spot, user=user).count()
-
-    sessions_until_suggest = max(0, MIN_SESSIONS_FOR_SUGGEST - session_count)
 
     from .scoring import DEFAULT_WEIGHTS
 
@@ -771,8 +786,7 @@ def get_insights_tab_context(spot, user):
         "tracking_stats": tracking_stats,
         "session_count": session_count,
         "spot_check_count": spot_check_count,
-        "min_sessions_for_suggest": MIN_SESSIONS_FOR_SUGGEST,
-        "sessions_until_suggest": sessions_until_suggest,
+        **get_suggest_threshold_context(spot, user),
         "chart_data": chart_data,
         "weight_display": weight_display,
     }

@@ -94,7 +94,7 @@ Plus `sessions_count` and `last_updated`. Avg = mean of per-session extremes. Tr
 ### Spot Detail — Insights Tab
 - **AnglePicker**: Interactive Leaflet map widget showing swell (blue) and wind (teal) direction windows. Readonly in display mode, editable with draggable handles in edit mode. Built-in Leaflet L.Control legend.
 - **My Optimal Conditions**: HTMX inline editing. Display mode shows preference summary + "Edit" link. Edit mode shows AnglePicker + all preference fields. Saves via HTMX POST without page reload.
-- **CTA logic** (no preferences set): <5 sessions → "Set Your Optimal Conditions" button. >=5 sessions → "Auto-suggest from X Sessions" button.
+- **CTA logic** (no preferences set): <5 positive observations → "Set Your Optimal Conditions" button. >=5 positive observations → "Auto-suggest from X Observations" button. Positive observations = sessions (unless rated <=3) + spot checks rated >=4, matched to weather data. Threshold computed by `get_suggest_threshold_context()`.
 - **Condition Charts** (6 Plotly charts): Merge sessions + spot checks into unified visualizations colored by rating bucket. Charts: swell height histogram, swell direction polar, swell scatter (period vs height), wind gust histogram, wind direction polar, wind scatter (direction vs speed).
   - **Rating buckets**: favorite (emerald-700), good 4-5 (emerald-500), neutral 3 (gray-400), poor 1-2 (violet-500), unrated (blue-500). Color-blind friendly purple-grey-green palette. Favorites override rating — a favorite session always goes into the "favorite" bucket.
   - **Histograms**: Stacked bars by rating bucket (`barmode: 'stack'`). Best range shown as shaded region.

@@ -24,7 +24,6 @@ from .forms import (
 from .models import SurfSession, SurfSpot, SurfSpotCheck, UserSurfSpotPreferences
 from .services import (
     DEFAULT_WEIGHTS,
-    MIN_SESSIONS_FOR_SUGGEST,
     can_edit_spot,
     can_view_spot,
     derive_spot_preferences,
@@ -36,6 +35,7 @@ from .services import (
     get_session_detail_context,
     get_spot_check_detail_context,
     get_spot_detail_forecast_context,
+    get_suggest_threshold_context,
     localize_to_utc,
     process_garmin_csv_upload_for_spot,
 )
@@ -642,7 +642,6 @@ def spot_preferences_partial(request: HttpRequest, spot_id: int) -> HttpResponse
         return render(request, "surf/includes/spot_preferences_partial.html", {})
 
     prefs = UserSurfSpotPreferences.for_user_spot(request.user, spot)
-    session_count = spot.sessions.filter(user=request.user).count()
     edit_mode = request.GET.get("edit") == "1"
 
     return render(
@@ -651,9 +650,7 @@ def spot_preferences_partial(request: HttpRequest, spot_id: int) -> HttpResponse
         {
             "spot": spot,
             "prefs": prefs,
-            "session_count": session_count,
-            "min_sessions_for_suggest": MIN_SESSIONS_FOR_SUGGEST,
-            "sessions_until_suggest": max(0, MIN_SESSIONS_FOR_SUGGEST - session_count),
+            **get_suggest_threshold_context(spot, request.user),
             "edit_mode": edit_mode,
             **_weight_context(prefs),
         },
@@ -750,16 +747,13 @@ def spot_preferences_save(request: HttpRequest, spot_id: int) -> HttpResponse:
                 setattr(prefs, field, float(value))
     prefs.save()
 
-    session_count = spot.sessions.filter(user=request.user).count()
     return render(
         request,
         "surf/includes/spot_preferences_partial.html",
         {
             "spot": spot,
             "prefs": prefs,
-            "session_count": session_count,
-            "min_sessions_for_suggest": MIN_SESSIONS_FOR_SUGGEST,
-            "sessions_until_suggest": max(0, MIN_SESSIONS_FOR_SUGGEST - session_count),
+            **get_suggest_threshold_context(spot, request.user),
             "edit_mode": False,
             **_weight_context(prefs),
         },
@@ -786,16 +780,13 @@ def spot_preferences_suggest(request: HttpRequest, spot_id: int) -> HttpResponse
         prefs.auto_derive_preferences = False
         prefs.auto_derive_weights = False
 
-    session_count = spot.sessions.filter(user=request.user).count()
     return render(
         request,
         "surf/includes/spot_preferences_partial.html",
         {
             "spot": spot,
             "prefs": prefs,
-            "session_count": session_count,
-            "min_sessions_for_suggest": MIN_SESSIONS_FOR_SUGGEST,
-            "sessions_until_suggest": max(0, MIN_SESSIONS_FOR_SUGGEST - session_count),
+            **get_suggest_threshold_context(spot, request.user),
             "edit_mode": True,
             **_weight_context(prefs),
         },

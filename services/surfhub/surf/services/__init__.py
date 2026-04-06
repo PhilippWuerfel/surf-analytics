@@ -6,10 +6,11 @@ but use Django ORM freely. Organized by capability.
 
 from ..utils import localize_to_utc
 from .analytics import (
-    MIN_SESSIONS_FOR_SUGGEST,
+    MIN_OBSERVATIONS_FOR_SUGGEST,
     derive_spot_preferences,
     get_insights_tab_context,
     get_session_condition_chart_data,
+    get_suggest_threshold_context,
 )
 from .forecast import (
     ensure_forecast_fresh,
@@ -44,10 +45,11 @@ from .weather import (
 
 __all__ = [
     # analytics
-    "MIN_SESSIONS_FOR_SUGGEST",
+    "MIN_OBSERVATIONS_FOR_SUGGEST",
     "derive_spot_preferences",
     "get_insights_tab_context",
     "get_session_condition_chart_data",
+    "get_suggest_threshold_context",
     # garmin
     "process_garmin_csv_upload_for_spot",
     # merge

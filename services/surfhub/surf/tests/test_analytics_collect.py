@@ -6,12 +6,14 @@ import pytest
 from django.utils import timezone
 
 from surf.services.analytics import (
+    MIN_OBSERVATIONS_FOR_SUGGEST,
     _bin_linear_by_rating,
     _collect_log_weather,
     _compute_tracking_stats,
     _rating_bucket,
     derive_spot_preferences,
     get_session_condition_chart_data,
+    get_suggest_threshold_context,
 )
 
 
@@ -300,6 +302,65 @@ class TestDeriveSpotPreferencesWithSpotChecks:
         result = derive_spot_preferences(spot, user)
 
         assert result is not None
+
+
+@pytest.mark.django_db
+class TestSuggestThresholdContext:
+    """Tests for get_suggest_threshold_context — CTA threshold counts."""
+
+    def test_sessions_only(self, user, spot, make_session, make_weather, now):
+        for i in range(3):
+            dt = now - timedelta(days=i)
+            make_session(dt=dt)
+            make_weather(dt=dt)
+
+        ctx = get_suggest_threshold_context(spot, user)
+
+        assert ctx["positive_observation_count"] == 3
+        assert ctx["observations_until_suggest"] == 2
+        assert ctx["min_observations_for_suggest"] == MIN_OBSERVATIONS_FOR_SUGGEST
+
+    def test_sessions_plus_good_spot_checks(
+        self, user, spot, make_session, make_spot_check, make_weather, now
+    ):
+        # 3 sessions + 2 good spot checks = 5 positive observations
+        for i in range(3):
+            dt = now - timedelta(days=i)
+            make_session(dt=dt)
+            make_weather(dt=dt)
+        for i in range(3, 5):
+            dt = now - timedelta(days=i)
+            make_spot_check(dt=dt, surf_condition_rating=4)
+            make_weather(dt=dt)
+
+        ctx = get_suggest_threshold_context(spot, user)
+
+        assert ctx["positive_observation_count"] == 5
+        assert ctx["observations_until_suggest"] == 0
+
+    def test_low_rated_spot_checks_excluded(
+        self, user, spot, make_session, make_spot_check, make_weather, now
+    ):
+        # 3 sessions + 2 bad spot checks = only 3 positive
+        for i in range(3):
+            dt = now - timedelta(days=i)
+            make_session(dt=dt)
+            make_weather(dt=dt)
+        for i in range(3, 5):
+            dt = now - timedelta(days=i)
+            make_spot_check(dt=dt, surf_condition_rating=2)
+            make_weather(dt=dt)
+
+        ctx = get_suggest_threshold_context(spot, user)
+
+        assert ctx["positive_observation_count"] == 3
+        assert ctx["observations_until_suggest"] == 2
+
+    def test_empty_spot(self, user, spot):
+        ctx = get_suggest_threshold_context(spot, user)
+
+        assert ctx["positive_observation_count"] == 0
+        assert ctx["observations_until_suggest"] == MIN_OBSERVATIONS_FOR_SUGGEST
 
 
 class TestRatingBucket:
