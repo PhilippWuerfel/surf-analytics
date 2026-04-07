@@ -110,5 +110,6 @@ urlpatterns = [
         name="convert_spot_check_to_session",
     ),
     path("plan/", views.plan, name="plan"),
+    path("plan/results/", views.plan_results, name="plan_results"),
     path("map/", views.spot_map, name="spot_map"),
 ]

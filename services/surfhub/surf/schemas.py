@@ -73,3 +73,32 @@ class ForecastDay(BaseModel):
     sunrise_label: str
     sunset_label: str
     units: dict[str, str] = {}
+
+
+# ---------------------------------------------------------------------------
+# Trip Planner schemas
+# ---------------------------------------------------------------------------
+
+
+class TripDayCell(BaseModel):
+    """Single cell in the spot x day trip planner matrix."""
+
+    date: str  # ISO date
+    day_label: str  # "Mon 7"
+    best_score: float | None = None
+    avg_score: float | None = None
+    best_hours: str | None = None  # "7:00–11:00" or "7:00, 14:00–16:00"
+    best_hour: int | None = None
+
+
+class TripSpotResult(BaseModel):
+    """One row in the trip planner matrix."""
+
+    spot_id: int
+    spot_name: str
+    region: str
+    country: str
+    distance_km: float
+    days: list[TripDayCell]
+    peak_score: float  # best score across all days, for ranking
+    has_prefs: bool  # True = ranked section, False = discover section

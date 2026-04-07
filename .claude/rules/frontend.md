@@ -16,9 +16,16 @@ Docker dev mounts `./services/surfhub:/app`, overriding container-built CSS. Whe
 - Option 1: `cd services/surfhub/theme/static_src && npm run build` (one-off) or `npm run dev` (watch)
 - Option 2: `docker compose down && docker compose up -d --build` (remove volume mount temporarily)
 
-## Static Files
-- **Source of truth**: `theme/static_src/js/` — edit JS files here only
-- `static/js/` is gitignored collectstatic output — never edit directly
+## Static Files — Source vs Build Output
+Two directories look similar but serve different purposes. **Always verify the path before editing.**
+
+| Path | Role | Editable? |
+|------|------|-----------|
+| `theme/static_src/src/styles.css` | CSS source (Tailwind) | **Yes** |
+| `theme/static_src/js/` | App JS source (chart-colors, conditions-viz) | **Yes** |
+| `theme/static_src/vendor/` | Vendored libs (HTMX, Alpine, Leaflet) | No — use `make vendor` |
+| `theme/static/css/dist/` | Compiled CSS output | **Never** — auto-generated |
+| `static/js/`, `static/css/` | collectstatic output | **Never** — auto-generated |
 
 ## Design System
 - **Design tokens** defined in `theme/static_src/src/styles.css` — read it for available colors, fonts, spacing

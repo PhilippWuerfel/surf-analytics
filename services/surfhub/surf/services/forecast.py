@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from django.utils import timezone
@@ -12,11 +12,13 @@ from surf.schemas import ForecastDay, ForecastHour, PreferenceRange
 from surfhub.units import convert_value, get_units_for_fields, resolve_wind_speed_unit
 from weather.schemas import TidalInfo, TideExtreme, TidePoint
 from weather.services import weather_service_manager
-from weather.sun import get_sun_times
+from weather.sun import get_sun_times_local
 from weather.tasks import fetch_forecast_for_spot
 
 from ..models import UserSurfSpotPreferences
 from ..utils import get_spot_timezone
+from .scoring import has_complete_preferences, preference_score
+from .tide_scoring import compute_tide_phase, interpolate_tide_height
 
 FORECAST_STALE_HOURS = 4
 
@@ -52,7 +54,7 @@ def _classify_tidal_strength(tidal_range, spring_range):
     return "strong"
 
 
-def _get_tide_data(spot, target_date, spot_tz):
+def get_tide_data(spot, target_date, spot_tz):
     """Get tide predictions for a target day.
 
     Returns (tide_points, tide_extremes, tidal_info) where:
@@ -127,6 +129,66 @@ def _get_tide_data(spot, target_date, spot_tz):
     return tide, tide_extremes, tidal_info, tide_points_buffered, tide_extremes_buffered
 
 
+def weather_data_to_row(wd, spot_tz: ZoneInfo) -> dict:
+    """Convert a WeatherData instance to a scoring-compatible dict.
+
+    Shared by forecast serialization and trip planner scoring.
+    """
+    local_dt = wd.datetime.astimezone(spot_tz)
+    return {
+        "hour": local_dt.hour,
+        "time_label": local_dt.strftime("%H:%M"),
+        "swell_height": wd.swell_wave_height,
+        "swell_direction": wd.swell_wave_direction,
+        "swell_period": wd.swell_wave_period,
+        "secondary_swell_height": wd.secondary_swell_wave_height,
+        "secondary_swell_direction": wd.secondary_swell_wave_direction,
+        "secondary_swell_period": wd.secondary_swell_wave_period,
+        "wind_speed": wd.wind_speed,
+        "wind_direction": wd.wind_direction,
+        "gust": wd.gust,
+        "air_temperature": wd.air_temperature,
+        "water_temperature": wd.sea_surface_temperature,
+        "sea_level": wd.sea_level_height_msl,
+        "tide_height": None,  # injected later
+        "tide_phase": None,  # injected later
+    }
+
+
+def inject_tide_into_hours(
+    hour_dicts: list[dict],
+    spot,
+    target_date: date,
+    spot_tz: ZoneInfo,
+) -> tuple[list[TidePoint], list[TideExtreme], TidalInfo | None]:
+    """Inject tide height and phase into hour dicts (in-place).
+
+    Returns ``(tide, tide_extremes, tidal_info)`` for display use.
+    """
+    tide, tide_extremes, tidal_info, tide_buf, extremes_buf = get_tide_data(
+        spot, target_date, spot_tz
+    )
+    for h in hour_dicts:
+        height = interpolate_tide_height(h["hour"], tide_buf)
+        h["tide_height"] = height
+        h["tide_phase"] = compute_tide_phase(height, extremes_buf, h["hour"])
+    return tide, tide_extremes, tidal_info
+
+
+def score_hours(hour_dicts: list[dict], prefs: UserSurfSpotPreferences) -> None:
+    """Score each hour dict with preference_score (in-place).
+
+    Sets ``h["pref_score"]`` for each hour. Uses None if prefs are incomplete.
+    """
+    if has_complete_preferences(prefs):
+        for h in hour_dicts:
+            s = preference_score(h, prefs)
+            h["pref_score"] = round(s, 3) if s is not None else None
+    else:
+        for h in hour_dicts:
+            h["pref_score"] = None
+
+
 def serialize_forecast_day(
     forecast_hours, prefs, spot, spot_tz, unit_system, target_date, wind_speed_unit=""
 ):
@@ -150,57 +212,20 @@ def serialize_forecast_day(
         local_dt = wd.datetime.astimezone(spot_tz)
         if local_dt.date() != target_date:
             continue
-        hour_dicts.append(
-            {
-                "hour": local_dt.hour,
-                "time_label": local_dt.strftime("%H:%M"),
-                "swell_height": wd.swell_wave_height,
-                "swell_direction": wd.swell_wave_direction,
-                "swell_period": wd.swell_wave_period,
-                "secondary_swell_height": wd.secondary_swell_wave_height,
-                "secondary_swell_direction": wd.secondary_swell_wave_direction,
-                "secondary_swell_period": wd.secondary_swell_wave_period,
-                "wind_speed": wd.wind_speed,
-                "wind_direction": wd.wind_direction,
-                "gust": wd.gust,
-                "air_temperature": wd.air_temperature,
-                "water_temperature": wd.sea_surface_temperature,
-                "sea_level": wd.sea_level_height_msl,
-            }
-        )
+        hour_dicts.append(weather_data_to_row(wd, spot_tz))
 
-    # Tide predictions (fine-grained from pyTMD)
-    tide, tide_extremes, tidal_info, tide_buf, extremes_buf = _get_tide_data(
-        spot, target_date, spot_tz
+    hour_dicts.sort(key=lambda h: h["hour"])
+
+    tide, tide_extremes, tidal_info = inject_tide_into_hours(
+        hour_dicts, spot, target_date, spot_tz
     )
-
-    sun_times = get_sun_times(spot.latitude, spot.longitude, target_date)
-    sunrise = sun_times.get("sunrise")
-    sunset = sun_times.get("sunset")
-    sr_local = sunrise.astimezone(spot_tz) if sunrise else None
-    ss_local = sunset.astimezone(spot_tz) if sunset else None
+    sun = get_sun_times_local(spot.latitude, spot.longitude, target_date, spot_tz)
+    score_hours(hour_dicts, prefs)
 
     def _pref(field_name, value):
         if value is None:
             return None
         return convert_value(float(value), field_name, unit_system, wind_speed_unit)
-
-    hour_dicts.sort(key=lambda h: h["hour"])
-
-    # Inject tide phase and height into each hour for scoring
-    from .tide_scoring import compute_tide_phase, interpolate_tide_height
-
-    for h in hour_dicts:
-        height = interpolate_tide_height(h["hour"], tide_buf)
-        h["tide_height"] = height
-        h["tide_phase"] = compute_tide_phase(height, extremes_buf, h["hour"])
-
-    # Preference scoring per hour
-    from .scoring import preference_score
-
-    for h in hour_dicts:
-        s = preference_score(h, prefs)
-        h["pref_score"] = round(s, 3) if s is not None else None
 
     # Convert to typed models
     hours: list[ForecastHour] = [ForecastHour(**h) for h in hour_dicts]
@@ -245,10 +270,10 @@ def serialize_forecast_day(
             wind_speed_max=_pref("wind_speed", prefs.best_wind_speed_max),
             tide=prefs.best_tide,
         ),
-        sunrise_hour=(sr_local.hour + sr_local.minute / 60 if sr_local else 6),
-        sunset_hour=(ss_local.hour + ss_local.minute / 60 if ss_local else 20),
-        sunrise_label=sr_local.strftime("%H:%M") if sr_local else "",
-        sunset_label=ss_local.strftime("%H:%M") if ss_local else "",
+        sunrise_hour=sun.sunrise_hour,
+        sunset_hour=sun.sunset_hour,
+        sunrise_label=sun.sunrise_label,
+        sunset_label=sun.sunset_label,
     )
 
 

@@ -32,6 +32,7 @@ from .services import (
     get_filtered_spots,
     get_forecast_day_context,
     get_insights_tab_context,
+    get_missing_dimensions,
     get_session_detail_context,
     get_spot_check_detail_context,
     get_spot_detail_forecast_context,
@@ -652,6 +653,7 @@ def spot_preferences_partial(request: HttpRequest, spot_id: int) -> HttpResponse
             "prefs": prefs,
             **get_suggest_threshold_context(spot, request.user),
             "edit_mode": edit_mode,
+            "missing_dimensions": ", ".join(get_missing_dimensions(prefs)),
             **_weight_context(prefs),
         },
     )
@@ -755,6 +757,7 @@ def spot_preferences_save(request: HttpRequest, spot_id: int) -> HttpResponse:
             "prefs": prefs,
             **get_suggest_threshold_context(spot, request.user),
             "edit_mode": False,
+            "missing_dimensions": ", ".join(get_missing_dimensions(prefs)),
             **_weight_context(prefs),
         },
     )
@@ -964,5 +967,63 @@ def about(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def plan(request: HttpRequest) -> HttpResponse:
-    """Surf planning placeholder page."""
-    return render(request, "surf/plan.html", {"nav_active": "plan"})
+    """Surf trip planner — map-based search for best conditions nearby."""
+    return render(
+        request,
+        "surf/plan.html",
+        {"nav_active": "plan", "user_units": request.user.preferred_units},
+    )
+
+
+@login_required
+@require_http_methods(["POST"])
+def plan_results(request: HttpRequest) -> HttpResponse:
+    """HTMX endpoint: search spots in radius and return scored matrix."""
+    from datetime import date, timedelta
+
+    from surfhub.units import CONVERSIONS, get_unit_label
+
+    from .services.trip_planner import find_spots_in_radius, score_spots_for_trip
+
+    try:
+        center_lat = float(request.POST.get("lat", ""))
+        center_lng = float(request.POST.get("lng", ""))
+        radius_km = float(request.POST.get("radius", "100"))
+        num_days = int(request.POST.get("days", "3"))
+    except (ValueError, TypeError):
+        return render(
+            request,
+            "surf/includes/plan_results.html",
+            {"error": "Please set a location on the map."},
+        )
+
+    num_days = min(num_days, 7)
+    today = date.today()
+    spots = find_spots_in_radius(request.user, center_lat, center_lng, radius_km)
+    ranked, _discover = score_spots_for_trip(spots, today, num_days, request.user)
+
+    # Build day headers
+    day_headers = []
+    for i in range(num_days):
+        d = today + timedelta(days=i)
+        label = "Today" if i == 0 else d.strftime("%a %-d")
+        day_headers.append({"iso": d.isoformat(), "label": label})
+
+    # Convert distance for display based on user's unit preference
+    unit_system = getattr(request.user, "preferred_units", "metric")
+    distance_unit = get_unit_label("distance", unit_system)
+    if unit_system == "imperial":
+        to_mi = CONVERSIONS["distance"]
+        for spot in ranked:
+            spot.distance_km = round(to_mi(spot.distance_km), 1)
+
+    return render(
+        request,
+        "surf/includes/plan_results.html",
+        {
+            "ranked": ranked,
+            "day_headers": day_headers,
+            "distance_unit": distance_unit,
+            "num_cols": 2 + len(day_headers),
+        },
+    )

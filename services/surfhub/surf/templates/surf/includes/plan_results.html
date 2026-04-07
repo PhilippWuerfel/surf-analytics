@@ -1,0 +1,74 @@
+{% if error %}
+<div class="bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-red-700">
+    {{ error }}
+</div>
+{% elif not ranked %}
+<div class="bg-gray-50 border border-gray-200 rounded-lg p-6 text-center">
+    <p class="text-gray-600">No matched spots found in range.</p>
+    <p class="text-sm text-gray-400 mt-1">Set up optimal conditions on your spots, then try again or increase the search radius.</p>
+</div>
+{% else %}
+
+<div class="bg-white rounded-lg shadow-sm border overflow-hidden">
+    <div class="px-4 py-3 border-b bg-gray-50">
+        <h2 class="text-sm font-semibold text-gray-700">
+            Matched spots
+            <span class="font-normal text-gray-400">({{ ranked|length }} spot{{ ranked|length|pluralize }})</span>
+        </h2>
+    </div>
+    <div class="overflow-x-auto max-h-[32rem] overflow-y-auto">
+        <table class="w-full text-sm">
+            <thead class="sticky top-0 z-10">
+                <tr class="border-b bg-gray-50">
+                    <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase w-48">Spot</th>
+                    <th class="px-2 py-2 text-center text-xs font-medium text-gray-500 uppercase w-16">{{ distance_unit }}</th>
+                    {% for dh in day_headers %}
+                    <th class="px-2 py-2 text-center text-xs font-medium text-gray-500 uppercase min-w-[5rem]">{{ dh.label }}</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for spot in ranked %}
+                <tr class="border-b hover:bg-gray-50 group" id="row-{{ spot.spot_id }}">
+                    <td class="px-3 py-2">
+                        <a href="{% url 'surf:spot_detail' spot.spot_id %}"
+                           class="text-gray-900 font-medium hover:text-primary transition-colors">
+                            {{ spot.spot_name }}
+                        </a>
+                        {% if spot.region %}
+                        <span class="block text-xs text-gray-400">{{ spot.region }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-2 py-2 text-center text-xs text-gray-500">{{ spot.distance_km }}</td>
+                    {% for day in spot.days %}
+                    <td class="px-1 py-1 text-center">
+                        {% if day.best_score is not None %}
+                        {# Score color thresholds match WC.scoreGoodThreshold (0.7) / WC.scoreFairThreshold (0.4) in chart-colors.js #}
+                        <button class="w-full rounded px-2 py-1.5 text-xs font-medium cursor-pointer transition-colors
+                            {% if day.best_score >= 0.7 %}bg-score-good bg-score-good-hover text-emerald-800
+                            {% elif day.best_score >= 0.4 %}bg-score-fair bg-score-fair-hover text-gray-700
+                            {% else %}bg-score-poor bg-score-poor-hover text-violet-800{% endif %}"
+                            hx-get="{% url 'surf:spot_forecast_day' spot.spot_id day.date %}"
+                            hx-target="#detail-{{ spot.spot_id }} td"
+                            hx-swap="innerHTML"
+                            hx-on::before-request="if (togglePlanDetail('detail-{{ spot.spot_id }}', '{% url 'surf:spot_forecast_day' spot.spot_id day.date %}')) event.preventDefault()">
+                            <span class="block font-semibold">{% widthratio day.best_score 1 100 %}%</span>
+                            <span class="block text-[10px] opacity-60">{% if day.avg_score is not None %}avg {% widthratio day.avg_score 1 100 %}%{% else %}&nbsp;{% endif %}</span>
+                            <span class="block text-[10px] opacity-75 truncate">{% if day.best_hours %}{{ day.best_hours }}{% else %}&nbsp;{% endif %}</span>
+                        </button>
+                        {% else %}
+                        <span class="inline-block w-full rounded px-2 py-1.5 text-xs text-gray-400 bg-gray-50">—</span>
+                        {% endif %}
+                    </td>
+                    {% endfor %}
+                </tr>
+                <tr id="detail-{{ spot.spot_id }}" class="border-b">
+                    <td colspan="{{ num_cols }}" class="p-0"></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endif %}

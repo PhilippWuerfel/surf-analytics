@@ -17,8 +17,14 @@ from surf.services.forecast import (
     get_spot_detail_forecast_context,
     serialize_forecast_day,
 )
+from weather.sun import LocalSunTimes
 
 _EMPTY_PREFS = PreferenceRange()
+
+
+def _sun_times(sunrise_hour=6.0, sunset_hour=20.0, sunrise_label="", sunset_label=""):
+    """Create a LocalSunTimes for mocking get_sun_times_local."""
+    return LocalSunTimes(sunrise_hour, sunset_hour, sunrise_label, sunset_label)
 
 
 def _empty_forecast_day(**kwargs):
@@ -107,16 +113,13 @@ class TestSerializeForecastDay:
         spot.longitude = -9.4161
         return spot
 
-    @patch("surf.services.forecast.get_sun_times")
+    @patch("surf.services.forecast.get_sun_times_local")
     @patch("surf.services.forecast.timezone")
     def test_basic_serialization(
         self, mock_tz, mock_sun, spot_mock, prefs, spot_tz, target_date
     ):
         mock_tz.now.return_value = datetime(2026, 3, 14, 12, 0, tzinfo=ZoneInfo("UTC"))
-        mock_sun.return_value = {
-            "sunrise": datetime(2026, 3, 14, 6, 45, tzinfo=ZoneInfo("UTC")),
-            "sunset": datetime(2026, 3, 14, 18, 30, tzinfo=ZoneInfo("UTC")),
-        }
+        mock_sun.return_value = _sun_times(6.75, 18.5, "06:45", "18:30")
 
         forecast = [
             _make_weather_obj(dt=datetime(2026, 3, 14, h, 0, tzinfo=ZoneInfo("UTC")))
@@ -135,13 +138,13 @@ class TestSerializeForecastDay:
         # pref_score injected per hour
         assert result.hours[0].pref_score is not None
 
-    @patch("surf.services.forecast.get_sun_times")
+    @patch("surf.services.forecast.get_sun_times_local")
     @patch("surf.services.forecast.timezone")
     def test_filters_to_target_date_only(
         self, mock_tz, mock_sun, spot_mock, prefs, spot_tz, target_date
     ):
         mock_tz.now.return_value = datetime(2026, 3, 14, 12, 0, tzinfo=ZoneInfo("UTC"))
-        mock_sun.return_value = {"sunrise": None, "sunset": None}
+        mock_sun.return_value = _sun_times()
 
         forecast = [
             _make_weather_obj(dt=datetime(2026, 3, 14, 10, 0, tzinfo=ZoneInfo("UTC"))),
@@ -154,13 +157,13 @@ class TestSerializeForecastDay:
 
         assert len(result.hours) == 1
 
-    @patch("surf.services.forecast.get_sun_times")
+    @patch("surf.services.forecast.get_sun_times_local")
     @patch("surf.services.forecast.timezone")
     def test_prefs_included_in_output(
         self, mock_tz, mock_sun, spot_mock, prefs, spot_tz, target_date
     ):
         mock_tz.now.return_value = datetime(2026, 3, 14, 12, 0, tzinfo=ZoneInfo("UTC"))
-        mock_sun.return_value = {"sunrise": None, "sunset": None}
+        mock_sun.return_value = _sun_times()
 
         result = serialize_forecast_day(
             [], prefs, spot_mock, spot_tz, "metric", target_date
@@ -170,13 +173,13 @@ class TestSerializeForecastDay:
         assert result.prefs.swell_dir_max == 330
         assert result.prefs.swell_size_min == 1.0
 
-    @patch("surf.services.forecast.get_sun_times")
+    @patch("surf.services.forecast.get_sun_times_local")
     @patch("surf.services.forecast.timezone")
     def test_empty_forecast(
         self, mock_tz, mock_sun, spot_mock, prefs, spot_tz, target_date
     ):
         mock_tz.now.return_value = datetime(2026, 3, 14, 12, 0, tzinfo=ZoneInfo("UTC"))
-        mock_sun.return_value = {"sunrise": None, "sunset": None}
+        mock_sun.return_value = _sun_times()
 
         result = serialize_forecast_day(
             [], prefs, spot_mock, spot_tz, "metric", target_date
@@ -185,6 +188,45 @@ class TestSerializeForecastDay:
         assert result.hours == []
         assert result.sunrise_hour == 6  # default fallback
         assert result.sunset_hour == 20  # default fallback
+
+    @patch("surf.services.forecast.get_sun_times_local")
+    @patch("surf.services.forecast.timezone")
+    def test_incomplete_prefs_no_scoring(
+        self, mock_tz, mock_sun, spot_mock, spot_tz, target_date
+    ):
+        """Incomplete preferences (directions only) → pref_score=None for all hours."""
+        mock_tz.now.return_value = datetime(2026, 3, 14, 12, 0, tzinfo=ZoneInfo("UTC"))
+        mock_sun.return_value = _sun_times()
+
+        incomplete_prefs = MagicMock(spec=UserSurfSpotPreferences)
+        incomplete_prefs.best_swell_direction_min = 270
+        incomplete_prefs.best_swell_direction_max = 330
+        incomplete_prefs.best_wind_direction_min = 60
+        incomplete_prefs.best_wind_direction_max = 120
+        # Scalars not set
+        incomplete_prefs.best_swell_size_min = None
+        incomplete_prefs.best_swell_size_max = None
+        incomplete_prefs.best_swell_wave_period_min = None
+        incomplete_prefs.best_swell_wave_period_max = None
+        incomplete_prefs.best_wind_speed_min = None
+        incomplete_prefs.best_wind_speed_max = None
+        incomplete_prefs.best_tide = None
+        incomplete_prefs.best_tide_phase_min = None
+        incomplete_prefs.best_tide_phase_max = None
+        incomplete_prefs.best_sea_level_min = None
+        incomplete_prefs.best_sea_level_max = None
+
+        forecast = [
+            _make_weather_obj(dt=datetime(2026, 3, 14, h, 0, tzinfo=ZoneInfo("UTC")))
+            for h in [8, 9, 10]
+        ]
+
+        result = serialize_forecast_day(
+            forecast, incomplete_prefs, spot_mock, spot_tz, "metric", target_date
+        )
+
+        assert len(result.hours) == 3
+        assert all(h.pref_score is None for h in result.hours)
 
 
 @pytest.mark.django_db

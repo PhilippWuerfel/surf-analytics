@@ -680,7 +680,7 @@ function conditionsViz(rawData) {
                                 const v1 = hrs[i + 1][chart.field];
                                 if (v0 == null && v1 == null) continue;
                                 const avg = ((v0 || 0) + (v1 || 0)) / 2;
-                                const segColor = avg >= 0.7 ? WC.ratingGood : avg >= 0.4 ? WC.ratingNeutral : WC.ratingPoor;
+                                const segColor = avg >= WC.scoreGoodThreshold ? WC.ratingGood : avg >= WC.scoreFairThreshold ? WC.ratingNeutral : WC.ratingPoor;
                                 const x0 = hourToX(hrs[i].hour);
                                 const x1 = hourToX(hrs[i + 1].hour);
                                 const y0 = valToY(vals[i]);
@@ -783,7 +783,7 @@ function conditionsViz(rawData) {
                     if (chart.scoreRow) {
                         label = rawVal != null ? Math.round(rawVal * 100) + '%' : '–';
                         if (rawVal != null) {
-                            dotColor = rawVal >= 0.7 ? WC.ratingGood : rawVal >= 0.4 ? WC.ratingNeutral : WC.ratingPoor;
+                            dotColor = rawVal >= WC.scoreGoodThreshold ? WC.ratingGood : rawVal >= WC.scoreFairThreshold ? WC.ratingNeutral : WC.ratingPoor;
                         }
                     } else {
                         label = fmtV(rawVal) + ' ' + chart.unit;

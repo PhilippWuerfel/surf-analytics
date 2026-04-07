@@ -1,27 +1,202 @@
 {% extends 'base.html' %}
+{% load static %}
 
-{% block title %}Plan - {{ block.super }}{% endblock %}
+{% block title %}Trip Planner - {{ block.super }}{% endblock %}
+
+{% block extra_head %}
+{% include "includes/leaflet.html" %}
+<style>
+    .plan-map { height: 350px; }
+    @media (min-width: 640px) { .plan-map { height: 420px; } }
+</style>
+{% endblock %}
 
 {% block content %}
-<div>
-    <div class="max-w-2xl mx-auto text-center py-8">
-        <div class="text-4xl mb-4">&#127754;</div>
-        <h1 class="text-2xl font-bold text-gray-900 mb-3">Surf Trip Planner</h1>
-        <p class="text-gray-600 mb-6">
-            Plan your next surf trip based on extended forecasts, spot preferences, and travel logistics.
-        </p>
-        <div class="bg-blue-50 rounded-lg p-6 text-left">
-            <h3 class="font-medium text-blue-900 mb-3">Coming soon</h3>
-            <ul class="text-sm text-blue-800 space-y-2">
-                <li>&#8226; 7-day forecast comparison across your spots</li>
-                <li>&#8226; Best window finder for upcoming swells</li>
-                <li>&#8226; Trip planning with multiple spot itineraries</li>
-                <li>&#8226; Swell event tracking and notifications</li>
-            </ul>
+<div x-data="tripPlanner()" class="space-y-4">
+
+    <!-- Map + Controls -->
+    <div class="bg-white rounded-lg shadow-sm border overflow-hidden">
+        <div id="plan-map" class="plan-map w-full"></div>
+
+        <div class="p-4 border-t space-y-3">
+            <div class="text-sm text-gray-500 space-y-1" x-show="!pinSet">
+                <p>Click on the map to set your search center.</p>
+                <p class="text-gray-400">Spots are matched against your <strong class="text-gray-500">optimal conditions</strong>. The more spots you've configured, the better your trip planning gets.</p>
+            </div>
+            <p class="text-sm text-gray-700" x-show="pinSet" x-cloak>
+                Searching from <span class="font-medium" x-text="centerLat.toFixed(2) + ', ' + centerLng.toFixed(2)"></span>
+            </p>
+
+            <form class="flex flex-wrap gap-3 items-end"
+                  hx-post="{% url 'surf:plan_results' %}"
+                  hx-target="#plan-results"
+                  hx-swap="innerHTML">
+                {% csrf_token %}
+                <input type="hidden" name="lat" :value="centerLat">
+                <input type="hidden" name="lng" :value="centerLng">
+                <!-- Always send radius in km to the backend -->
+                <input type="hidden" name="radius" :value="radiusKm">
+
+                <div class="w-48">
+                    <label class="block text-xs font-medium text-gray-600 mb-1">
+                        Radius: <span class="font-semibold" x-text="radiusDisplay + ' ' + distanceUnit"></span>
+                    </label>
+                    <input type="range"
+                           :min="sliderMin" :max="sliderMax" :step="sliderStep"
+                           x-model.number="radiusDisplay"
+                           @input="updateRadiusFromSlider()"
+                           class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary">
+                    <div class="flex justify-between text-[10px] text-gray-400 mt-0.5">
+                        <span x-text="sliderMin + ' ' + distanceUnit"></span>
+                        <span x-text="sliderMax + ' ' + distanceUnit"></span>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Time window</label>
+                    <select name="days"
+                            class="block w-full rounded-md border-gray-300 text-sm shadow-sm focus:border-primary focus:ring-primary">
+                        <option value="1">Today</option>
+                        <option value="3" selected>Next 3 days</option>
+                        <option value="7">Next 7 days</option>
+                    </select>
+                </div>
+
+                <button type="submit"
+                        :disabled="!pinSet"
+                        :class="pinSet ? 'bg-primary hover:bg-primary-hover' : 'bg-gray-300 cursor-not-allowed'"
+                        class="px-4 py-2 text-sm font-medium text-white rounded-md transition-colors">
+                    Search spots
+                </button>
+            </form>
         </div>
-        <p class="text-sm text-gray-400 mt-6">
-            In the meantime, check <a href="{% url 'surf:spot_list' %}" class="text-primary hover:text-primary-hover">your spots</a> for 7-day forecasts.
-        </p>
     </div>
+
+    <!-- Results container (HTMX target — spinner is replaced by results) -->
+    <div id="plan-results"></div>
+
+    <!-- Spinner template for JS cloning (reuses shared component) -->
+    <template id="plan-spinner-tpl">
+        {% include "components/spinner.html" with label="Searching and scoring spots..." size="md" %}
+    </template>
 </div>
+
+<script src="{% static 'js/condition-charts.js' %}"></script>
+<script src="{% static 'js/angle-picker.js' %}"></script>
+<script src="{% static 'js/conditions-viz.js' %}"></script>
+<script>
+// Re-initialize Alpine components after HTMX swaps (conditions viz in detail rows)
+document.body.addEventListener('htmx:afterSwap', function(e) {
+    if (e.detail.target && e.detail.target.id && e.detail.target.id.startsWith('detail-')) {
+        Alpine.initTree(e.detail.target);
+    }
+});
+
+// Show spinner in results area while searching (cloned from components/spinner.html template)
+document.body.addEventListener('htmx:beforeRequest', function(e) {
+    if (e.detail.target && e.detail.target.id === 'plan-results') {
+        const tpl = document.getElementById('plan-spinner-tpl');
+        e.detail.target.innerHTML = tpl.innerHTML;
+    }
+});
+
+// Toggle plan detail row — returns true if same day collapsed (caller should cancel HTMX)
+function togglePlanDetail(rowId, url) {
+    const td = document.querySelector('#' + rowId + ' td');
+    if (td && td.innerHTML.trim() && td.dataset.loadedUrl === url) {
+        td.innerHTML = '';
+        td.dataset.loadedUrl = '';
+        return true; // same day clicked again — collapse
+    }
+    if (td) td.dataset.loadedUrl = url;
+    return false; // different day or empty — let HTMX fetch
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const map = L.map('plan-map').setView([46.2, 2.2], 5);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    window._planMap = map;
+    window._planMarker = null;
+    window._planCircle = null;
+
+    map.on('click', function(e) {
+        const comp = window._tripPlanner;
+        comp.centerLat = e.latlng.lat;
+        comp.centerLng = e.latlng.lng;
+        comp.pinSet = true;
+
+        if (window._planMarker) {
+            window._planMarker.setLatLng(e.latlng);
+        } else {
+            window._planMarker = L.marker(e.latlng, {
+                draggable: true
+            }).addTo(map);
+
+            window._planMarker.on('dragend', function(ev) {
+                const pos = ev.target.getLatLng();
+                comp.centerLat = pos.lat;
+                comp.centerLng = pos.lng;
+                comp.updateRadiusCircle();
+            });
+        }
+
+        comp.updateRadiusCircle();
+    });
+});
+
+function tripPlanner() {
+    const isImperial = '{{ user_units }}' === 'imperial';
+    const KM_TO_MI = 0.621371;
+    const MI_TO_KM = 1.60934;
+
+    return {
+        centerLat: 0,
+        centerLng: 0,
+        pinSet: false,
+
+        // Distance unit config
+        distanceUnit: isImperial ? 'mi' : 'km',
+        sliderMin: isImperial ? 30 : 50,
+        sliderMax: isImperial ? 620 : 1000,
+        sliderStep: isImperial ? 10 : 10,
+
+        // Slider value in display units; internal value always km
+        radiusDisplay: isImperial ? 60 : 100,
+
+        get radiusKm() {
+            return isImperial ? Math.round(this.radiusDisplay * MI_TO_KM) : this.radiusDisplay;
+        },
+
+        init() {
+            window._tripPlanner = this;
+        },
+
+        updateRadiusFromSlider() {
+            this.updateRadiusCircle();
+        },
+
+        updateRadiusCircle() {
+            if (!this.pinSet || !window._planMap) return;
+            const latlng = [this.centerLat, this.centerLng];
+            const radiusMeters = this.radiusKm * 1000;
+
+            if (window._planCircle) {
+                window._planCircle.setLatLng(latlng);
+                window._planCircle.setRadius(radiusMeters);
+            } else {
+                window._planCircle = L.circle(latlng, {
+                    radius: radiusMeters,
+                    color: '#3b82f6',
+                    fillColor: '#3b82f6',
+                    fillOpacity: 0.08,
+                    weight: 1.5,
+                }).addTo(window._planMap);
+            }
+        }
+    };
+}
+</script>
 {% endblock %}

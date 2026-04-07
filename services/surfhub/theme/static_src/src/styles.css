@@ -45,7 +45,16 @@
   --color-rating-neutral: var(--color-gray-400);
   --color-rating-poor: var(--color-violet-500);
   --color-rating-unrated: var(--color-blue-500);
+
 }
+
+/* Score cell backgrounds — rating colors at reduced opacity for plan results */
+.bg-score-good { background-color: oklch(69.6% .17 162.48 / 15%); }
+.bg-score-good-hover:hover { background-color: oklch(69.6% .17 162.48 / 25%); }
+.bg-score-fair { background-color: oklch(70.7% .022 261.325 / 15%); }
+.bg-score-fair-hover:hover { background-color: oklch(70.7% .022 261.325 / 25%); }
+.bg-score-poor { background-color: oklch(60.6% .25 292.717 / 15%); }
+.bg-score-poor-hover:hover { background-color: oklch(60.6% .25 292.717 / 25%); }
 
 /* Base form input styles — replaces inline <style> blocks in templates.
    Inputs inside <form> get full-width block layout.

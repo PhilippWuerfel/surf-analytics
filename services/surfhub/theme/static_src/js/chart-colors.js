@@ -70,6 +70,10 @@ const WC = (function () {
         ratingPoor,
         ratingUnrated,
 
+        // Forecast score thresholds (0-1 scale)
+        scoreGoodThreshold: 0.7,
+        scoreFairThreshold: 0.4,
+
         rgba,
     };
 })();
