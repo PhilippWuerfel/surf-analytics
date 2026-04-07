@@ -34,6 +34,7 @@ from .scoring import (
     DEFAULT_WEIGHTS,
     SURFABILITY_GATES,
     TIDE_PHASE_RANGES,
+    get_missing_dimensions,
     preference_score,
     preference_score_breakdown,
 )
@@ -74,6 +75,7 @@ __all__ = [
     "DEFAULT_WEIGHTS",
     "SURFABILITY_GATES",
     "TIDE_PHASE_RANGES",
+    "get_missing_dimensions",
     "preference_score",
     "preference_score_breakdown",
     # utils

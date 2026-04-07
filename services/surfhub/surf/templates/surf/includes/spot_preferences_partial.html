@@ -357,6 +357,9 @@
         {% if prefs.auto_derive_preferences %}
             <p class="text-gray-400 text-xs">Ranges: auto-derived</p>
         {% endif %}
+        {% if missing_dimensions %}
+            <p class="text-amber-600 text-xs mt-2">Complete {{ missing_dimensions }} to unlock personalized scoring in the trip planner.</p>
+        {% endif %}
     </div>
     {% else %}
     <h3 class="font-medium text-gray-900 mb-2">My Optimal Conditions {% include "components/hint.html" with text="Your ideal swell, wind, and tide ranges for this spot. Used for forecast matching and future recommendations." %}</h3>

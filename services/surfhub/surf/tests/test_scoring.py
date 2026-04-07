@@ -12,6 +12,8 @@ from surf.services.scoring import (
     _angular_distance,
     _distance_to_range,
     direction_score,
+    get_missing_dimensions,
+    has_complete_preferences,
     preference_score,
     preference_score_breakdown,
     range_score,
@@ -553,3 +555,87 @@ class TestTideScoring:
         weather_ok = {**weather, "tide_height": 0.0}
         score_ok = preference_score(weather_ok, prefs)
         assert score == pytest.approx(score_ok)
+
+
+# ---------------------------------------------------------------------------
+# has_complete_preferences / get_missing_dimensions
+# ---------------------------------------------------------------------------
+
+
+class TestPreferenceCompleteness:
+    def test_complete_all_five(self):
+        """All 5 non-tide dimensions set → complete."""
+        prefs = _make_prefs(**FULL_PREFS)
+        assert has_complete_preferences(prefs) is True
+
+    def test_none_prefs(self):
+        """None → not complete."""
+        assert has_complete_preferences(None) is False
+
+    def test_empty_prefs(self):
+        """All fields None → not complete."""
+        prefs = _make_prefs()
+        assert has_complete_preferences(prefs) is False
+
+    def test_directions_only(self):
+        """Only direction windows set → not complete."""
+        prefs = _make_prefs(
+            best_swell_direction_min=270,
+            best_swell_direction_max=330,
+            best_wind_direction_min=60,
+            best_wind_direction_max=120,
+        )
+        assert has_complete_preferences(prefs) is False
+
+    def test_missing_one_scalar(self):
+        """4 of 5 dimensions set (missing wind_speed) → not complete."""
+        prefs = _make_prefs(
+            best_swell_direction_min=270,
+            best_swell_direction_max=330,
+            best_swell_size_min=1.0,
+            best_swell_size_max=2.0,
+            best_swell_wave_period_min=8,
+            best_swell_wave_period_max=14,
+            best_wind_direction_min=60,
+            best_wind_direction_max=120,
+        )
+        assert has_complete_preferences(prefs) is False
+
+    def test_tide_not_required(self):
+        """All 5 non-tide dims set, no tide → still complete."""
+        prefs = _make_prefs(
+            best_swell_direction_min=270,
+            best_swell_direction_max=330,
+            best_swell_size_min=1.0,
+            best_swell_size_max=2.0,
+            best_swell_wave_period_min=8,
+            best_swell_wave_period_max=14,
+            best_wind_direction_min=60,
+            best_wind_direction_max=120,
+            best_wind_speed_min=0,
+            best_wind_speed_max=15,
+        )
+        assert has_complete_preferences(prefs) is True
+
+    def test_get_missing_none_prefs(self):
+        """None prefs → all 5 labels returned."""
+        missing = get_missing_dimensions(None)
+        assert len(missing) == 5
+        assert "Swell Direction" in missing
+        assert "Wind Speed" in missing
+
+    def test_get_missing_directions_only(self):
+        """Only directions set → 3 scalar labels missing."""
+        prefs = _make_prefs(
+            best_swell_direction_min=270,
+            best_swell_direction_max=330,
+            best_wind_direction_min=60,
+            best_wind_direction_max=120,
+        )
+        missing = get_missing_dimensions(prefs)
+        assert missing == ["Swell Size", "Swell Period", "Wind Speed"]
+
+    def test_get_missing_complete(self):
+        """All 5 set → empty list."""
+        prefs = _make_prefs(**FULL_PREFS)
+        assert get_missing_dimensions(prefs) == []

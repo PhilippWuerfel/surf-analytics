@@ -1693,8 +1693,8 @@ class PlanViewTest(TestCase):
         self.client.login(email="plan@example.com", password="testpass123")
         response = self.client.get(reverse("surf:plan"))
         assert response.status_code == 200
-        self.assertContains(response, "Surf Trip Planner")
-        self.assertContains(response, "Coming soon")
+        self.assertContains(response, "Trip Planner")
+        self.assertContains(response, "Search spots")
         assert response.context["nav_active"] == "plan"
 
     def test_plan_view_unauthenticated(self):

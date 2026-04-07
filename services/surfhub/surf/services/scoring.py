@@ -195,6 +195,48 @@ _DIMENSIONS = {
     },
 }
 
+# Dimensions required for personalized scoring (matches auto-derive output).
+# Tide is excluded: optional, set manually, not auto-derived (ADR-028).
+REQUIRED_SCORING_DIMENSIONS = (
+    "swell_direction",
+    "swell_size",
+    "swell_period",
+    "wind_direction",
+    "wind_speed",
+)
+
+
+def has_complete_preferences(prefs: UserSurfSpotPreferences | None) -> bool:
+    """Check if all required scoring dimensions are configured.
+
+    Accepts None (no prefs row) → False.  This is the single gate for
+    ranked vs discover in the trip planner.
+    """
+    if prefs is None:
+        return False
+    for dim_name in REQUIRED_SCORING_DIMENSIONS:
+        dim_cfg = _DIMENSIONS[dim_name]
+        if getattr(prefs, dim_cfg["pref_min"], None) is None:
+            return False
+        if getattr(prefs, dim_cfg["pref_max"], None) is None:
+            return False
+    return True
+
+
+def get_missing_dimensions(prefs: UserSurfSpotPreferences | None) -> list[str]:
+    """Return labels of required dimensions not yet configured."""
+    if prefs is None:
+        return [_DIMENSIONS[d]["label"] for d in REQUIRED_SCORING_DIMENSIONS]
+    missing = []
+    for dim_name in REQUIRED_SCORING_DIMENSIONS:
+        dim_cfg = _DIMENSIONS[dim_name]
+        if (
+            getattr(prefs, dim_cfg["pref_min"], None) is None
+            or getattr(prefs, dim_cfg["pref_max"], None) is None
+        ):
+            missing.append(dim_cfg["label"])
+    return missing
+
 
 def _get_weights(prefs: UserSurfSpotPreferences) -> dict[str, float]:
     """Read and normalize dimension weights from prefs."""
@@ -344,3 +386,31 @@ def preference_score_breakdown(
         dimensions=dimensions,
         configured_count=configured,
     )
+
+
+# ---------------------------------------------------------------------------
+# Layer 3: Baseline Surfability (no user preferences)
+# ---------------------------------------------------------------------------
+
+
+def baseline_surfability(weather_row: dict) -> float | None:
+    """Score physical surfability without user preferences.
+
+    Uses SURFABILITY_GATES (min swell, min period, max wind) to produce
+    a rough 0-1 score. No direction or tide scoring — purely "is it surfable?"
+    Returns None when no relevant forecast data is available.
+    """
+    sh = weather_row.get("swell_height")
+    sp = weather_row.get("swell_period")
+    ws = weather_row.get("wind_speed")
+    if sh is None and sp is None and ws is None:
+        return None
+
+    score = 1.0
+    if sh is not None:
+        score *= min(1.0, sh / SURFABILITY_GATES["min_swell_height_m"])
+    if sp is not None:
+        score *= min(1.0, sp / SURFABILITY_GATES["min_swell_period_s"])
+    if ws is not None and ws > SURFABILITY_GATES["max_wind_speed_kmh"]:
+        score *= max(0.0, 1.0 - (ws - SURFABILITY_GATES["max_wind_speed_kmh"]) / 20.0)
+    return round(score, 3)
