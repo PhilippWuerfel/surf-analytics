@@ -523,6 +523,18 @@ wheels = [
 ]
 
 [[package]]
+name = "gunicorn"
+version = "23.0.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "packaging" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/34/72/9614c465dc206155d93eff0ca20d42e1e35afc533971379482de953521a4/gunicorn-23.0.0.tar.gz", hash = "sha256:f014447a0101dc57e294f6c18ca6b40227a4c90e9bdb586042628030cba004ec", size = 375031, upload-time = "2024-08-10T20:25:27.378Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/cb/7d/6dac2a6e1eba33ee43f318edbed4ff29151a49b5d37f080aad1e6469bca4/gunicorn-23.0.0-py3-none-any.whl", hash = "sha256:ec400d38950de4dfd418cff8328b2c8faed0edb0d517d3394e457c317908ca4d", size = 85029, upload-time = "2024-08-10T20:25:24.996Z" },
+]
+
+[[package]]
 name = "h3"
 version = "4.4.2"
 source = { registry = "https://pypi.org/simple" }
@@ -1471,12 +1483,12 @@ dependencies = [
     { name = "astral" },
     { name = "celery", extra = ["redis"] },
     { name = "django" },
-    { name = "django-browser-reload" },
     { name = "django-celery-beat" },
     { name = "django-countries" },
     { name = "django-prometheus" },
     { name = "django-tailwind" },
     { name = "flower" },
+    { name = "gunicorn" },
     { name = "h5py" },
     { name = "netcdf4" },
     { name = "psycopg2-binary" },
@@ -1491,9 +1503,6 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
-dev = [
-    { name = "debugpy" },
-]
 test = [
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -1502,6 +1511,8 @@ test = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "debugpy" },
+    { name = "django-browser-reload" },
     { name = "django-stubs" },
     { name = "mypy" },
     { name = "ruff" },
@@ -1511,14 +1522,13 @@ dev = [
 requires-dist = [
     { name = "astral", specifier = ">=3.2" },
     { name = "celery", extras = ["redis"], specifier = "~=5.4.0" },
-    { name = "debugpy", marker = "extra == 'dev'" },
     { name = "django", specifier = "~=5.2" },
-    { name = "django-browser-reload" },
     { name = "django-celery-beat", specifier = "~=2.8.1" },
     { name = "django-countries", specifier = ">=7.6.1" },
     { name = "django-prometheus", specifier = "~=2.3.1" },
     { name = "django-tailwind" },
     { name = "flower", specifier = "~=2.0.1" },
+    { name = "gunicorn", specifier = ">=23.0" },
     { name = "h5py", specifier = ">=3.16.0" },
     { name = "netcdf4", specifier = ">=1.7.4" },
     { name = "psycopg2-binary" },
@@ -1534,10 +1544,12 @@ requires-dist = [
     { name = "timezonefinder", specifier = ">=6.5" },
     { name = "whitenoise", specifier = "~=6.9.0" },
 ]
-provides-extras = ["test", "dev"]
+provides-extras = ["test"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "debugpy", specifier = ">=1.8" },
+    { name = "django-browser-reload", specifier = ">=1.18" },
     { name = "django-stubs", specifier = ">=5.0" },
     { name = "mypy", specifier = ">=1.10" },
     { name = "ruff", specifier = ">=0.15.4" },

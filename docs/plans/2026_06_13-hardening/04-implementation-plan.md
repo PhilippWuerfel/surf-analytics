@@ -35,17 +35,31 @@ high-severity warnings.
 
 ---
 
-## Phase 2 — Supply-chain & container hardening 🔴🟠
+## Phase 2 — Supply-chain & container hardening 🔴🟠 — ✅ DONE (2026-06-14, scoped per maintainer)
 
-**Findings:** D1, D2, D5, I3 (+ D3 optional). **Files:** `Dockerfile`, `pyproject.toml`,
-`uv.lock`, `docker-compose.yml`, (`docker-compose.prod.yml` for D3).
+**Findings:** D1 ✅, D5 ✅. **D2 rejected**, **I3 rejected** (see below). **Files:** `Dockerfile`,
+`pyproject.toml`, `uv.lock`.
 
-1. **D1** — add `gunicorn~=23.0` to deps, `uv lock`, delete `Dockerfile:90`.
-2. **D2** — pin `ghcr.io/astral-sh/uv` (Dockerfile:43).
-3. **D5** — move `django-browser-reload`/`debugpy` into a `dev` dependency group; prod stage
-   installs base deps only.
-4. **I3** — bind dev published ports (Postgres/Redis/debugpy) to `127.0.0.1:`.
-5. **D3** *(optional, separate commit)* — unify Postgres major across dev/prod/CI (recommend 17).
+1. **D1 (done)** — gunicorn is now a tracked project dependency (`gunicorn>=23.0`, resolved in
+   `uv.lock`), and the build-time `RUN uv add gunicorn` is removed. Floor specifier (not a hard
+   pin) so `uv lock`/dependabot keep it fresh — the real fix was *tracking* it in the lock instead
+   of pulling it unpinned/untracked at build time.
+2. **D5 (done)** — `django-browser-reload` (which wasn't even wired into Django) and `debugpy`
+   moved into the `dev` dependency group. The builder stage now runs
+   `uv sync --frozen --no-default-groups`, so dev tooling never reaches the prod image; dev/test
+   stages re-sync and pull the group back in.
+3. **D2 (rejected by maintainer)** — keep `ghcr.io/astral-sh/uv:latest`. Pinning the *build
+   toolchain* means manual bumps for marginal gain; a bad release breaks the build immediately
+   (caught at build time, never reaches prod runtime). Maintainer prefers freshness; never been
+   bitten.
+4. **I3 (rejected by maintainer)** — dev compose ports stay published as-is; local dev was working
+   fine and the localhost-only binding adds little on a laptop behind NAT.
+5. **D3 (deferred)** — Postgres major alignment not done in this phase. Still open.
+
+> **Build-time fix (regression from Phase 1 S1):** prod `collectstatic` ran with production
+> settings, which now hard-fail without `SECRET_KEY`. Fixed by scoping a throwaway
+> `SECRET_KEY` to that one `RUN` (not persisted as an image ENV; real key still injected at
+> runtime via `env_file`). This was the cause of the failed CI build.
 
 > Observability images (prometheus/alloy/grafana) are **out of scope** — stack not deployed
 > (see the deferred note in `01-security.md`). Flower auth is **already handled** — no change.
