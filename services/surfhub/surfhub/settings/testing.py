@@ -5,6 +5,9 @@ from .base import *
 # Override settings for testing
 DEBUG = True
 
+# Tests run without a SECRET_KEY in the environment; supply an insecure fallback.
+SECRET_KEY = SECRET_KEY or "test-insecure-key-not-for-prod"  # noqa: F405
+
 # Test-specific allowed hosts
 ALLOWED_HOSTS = ["testserver", "localhost", "127.0.0.1"]
 

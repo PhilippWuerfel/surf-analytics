@@ -17,6 +17,21 @@ from pathlib import Path
 
 from pythonjsonlogger import json as jsonlogger
 
+
+def _envbool(name: str, default: bool = False) -> bool:
+    """Parse a boolean environment variable tolerantly.
+
+    Accepts 1/true/yes/on (case-insensitive) as True; everything else is False.
+    Avoids the ``int("true") -> ValueError`` footgun of the old ``int(...)`` parsing.
+    """
+    return os.environ.get(name, str(int(default))).strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
+
+
 # Logging configuration
 LOGGING = {
     "version": 1,
@@ -51,7 +66,9 @@ LOGGING = {
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get("SECRET_KEY", default="fabulous secret")
+# No default here on purpose: production hard-fails if unset (see production.py);
+# development/testing supply an explicit insecure fallback.
+SECRET_KEY = os.environ.get("SECRET_KEY")
 
 # Custom user model
 AUTH_USER_MODEL = "users.CustomUser"
@@ -155,6 +172,7 @@ AUTH_PASSWORD_VALIDATORS = [
     },
     {
         "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 12},
     },
     {
         "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",

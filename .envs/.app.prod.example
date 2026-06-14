@@ -23,12 +23,12 @@ CELERY_RESULT_BACKEND=redis://redis:6379/0
 FLOWER_BASIC_AUTH=CHANGE_ME
 
 # Security Settings (SSL termination handled by nginx reverse proxy)
-SECURE_SSL_REDIRECT=0
+# Django trusts X-Forwarded-Proto from nginx, so SSL redirect is safe to enable.
+SECURE_SSL_REDIRECT=1
 SESSION_COOKIE_SECURE=1
 CSRF_COOKIE_SECURE=1
-SECURE_BROWSER_XSS_FILTER=1
 SECURE_CONTENT_TYPE_NOSNIFF=1
-SECURE_HSTS_SECONDS=300 # increase once everything works fine
+SECURE_HSTS_SECONDS=31536000 # lower this while first verifying TLS, then restore
 
 # Logging
 DJANGO_LOG_LEVEL=INFO

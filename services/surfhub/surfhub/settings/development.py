@@ -5,6 +5,10 @@ from .base import *
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
+# Dev-only fallback so the app boots without SECRET_KEY in the environment.
+# Production refuses to start without a real key (see production.py).
+SECRET_KEY = SECRET_KEY or "dev-insecure-key-not-for-prod"  # noqa: F405
+
 # Development allowed hosts
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver", "0.0.0.0"]
 
