@@ -51,8 +51,8 @@
                 <!-- Submit Buttons -->
                 {% url 'surf:session_detail' session.id as session_detail_url %}
                 <div class="flex justify-end gap-3">
-                    {% include "components/button.html" with variant="secondary" tag="a" href=session_detail_url label="Cancel" %}
-                    {% include "components/button.html" with variant="primary" type="submit" label="Save Changes" %}
+                    {% include "components/button.html" with variant="secondary" tag="a" href=session_detail_url label="Cancel" icon="" %}
+                    {% include "components/button.html" with variant="primary" type="submit" label="Save Changes" icon="" %}
                 </div>
             </form>
         </div>

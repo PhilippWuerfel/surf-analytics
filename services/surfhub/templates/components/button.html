@@ -2,10 +2,10 @@
 Button component — standardized button styling across the app.
 
 Usage:
-  {% include "components/button.html" with variant="primary" label="Save" %}
+  {% include "components/button.html" with variant="primary" label="Save" icon="" %}
   {% include "components/button.html" with variant="danger" label="Delete" icon="trash" size="sm" %}
   {% include "components/button.html" with variant="ghost" icon="pencil" title="Edit" %}
-  {% include "components/button.html" with variant="secondary" label="Cancel" tag="a" href="/back/" %}
+  {% include "components/button.html" with variant="secondary" label="Cancel" tag="a" href="/back/" icon="" %}
 
 Parameters:
   variant  — primary | secondary | danger | accent | ghost (default: primary)
@@ -23,7 +23,7 @@ Parameters:
   alpine_click — Alpine @click handler expression (e.g. "showDelete = true")
 {% endcomment %}
 
-{% with tag=tag|default:"button" variant=variant|default:"primary" size=size|default:"md" %}
+{% with tag=tag|default:"button" variant=variant|default:"primary" size=size|default:"md" icon=icon|default:"" label=label|default:"" %}
 
 {% if tag == "a" %}<a{% else %}<button{% endif %}
 

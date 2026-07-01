@@ -37,11 +37,11 @@
                 <!-- Submit Buttons -->
                 {% url 'surf:spot_detail' spot.id as spot_detail_url %}
                 <div class="flex justify-end gap-3">
-                    {% include "components/button.html" with variant="secondary" tag="a" href=spot_detail_url label="Cancel" %}
+                    {% include "components/button.html" with variant="secondary" tag="a" href=spot_detail_url label="Cancel" icon="" %}
                     {% if is_conversion %}
-                        {% include "components/button.html" with variant="primary" type="submit" label="Convert to Session" %}
+                        {% include "components/button.html" with variant="primary" type="submit" label="Convert to Session" icon="" %}
                     {% else %}
-                        {% include "components/button.html" with variant="primary" type="submit" label="Add Session" %}
+                        {% include "components/button.html" with variant="primary" type="submit" label="Add Session" icon="" %}
                     {% endif %}
                 </div>
             </form>

@@ -31,8 +31,8 @@
 
                 {% url 'surf:spot_check_detail' spot_check.id as spot_check_detail_url %}
                 <div class="flex justify-end gap-3 pt-2">
-                    {% include "components/button.html" with variant="secondary" tag="a" href=spot_check_detail_url label="Cancel" %}
-                    {% include "components/button.html" with variant="primary" type="submit" label="Save Changes" %}
+                    {% include "components/button.html" with variant="secondary" tag="a" href=spot_check_detail_url label="Cancel" icon="" %}
+                    {% include "components/button.html" with variant="primary" type="submit" label="Save Changes" icon="" %}
                 </div>
             </form>
         </div>
