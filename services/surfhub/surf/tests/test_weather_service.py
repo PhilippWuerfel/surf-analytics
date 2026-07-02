@@ -1,7 +1,8 @@
 """Tests for weather service — hourly weather and detail context assembly."""
 
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from django.utils import timezone
@@ -128,15 +129,33 @@ class TestSessionDetailContext:
         ctx = get_session_detail_context(session)
         assert ctx["has_data"] is True
 
-    def test_session_duration_in_highlight(self, make_session, make_weather, now):
-        session = make_session(dt=now, elapsed_time=timedelta(hours=1, minutes=30))
-        make_weather(dt=now)
+    def test_session_duration_in_highlight(self, make_session, make_weather):
+        session_dt = datetime(2026, 7, 1, 12, 0, tzinfo=ZoneInfo("UTC"))
+        session = make_session(
+            dt=session_dt, elapsed_time=timedelta(hours=1, minutes=30)
+        )
+        make_weather(dt=session_dt)
         ctx = get_session_detail_context(session)
         data = json.loads(ctx["forecast_json"])
 
         hl = data["highlights"][0]
-        # End should be ~1.5h after start
         assert hl["endHour"] - hl["startHour"] == pytest.approx(1.5, abs=0.1)
+
+    def test_session_highlight_is_clipped_to_rendered_day_across_midnight(
+        self, make_session, make_weather
+    ):
+        session_dt = datetime(2026, 7, 1, 22, 0, tzinfo=ZoneInfo("UTC"))
+        session = make_session(
+            dt=session_dt, elapsed_time=timedelta(hours=1, minutes=30)
+        )
+        make_weather(dt=session_dt)
+        ctx = get_session_detail_context(session)
+        data = json.loads(ctx["forecast_json"])
+
+        hl = data["highlights"][0]
+        assert hl["startHour"] == 23
+        assert hl["endHour"] == 24
+        assert hl["endHour"] - hl["startHour"] == pytest.approx(1.0, abs=0.1)
 
 
 @pytest.mark.django_db

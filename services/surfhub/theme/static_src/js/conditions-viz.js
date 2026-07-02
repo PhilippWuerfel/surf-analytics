@@ -141,6 +141,12 @@ function conditionsViz(rawData) {
             // x: map hour 0-23 into drawable area
             const PAD_X = 25;
             const hourToX = (hour) => PAD_X + (hour / 23) * (W - 2 * PAD_X);
+            // Highlight intervals use the full 0-24h day so a 23:00-24:00
+            // band stays inside the chart instead of spilling past the right edge.
+            const dayHourToX = (hour) => {
+                const h = Math.max(0, Math.min(24, hour));
+                return PAD_X + (h / 24) * (W - 2 * PAD_X);
+            };
 
             // Build tide curve points from fine-grained data or hourly fallback
             const tide = this.data.tide;
@@ -213,10 +219,10 @@ function conditionsViz(rawData) {
 
             // Highlight bands (session duration, spot check marker, etc.)
             for (const hl of (this.data.highlights || [])) {
-                const x1 = hourToX(hl.startHour);
+                const x1 = dayHourToX(hl.startHour);
                 if (hl.endHour != null) {
-                    const x2 = hourToX(hl.endHour);
-                    html += `<rect x="${x1}" y="0" width="${x2 - x1}" height="${H - PAD_BOT}" fill="${hl.color}" opacity="0.10" rx="2"/>`;
+                    const x2 = dayHourToX(hl.endHour);
+                    html += `<rect x="${x1}" y="0" width="${Math.max(0, x2 - x1)}" height="${H - PAD_BOT}" fill="${hl.color}" opacity="0.10" rx="2"/>`;
                     html += `<line x1="${x1}" y1="0" x2="${x1}" y2="${H - PAD_BOT}" stroke="${hl.color}" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/>`;
                     html += `<line x1="${x2}" y1="0" x2="${x2}" y2="${H - PAD_BOT}" stroke="${hl.color}" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/>`;
                 } else {
@@ -577,6 +583,12 @@ function conditionsViz(rawData) {
             const PAD = 4;
             const W = container.clientWidth || 600;
             const hourToX = (h) => PAD + (h / 23) * (W - 2 * PAD);
+            // Highlight intervals use the full 0-24h day so a 23:00-24:00
+            // band stays inside the chart instead of spilling past the right edge.
+            const dayHourToX = (hour) => {
+                const h = Math.max(0, Math.min(24, hour));
+                return PAD + (h / 24) * (W - 2 * PAD);
+            };
             const totalH = charts.reduce((sum, c) => sum + (c.section ? SECTION_H : ROW_H), 0);
 
             let html = '';
@@ -603,10 +615,10 @@ function conditionsViz(rawData) {
 
                 // Highlight bands (session duration, spot check marker, etc.)
                 for (const hl of (this.data.highlights || [])) {
-                    const hx1 = hourToX(hl.startHour);
+                    const hx1 = dayHourToX(hl.startHour);
                     if (hl.endHour != null) {
-                        const hx2 = hourToX(hl.endHour);
-                        html += `<rect x="${hx1}" y="${plotTop}" width="${hx2 - hx1}" height="${PLOT_H}" fill="${hl.color}" opacity="0.10" rx="1"/>`;
+                        const hx2 = dayHourToX(hl.endHour);
+                        html += `<rect x="${hx1}" y="${plotTop}" width="${Math.max(0, hx2 - hx1)}" height="${PLOT_H}" fill="${hl.color}" opacity="0.10" rx="1"/>`;
                         html += `<line x1="${hx1}" y1="${plotTop}" x2="${hx1}" y2="${plotBot}" stroke="${hl.color}" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/>`;
                         html += `<line x1="${hx2}" y1="${plotTop}" x2="${hx2}" y2="${plotBot}" stroke="${hl.color}" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/>`;
                     } else {
