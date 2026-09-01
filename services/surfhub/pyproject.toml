@@ -11,7 +11,6 @@ dependencies = [
     "django-prometheus~=2.3.1",
     "python-json-logger~=3.3.0",
     "django-tailwind",
-    "django-browser-reload", # REMOVE IN PRODUCTION - development convenience only
     "requests", # For Open-Meteo Marine API integration
     "psycopg2-binary", # PostgreSQL adapter
     "celery[redis]~=5.4.0", # Background task processing with Redis broker
@@ -27,6 +26,7 @@ dependencies = [
     "netCDF4>=1.7.4",  # netCDF4 file format support
     "scipy>=1.14.0",  # RegularGridInterpolator for tide constituent extraction
     "pydantic>=2.0",  # Typed data structures for service layer
+    "gunicorn>=23.0",  # Production WSGI server (tracked in lock; >=23.0 floor for request-smuggling CVE fixes, kept fresh via uv lock/dependabot)
 ]
 
 [project.optional-dependencies]
@@ -34,9 +34,6 @@ test = [
     "pytest",
     "pytest-django",
     "pytest-cov",
-]
-dev = [
-    "debugpy",  # VS Code remote debugging support
 ]
 
 [tool.django]
@@ -58,10 +55,14 @@ markers = [
 packages = ["surf", "users", "weather", "surfhub"]
 
 [dependency-groups]
+# Default group: installed by `uv sync` for dev/test images, excluded from the
+# prod image via `uv sync --no-default-groups` (see Dockerfile builder stage).
 dev = [
     "ruff>=0.15.4",
     "mypy>=1.10",
     "django-stubs>=5.0",
+    "django-browser-reload>=1.18",  # dev-only live reload (not wired into prod)
+    "debugpy>=1.8",  # VS Code remote debugging support
 ]
 
 [tool.mypy]

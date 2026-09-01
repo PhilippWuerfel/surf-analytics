@@ -135,8 +135,8 @@ class SignupViewTest(TestCase):
             reverse("users:signup"),
             {
                 "signup-email": "new@example.com",
-                "signup-password1": "Str0ngP@ss!",
-                "signup-password2": "Str0ngP@ss!",
+                "signup-password1": "Str0ngP@ssw0rd!",
+                "signup-password2": "Str0ngP@ssw0rd!",
                 "signup-preferred_units": "metric",
             },
         )

@@ -1,9 +1,18 @@
 """Production settings for deployment."""
 
+from django.core.exceptions import ImproperlyConfigured
+
 from .base import *
+from .base import _envbool  # underscore-prefixed names are excluded by ``import *``
+
+# Fail loud rather than booting with an insecure inherited default.
+if not SECRET_KEY:  # noqa: F405
+    raise ImproperlyConfigured(
+        "SECRET_KEY environment variable is required in production"
+    )
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = int(os.environ.get("DEBUG", default=0))
+DEBUG = _envbool("DEBUG", False)  # noqa: F405
 
 # Production allowed hosts from environment
 ALLOWED_HOSTS = os.environ.get(
@@ -48,17 +57,19 @@ LOGGING["loggers"].update(
 )
 
 # Security settings for production
-SECURE_SSL_REDIRECT = int(os.environ.get("SECURE_SSL_REDIRECT", default=0))
+SECURE_SSL_REDIRECT = _envbool("SECURE_SSL_REDIRECT", True)  # noqa: F405
 SECURE_HSTS_SECONDS = int(os.environ.get("SECURE_HSTS_SECONDS", default=31536000))
-# SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-# SECURE_HSTS_PRELOAD = True
+SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+SECURE_HSTS_PRELOAD = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
-SECURE_BROWSER_XSS_FILTER = True
-# SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+# nginx terminates TLS and forwards X-Forwarded-Proto (surfpulse.conf); clients
+# cannot reach Django directly, so trusting this header is safe. Without it
+# request.is_secure() is always False and the HSTS header is never emitted.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # Session security
-SESSION_COOKIE_SECURE = int(os.environ.get("SESSION_COOKIE_SECURE", default=1))
-CSRF_COOKIE_SECURE = int(os.environ.get("CSRF_COOKIE_SECURE", default=1))
+SESSION_COOKIE_SECURE = _envbool("SESSION_COOKIE_SECURE", True)  # noqa: F405
+CSRF_COOKIE_SECURE = _envbool("CSRF_COOKIE_SECURE", True)  # noqa: F405
 
 # Production email backend settings
 EMAIL_BACKEND = os.environ.get(

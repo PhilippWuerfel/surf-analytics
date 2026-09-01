@@ -45,9 +45,11 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv
 # Copy project configuration and lock file
 COPY pyproject.toml uv.lock ./
 
-# Install dependencies from lock file to Docker-specific venv
+# Install dependencies from lock file to Docker-specific venv.
+# --no-default-groups excludes the dev dependency group (ruff/mypy/browser-reload/
+# debugpy) so it never reaches the prod image; dev/test stages re-sync to add it.
 ENV UV_PROJECT_ENVIRONMENT=/app/.venv-docker
-RUN uv sync --frozen
+RUN uv sync --frozen --no-default-groups
 
 # Copy application files
 COPY . .
@@ -81,13 +83,8 @@ CMD ["uv", "run", "pytest"]
 # ----- PROD STAGE -----
 FROM builder AS prod
 
-# Install production dependencies
-RUN apt-get update \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
-
-# Install Gunicorn for production
-RUN uv add gunicorn
+# gunicorn is a pinned project dependency installed in the builder stage (see
+# pyproject.toml) — no install step needed here.
 
 # Setup env vars
 ENV LOG=0
@@ -98,8 +95,12 @@ RUN mkdir -p /app/static
 # Set Django settings for collectstatic during build
 ENV DJANGO_SETTINGS_MODULE=surfhub.settings.production
 
-# Collect static files
-RUN uv run python manage.py collectstatic --noinput
+# Collect static files. Production settings now hard-fail without SECRET_KEY, but
+# collectstatic only needs settings to import (it writes no secrets). Provide a
+# throwaway key scoped to THIS RUN only — it is not persisted as an image ENV, and
+# the real SECRET_KEY is injected at runtime via env_file.
+RUN SECRET_KEY="build-time-collectstatic-placeholder" \
+    uv run python manage.py collectstatic --noinput
 
 # Create a non-root app user with proper home directory and switch to it
 RUN addgroup --system app && adduser --system --group app --home /app
