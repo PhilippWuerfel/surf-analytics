@@ -2,7 +2,7 @@
 
 Log of significant technical decisions. Each entry captures what was decided, why, and what alternatives were considered.
 
-Last updated: 2026-06-14
+Last updated: 2026-09-01
 
 ---
 
@@ -497,19 +497,19 @@ Memory-safe on 4GB VPS: extraction loads each of 34 FES2022b files individually 
 ## ADR-032: Production security posture — fail-loud secrets, SSL/HSTS policy
 
 **Date**: 2026-06-14
-**Status**: Active
+**Status**: Active (updated 2026-09-01)
 
-**Decision**: Production must refuse to boot on misconfiguration rather than fall back to insecure defaults, and HTTPS/HSTS is enforced at both the Django and nginx layers.
+**Decision**: Production must refuse to boot on misconfiguration rather than fall back to insecure defaults. Django enforces secure request, redirect, and cookie behavior; nginx is the sole owner of the externally visible HSTS policy.
 
 - `SECRET_KEY` has **no default** in `base.py`. Production (`production.py`) raises `ImproperlyConfigured` if it is unset; development and testing supply an explicit `*-insecure-key-not-for-prod` fallback so local/CI runs work without configuration.
-- Boolean environment flags are parsed via a tolerant `_envbool()` helper (accepts `1/true/yes/on`) instead of `int(...)`, which crashed on the intuitive `DEBUG=true`.
+- Production boolean environment flags use a strict `_envbool()` helper. It accepts explicit true and false spellings and raises `ImproperlyConfigured` for invalid values instead of silently weakening security.
 - Secure-by-default production flags: `SECURE_SSL_REDIRECT`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE` all default to `True`.
-- `SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")` is set so Django sees TLS through the nginx reverse proxy and emits HSTS. `SECURE_HSTS_INCLUDE_SUBDOMAINS` and `SECURE_HSTS_PRELOAD` are enabled; nginx also sends `Strict-Transport-Security` on both vhosts.
+- `SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")` is set so Django sees TLS through the nginx reverse proxy. Django keeps an aligned HSTS policy for defense in depth and deploy checks; nginx hides the upstream HSTS header and sends exactly one `max-age=31536000; includeSubDomains; preload` header on both TLS vhosts.
 - Dropped the deprecated `SECURE_BROWSER_XSS_FILTER` (the `X-XSS-Protection` header is ignored/harmful in modern browsers).
 - Minimum password length raised from Django's default 8 to 12.
 
-**Rationale**: The previous `SECRET_KEY = os.environ.get("SECRET_KEY", "fabulous secret")` default was inherited by production, so a missing env var would silently sign sessions/tokens with a public key. Failing loud surfaces misconfiguration at deploy time instead of shipping a forgeable key. SSL/HSTS was effectively disabled because the proxy header was commented out, so Django never considered requests secure. Trusting `X-Forwarded-Proto` is safe here: clients cannot reach Django directly — nginx is the only ingress.
+**Rationale**: The previous `SECRET_KEY = os.environ.get("SECRET_KEY", "fabulous secret")` default was inherited by production, so a missing env var would silently sign sessions/tokens with a public key. Failing loud surfaces misconfiguration at deploy time instead of shipping a forgeable key. Trusting `X-Forwarded-Proto` is safe here: clients cannot reach Django directly — nginx is the only ingress. Making nginx authoritative for the visible HSTS header gives the application and Flower one identical edge policy without losing Django's internal security checks.
 
 **Alternatives considered**:
 - *Keep an insecure default and rely on deploy discipline*: rejected — the whole class of "forgot to set the key" failures stays silent.
-- *Enforce HTTPS only at nginx*: rejected — defense-in-depth is cheap, and Django-layer secure-cookie/redirect behavior depends on `request.is_secure()` being correct.
+- *Emit HSTS from both Django and nginx*: rejected — duplicated headers can disagree. Django still owns secure-cookie/redirect behavior, while nginx owns HSTS.

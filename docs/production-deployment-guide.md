@@ -275,15 +275,15 @@ TIDE_MODEL_DIR=/data/fes2022b
 ```bash
 # Run initial extraction for all spots
 sudo docker compose -f docker-compose.prod.yml exec surfhub \
-  uv run python manage.py extract_tide_constituents --all
+  uv run --no-sync python manage.py extract_tide_constituents --all
 
 # Register periodic tasks (if not already done)
 sudo docker compose -f docker-compose.prod.yml exec surfhub \
-  uv run python manage.py setup_periodic_tasks
+  uv run --no-sync python manage.py setup_periodic_tasks
 
 # Verify extraction worked
 sudo docker compose -f docker-compose.prod.yml exec surfhub \
-  uv run python manage.py shell -c "
+  uv run --no-sync python manage.py shell -c "
 from weather.models import TideConstituent
 print(f'{TideConstituent.objects.count()} spots have tide constants')
 "

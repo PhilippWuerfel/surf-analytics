@@ -65,7 +65,7 @@ services:
       - "8000"
     env_file:
       - ./.envs/.app.prod
-    command: uv run gunicorn surfhub.wsgi:application --bind 0.0.0.0:8000 --workers 2
+    command: uv run --no-sync gunicorn surfhub.wsgi:application --bind 0.0.0.0:8000 --workers 2
     networks:
       - app-network
     restart: unless-stopped
@@ -88,7 +88,7 @@ services:
       target: prod
     env_file:
       - ./.envs/.app.prod
-    command: uv run celery -A surfhub worker --loglevel=info --concurrency=2
+    command: uv run --no-sync celery -A surfhub worker --loglevel=info --concurrency=2
     networks:
       - app-network
     restart: unless-stopped
@@ -114,7 +114,7 @@ services:
       target: prod
     env_file:
       - ./.envs/.app.prod
-    command: uv run celery -A surfhub beat --loglevel=info
+    command: uv run --no-sync celery -A surfhub beat --loglevel=info
     networks:
       - app-network
     restart: unless-stopped
@@ -151,7 +151,7 @@ services:
       target: prod
     env_file:
       - ./.envs/.app.prod
-    command: uv run celery -A surfhub flower --port=5555
+    command: uv run --no-sync celery -A surfhub flower --port=5555
     expose:
       - "5555"
     networks:

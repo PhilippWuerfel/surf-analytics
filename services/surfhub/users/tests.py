@@ -119,6 +119,21 @@ class CustomUserModelTest(TestCase):
         assert str(user) == "surf@example.com"
 
 
+class PasswordChangeViewTest(TestCase):
+    """Test password-change security guidance."""
+
+    def test_password_help_matches_configured_minimum(self):
+        user = User.objects.create_user(
+            email="surfer@example.com", password="CurrentPass123!"
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse("users:password_change"))
+
+        assert response.status_code == 200
+        self.assertContains(response, "at least 12 characters")
+
+
 class SignupViewTest(TestCase):
     """Test signup view."""
 

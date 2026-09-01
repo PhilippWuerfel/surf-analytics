@@ -100,12 +100,12 @@ ENV DJANGO_SETTINGS_MODULE=surfhub.settings.production
 # throwaway key scoped to THIS RUN only — it is not persisted as an image ENV, and
 # the real SECRET_KEY is injected at runtime via env_file.
 RUN SECRET_KEY="build-time-collectstatic-placeholder" \
-    uv run python manage.py collectstatic --noinput
+    uv run --no-sync python manage.py collectstatic --noinput
 
 # Create a non-root app user with proper home directory and switch to it
 RUN addgroup --system app && adduser --system --group app --home /app
 RUN chown -R app:app /app
 USER app
 
-    # Default production command
-CMD ["uv", "run", "gunicorn", "surfhub.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2"]
+# Default production command
+CMD ["uv", "run", "--no-sync", "gunicorn", "surfhub.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2"]
