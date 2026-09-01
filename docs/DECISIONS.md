@@ -2,7 +2,7 @@
 
 Log of significant technical decisions. Each entry captures what was decided, why, and what alternatives were considered.
 
-Last updated: 2026-06-14
+Last updated: 2026-09-01
 
 ---
 
@@ -60,9 +60,9 @@ Last updated: 2026-06-14
 ## ADR-004: Metric-first data storage
 
 **Date**: Project inception
-**Status**: Active
+**Status**: Active (updated 2026-03-27)
 
-**Decision**: Store all data in metric units. Convert to imperial only at the display layer via model `get_as_imperial()` methods.
+**Decision**: Store all data in metric units. Convert units only at the display layer through the centralized `surfhub/units.py` helpers defined by ADR-011.
 
 **Rationale**: APIs return metric data. Storing in one system avoids conversion errors and simplifies queries. Imperial is a display concern, not a data concern.
 
@@ -458,19 +458,22 @@ Memory-safe on 4GB VPS: extraction loads each of 34 FES2022b files individually 
 ## ADR-029: Pydantic models + type hints for service layer
 
 **Date**: 2026-03-23
-**Status**: Active
+**Status**: Active (updated 2026-09-01)
 
-**Decision**: Use Pydantic v2 models for all structured data flowing through the service layer. One `schemas.py` per app (`surf/schemas.py`, `weather/schemas.py`). Type hints on all function signatures. mypy available via `make typecheck` (not yet in `make check`).
+**Decision**: Use Pydantic v2 models for structured DTO-style service outputs that cross boundaries, especially JSON/frontend payloads and multi-field computed results. Do not wrap simple Django model/queryset returns or template context dicts just for the sake of using Pydantic. Keep one `schemas.py` per app when schemas are needed (`surf/schemas.py`, `weather/schemas.py`). Type hints on all function signatures. mypy available via `make typecheck` (not yet in `make check`).
 
 **Key models**: `ForecastDay`, `ForecastHour`, `PreferenceRange`, `ScoreBreakdown` (surf); `TidePoint`, `TideExtreme`, `TidalInfo`, `WeatherRow` (weather).
 
 **Rationale**: Service functions returned untyped dicts everywhere — forecast data, chart data, scoring results. This made it hard to reason about data shapes flowing between services, views, and JS. Pydantic adds runtime validation and IDE support. Early-stage is the best time — no migration burden.
 
 **Conventions**:
-- Services construct Pydantic models, callers use `.model_dump()` for JSON serialization
-- Django templates access Pydantic attributes via dot notation (works identically to dicts)
-- Celery tasks continue returning plain dicts (fire-and-forget, no consumption in Python)
-- `frozen=True` for immutable data (e.g. `WeatherRow`)
+- Use Pydantic for DTO-style payloads such as forecast visualization data, tide points/extremes, and scoring breakdowns
+- Callers use `.model_dump()` for JSON serialization when a Pydantic payload is rendered into frontend data
+- `_context` service helpers may return plain dicts for `render()` contexts
+- Query helpers may return Django QuerySets or model instances when that is the natural shape
+- Django Forms remain the request-validation layer; Django models remain the persistence/domain-record layer
+- Celery tasks may return plain dicts for fire-and-forget task metadata
+- `frozen=True` is appropriate for immutable data snapshots
 
 ## ADR-030: Explicit `has_tracking_import` flag for tracking data detection
 

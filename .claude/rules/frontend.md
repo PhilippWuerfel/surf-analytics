@@ -6,25 +6,6 @@ paths:
 
 # Frontend Rules
 
-- Stack: **HTMX + Alpine.js + Tailwind CSS v4** with server-rendered Django templates
-- Do NOT suggest React, Next.js, Vue, or SPA patterns
-- Mobile-first responsive design using Tailwind utility classes
-- HTMX for server communication (partial page updates), Alpine.js for client-side state
+@../../docs/agent-rules/frontend.md
 
-## Dev CSS Rebuild
-Docker dev mounts `./services/surfhub:/app`, overriding container-built CSS. When adding new Tailwind classes:
-- Option 1: `cd services/surfhub/theme/static_src && npm run build` (one-off) or `npm run dev` (watch)
-- Option 2: `docker compose down && docker compose up -d --build` (remove volume mount temporarily)
-
-## Static Files
-- **Source of truth**: `theme/static_src/js/` — edit JS files here only
-- `static/js/` is gitignored collectstatic output — never edit directly
-
-## Design System
-- **Design tokens** defined in `theme/static_src/src/styles.css` — read it for available colors, fonts, spacing
-- **Use semantic tokens** (`bg-primary`, `text-danger`) not raw Tailwind colors (`bg-blue-600`)
-- **JS chart colors**: use `WC.*` global from `chart-colors.js`, not hardcoded hex values
-
-## Components
-- Reuse existing components in `templates/components/` — read the template files for available variants, sizes, and parameters
-- **Hints** (`hint.html`): keep text under ~25 words. Constants must be passed via context, never hardcoded in templates
+This file provides Claude Code path scoping only. The imported document is canonical.

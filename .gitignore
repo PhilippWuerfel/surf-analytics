@@ -171,11 +171,8 @@ cython_debug/
 # vscode settings folder
 .vscode/
 
-# Claude Code — ignore generated/local content, commit project config (rules, commands)
-.claude/skills/
-.claude/agents/
+# Claude Code - shared adapters are tracked; only local runtime state is ignored
 .claude/worktrees/
-.claude/settings.json
 .claude/settings.local.json
 
 # Playwright

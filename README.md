@@ -54,10 +54,11 @@ uv run ruff format . && uv run ruff check .
 
 # Tailwind CSS watch mode (for new utility classes)
 cd services/surfhub/theme/static_src && npm run dev
-
-# AI skills (Claude Code)
-bash tools/setup-ai.sh
 ```
+
+Coding agents should start with [`AGENTS.md`](AGENTS.md). Canonical reusable
+skills live in [`.agents/skills/`](.agents/skills/); no global setup script is
+required.
 
 ## Architecture
 
