@@ -2,7 +2,12 @@
 
 **Branch:** `test-infra/visual-regression`
 **Base:** `main` after PR 3
-**Source material:** visual portions of `b74d4d5`, `5006538`, and current working-tree script/baseline changes
+**Source material:** visual portions of `b74d4d5`, `5006538`, and the script and baseline changes
+committed on `backup/hardening-impl-wip-2026-09-01`
+
+The backup branch's `visual_regression.py` fixture-selection change and its refreshed baselines are
+reference evidence of intent and known capture problems, not merge candidates. Regenerate all
+baselines from the finalized fixture contract.
 
 ## Goal
 

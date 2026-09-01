@@ -2,7 +2,13 @@
 
 **Branch:** `test-infra/deterministic-smoke-fixture`
 **Base:** `main` after PR 2
-**Source material:** seed/E2E portions of `b74d4d5` and current uncommitted seed changes
+**Source material:** seed/E2E portions of `b74d4d5` and the seed rework committed on
+`backup/hardening-impl-wip-2026-09-01` (`seed_dev_data.py`, `test_seed_dev_data.py`)
+
+Treat the backup seed rework as a design sketch, not a landing candidate. It still deletes all
+sessions, checks, preferences, and owned spots of the selected user, silently reuses foreign-owned
+spots on name/coordinate collisions, and keys rows on the current clock. Its tests encode some of
+these behaviors and must not be adopted blindly.
 
 ## Goal
 

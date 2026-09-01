@@ -8,11 +8,15 @@ This document is procedural planning. Do not execute it until the initiative is 
 
 ## 1. Preserve the Source State
 
-- Record `git status --short --branch` and the current commit IDs for `main`, `origin/main`, and `hardening-impl`.
-- Preserve all current unstaged and untracked work on `hardening-impl` using an explicit WIP commit or another maintainer-approved durable snapshot.
-- Do not use destructive reset or checkout commands.
+Completed on 2026-09-01:
+
+- All former uncommitted work on `hardening-impl` is committed and pushed on
+  `backup/hardening-impl-wip-2026-09-01` (commit `8cf9e13`).
+- The `hardening-impl` branch itself is unchanged at `e49187e`; its local working tree is clean.
+- Retrieve the snapshot on another machine with
+  `git fetch origin && git switch --track origin/backup/hardening-impl-wip-2026-09-01`.
+- Do not use destructive reset or checkout commands against the source branches.
 - Keep binary baselines in the snapshot only as evidence; they are not approved output.
-- Push or otherwise back up the source branch only when explicitly requested.
 
 ## 2. Refresh the Base
 

@@ -3,6 +3,7 @@
 **Status:** [Active - plan PR #37](https://github.com/PhilippWuerfel/surf-analytics/pull/37)
 **Date:** 2026-09-01
 **Source branch:** `hardening-impl`
+**Reference snapshot:** `backup/hardening-impl-wip-2026-09-01` (commit `8cf9e13`)
 **Target:** a sequence of focused branches and pull requests based on `main`
 
 ## Goal
@@ -11,9 +12,9 @@ Extract the useful work from `hardening-impl` into small, independently reviewab
 
 ## Why This Plan Exists
 
-`hardening-impl` currently combines eight commits, product changes, infrastructure hardening, agent guidance, development fixtures, visual regression tooling, binary baselines, and unrelated UI fixes. It also has unstaged changes and an untracked test. Merging that branch as one pull request would make review, rollback, and verification unnecessarily risky.
+`hardening-impl` combines eight commits, product changes, infrastructure hardening, agent guidance, development fixtures, visual regression tooling, binary baselines, and unrelated UI fixes. Merging that branch as one pull request would make review, rollback, and verification unnecessarily risky.
 
-The source branch remains useful as implementation material, but it is not the unit that should land.
+The source branch remains useful as implementation material, but it is not the unit that should land. Its former uncommitted work (seed rework, seed tests, visual script changes, and updated baselines) is preserved on `backup/hardening-impl-wip-2026-09-01` and is reference material only.
 
 ## Principles
 
@@ -48,15 +49,15 @@ PRs 1, 2, 5, and 6 can be developed and reviewed independently. PR 3 should star
 | `ad4b856` supply-chain/container changes | Rework and keep | PR 1 |
 | `219d143` agent guidance migration | Rework and keep core architecture | PR 2 |
 | `34bc635` button icon lookups | Keep after verification | PR 5 |
-| Seed portions of `b74d4d5` and current working tree | Rewrite around an isolated fixture | PR 3 |
+| Seed portions of `b74d4d5` and the seed rework on `backup/hardening-impl-wip-2026-09-01` | Rewrite around an isolated fixture | PR 3 |
 | E2E skill portions of `b74d4d5` | Reduce and keep | PR 3 |
-| Visual tooling from `b74d4d5` and `5006538` | Rework after fixture is stable | PR 4 |
+| Visual tooling from `b74d4d5`, `5006538`, and the script changes on `backup/hardening-impl-wip-2026-09-01` | Rework after fixture is stable | PR 4 |
 | `e49187e` midnight highlight behavior | Correct coordinate model and keep | PR 6 |
 | `f6270f4` broad hardening audit/plan | Do not port as-is | Excluded |
 | `docs/agent-setup-audit.md` | Do not port | Excluded |
 | Duplicated review workflow text | Keep one canonical implementation only | PR 2 |
 | Large copied Playwright reference library | Remove; retain concise project guidance and upstream links | PR 2/3 |
-| Current modified baseline images | Do not port | Regenerate in PR 4 |
+| Baseline images on `backup/hardening-impl-wip-2026-09-01` | Do not port; evidence only | Regenerate in PR 4 |
 
 ## Explicitly Out of Scope
 
