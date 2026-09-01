@@ -1,6 +1,6 @@
 # Branch Cleanup and Agent DX Initiative
 
-**Status:** Proposed - planning only
+**Status:** [Active - plan PR #37](https://github.com/PhilippWuerfel/surf-analytics/pull/37)
 **Date:** 2026-09-01
 **Source branch:** `hardening-impl`
 **Target:** a sequence of focused branches and pull requests based on `main`
