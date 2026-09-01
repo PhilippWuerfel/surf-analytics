@@ -1,4 +1,4 @@
-.PHONY: install vendor lint format format-fix test test-all check ci typecheck up down logs migrate smoke
+.PHONY: install vendor lint format format-fix test test-all test-js check ci typecheck up down logs migrate smoke
 
 SVC := services/surfhub
 
@@ -29,6 +29,9 @@ test:
 test-all:
 	cd $(SVC) && uv run pytest
 
+test-js:
+	cd $(SVC)/theme/static_src && node --test tests/*.test.mjs
+
 # --- Type Check ---
 
 typecheck:
@@ -36,7 +39,7 @@ typecheck:
 
 # --- Aggregate ---
 
-check: lint format test
+check: lint format test test-js
 ci: check
 
 # --- Docker ---

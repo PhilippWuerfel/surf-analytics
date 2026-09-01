@@ -22,6 +22,17 @@ const FC = {
     gray:        '#9ca3af',
 };
 
+function dayHourToX(hour, width, padding) {
+    const clamped = Math.max(0, Math.min(24, Number(hour)));
+    return padding + (clamped / 24) * (width - 2 * padding);
+}
+
+function finiteDayHour(value) {
+    if (value == null || (typeof value === 'string' && value.trim() === '')) return null;
+    const hour = Number(value);
+    return Number.isFinite(hour) ? hour : null;
+}
+
 /* eslint-disable no-unused-vars */
 function conditionsViz(rawData) {
     return {
@@ -138,15 +149,9 @@ function conditionsViz(rawData) {
             const srH = this.data.sunrise_hour;
             const ssH = this.data.sunset_hour;
 
-            // x: map hour 0-23 into drawable area
+            // Use the full local civil day; hour 24 is the right boundary.
             const PAD_X = 25;
-            const hourToX = (hour) => PAD_X + (hour / 23) * (W - 2 * PAD_X);
-            // Highlight intervals use the full 0-24h day so a 23:00-24:00
-            // band stays inside the chart instead of spilling past the right edge.
-            const dayHourToX = (hour) => {
-                const h = Math.max(0, Math.min(24, hour));
-                return PAD_X + (h / 24) * (W - 2 * PAD_X);
-            };
+            const hourToX = (hour) => dayHourToX(hour, W, PAD_X);
 
             // Build tide curve points from fine-grained data or hourly fallback
             const tide = this.data.tide;
@@ -213,20 +218,24 @@ function conditionsViz(rawData) {
             // X-axis: hour ticks
             for (let i = 0; i < 24; i += 3) {
                 const x = hourToX(i);
-                html += `<line x1="${x}" y1="${H - PAD_BOT}" x2="${x}" y2="${H - PAD_BOT + 4}" stroke="#d1d5db" stroke-width="0.5"/>`;
+                html += `<line data-time-tick="${i}" x1="${x}" y1="${H - PAD_BOT}" x2="${x}" y2="${H - PAD_BOT + 4}" stroke="#d1d5db" stroke-width="0.5"/>`;
                 html += `<text x="${x}" y="${H - 8}" text-anchor="middle" fill="#9ca3af" font-size="8">${String(i).padStart(2, '0')}</text>`;
             }
 
             // Highlight bands (session duration, spot check marker, etc.)
             for (const hl of (this.data.highlights || [])) {
-                const x1 = dayHourToX(hl.startHour);
+                const startHour = finiteDayHour(hl.startHour);
+                if (startHour == null) continue;
+                const x1 = hourToX(startHour);
                 if (hl.endHour != null) {
-                    const x2 = dayHourToX(hl.endHour);
-                    html += `<rect x="${x1}" y="0" width="${Math.max(0, x2 - x1)}" height="${H - PAD_BOT}" fill="${hl.color}" opacity="0.10" rx="2"/>`;
-                    html += `<line x1="${x1}" y1="0" x2="${x1}" y2="${H - PAD_BOT}" stroke="${hl.color}" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/>`;
-                    html += `<line x1="${x2}" y1="0" x2="${x2}" y2="${H - PAD_BOT}" stroke="${hl.color}" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/>`;
+                    const endHour = finiteDayHour(hl.endHour);
+                    if (endHour == null || endHour < startHour) continue;
+                    const x2 = hourToX(endHour);
+                    html += `<rect data-highlight="interval" x="${x1}" y="0" width="${x2 - x1}" height="${H - PAD_BOT}" fill="${hl.color}" opacity="0.10" rx="2"/>`;
+                    html += `<line data-highlight="start" x1="${x1}" y1="0" x2="${x1}" y2="${H - PAD_BOT}" stroke="${hl.color}" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/>`;
+                    html += `<line data-highlight="end" x1="${x2}" y1="0" x2="${x2}" y2="${H - PAD_BOT}" stroke="${hl.color}" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/>`;
                 } else {
-                    html += `<line x1="${x1}" y1="0" x2="${x1}" y2="${H - PAD_BOT}" stroke="${hl.color}" stroke-width="1.5" stroke-dasharray="4 2" opacity="0.7"/>`;
+                    html += `<line data-highlight="point" x1="${x1}" y1="0" x2="${x1}" y2="${H - PAD_BOT}" stroke="${hl.color}" stroke-width="1.5" stroke-dasharray="4 2" opacity="0.7"/>`;
                 }
             }
 
@@ -282,7 +291,7 @@ function conditionsViz(rawData) {
         _pointerToHour(e, el, padFrac) {
             const rect = el.getBoundingClientRect();
             const frac = (e.clientX - rect.left) / rect.width;
-            return Math.max(0, Math.min(23, Math.round((frac - padFrac) / (1 - 2 * padFrac) * 23)));
+            return Math.max(0, Math.min(23, Math.round((frac - padFrac) / (1 - 2 * padFrac) * 24)));
         },
 
         _dragUpdate(e) {
@@ -582,13 +591,7 @@ function conditionsViz(rawData) {
             const LABEL_H = 16, PLOT_H = 34, ROW_H = LABEL_H + PLOT_H, SECTION_H = 24;
             const PAD = 4;
             const W = container.clientWidth || 600;
-            const hourToX = (h) => PAD + (h / 23) * (W - 2 * PAD);
-            // Highlight intervals use the full 0-24h day so a 23:00-24:00
-            // band stays inside the chart instead of spilling past the right edge.
-            const dayHourToX = (hour) => {
-                const h = Math.max(0, Math.min(24, hour));
-                return PAD + (h / 24) * (W - 2 * PAD);
-            };
+            const hourToX = (hour) => dayHourToX(hour, W, PAD);
             const totalH = charts.reduce((sum, c) => sum + (c.section ? SECTION_H : ROW_H), 0);
 
             let html = '';
@@ -615,14 +618,18 @@ function conditionsViz(rawData) {
 
                 // Highlight bands (session duration, spot check marker, etc.)
                 for (const hl of (this.data.highlights || [])) {
-                    const hx1 = dayHourToX(hl.startHour);
+                    const startHour = finiteDayHour(hl.startHour);
+                    if (startHour == null) continue;
+                    const hx1 = hourToX(startHour);
                     if (hl.endHour != null) {
-                        const hx2 = dayHourToX(hl.endHour);
-                        html += `<rect x="${hx1}" y="${plotTop}" width="${Math.max(0, hx2 - hx1)}" height="${PLOT_H}" fill="${hl.color}" opacity="0.10" rx="1"/>`;
-                        html += `<line x1="${hx1}" y1="${plotTop}" x2="${hx1}" y2="${plotBot}" stroke="${hl.color}" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/>`;
-                        html += `<line x1="${hx2}" y1="${plotTop}" x2="${hx2}" y2="${plotBot}" stroke="${hl.color}" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/>`;
+                        const endHour = finiteDayHour(hl.endHour);
+                        if (endHour == null || endHour < startHour) continue;
+                        const hx2 = hourToX(endHour);
+                        html += `<rect data-highlight="interval" x="${hx1}" y="${plotTop}" width="${hx2 - hx1}" height="${PLOT_H}" fill="${hl.color}" opacity="0.10" rx="1"/>`;
+                        html += `<line data-highlight="start" x1="${hx1}" y1="${plotTop}" x2="${hx1}" y2="${plotBot}" stroke="${hl.color}" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/>`;
+                        html += `<line data-highlight="end" x1="${hx2}" y1="${plotTop}" x2="${hx2}" y2="${plotBot}" stroke="${hl.color}" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/>`;
                     } else {
-                        html += `<line x1="${hx1}" y1="${plotTop}" x2="${hx1}" y2="${plotBot}" stroke="${hl.color}" stroke-width="1.5" stroke-dasharray="4 2" opacity="0.7"/>`;
+                        html += `<line data-highlight="point" x1="${hx1}" y1="${plotTop}" x2="${hx1}" y2="${plotBot}" stroke="${hl.color}" stroke-width="1.5" stroke-dasharray="4 2" opacity="0.7"/>`;
                     }
                 }
 
@@ -638,7 +645,7 @@ function conditionsViz(rawData) {
                         html += `<text x="${W - PAD}" y="${yOff + LABEL_H / 2}" dominant-baseline="central" text-anchor="end" fill="${chart.color}" font-size="10" font-weight="500">${minD} - ${maxD}°</text>`;
                     }
                     // Direction arrows
-                    const hourStep = (W - 2 * PAD) / 23;
+                    const hourStep = (W - 2 * PAD) / 24;
                     const arrowLen = Math.min(13, hourStep * 0.55);
                     for (const h of hrs) {
                         const mag = h[chart.zeroField];
@@ -646,7 +653,7 @@ function conditionsViz(rawData) {
                         if (mag == null || mag === 0 || dir == null) continue;
                         const cx = hourToX(h.hour);
                         const cy = plotTop + PLOT_H / 2;
-                        html += this._svgMiniArrow(cx, cy, arrowLen, dir, chart.color, 0.55);
+                        html += `<g data-direction-hour="${h.hour}">${this._svgMiniArrow(cx, cy, arrowLen, dir, chart.color, 0.55)}</g>`;
                     }
                 } else {
                     // Standard sparkline row (or score row)
@@ -752,7 +759,7 @@ function conditionsViz(rawData) {
             if (!cursor) return;
             const W = container.clientWidth || 600;
             const PAD = this._sparkMeta?.PAD || 4;
-            const x = PAD + (this.sliderHour / 23) * (W - 2 * PAD);
+            const x = dayHourToX(this.sliderHour, W, PAD);
             cursor.setAttribute('x1', x);
             cursor.setAttribute('x2', x);
 
