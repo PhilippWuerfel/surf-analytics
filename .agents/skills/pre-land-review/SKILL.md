@@ -50,7 +50,9 @@ Always read `AGENTS.md`. Then load only guidance matching changed paths:
 - Python, models, services, tasks, or settings: `docs/agent-rules/backend.md`
 - Templates, theme, or frontend source: `docs/agent-rules/frontend.md`
 - Docs, rules, skills, or agent adapters: `docs/agent-rules/documentation-governance.md`
-- Medium/large behavior changes: `docs/agent-rules/planning.md`, `docs/SPEC.md`, and `docs/DECISIONS.md`
+- Medium/large behavior changes: `docs/agent-rules/planning.md`,
+  `docs/SPEC.md`, `docs/architecture.md`, and only the relevant ADRs from
+  `docs/decisions/`
 
 ## 3. Review Priorities
 

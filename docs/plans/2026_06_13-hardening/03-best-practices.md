@@ -74,7 +74,7 @@ except TideConstituent.DoesNotExist:
 
 ### B4 — Naive `datetime.now()` violates the UTC standard — 🟠
 
-**Problem.** Two sites use naive local time (`.claude/rules/backend.md`: *"All timestamps stored in
+**Problem.** Two sites use naive local time (`docs/agent-rules/backend.md`: *"Store timestamps in
 true UTC… never `make_aware(naive)` without specifying tz"*):
 - `surf/services/garmin.py:222` — `datetime=activity_data.get("datetime") or datetime.now()`
   stores a naive datetime into a `USE_TZ=True` field whenever a CSV row has no parseable date.

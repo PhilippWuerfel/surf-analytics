@@ -171,10 +171,6 @@ cython_debug/
 # vscode settings folder
 .vscode/
 
-# Claude Code - shared adapters are tracked; only local runtime state is ignored
-.claude/worktrees/
-.claude/settings.local.json
-
 # Playwright
 .playwright/
 .playwright-cli/

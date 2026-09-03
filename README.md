@@ -86,9 +86,10 @@ uv run ruff format . && uv run ruff check .
 cd services/surfhub/theme/static_src && npm run dev
 ```
 
-Coding agents should start with [`AGENTS.md`](AGENTS.md). Canonical reusable
-skills live in [`.agents/skills/`](.agents/skills/); no global setup script is
-required.
+Coding agents should start with [`AGENTS.md`](AGENTS.md). Claude Code loads the
+same guide through the one-line [`CLAUDE.md`](CLAUDE.md) compatibility import.
+Canonical reusable skills live in [`.agents/skills/`](.agents/skills/); no
+global setup script is required.
 
 ## Architecture
 

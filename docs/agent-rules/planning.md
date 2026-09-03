@@ -10,7 +10,8 @@ For a bug fix, field addition, or template tweak: inspect, implement, and run fo
 
 For a new view, task, or refactor:
 
-1. Read `docs/SPEC.md` and `docs/DECISIONS.md` when behavior or conventions are involved.
+1. Read `docs/SPEC.md`, `docs/architecture.md`, and only the relevant ADRs
+   from `docs/decisions/` when behavior or conventions are involved.
 2. Explore the current implementation.
 3. Write a short plan and get approval when scope or tradeoffs are non-obvious.
 4. Implement and verify.
@@ -19,7 +20,8 @@ For a new view, task, or refactor:
 
 For a new feature, app, or architecture change:
 
-1. Read `docs/SPEC.md` and `docs/DECISIONS.md`.
+1. Read `docs/SPEC.md`, `docs/architecture.md`, and the relevant ADRs from
+   `docs/decisions/`.
 2. Write `docs/plans/YYYY_MM_DD-<topic>.md`, or a directory with an overview for a multi-PR initiative.
 3. Define goal, scope, exclusions, decisions, acceptance criteria, and verification.
 4. Get explicit approval before application-code implementation.

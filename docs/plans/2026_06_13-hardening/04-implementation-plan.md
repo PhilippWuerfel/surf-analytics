@@ -153,11 +153,12 @@ perf-correctness, not behavior changes.
 
 ## Documentation updates (in the same PRs that change behavior)
 
-- **`docs/DECISIONS.md`** — add ADRs (next free numbers, ADR-032+):
-  - *ADR-032: Production security posture* — fail-loud `SECRET_KEY`, SSL/HSTS/proxy-header policy.
-  - *ADR-033: Dependency pinning policy* — bounded specifiers; gunicorn in the lock (not `uv add`);
-    no `:latest` images.
-  - *ADR-034: Auth hardening* — token expiry strategy, rate limiting, enumeration policy.
+- **`docs/decisions/`**:
+  - ADR-032 already records the production security posture.
+  - ADR-033 is reserved for the subsequently adopted Sentry/observability decision.
+  - Add an auth-hardening ADR using the next available number only when Phase 3 decisions are made.
+  - Do not add the rejected blanket ban on `:latest` images. The accepted
+    `ghcr.io/astral-sh/uv:latest` exception remains documented in Phase 2 above.
 - **`docs/SPEC.md`** — update the auth/verification flow (token expiry, generic messages) and any
   preference-endpoint behavior touched by Z1.
 - **`README.md`** — note the new `dev` dependency group and the required prod env vars.

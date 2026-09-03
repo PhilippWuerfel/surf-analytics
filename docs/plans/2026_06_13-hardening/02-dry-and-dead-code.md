@@ -286,7 +286,7 @@ model's update-field lists from it.
 **Fix.** Extract `_bestRectShapes(data, opts)`, `_circularXAxis(xaxis)`, and a module-level
 `RATING_BUCKETS` constant.
 
-> Reminder (`feedback_tailwind_static_dirs` memory): edit only `theme/static_src/`, never
+> Reminder (`docs/agent-rules/frontend.md`): edit only `theme/static_src/`, never
 > `theme/static/`.
 
 ---

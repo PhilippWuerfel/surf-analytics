@@ -31,7 +31,7 @@ reviewed and executed independently.
 
 - New product features (recommendations engine — see `docs/ROADMAP.md`).
 - Replacement monitoring features beyond the optional Sentry error reporting adopted in
-  [ADR-033](../../DECISIONS.md#adr-033-optional-sentry-error-reporting-instead-of-self-hosted-observability).
+  [ADR-033](../../decisions/0033-sentry-observability.md).
 - Penetration/load testing (recommended as a follow-up).
 
 ## How this was audited

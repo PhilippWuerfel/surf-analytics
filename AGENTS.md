@@ -33,8 +33,8 @@ maintainable solutions over compatibility layers.
 
 ## Project Rules
 
-- For model, convention, or documented behavior changes, read `docs/SPEC.md`
-  and `docs/DECISIONS.md` first and update them when needed.
+- For model, convention, or documented behavior changes, read `docs/SPEC.md`,
+  `docs/architecture.md`, and only the relevant ADRs from `docs/decisions/`.
 - Add an ADR only for a non-obvious architecture, UX, package, security, or
   domain decision.
 - Use Django templates with HTMX, Alpine.js, and Tailwind CSS v4. Do not
@@ -47,7 +47,8 @@ maintainable solutions over compatibility layers.
 - Remove or relocate a significant UI component.
 - Make a large architecture change, add an app/service, or swap a dependency.
 - Delete architecture-significant docs, plans, decisions, or skills.
-- Change behavior contrary to `docs/SPEC.md`, `docs/DECISIONS.md`, or an active plan.
+- Change behavior contrary to `docs/SPEC.md`, `docs/architecture.md`, an active
+  ADR, or an active plan.
 - Install dependencies or tools.
 - Commit, push, publish, deploy, or perform another externally visible action.
 
@@ -63,6 +64,7 @@ make check         # lint + format check + fast tests
 make lint          # ruff check
 make format        # format check (no fix)
 make format-fix    # apply formatting
+make docs-check    # docs, ADR, skill, and agent-discovery invariants
 make test          # fast tests, excluding integration
 make test-all      # all tests, including integration
 make typecheck     # mypy for Django apps/project
@@ -85,7 +87,7 @@ cd services/surfhub && uv run pytest path/to/test_file.py::TestClass::test_name
 - Docker/runtime change: run `make smoke` when practical.
 - Type-heavy Python change: run `make typecheck`.
 - UI change: verify affected desktop and mobile flows in a browser.
-- Agent/docs change: check links, discovery paths, duplicate guidance, and stale vendor files.
+- Agent/docs change: run `make docs-check`.
 
 ## Task-Specific Guidance
 
@@ -94,8 +96,10 @@ Load only the guidance relevant to the task:
 - Backend/service: `docs/agent-rules/backend.md`
 - Template/theme/static source: `docs/agent-rules/frontend.md`
 - Medium/large feature or refactor: `docs/agent-rules/planning.md`, then
-  `docs/SPEC.md` and `docs/DECISIONS.md`
+  `docs/SPEC.md`, `docs/architecture.md`, and relevant ADRs
 - Docs/rules/skills/agent setup: `docs/agent-rules/documentation-governance.md`
+- Architecture or decision changes: `docs/architecture.md`, then use
+  `docs/decisions/README.md` to load only relevant ADRs
 - Branch/diff review: `.agents/skills/pre-land-review/SKILL.md`
 - Browser automation: `.agents/skills/playwright-cli/SKILL.md`
 
@@ -111,8 +115,8 @@ services/surfhub/              # Main Django service
   theme/                       # Tailwind source and frontend source assets
   static/js/                   # Generated collectstatic output; do not edit
 docs/                          # Specification, decisions, roadmap, plans, rules
+  decisions/                  # One detailed ADR per file plus compact index
 .agents/skills/                # Canonical reusable agent skills
-.claude/                       # Thin Claude Code compatibility adapters only
 ```
 
 ## Documentation Map
@@ -121,7 +125,8 @@ docs/                          # Specification, decisions, roadmap, plans, rules
 |---|---|
 | `README.md` | Developer onboarding and setup |
 | `docs/SPEC.md` | Product behavior, models, and business rules |
-| `docs/DECISIONS.md` | Architectural, UX, package, and domain decisions |
+| `docs/architecture.md` | Current system shape and cross-cutting invariants |
+| `docs/decisions/README.md` | Decision index and task-to-ADR routing |
 | `docs/ROADMAP.md` | Priorities and future work |
 | `docs/plans/` | Active implementation plans |
 | `docs/archive/` | Completed historical plans |

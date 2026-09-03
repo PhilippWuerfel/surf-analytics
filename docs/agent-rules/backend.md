@@ -3,7 +3,7 @@
 ## Architecture
 
 Views -> services -> ORM-backed data access
-([ADR-024](../DECISIONS.md#adr-024-service-layer-as-capability-based-package)).
+([ADR-024](../decisions/0024-capability-service-layer.md)).
 
 - Keep views as thin HTTP handlers: validate input, call services, return a response.
 - Organize `services/surfhub/surf/services/` by capability, not by entity or god object.
@@ -24,7 +24,7 @@ Views -> services -> ORM-backed data access
 
 ## Typed Data
 
-Follow [ADR-029](../DECISIONS.md#adr-029-pydantic-models--type-hints-for-service-layer):
+Follow [ADR-029](../decisions/0029-typed-service-boundaries.md):
 
 - Use Pydantic for structured service outputs crossing boundaries, especially JSON payloads and multi-field computed results.
 - Keep schemas in app-local `schemas.py` when they reduce ambiguity.

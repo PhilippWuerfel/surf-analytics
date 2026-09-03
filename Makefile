@@ -1,4 +1,4 @@
-.PHONY: setup configure doctor install assets vendor lint format format-fix test test-all check ci typecheck up down logs migrate smoke
+.PHONY: setup configure doctor install assets vendor lint format format-fix docs-check test test-all check ci typecheck up down logs migrate smoke
 
 SVC := services/surfhub
 
@@ -24,13 +24,16 @@ vendor:
 # --- Lint & Format ---
 
 lint:
-	cd $(SVC) && uv run ruff check .
+	cd $(SVC) && uv run ruff check . ../../scripts/check_docs.py
 
 format:
-	cd $(SVC) && uv run ruff format --check .
+	cd $(SVC) && uv run ruff format --check . ../../scripts/check_docs.py
 
 format-fix:
-	cd $(SVC) && uv run ruff format .
+	cd $(SVC) && uv run ruff format . ../../scripts/check_docs.py
+
+docs-check:
+	python3 scripts/check_docs.py
 
 # --- Test ---
 
@@ -47,7 +50,7 @@ typecheck:
 
 # --- Aggregate ---
 
-check: lint format test
+check: lint format docs-check test
 ci: check
 
 # --- Docker ---
