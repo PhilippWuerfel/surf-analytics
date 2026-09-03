@@ -1,4 +1,4 @@
-.PHONY: setup configure install assets vendor lint format format-fix test test-all check ci typecheck up down logs migrate smoke
+.PHONY: setup configure doctor install assets vendor lint format format-fix test test-all check ci typecheck up down logs migrate smoke
 
 SVC := services/surfhub
 
@@ -8,6 +8,9 @@ setup: configure install assets
 
 configure:
 	@test -f .envs/.secrets.dev || cp .envs/.secrets.dev.example .envs/.secrets.dev
+
+doctor:
+	@bash scripts/doctor.sh
 
 install:
 	cd $(SVC) && uv sync --extra test

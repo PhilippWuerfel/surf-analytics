@@ -55,6 +55,7 @@ maintainable solutions over compatibility layers.
 
 ```bash
 make setup         # fresh-clone dependencies, local config, and frontend assets
+make doctor        # read-only local setup and runtime diagnostics
 make install       # uv sync service dependencies
 make assets        # vendored frontend assets and production CSS
 make vendor        # download vendored Alpine, HTMX, Leaflet, and Plotly assets

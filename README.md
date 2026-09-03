@@ -31,6 +31,7 @@ Personal surf analytics platform for tracking sessions, analyzing conditions, an
 
 ```bash
 make setup
+make doctor
 make up
 make migrate
 ```
@@ -39,6 +40,9 @@ make migrate
 installs the locked Python dependencies, downloads vendored frontend assets,
 and builds CSS. The app runs at `http://localhost:8000`; Flower runs at
 `http://localhost:5555`.
+
+`make doctor` is read-only. It checks the local prerequisites, configuration,
+assets, optional tide data, and service health without changing anything.
 
 Docker must be running and the current user must have Docker socket access.
 The setup command also requires `uv`, Node.js, and npm.
