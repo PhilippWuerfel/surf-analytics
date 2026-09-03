@@ -20,4 +20,3 @@ This caused weather timelines to misalign with session times, and session times 
 - Store in spot-local timezone: Ambiguous during DST transitions, complicates cross-spot queries
 - Display in user's browser timezone: Wrong for surf context — session times should reflect the location, not the viewer
 - Store timezone name per record: Redundant since it's derivable from spot coordinates
-

@@ -9,8 +9,7 @@
 and Alloy stack, including Django Prometheus instrumentation and the public
 `/metrics` route. Use optional server-side Sentry error reporting in production,
 enabled only when `SENTRY_DSN` is configured. Default PII collection,
-request-body and application-log capture, performance tracing, profiling, and
-replay remain disabled.
+request-body, local-variable, and application-log capture remain disabled.
 
 **Rationale**: This is a small, single-application deployment. The self-hosted
 stack added four services, collected logs from every Docker container on the

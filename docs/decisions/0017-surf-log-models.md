@@ -15,4 +15,3 @@
 - No shared base: Would duplicate 6+ field definitions and drift over time
 
 **Trade-off**: Abstract inheritance means no shared DB table for cross-type queries. Mitigated by combining querysets in Python (e.g., home page recent activity merges sessions + checks, sorted by datetime).
-

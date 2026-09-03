@@ -64,16 +64,5 @@ ADR-010 was never assigned. The gap is retained to preserve stable numbering.
 | [0030](0030-tracking-import-flag.md) | Archived | Tracking-import implementation detail |
 | [0031](0031-csv-auto-merge.md) | Archived | CSV merge behavior now documented in the specification |
 
-## Task routing
-
-- Authentication or production security: 0001, 0032.
-- Frontend architecture or design system: 0002, 0018.
-- Weather ingestion or freshness: 0003, 0005, 0016.
-- Units or timezones: 0004, 0011, 0014.
-- Spots, preferences, sessions, or checks: 0015, 0017.
-- Backend/service boundaries or typed payloads: 0024, 0029.
-- Recommendation scoring or tide behavior: 0026, 0027, 0028.
-- Deployment, scheduling, database, or monitoring: 0009, 0021, 0032, 0033.
-
 Historical ADRs should be loaded only when investigating the evolution of the
 corresponding feature or reconsidering an alternative they record.

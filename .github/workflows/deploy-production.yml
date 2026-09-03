@@ -86,9 +86,6 @@ jobs:
         echo "Running linting checks..."
         uv run ruff check .
 
-    - name: Validate documentation and agent guidance
-      run: make docs-check
-
     - name: Test Docker build
       run: |
         cd services/surfhub

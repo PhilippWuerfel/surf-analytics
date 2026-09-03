@@ -13,4 +13,3 @@
 - Keep explicit Apply button: Required extra tap with no benefit since filters are simple selects.
 - FAB (floating action button) for Add Spot: Discarded in favor of inline pill button to reduce visual noise.
 - Server-side filtering: Replaced with Alpine.js client-side filtering for instant response.
-

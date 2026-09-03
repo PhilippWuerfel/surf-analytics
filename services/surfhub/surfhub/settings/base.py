@@ -59,11 +59,6 @@ LOGGING = {
             "level": "INFO",
             "propagate": False,
         },
-        "django.db.backends": {
-            "handlers": ["console"],
-            "level": os.environ.get("DJANGO_DB_LOG_LEVEL", "WARNING"),
-            "propagate": False,
-        },
     },
 }
 

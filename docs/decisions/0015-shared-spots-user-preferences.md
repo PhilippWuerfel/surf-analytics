@@ -13,4 +13,3 @@
 - Keep preferences on SurfSpot with shared spots: Different users need different preferences at the same spot — doesn't work
 - AnglePicker on create/edit forms: Removed — too much UI complexity on forms focused on spot metadata. Insights tab provides better context (map + session data alongside preferences)
 - Bidirectional sync (input fields ↔ AnglePicker): Deferred — one-way (map → inputs) is simpler and sufficient
-

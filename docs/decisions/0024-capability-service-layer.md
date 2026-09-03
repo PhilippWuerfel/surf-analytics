@@ -13,4 +13,3 @@
 - Entity-based services (spot_service.py, session_service.py): Creates god-objects that grow unbounded as features cross entities
 - Full ORM decoupling (repository pattern): Adds abstraction layer with no realistic migration benefit for a Django monolith
 - Split views by capability too: Views are composition points (spot_detail calls forecast + analytics + queries) — splitting them fragments the HTTP layer unnecessarily
-

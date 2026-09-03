@@ -5,7 +5,7 @@
 **Date**: 2026-03-17
 **Status**: Active
 
-**Decision**: Score hourly forecast conditions against user preferences using a geometric weighted mean. Each dimension (swell direction, swell size, swell period, wind direction, wind speed) gets a 0-1 sub-score and a user-configurable weight (stored as 0-100 percentages on `UserSurfSpotPreferences`). `DEFAULT_WEIGHTS` in `scoring.py` is the single source of truth for weight defaults. Model fields use static literals matching these defaults but are not the canonical source.
+**Decision**: Score hourly forecast conditions against user preferences using a geometric weighted mean. Each dimension (swell direction, swell size, swell period, wind direction, wind speed, tide) gets a 0-1 sub-score and a user-configurable weight (stored as 0-100 percentages on `UserSurfSpotPreferences`). `DEFAULT_WEIGHTS` in `scoring.py` is the single source of truth for weight defaults. Model fields use static literals matching these defaults but are not the canonical source.
 
 User preferences support three interaction modes:
 1. **Auto-suggest**: `derive_spot_preferences()` calculates P25-P75 ranges from positive session weather data, populates the edit form in-memory as a suggestion (not persisted until user saves)

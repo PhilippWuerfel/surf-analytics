@@ -12,4 +12,3 @@
 **Alternatives considered**:
 - Stay on Supabase: Works but adds latency, cost, and an external dependency for a single-user app
 - Managed PostgreSQL (e.g. DigitalOcean): Overkill for a personal project already running on a VPS
-

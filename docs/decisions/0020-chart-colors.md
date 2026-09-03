@@ -14,4 +14,3 @@
 - Keep red for swell: Goes against surf/meteo industry convention (blue = water/ocean)
 - Single red for all best ranges: Ambiguous in mixed plots (which range is swell vs wind?)
 - Separate `rating-colors.js`: Unnecessary fragmentation when `WC` already serves as the global color namespace
-

@@ -21,4 +21,3 @@
 - Keep Leaflet map on Today tab: Redundant with Map page and Insights tab
 
 **File**: `theme/static_src/js/conditions-viz.js` (~550 lines, Alpine.js component)
-

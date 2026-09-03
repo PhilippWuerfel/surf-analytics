@@ -59,15 +59,3 @@ Browser
   documented HTTPS/HSTS posture.
 - Sentry error reporting is optional and DSN-gated. Docker logs and the health
   endpoint remain the default operational surface.
-
-## Where to read next
-
-- Backend and service changes: [`agent-rules/backend.md`](agent-rules/backend.md)
-  and ADRs [0024](decisions/0024-capability-service-layer.md) and
-  [0029](decisions/0029-typed-service-boundaries.md).
-- Frontend changes: [`agent-rules/frontend.md`](agent-rules/frontend.md) and
-  ADRs [0002](decisions/0002-server-rendered-frontend.md) and
-  [0018](decisions/0018-design-system.md).
-- Behavior or model changes: [`SPEC.md`](SPEC.md) and the relevant entry in the
-  [decision index](decisions/README.md).
-- Medium or large work: [`agent-rules/planning.md`](agent-rules/planning.md).

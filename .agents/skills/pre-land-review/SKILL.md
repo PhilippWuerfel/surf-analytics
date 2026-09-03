@@ -45,14 +45,7 @@ artifacts unless they are intentionally part of the proposed change.
 
 ## 2. Load Relevant Rules
 
-Always read `AGENTS.md`. Then load only guidance matching changed paths:
-
-- Python, models, services, tasks, or settings: `docs/agent-rules/backend.md`
-- Templates, theme, or frontend source: `docs/agent-rules/frontend.md`
-- Docs, rules, skills, or agent adapters: `docs/agent-rules/documentation-governance.md`
-- Medium/large behavior changes: `docs/agent-rules/planning.md`,
-  `docs/SPEC.md`, `docs/architecture.md`, and only the relevant ADRs from
-  `docs/decisions/`
+Read `AGENTS.md`, then load only the guidance it routes for the changed paths.
 
 ## 3. Review Priorities
 

@@ -12,4 +12,3 @@
 **Alternatives considered**:
 - Synchronous loop with sleep: Blocks the worker for the entire duration, no individual task visibility
 - Rate limiter middleware: More complex, doesn't solve the monitoring problem
-

@@ -15,4 +15,3 @@
 - NOAA/Copernicus direct: Raw data requires significant processing
 
 **Trade-off**: Open-Meteo doesn't support historical data requests, so StormGlass is still needed for fetching past conditions for sessions. StormGlass historical tide data has known quality issues (see ADR-007).
-

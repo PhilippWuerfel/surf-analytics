@@ -13,4 +13,3 @@
 - `hx-trigger="revealed"`: Uses viewport as IntersectionObserver root — fires immediately for elements inside overflow containers, causing infinite fetch cascades
 - Traditional page navigation (prev/next links): Worse UX — user loses scroll position
 - Shared row template with conditionals: Too many context differences between session list, log tab, and check list
-

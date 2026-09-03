@@ -13,4 +13,3 @@
 - Load everything eagerly: Slow initial page load, wasted DB queries and bandwidth
 - Conditional CDN loading: Adds complexity, minimal savings since CDNs are browser-cached after first load
 - Declarative `hx-trigger="click"` on tabs: Less control over loading state; `htmx.ajax()` with `data-loaded` guard gives precise one-time fetch behavior
-

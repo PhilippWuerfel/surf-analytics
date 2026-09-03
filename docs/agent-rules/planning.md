@@ -27,4 +27,9 @@ For a new feature, app, or architecture change:
 4. Get explicit approval before application-code implementation.
 5. Implement with tests and update source-of-truth docs in the same change.
 
-Archive completed plans under `docs/archive/`.
+An approved active plan governs the work. If implementation evidence or changed
+requirements require a departure, investigate the conflict and discuss it with
+the developer first.
+
+Keep active plans limited to current work. Archive completed or abandoned plans
+under `docs/archive/`.

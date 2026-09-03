@@ -12,4 +12,3 @@
 **Alternatives considered**:
 - Django default username + email: Adds unnecessary field, users would forget usernames
 - Social auth (OAuth): Over-engineering for a personal tool
-

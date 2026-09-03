@@ -23,4 +23,3 @@
 - Icon font (Font Awesome): Larger bundle, less flexible than inline SVG
 
 **Scope**: Phase 1 (tokens + components) and Phase 2 (navigation + action bars) complete. Text color token adoption is incremental — templates switch to `text-text-*` as they're touched in future work.
-

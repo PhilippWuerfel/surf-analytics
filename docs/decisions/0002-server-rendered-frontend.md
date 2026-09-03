@@ -15,4 +15,3 @@
 - Next.js: Would require moving entirely out of Django ecosystem.
 
 **Future note**: If cross-platform mobile apps are needed, add an API layer (DRF/Django Ninja) alongside the existing Django views. The business logic in `services.py` is already decoupled from views, making this straightforward. PWA is the recommended first step toward mobile.
-

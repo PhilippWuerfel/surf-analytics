@@ -1,7 +1,7 @@
 # Smart Recommendations — Incremental Implementation Plan
 
 Date: 2026-03-15 (updated 2026-09-03)
-Status: In progress — Step 1 and Steps 2a-2b complete; Step 2c partial; Steps 3-5 open
+Status: Archived snapshot; remaining work is tracked in `docs/ROADMAP.md`
 
 ## Context
 
@@ -81,7 +81,7 @@ Each serialized forecast hour includes `pref_score`. The `conditionsViz` Alpine 
 The backend score breakdown exists. Insights context and template integration remain.
 
 Add a "Scoring" section to insights (below charts, above stats) that shows:
-- Current preference completeness (X of 5 dimensions configured)
+- Current preference completeness (X of 6 dimensions configured)
 - If forecast data exists: "Right now" score with per-dimension breakdown
 - Hint explaining what each dimension means
 

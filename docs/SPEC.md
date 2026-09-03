@@ -64,7 +64,7 @@ Preferences are managed exclusively via the **Insights tab** on spot detail (HTM
 
 **Auto-derive behavior**: When an auto-derive flag is ON, the corresponding inputs are disabled in the UI. On save, the server ignores missing POST data and writes derived values server-side (condition ranges via `derive_spot_preferences()`, weights via `DEFAULT_WEIGHTS`). Celery tasks (`derive_all_preferences`, `derive_all_weights`) periodically update opted-in preferences.
 
-**Auto-suggest**: `derive_spot_preferences()` service calculates suggested values from session weather data (P10-P90 percentiles + tolerance). Requires minimum 5 positive observations. Populates the edit form in-memory as a suggestion — user reviews and clicks Save to persist. Auto-derive flags are temporarily unchecked so inputs are enabled for review.
+**Auto-suggest**: `derive_spot_preferences()` service calculates suggested values from session weather data (P25-P75 percentiles + tolerance). Requires minimum 5 positive observations. Populates the edit form in-memory as a suggestion — user reviews and clicks Save to persist. Auto-derive flags are temporarily unchecked so inputs are enabled for review.
 
 ### Session-Based Stats (`SurfSpotSessionStats`)
 Aggregated condition statistics per user per spot (`unique_together = [spot, user]`), stored in `SurfSpotSessionStats` model. Calculated by `update_spot_session_stats` Celery task.

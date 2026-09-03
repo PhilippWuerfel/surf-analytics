@@ -1,6 +1,6 @@
 # Hardening Initiative — Overview & Index
 
-**Status:** In progress — Phases 1-2 complete; Phases 3-8 open
+**Status:** Archived snapshot; remaining work is tracked in `docs/plans/2026_06_13-hardening.md`
 **Date:** 2026-06-13
 **Branch:** `hardening`
 

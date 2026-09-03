@@ -4,6 +4,8 @@
 - Do not introduce React, Next.js, Vue, or SPA patterns.
 - Design mobile-first and verify desktop and mobile layouts.
 - Use HTMX for server communication and Alpine.js for local client state.
+- Render spot and session detail times in `spot_tz` with Django's `{% timezone %}` tag.
+- Render list-view times in UTC with an explicit timezone label.
 
 ## Static Sources
 
