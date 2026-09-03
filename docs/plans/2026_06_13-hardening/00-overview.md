@@ -1,6 +1,6 @@
 # Hardening Initiative — Overview & Index
 
-**Status:** Proposed — awaiting per-phase implementation
+**Status:** In progress — Phases 1-2 complete; Phases 3-8 open
 **Date:** 2026-06-13
 **Branch:** `hardening`
 
@@ -9,9 +9,9 @@
 surf-analytics is about to be exposed on a public VPS (`surfpulse.eu`). Before that, this
 initiative audits and hardens the deployment (secrets, transport, auth, supply chain,
 containers), removes dead code, eliminates DRY violations, and fixes robustness/correctness
-issues. The project is **early-stage — no users, no legacy constraints** (`CLAUDE.md`), so
-breaking changes, dependency swaps, and schema changes are all acceptable; this is the cheapest
-time to fix structural issues.
+issues. The project is early-stage with no users or legacy constraints (`AGENTS.md`), so this is
+the cheapest time to fix structural issues while still following the repository's approval
+boundaries.
 
 The audit was originally one document; it is split here into per-topic documents so each can be
 reviewed and executed independently.
@@ -30,9 +30,8 @@ reviewed and executed independently.
 ## Out of Scope
 
 - New product features (recommendations engine — see `docs/ROADMAP.md`).
-- The observability stack itself (Grafana/Prometheus/Alloy/Loki) — **currently not deployed**
-  (dev-only, absent from `docker-compose.prod.yml`). Re-hardening it is deferred until it's
-  actually in use; see the deferred note in `01-security.md`.
+- Replacement monitoring features beyond the optional Sentry error reporting adopted in
+  [ADR-033](../../DECISIONS.md#adr-033-optional-sentry-error-reporting-instead-of-self-hosted-observability).
 - Penetration/load testing (recommended as a follow-up).
 
 ## How this was audited
@@ -76,7 +75,7 @@ Documented so we don't re-investigate:
 - **Real-secret hygiene:** `.app.prod`, `.postgres.prod`, `.backup` are gitignored; only the
   `CHANGE_ME` `.example` placeholders are committed.
 - **Already-pinned images:** `python:3.12.3-slim`, `node:22-slim`, `postgres:15-alpine`,
-  `redis:7-alpine`, `nginx:1.27-alpine`, `grafana/loki:3.5.1`.
+  `redis:7-alpine`, `nginx:1.27-alpine`.
 - **Good patterns to preserve:** `merge_spots` wraps its writes in `transaction.atomic`;
   `WeatherData.create_from_*` use `bulk_create(update_conflicts=True)`; `_collect_log_weather`
   replaced per-entry queries with one bulk query + binary search; list/session views use

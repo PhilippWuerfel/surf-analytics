@@ -193,5 +193,5 @@ Note: Basic 7-day trip planning (forecast-based, distance tiers) is built in Pha
 - Future: add Redis-backed Django cache for hot data (today's scores, user preferences)
 
 ### Monitoring
-- Prometheus + Grafana deployed
-- Future: custom metrics for forecast freshness, recommendation latency, alert trigger rate, API call counts
+- Optional production error reporting through Sentry
+- Future: add availability or product metrics only when a concrete operational need exists

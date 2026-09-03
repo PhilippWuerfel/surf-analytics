@@ -157,7 +157,7 @@ directly (`users/views.py:124,129`); `grep` excluding tests → only the definit
 
 **Reasoning.** Appears to be a vestigial preference with a UI surface but no behavioral effect.
 
-**Fix.** Confirm with the maintainer first — per `CLAUDE.md`, *"removing UI components requires
+**Fix.** Confirm with the maintainer first — per `AGENTS.md`, *"removing UI components requires
 explicit confirmation."* If confirmed unused, remove the field, its form/template surface, and add
 a migration.
 
@@ -207,7 +207,7 @@ Collapse `_FORM_INPUT`/`_PREF_INPUT` into `FORM_INPUT_CLASS`; import it in `widg
 **Fix.** Extract shared partials parameterized by `action_url`/`submit_label`/`title`:
 `surf/includes/_session_form.html`, `_spot_check_form.html`, `_spot_form_fields.html`.
 
-**Tradeoffs.** Big DRY win, but it touches user-facing templates → per `CLAUDE.md` needs maintainer
+**Tradeoffs.** Big DRY win, but it touches user-facing templates → per `AGENTS.md` needs maintainer
 confirmation, and the parameterization adds a small amount of include indirection. Rely on existing
 view tests + `make smoke` to confirm no rendering regression. Recommend doing this after the
 lower-risk dedups (R1, R3, R4) land.

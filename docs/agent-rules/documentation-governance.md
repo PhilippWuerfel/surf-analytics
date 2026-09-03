@@ -8,11 +8,17 @@
 - `CLAUDE.md` and `.claude/` contain Claude Code compatibility imports only.
 - Do not create `.opencode/`, `.codex/`, or `.pi/` configuration unless a concrete unsupported capability requires it.
 
-OpenCode and Codex discover `AGENTS.md` and `.agents/skills/` directly. Pi
-discovers the same files after project trust is granted.
-Claude Code uses `CLAUDE.md`, path-scoped `.claude/rules/`, and symlinked
-`.claude/skills/`. Generic ChatGPT conversations require repository context to
-be supplied through their active project or coding surface.
+| Client | Repository guide | Skills | Notes |
+|---|---|---|---|
+| Codex | `AGENTS.md` | `.agents/skills/` | No project-specific config required |
+| OpenCode | `AGENTS.md` | `.agents/skills/` | No project-specific config required |
+| Pi | `AGENTS.md` | `.agents/skills/` | Project trust must be granted |
+| Claude Code | `CLAUDE.md` imports `AGENTS.md` | `.claude/skills/` links to `.agents/skills/` | `.claude/rules/` adds path scoping |
+
+Claude skill adapters are Git symlinks. Checkouts must preserve symlinks; this
+works by default on Linux and macOS but may require Git configuration on
+Windows. Client discovery behavior can change, so validate it when upgrading a
+client rather than adding speculative provider configuration.
 
 ## Where Information Belongs
 

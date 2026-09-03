@@ -1,11 +1,11 @@
 # Smart Recommendations — Incremental Implementation Plan
 
-Date: 2026-03-15 (updated 2026-03-16)
-Status: In progress — Step 1 complete
+Date: 2026-03-15 (updated 2026-09-03)
+Status: In progress — Step 1 and Steps 2a-2b complete; Step 2c partial; Steps 3-5 open
 
 ## Context
 
-Phase 2 of the roadmap. Four Jupyter notebooks (NB20-23) validated a three-layer scoring system. The analytics layer is built (session-weather matching, preference derivation, distribution charts, session stats). The scoring and recommendation layer is entirely missing — `SpotRecommendationService` is a stub. Home and Plan pages have placeholders.
+Phase 2 of the roadmap. Four Jupyter notebooks (NB20-23) validated a three-layer scoring system. Preference scoring and Forecast-tab visualization are implemented. Insights explanation, session/centroid scoring, a separate baseline layer, and cross-spot recommendations remain. `SpotRecommendationService` is still a stub, and Home and Plan pages have placeholders.
 
 This plan builds the recommendation system incrementally. Each step is a self-contained, testable feature.
 
@@ -17,7 +17,7 @@ All sub-steps done. Committed in `ab6d3a3` on `mvp-recommendation`.
 
 ### 1a — Include spot checks in `_collect_log_weather` [DONE]
 
-Renamed `_collect_log_weather` -> `_collect_log_weather`. Matches both `SurfSession` and `SurfSpotCheck` to nearest `WeatherData`. Each result dict includes `id`, `source_type`, `favorite`, `surf_condition_rating`.
+`_collect_log_weather` matches both `SurfSession` and `SurfSpotCheck` to nearest `WeatherData`. Each result dict includes `id`, `source_type`, `favorite`, `surf_condition_rating`.
 
 **Performance fix**: Replaced N+1 per-entry weather queries with a single bulk query + `bisect_left` binary search for nearest match.
 
@@ -32,7 +32,7 @@ Evolved significantly from the original plan during implementation:
 - **Polar**: Stacked barpolar by rating bucket (not step outlines)
 - **Scatter**: Rating-colored with source type distinction via marker shape. Clickable — navigates to detail page.
 - **Legend**: Shared HTML legend (not per-chart Plotly legends)
-- **File rename**: `condition-charts.js` -> `condition-charts.js`
+- **File rename**: `session-charts.js` -> `condition-charts.js`
 - **Unified fill colors**: No swell-blue vs wind-teal distinction for bar fills — only best-range overlays retain that convention
 
 ### 1c — Spot checks in preference derivation [DONE]
@@ -49,41 +49,24 @@ Form-level validation in `SurfSpotCheckForm`.
 
 The simplest scoring layer — no session history needed, just compare forecast hours against `UserSurfSpotPreferences` ranges. This is the foundation all other scoring builds on.
 
-### 2a — Scoring functions
+### 2a — Scoring functions [COMPLETE]
 
-New file `surf/services/scoring.py` with pure functions, no Django imports beyond models.
+Implemented in `services/surfhub/surf/services/scoring.py` with unit tests. The
+final design scores six dimensions, including tide, with user-adjustable
+weights and a weighted geometric mean. Physical surfability gates are applied
+as multiplicative penalties. This supersedes the originally proposed
+five-dimension arithmetic score and session-stat fallback.
 
-```
-direction_score(value, range_min, range_max, sigma=30) -> float  # Gaussian decay, handles wraparound
-range_score(value, range_min, range_max) -> float                # linear decay outside range
-preference_score(weather_row, prefs) -> float                    # weighted combination of 5 dimensions
-```
-
-Dimension weights (from NB21):
-- Swell direction: 0.25
-- Swell size: 0.20
-- Swell period: 0.15
-- Wind direction: 0.22
-- Wind speed: 0.18
-
-Returns 0.0-1.0. Returns `None` if no preferences set (all fields null).
-
-Fallback: if `UserSurfSpotPreferences` has nulls but `SurfSpotSessionStats` exists, use session stats ranges (avg_min/avg_max) as substitute. If neither exists, return `None`.
-
-**Files**: `surf/services/scoring.py` (new), `surf/services/__init__.py` (export)
-
-**Test**: unit tests for `direction_score` (wraparound cases), `range_score` (in-range, out-of-range, edge), `preference_score` (full prefs, partial prefs, stats fallback, no data).
-
-### 2b — Score on Forecast tab
+### 2b — Score on Forecast tab [COMPLETE]
 
 Show preference score per forecast hour on the existing forecast visualization. Users see immediately which hours match their preferences.
 
-**Approach**: Add `pref_scores` array to the `serialize_forecast_day()` output. Each hour gets a 0-1 score (or null). The `conditionsViz` Alpine component renders a color-coded bar or background tint on the time slider.
+Each serialized forecast hour includes `pref_score`. The `conditionsViz` Alpine component renders a color-coded Conditions Rating sparkline.
 
 **Files**:
 - `surf/services/forecast.py` — call `preference_score()` per hour, include in serialized output
 - `surf/services/scoring.py` — already built in 2a
-- `theme/static_src/src/js/conditions-viz.js` — render score indicator (color gradient on time slider track, or small score badge per hour)
+- `theme/static_src/js/conditions-viz.js` — render the score sparkline
 - `surf/templates/surf/includes/forecast_day_partial.html` — if needed
 
 **Visualization options** (pick one, iterate):
@@ -93,9 +76,9 @@ Show preference score per forecast hour on the existing forecast visualization. 
 
 **Test**: manual — set preferences on a spot, view forecast, verify hours within preferences score high.
 
-### 2c — Score explanation on Insights tab
+### 2c — Score explanation on Insights tab [PARTIAL]
 
-Show what the preference score means for this spot. Per-dimension breakdown: "Swell direction: 0.85, Wind speed: 0.42, ..."
+The backend score breakdown exists. Insights context and template integration remain.
 
 Add a "Scoring" section to insights (below charts, above stats) that shows:
 - Current preference completeness (X of 5 dimensions configured)
@@ -325,9 +308,9 @@ Replace Plan placeholder with a multi-spot forecast comparison.
 | 1b | Rating-colored unified charts | 1a | Visual on real data | DONE |
 | 1c | Spot checks in preference derivation (rating >= 4) | 1a | Unit test | DONE |
 | 1e | `surf_condition_rating` required on spot check form | — | Manual | DONE |
-| 2a | Preference scoring functions | — | Unit tests | |
-| 2b | Score on Forecast tab | 2a | Visual on real data | |
-| 2c | Score explanation on Insights | 2a | Visual | |
+| 2a | Preference scoring functions | — | Unit tests | DONE |
+| 2b | Score on Forecast tab | 2a | Visual on real data | DONE |
+| 2c | Score explanation on Insights | 2a | Visual | PARTIAL |
 | 3a | Baseline surfability function | — | Unit tests | |
 | 3b | Combined score on Forecast | 2a, 3a | Visual on real data | |
 | 3c | Insights scoring update | 2c, 3a | Visual | |
@@ -340,7 +323,7 @@ Replace Plan placeholder with a multi-spot forecast comparison.
 | 5b | Best windows (Home) | 4c | Unit + functional | |
 | 5c | Plan page: Forecast Outlook | 4c | Visual + functional | |
 
-Step 2a is the next starting point (independent of completed Step 1).
+Next: finish Step 2c and decide whether Step 3 remains a separate scoring layer before starting centroid or cross-spot integration.
 
 ### Lessons from Step 1
 
@@ -356,9 +339,9 @@ Step 2a is the next starting point (independent of completed Step 1).
 
 | File | Action | Steps | Status |
 |------|--------|-------|--------|
-| `surf/services/scoring.py` | **New** | 2a, 3a, 4a, 4b, 4c | |
+| `surf/services/scoring.py` | Edit | ~~2a~~, 3a, 4a, 4b, 4c | Step 2a done |
 | `surf/services/analytics.py` | Edit | ~~1a, 1b, 1c~~, 2c, 3c, 4d | Step 1 done |
-| `surf/services/forecast.py` | Edit | 2b, 3b, 4c | |
+| `surf/services/forecast.py` | Edit | ~~2b~~, 3b, 4c | Step 2b done |
 | `surf/services/recommendations.py` | Replace | 5a, 5b, 5c | |
 | `surf/services/__init__.py` | Edit | 2a (export) | |
 | `surf/views.py` | Edit | 5a, 5b, 5c | |
@@ -368,8 +351,8 @@ Step 2a is the next starting point (independent of completed Step 1).
 | `surf/templates/surf/includes/insights_tab_partial.html` | Edit | ~~1b~~, 2c, 3c, 4d, 4e | Step 1 done |
 | `surf/templates/surf/includes/forecast_day_partial.html` | Edit | 2b, 3b | |
 | `theme/static_src/js/condition-charts.js` | Edit | ~~1b~~, 4d | Step 1 done (renamed from session-charts.js) |
-| `theme/static_src/src/js/conditions-viz.js` | Edit | 2b, 3b | |
-| `surf/tests/test_scoring.py` | **New** | 2a, 3a, 4a, 4b, 4c | |
+| `theme/static_src/js/conditions-viz.js` | Edit | ~~2b~~, 3b | Step 2b done |
+| `surf/tests/test_scoring.py` | Edit | ~~2a~~, 3a, 4a, 4b, 4c | Step 2a done |
 | `surf/tests/test_recommendations.py` | **New** | 5a, 5b | |
 | `surf/tests/test_existing.py` | Edit | ~~1b~~ | Step 1 done |
 | `surf/tests/test_analytics_collect.py` | Edit | ~~1a~~ | Step 1 done |
@@ -380,9 +363,6 @@ Step 2a is the next starting point (independent of completed Step 1).
 ## Verification
 
 Each step:
-1. Run `pytest .` — all existing + new tests pass
-2. `uv run ruff format . && uv run ruff check .` — clean
+1. Run `make check` — tests, formatting, and lint are clean
 3. Manual verification on real data via the running app
 4. For scoring steps: compare output against notebook results on same data points
-</content>
-</invoke>

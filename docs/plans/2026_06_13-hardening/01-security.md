@@ -267,18 +267,17 @@ return redirect("surf:spot_detail", spot_id=...)
 
 ---
 
-### Z3 — Prometheus `/metrics` and `/health` are unauthenticated — ⚪
+### Z3 — Prometheus `/metrics` and `/health` are unauthenticated — PARTIAL
 
-**Problem.** `services/surfhub/surfhub/urls.py` mounts `django_prometheus` metrics at the site
-root with no auth.
+> `/metrics` and all Django Prometheus instrumentation were removed under ADR-033.
+> `/health/` remains public because production and deployment checks depend on its
+> non-sensitive response.
 
-**Reasoning.** On the public domain this exposes internal request/DB timing to anyone. (Lower
-priority now that the Grafana/Prometheus scrape stack isn't deployed — but the endpoint is still
-live in the app.)
+**Original problem.** `services/surfhub/surfhub/urls.py` mounted `django_prometheus` metrics at
+the site root with no auth.
 
-**Fix.** Restrict `/metrics` (and `/health`) to the internal network via an nginx
-`location` `allow`/`deny`, or drop the metrics route from the public urlconf until scraping is
-re-enabled.
+**Resolution.** The public metrics endpoint and its unused instrumentation were removed. The
+non-sensitive health response remains available for deployment checks.
 
 ---
 
@@ -320,10 +319,6 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv
 
 **Reasoning.** The build toolchain silently changes on every **prod** build — not reproducible,
 pulls unreviewed updates (supply-chain risk). The app's other images are already pinned.
-
-> The observability images (`prom/prometheus:latest`, `grafana/alloy:latest`,
-> `grafana/grafana:latest`) are also `:latest`, but that stack is **not deployed** — see the
-> deferred note at the end of this document.
 
 **Fix.** Pin by version or digest:
 ```dockerfile
@@ -466,17 +461,11 @@ inline scripts first.
 
 ---
 
-## Deferred — observability stack not currently deployed
+## Resolved — unused observability stack removed
 
-The Grafana/Prometheus/Alloy/Loki stack exists only in `docker-compose.yml` (dev) and is **absent
-from `docker-compose.prod.yml`** — it is not in use. So the previously-flagged
-**Grafana anonymous-admin** config (`docker-compose.yml:178-179`,
-`GF_AUTH_ANONYMOUS_ENABLED=true` + `GF_AUTH_ANONYMOUS_ORG_ROLE=Admin`) and the `:latest`
-observability images are **not a live exposure**.
-
-Before this stack is ever exposed: disable Grafana anonymous-admin, set an admin password, pin the
-`:latest` images (prometheus/alloy/grafana), and bind the dev ports to `127.0.0.1`. No action
-while it's unused.
+The development-only Grafana/Prometheus/Alloy/Loki stack and its dedicated volumes were removed
+under ADR-033. Production never deployed these services. Optional, DSN-gated Sentry error
+reporting now covers the current operational need without a self-hosted monitoring stack.
 
 ## Note — Flower auth (already handled)
 

@@ -14,8 +14,8 @@ ALLOWED_HOSTS = ["testserver", "localhost", "127.0.0.1"]
 # Testing apps (none currently needed)
 # INSTALLED_APPS += []
 
-# Testing middleware (none currently needed)
-# MIDDLEWARE += []
+# Static files are not collected during tests.
+MIDDLEWARE.remove("whitenoise.middleware.WhiteNoiseMiddleware")  # noqa: F405
 
 # Use in-memory database for faster tests
 DATABASES = {

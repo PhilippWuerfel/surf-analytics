@@ -472,10 +472,6 @@ Icons: Heroicons (outline, inline SVG).
 | celery-worker | - | Background task processing |
 | celery-beat | - | Periodic task scheduling |
 | flower | 5555 | Task monitoring UI |
-| prometheus | 9090 | Metrics collection |
-| loki | 3100 | Log aggregation |
-| alloy | 12345 | Log shipping |
-| grafana | 3000 | Visualization |
 
 ### Environment Configuration
 - `.envs/.app.dev` - Dev app config (tracked)
@@ -483,6 +479,7 @@ Icons: Heroicons (outline, inline SVG).
 - `.envs/.postgres.dev` - Dev DB credentials (tracked)
 - `.envs/.app.prod` - Prod app config (untracked, see `.app.prod.example`)
 - `.envs/.postgres.prod` - Prod DB credentials (untracked, see `.postgres.prod.example`)
+- `SENTRY_DSN` - Optional production error reporting; disabled when empty
 
 ### CI/CD (GitHub Actions)
 - Triggered by version tags (`v*`) or manual dispatch
@@ -494,4 +491,3 @@ Icons: Heroicons (outline, inline SVG).
 - **Reverse proxy**: nginx on ports 80/443
 - **App containers** (via docker compose prod): surfhub (8000 internal), celery worker, celery beat, flower (5555), redis (6379)
 - Docker managed by sudo user; `dev` user has no Docker access
-

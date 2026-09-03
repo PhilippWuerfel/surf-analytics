@@ -8,7 +8,7 @@ preferences, but repository work must not depend on untracked global files.
 
 Surf analytics platform for tracking surf sessions, analyzing conditions, and
 providing personalized spot recommendations. Built with Django, PostgreSQL,
-Celery, and Redis in a containerized microservices architecture.
+Celery, and Redis as one containerized Django application.
 
 The project is early-stage with no users or legacy constraints. Favor simple,
 maintainable solutions over compatibility layers.
@@ -54,7 +54,9 @@ maintainable solutions over compatibility layers.
 ## Commands
 
 ```bash
+make setup         # fresh-clone dependencies, local config, and frontend assets
 make install       # uv sync service dependencies
+make assets        # vendored frontend assets and production CSS
 make vendor        # download vendored Alpine, HTMX, Leaflet, and Plotly assets
 make check         # lint + format check + fast tests
 make lint          # ruff check
@@ -110,7 +112,6 @@ services/surfhub/              # Main Django service
 docs/                          # Specification, decisions, roadmap, plans, rules
 .agents/skills/                # Canonical reusable agent skills
 .claude/                       # Thin Claude Code compatibility adapters only
-observability/                 # Prometheus, Loki, Grafana, and Alloy configs
 ```
 
 ## Documentation Map

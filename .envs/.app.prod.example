@@ -34,6 +34,11 @@ SECURE_HSTS_SECONDS=31536000 # lower this while first verifying TLS, then restor
 DJANGO_LOG_LEVEL=INFO
 DJANGO_DB_LOG_LEVEL=WARNING
 
+# Optional server-side error reporting (disabled when SENTRY_DSN is empty)
+# SENTRY_DSN=
+# SENTRY_ENVIRONMENT=production
+# SENTRY_RELEASE=
+
 # External API Keys
 # OPENMETEO_API_KEY=
 STORMGLASS_API_KEY=CHANGE_ME

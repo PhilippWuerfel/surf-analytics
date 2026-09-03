@@ -1,7 +1,6 @@
 ---
 name: playwright-cli
 description: Automate and inspect this project's browser UI with playwright-cli. Use for explicit browser navigation, interaction, screenshot, responsive-layout, or UI reproduction requests; do not use for non-UI tests or static code review.
-license: MIT
 compatibility: Requires a running Surf Analytics app and playwright-cli on PATH.
 metadata:
   audience: developers

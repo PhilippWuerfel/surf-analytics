@@ -23,17 +23,43 @@ Personal surf analytics platform for tracking sessions, analyzing conditions, an
 | Surf Data | Open-Meteo (forecast) + StormGlass (historical) + pyTMD/FES2022b (tides) |
 | Scheduler | Django Celery Beat (database-backed) |
 | Maps | Leaflet.js + OpenStreetMap |
-| Observability | Prometheus + Loki + Grafana + Alloy |
+| Error Monitoring | Sentry (optional, production only) |
 | Package Manager | uv |
 | Deployment | Docker Compose + GitHub Actions CI/CD |
 
 ## Quick Start
 
 ```bash
-docker compose up -d --build
+make setup
+make up
+make migrate
 ```
 
-App runs at `http://localhost:8000`. Grafana at `http://localhost:3000`. Flower (task monitoring) at `http://localhost:5555`.
+`make setup` creates `.envs/.secrets.dev` from its safe example when needed,
+installs the locked Python dependencies, downloads vendored frontend assets,
+and builds CSS. The app runs at `http://localhost:8000`; Flower runs at
+`http://localhost:5555`.
+
+Docker must be running and the current user must have Docker socket access.
+The setup command also requires `uv`, Node.js, and npm.
+
+### Restoring Local Data
+
+To restore an existing database dump before running migrations:
+
+```bash
+docker compose up -d db-postgres redis
+BACKUP_DIR=/absolute/path/to/backups \
+  COMPOSE_FILE=docker-compose.yml \
+  ./scripts/backup-database.sh --restore YYYY-MM-DD_HHMMSS
+make up
+make migrate
+```
+
+Development API and SMTP values belong in the ignored
+`.envs/.secrets.dev`. FES2022b tide files are optional for normal startup; copy
+them to `data/ocean/fes2022b/ocean_tide_extrapolated/` when tide-constituent
+extraction is needed.
 
 ## Development Setup
 
@@ -76,15 +102,12 @@ See [roadmap](docs/ROADMAP.md) for planned features (recommendations, alerts, tr
 
 Docker Compose + GitHub Actions CI/CD. Version tags (`v{MAJOR}.{MINOR}.{PATCH}`) trigger production deployment.
 
-## Observability
+## Error Monitoring
 
-- **Prometheus** for metrics (port 9090) with `django_prometheus` middleware
-- **Loki** for log aggregation (port 3100)
-- **Grafana** for visualization (port 3000)
-  - Dashboards: https://grafana.com/grafana/dashboards/?search=django
-- **Alloy** for shipping Docker container logs to Loki
-  - https://grafana.com/docs/alloy/latest/set-up/install/docker/
-  - https://grafana.com/docs/alloy/latest/tutorials/send-logs-to-loki/
+Production can report unhandled server-side Django and Celery exceptions to
+Sentry by setting `SENTRY_DSN`. It is disabled when the variable is empty.
+Request-body and application-log capture, performance tracing, profiling,
+replay, and default PII collection are disabled.
 
 ## Tools
 

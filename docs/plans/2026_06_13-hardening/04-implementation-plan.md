@@ -61,11 +61,12 @@ high-severity warnings.
 > `SECRET_KEY` to that one `RUN` (not persisted as an image ENV; real key still injected at
 > runtime via `env_file`). This was the cause of the failed CI build.
 
-> Observability images (prometheus/alloy/grafana) are **out of scope** — stack not deployed
-> (see the deferred note in `01-security.md`). Flower auth is **already handled** — no change.
+> The unused development observability stack and public `/metrics` endpoint were subsequently
+> removed under ADR-033. Flower auth is **already handled** — no change.
 
-**Acceptance:** `make smoke` passes; `gunicorn` resolves from the lock (not `uv add`); no
-`:latest` in the prod build path; the prod image no longer contains `django-browser-reload`.
+**Acceptance:** `make smoke` passes; `gunicorn` resolves from the lock (not `uv add`); the accepted
+`ghcr.io/astral-sh/uv:latest` exception is documented; the prod image no longer contains
+`django-browser-reload`.
 
 ---
 
@@ -94,8 +95,8 @@ nginx), tests.
 
 1. **Z1** — add the `can_view_spot` guard to `spot_favorite_toggle` and `spot_notes_save`.
 2. **Z2** — validate `Referer` with `url_has_allowed_host_and_scheme` in `spot_check_delete`.
-3. **Z3** — restrict `/metrics` (+ `/health`) to the internal network (nginx `allow`/`deny`) or
-   drop from the public urlconf.
+3. **Z3 (partial)** — `/metrics` was removed under ADR-033. `/health/` remains public because
+   production Compose and deployment checks depend on its non-sensitive response.
 4. **Tests** — non-owner rejected from edit/delete/CSV/preferences on a private spot;
    `can_edit_spot` staff-only rule.
 
@@ -103,8 +104,9 @@ nginx), tests.
 
 ## Phase 5 — Dead code removal ⚪ (low risk, high signal)
 
-**Findings:** X1–X11 (X12/X13 excluded — see below). Delete each; remove now-orphaned tests
-(X4, X7, X9). Run `make check` after each deletion. This phase should **shrink** the test surface.
+**Findings:** X1–X11 (X12/X13 excluded — see below). Resolve each; remove tests only when their
+subject is deleted (X4, X7, X9). Run `make check` after each deletion. This phase should
+**shrink** the test surface.
 
 X5/X6 carry a delete-vs-adopt choice — see Open Questions; default to delete X6, adopt X5.
 
@@ -147,7 +149,7 @@ perf-correctness, not behavior changes.
 4. **Dead code delete-vs-adopt (X5/X6, Phase 5):** adopt `ensure_forecast_fresh` (DRY win), delete
    `WeatherRow` (track typing cleanup separately). Confirm.
 5. **UI-touching changes (X12 `best_sea_level_any`, R2 create/edit templates):** require explicit
-   confirmation per `CLAUDE.md`.
+   confirmation per `AGENTS.md`.
 
 ## Documentation updates (in the same PRs that change behavior)
 
@@ -171,7 +173,7 @@ perf-correctness, not behavior changes.
 ## Acceptance Criteria (initiative-level)
 
 - No insecure secret/SSL/HSTS defaults; `--deploy` check clean.
-- gunicorn pinned via lock; no `:latest` in the prod build path.
+- gunicorn pinned via lock; image policy documented, including the accepted uv exception.
 - Auth endpoints rate-limited; verification tokens expire; no account enumeration.
 - Z1 authorization gap closed; view-layer authz tests pass.
 - X1–X11 dead code removed; `make check` green with a smaller codebase.

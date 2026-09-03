@@ -1,7 +1,6 @@
 ---
 name: pre-land-review
 description: Review a branch, commit range, pull-request diff, or uncommitted changes before merge. Use for explicit code-review and ready-to-land requests; do not use for implementation or generic test requests.
-license: MIT
 compatibility: Requires git and repository read access.
 metadata:
   audience: developers

@@ -6,7 +6,7 @@ Views -> services -> ORM-backed data access
 ([ADR-024](../DECISIONS.md#adr-024-service-layer-as-capability-based-package)).
 
 - Keep views as thin HTTP handlers: validate input, call services, return a response.
-- Organize `surf/services/` by capability, not by entity or god object.
+- Organize `services/surfhub/surf/services/` by capability, not by entity or god object.
 - Services may use the Django ORM directly; do not add repository abstractions without a concrete need.
 - Services never return `HttpResponse` or import HTTP, form, view, or message modules.
 - Pass `form.cleaned_data` to services, never form objects.
@@ -37,9 +37,9 @@ Follow [ADR-029](../DECISIONS.md#adr-029-pydantic-models--type-hints-for-service
 ## Data Conventions
 
 - Store measurements in metric units.
-- Convert units only through helpers in `surfhub/units.py`; model methods may delegate to that module but must not contain conversion logic.
+- Convert units only through helpers in `services/surfhub/surfhub/units.py`; model methods may delegate to that module but must not contain conversion logic.
 - Store timestamps in true UTC.
-- Use `get_spot_timezone(spot)` from `surf/utils.py` for spot-local rendering.
+- Use `get_spot_timezone(spot)` from `services/surfhub/surf/utils.py` for spot-local rendering.
 - Convert local ingestion times to UTC before saving.
 - Never call `timezone.make_aware(naive_dt)` without an explicit timezone.
 
