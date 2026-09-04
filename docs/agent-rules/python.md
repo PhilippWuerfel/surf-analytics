@@ -26,6 +26,8 @@ Follow the boundaries in
 - Add type annotations to new and changed function signatures. Use
   `from __future__ import annotations` in new modules and guard typing-only
   imports with `TYPE_CHECKING`.
+- Fix type errors at their source. Keep unavoidable suppressions narrow, local,
+  and justified.
 - Use `.model_dump()` when serializing Pydantic payloads for frontend data.
 
 ## Tooling

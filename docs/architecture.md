@@ -1,8 +1,8 @@
 # Architecture
 
-Current system map for developers and agents. Product behavior belongs in
-[`SPEC.md`](SPEC.md), rationale in [`decisions/`](decisions/), and future work
-in [`ROADMAP.md`](ROADMAP.md).
+Current system map for developers and agents. Stable product and domain contracts
+live in [`specs/`](specs/), rationale in [`decisions/`](decisions/), and future
+work in [`ROADMAP.md`](ROADMAP.md).
 
 ## System Context
 

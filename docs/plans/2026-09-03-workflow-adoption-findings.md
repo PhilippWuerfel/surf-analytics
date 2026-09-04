@@ -113,7 +113,7 @@ environment activation. Verify the full setup from a clean checkout.
 
 ### 6. Reduce current product-document overlap
 
-**Evidence:** `docs/SPEC.md` contains migration history, current architecture,
+**Evidence:** The deleted `docs/SPEC.md` contained migration history, architecture,
 task schedules, URL inventory, infrastructure, and CI/CD detail. `docs/ROADMAP.md`
 keeps a long completed-work ledger alongside future priorities. These overlap
 with architecture, decisions, Git history, and active plans. `README.md` also
@@ -123,15 +123,29 @@ every three hours.
 **Why it matters:** Broad documents are costly to validate and make it unclear
 which source owns current behavior versus history or intent.
 
-**Proposed direction:** In a separate documentation change, verify the spec
-against code, retain only current product behavior and domain rules, keep system
-shape in `architecture.md`, correct the forecast cadence, and reduce the roadmap
-to near-term direction. Use Git rather than completed-item inventories for
-routine history.
+**Documentation resolution:** Replace the monolithic specification with short
+specifications for stable product and domain contracts. Keep system
+shape in `architecture.md` and use code, tests, runbooks, and Git rather than
+manually maintained field, route, task, UI, infrastructure, or history
+inventories.
 
-**Discussion:** Decide whether URL and model-field inventories still provide
-enough value to justify manual maintenance or should be replaced by focused
-domain rules and code navigation.
+**Remaining discussion:**
+
+- Evaluate the globally unique spot name and coordinates as a potential product
+  bug. The current model, tests, and specification enforce global uniqueness,
+  but an invisible private spot can thereby block another user from creating the
+  same location. Decide whether spots are canonical shared records or uniqueness
+  should include the owner.
+- Reconcile forecast timing claims. `README.md` says workers fetch forecasts
+  hourly, periodic-task configuration says every three hours, and the old
+  specification's two-hour staleness threshold differs from the four-hour value
+  in the forecast service.
+- Confirm whether complementary sessions should ever merge outside Garmin
+  import. The old specification described generic create, edit, and conversion
+  triggers, while the current implementation warns for overlapping manual logs
+  and performs automatic enrichment during Garmin import.
+- Reduce the roadmap to current direction separately; that work is not required
+  for the specification migration.
 
 ## Non-Goals
 
@@ -147,7 +161,7 @@ domain rules and code navigation.
 2. Add non-deploying CI coverage and restore SSH host verification.
 3. Align and document test environments.
 4. Fix the clean-checkout setup command.
-5. Simplify the specification and roadmap after verifying their claims.
+5. Resolve the remaining documentation discrepancies and simplify the roadmap.
 
 ## Completion Criteria
 

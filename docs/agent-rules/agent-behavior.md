@@ -1,34 +1,73 @@
 # Agent Behavior
 
-## Think First
+Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-specific rules in [`golden-rules.md`](./golden-rules.md) and [`AGENTS.md`](../../AGENTS.md).
 
-- Inspect relevant code, tests, documentation, and repository state before
-  choosing an approach.
-- Reproduce bugs at the closest reliable user-facing boundary when practical.
-- Surface assumptions that materially affect behavior, architecture, security,
-  cost, or external state; ask when they require human judgment.
+**Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.
 
-## Prefer Simplicity
+## 1. Think before coding
 
-- Implement only the requested behavior.
-- Prefer the smallest coherent solution that matches existing patterns.
-- Reuse existing libraries and utilities before adding another mechanism.
-- Avoid speculative features, premature abstractions, compatibility layers, and
-  configurability without a demonstrated consumer.
+**Don't assume. Don't hide confusion. Surface tradeoffs.**
 
-## Make Surgical Changes
+Before implementing:
 
-- Preserve unrelated work and avoid opportunistic cleanup.
-- Match surrounding style unless the task explicitly changes it.
-- Remove debris made obsolete by the current change, but do not remove
-  pre-existing material merely because it looks unused.
+- State your assumptions explicitly. If uncertain, ask.
+- If multiple interpretations exist, present them — do not pick silently.
+- If a simpler approach exists, say so. Push back when warranted.
+- If something is unclear, stop. Name what's confusing. Ask.
+- For boundaries listed under `Ask First` in [`AGENTS.md`](../../AGENTS.md), pause
+  before proceeding.
 
-## Work Toward Evidence
+## 2. Simplicity first
 
-- Translate the task into observable outcomes before implementation.
-- Use a repository plan only for work that must persist beyond the current
-  session.
-- Treat generated output, tool claims, and screenshots as evidence to inspect,
-  not automatic proof.
-- Iterate with the narrowest useful feedback loop and report what was verified,
-  assumed, or left unverified.
+**Minimum code that solves the problem. Nothing speculative.**
+
+- No features beyond what was asked.
+- No abstractions for single-use code.
+- No "flexibility" or "configurability" that wasn't requested.
+- No error handling for impossible scenarios.
+- If you write 200 lines and it could be 50, rewrite it.
+
+Ask yourself: "Would a senior engineer say this is overcomplicated?" If yes, simplify.
+
+## 3. Surgical changes
+
+**Touch only what you must. Clean up only your own mess.**
+
+When editing existing code:
+
+- Don't "improve" adjacent code, comments, or formatting.
+- Don't refactor things that aren't broken.
+- Match existing style, even if you'd do it differently.
+- If you notice unrelated dead code, mention it — don't delete it unless asked.
+
+When your changes create orphans:
+
+- Remove imports, variables, and functions that **your** changes made unused.
+- Don't remove pre-existing dead code unless asked.
+
+The test: every changed line should trace directly to the user's request.
+
+## 4. Goal-driven execution
+
+**Define success criteria. Loop until verified.**
+
+Transform tasks into verifiable goals:
+
+- "Add validation" → write tests for invalid inputs, then make them pass
+- "Fix the bug" → write a test that reproduces it, then make it pass
+- "Add protected action" → include authenticated and unauthenticated test paths, then implement server enforcement
+- "Refactor X" → ensure tests pass before and after
+
+For multi-step tasks, state a brief plan:
+
+```txt
+1. [Step] → verify: [check]
+2. [Step] → verify: [check]
+3. [Step] → verify: [check]
+```
+
+Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
+
+## Done criteria
+
+These guidelines are working if: fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.

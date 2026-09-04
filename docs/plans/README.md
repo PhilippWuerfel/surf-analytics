@@ -1,25 +1,27 @@
 # Plans
 
-Plans coordinate concrete work that must survive beyond one session. They are
-not a second roadmap, architecture document, or issue history.
+Repository plans coordinate concrete work that is long-running, interruptible,
+or needs coordination beyond the current task. Use the current session or an
+issue for focused work. The complete boundary between document types is defined
+in the [documentation ownership table](../agent-rules/documentation.md#ownership).
 
-## Current Plans
+## Active Plans
 
-| Plan | Status |
-|---|---|
-| [Hardening](2026-06-13-hardening.md) | Active; Phase 3 is next |
-| [Workflow-adoption findings](2026-09-03-workflow-adoption-findings.md) | Proposed for discussion |
+| Plan | Date | Status |
+|---|---|---|
+| [Hardening](2026-06-13-hardening.md) | 2026-06-13 | Active; Phase 3 is next |
+| [Workflow-adoption findings](2026-09-03-workflow-adoption-findings.md) | 2026-09-03 | Proposed for discussion |
 
 ## Lifecycle
 
-- Use the current session or an issue for focused work.
-- Create a plan for long-running, interruptible, risky, or coordinated work.
-- Name it `YYYY-MM-DD-topic.md`, start from [`plan.md`](plan.md), and add it to
-  the table above.
-- Keep goals, scope, decisions, progress, and verification current as work
+- Name a plan `YYYY-MM-DD-topic.md`, include its date and current status, and add
+  it to the active index.
+- Start from [`plan.md`](plan.md) and keep the plan current while implementation
   proceeds.
-- An accepted active plan governs its implementation. Investigate and discuss a
-  material departure before proceeding.
-- On completion, move durable behavior to the specification or architecture and
-  durable rationale to a decision record. Then delete the plan; use Git for
-  history unless a concrete operational reason requires an archive.
+- Move durable behavior and system facts to specifications or architecture and
+  durable rationale to a decision when the work finishes.
+- Delete the completed plan by default and use Git for ordinary history.
+- Archive a completed plan only when its execution history has concrete
+  operational value for a migration, incident, or rollout.
+
+Archived plans use `Completed` status and are not active guidance.

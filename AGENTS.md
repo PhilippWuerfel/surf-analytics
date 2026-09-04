@@ -4,9 +4,9 @@ Operator guide for maintaining Surf Analytics.
 
 ## Project
 
-Surf Analytics is a personal surf analytics platform for tracking sessions,
-analyzing conditions, and recommending spots. It is a small, early-stage Django
-application with no legacy compatibility requirement.
+Surf Analytics is a web application for tracking surf sessions,
+analyzing surf and weather conditions, and recommending surf spots.
+It is a small, early-stage Django application with no legacy compatibility requirement.
 
 ## Always-On Guidance
 
@@ -17,21 +17,15 @@ Before changing repository content, read:
 | [`golden-rules.md`](docs/agent-rules/golden-rules.md) | Project absolutes for tooling, security, data, and documentation |
 | [`agent-behavior.md`](docs/agent-rules/agent-behavior.md) | Reasoning, scope, change, and verification discipline |
 
-## Product Direction
-
-- Personal analytics, not a social-first product.
-- Recommendations combine forecasts, session history, and spot checks.
-- Prefer a responsive, server-rendered web application; add an API only for a
-  concrete cross-platform consumer.
-- Prefer simple, maintainable solutions over speculative infrastructure.
-
 ## Ask First
+
+Pause and ask before making these changes:
 
 - Remove or relocate a significant UI component.
 - Add an application or service, make a large architecture change, or add or
   replace a dependency.
-- Change behavior contrary to `docs/SPEC.md`, `docs/architecture.md`, or an
-  accepted decision.
+- Change product behavior or system boundaries in a way that conflicts with a
+  relevant specification, `docs/architecture.md`, or an accepted decision.
 - Depart from an approved active plan after investigating the conflict.
 - Commit, push, publish, deploy, or perform another externally visible action.
 
@@ -63,7 +57,8 @@ cd services/surfhub && uv run pytest path/to/test_file.py::TestClass::test_name
 Load only what the task needs:
 
 - System boundaries or repo navigation: `docs/architecture.md`
-- Product behavior or models: `docs/SPEC.md`
+- Product or domain behavior: `docs/specs/README.md`, then only the relevant
+  topic specification
 - Python or Django: `docs/agent-rules/python.md`
 - Templates, browser behavior, or static source: `docs/agent-rules/web.md`
 - Design trade-offs: `docs/agent-rules/design-principles.md`
@@ -95,7 +90,7 @@ services/surfhub/              # Main Django service and locked environment
   theme/static_src/            # Tailwind, JavaScript, and vendor sources
 prototypes/                    # Non-production experiments and provider probes
 scripts/                       # Backup and production deployment operations
-docs/                          # Specification, architecture, decisions, plans, rules
+docs/                          # Specifications, architecture, decisions, plans, rules
 .agents/skills/                # Optional repeatable workflows
 data/                          # Local datasets and generated working data
 ```
@@ -105,7 +100,7 @@ data/                          # Local datasets and generated working data
 | Document | Purpose |
 |---|---|
 | `README.md` | Developer onboarding and setup |
-| `docs/SPEC.md` | Current product behavior and domain rules |
+| `docs/specs/README.md` | Stable product and domain contracts by topic |
 | `docs/architecture.md` | Current system shape, code map, flows, and boundaries |
 | `docs/decisions/README.md` | Current consequential choices and their rationale |
 | `docs/ROADMAP.md` | Product direction and future work |

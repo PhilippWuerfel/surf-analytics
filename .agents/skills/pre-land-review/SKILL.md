@@ -12,19 +12,19 @@ metadata:
 Perform a read-only, low-noise review. Findings are the primary output. Do not
 edit files unless the user subsequently asks for fixes.
 
-## Resolve Scope
+## Resolve scope
 
-Honor the user's requested base, range, PR, or file scope first. Otherwise:
+Honor a user-specified base, range, PR, commit, or file scope. Otherwise:
 
-1. Inspect the current branch and configured upstream.
+1. Inspect the branch, configured upstream, and working-tree status.
 2. Prefer a local default branch (`main`, then `master`) as the comparison base.
 3. Find the merge base and inspect `BASE...HEAD`.
 4. Inspect staged, unstaged, and relevant untracked files separately.
 5. State the exact refs and scopes reviewed.
 
-Do not fetch automatically. Fetch changes refs and uses the network; ask first
-when fresh remote state is necessary. If no suitable base exists, choose a
-reasonable local fallback and disclose it.
+Do not fetch automatically. Fetching changes repository refs and requires
+network access; ask only when fresh remote state is necessary. If no suitable
+base exists, choose a reasonable local fallback and disclose it.
 
 Useful commands:
 
@@ -40,36 +40,34 @@ git diff
 git ls-files --others --exclude-standard
 ```
 
-Inspect relevant untracked files directly. Exclude generated caches and local
-artifacts unless they are intentionally part of the proposed change.
+Inspect relevant untracked files directly. Exclude caches and local artifacts
+unless they are intentionally part of the proposed change.
 
-## Load Applicable Guidance
+## Load applicable guidance
 
-Read root and applicable nested `AGENTS.md` files, then load the always-on rules.
-Use task routing and changed paths to select additional rules, architecture,
-decisions, or plans. Do not load the whole documentation tree by default.
+Read root and applicable nested `AGENTS.md` files, then load the repository's
+always-on `golden-rules.md` and `agent-behavior.md`. Use task routing and changed
+paths to select any additional rules, architecture, decisions, or plans. Do not
+load the entire documentation tree by default. When a change affects product or
+domain behavior, read the relevant specifications when the repository uses
+them. When a change affects architecture or established boundaries, read the
+decision index and relevant records.
 
-## Review Priorities
+## Review priorities
 
 Report concrete, evidenced issues in this order:
 
 1. correctness and behavioral regressions;
 2. security, authorization, privacy, and secret exposure;
 3. data integrity and destructive behavior;
-4. violations of applicable rules, architecture, or accepted decisions;
+4. violations of applicable repository rules or architecture;
 5. missing tests for changed behavior;
 6. harmful scope creep or duplication.
 
-Do not report formatter preferences, speculative abstractions, obvious missing
+Trace the actual execution path before asserting a bug. Cite file and line.
+Use a focused safe command when it can confirm a high-impact finding. Do not
+report formatter preferences, speculative abstractions, obvious missing
 comments, or performance concerns without evidence.
-
-## Verify Findings
-
-- Trace the real execution path before asserting a bug.
-- Use file and line references.
-- Reproduce high-impact findings with a focused read-only command when practical.
-- Distinguish confirmed defects from questions or residual risk.
-- Do not run browser smoke tests unless separately requested.
 
 Classify findings by impact:
 
@@ -77,7 +75,10 @@ Classify findings by impact:
   behavior failure; must be fixed before landing.
 - **Major:** real bug or regression with meaningful user or operator impact.
 - **Minor / Question:** bounded defect, ambiguity, or maintainability risk worth
-  resolving.
+  resolving; avoid speculative entries.
+
+Distinguish confirmed findings from questions and residual risk. If evidence is
+insufficient, ask or omit the claim.
 
 ## Report
 
@@ -99,5 +100,5 @@ Classify findings by impact:
 What the change does, overall landing risk, and checks not performed.
 ```
 
-Omit empty severity sections. If there are no findings, state that explicitly
-and identify any tests or runtime checks that were not performed.
+Omit empty severity sections. If there are no findings, say so explicitly and
+name any tests or runtime checks not performed.

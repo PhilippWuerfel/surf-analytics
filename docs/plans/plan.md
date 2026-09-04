@@ -31,5 +31,5 @@
 ## Completion Criteria
 
 - [ ] {{BEHAVIORAL_CRITERION}}
-- [ ] Current documentation and decision records are updated.
+- [ ] Relevant current documentation and decision records are updated.
 - [ ] Required verification passes.

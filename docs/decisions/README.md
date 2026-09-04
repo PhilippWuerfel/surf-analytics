@@ -1,36 +1,38 @@
-# Living Decisions
+# Decisions
 
-These records explain the few consequential choices that still shape Surf
-Analytics. Current behavior lives in [`../SPEC.md`](../SPEC.md), system shape in
-[`../architecture.md`](../architecture.md), and implementation guidance in
-[`../agent-rules/`](../agent-rules/).
+Decision records explain consequential, non-obvious choices whose current
+rationale helps maintainers avoid reopening the same question. The complete
+boundary between document types is defined in the
+[documentation ownership table](../agent-rules/documentation.md#ownership).
 
 ## Current Decisions
 
-| Topic | Decision |
-|---|---|
-| [Authentication](authentication.md) | Email identity with application-managed verification |
-| [Backend architecture](backend-architecture.md) | Django monolith with capability-oriented services |
-| [Web architecture](web-architecture.md) | Server-rendered Django with HTMX, Alpine.js, and Tailwind |
-| [Domain data model](domain-data-model.md) | Shared spots with user-scoped preferences and separate log types |
-| [Data conventions](data-conventions.md) | Metric storage, centralized conversion, and true UTC |
-| [Weather data](weather-data.md) | Database-first asynchronous weather and local tide pipeline |
-| [Recommendation scoring](recommendation-scoring.md) | Explainable weighted condition scoring |
-| [Production platform](production-platform.md) | Single-host Compose with fail-loud security and optional Sentry |
-| [Repository workflow](repository-workflow.md) | Repository-native guidance with progressive disclosure |
+| Topic | Decision | Status |
+|---|---|---|
+| [Authentication](authentication.md) | Email identity with application-managed verification | Accepted |
+| [Backend architecture](backend-architecture.md) | Django monolith with capability-oriented services | Accepted |
+| [Web architecture](web-architecture.md) | Server-rendered Django with HTMX, Alpine.js, and Tailwind | Accepted |
+| [Domain data model](domain-data-model.md) | Shared spots with user-scoped preferences and separate log types | Accepted |
+| [Data conventions](data-conventions.md) | Metric storage, centralized conversion, and true UTC | Accepted |
+| [Weather data](weather-data.md) | Database-first asynchronous weather and local tide pipeline | Accepted |
+| [Recommendation scoring](recommendation-scoring.md) | Explainable weighted condition scoring | Accepted |
+| [Production platform](production-platform.md) | Single-host Compose with fail-loud security and optional Sentry | Accepted |
+| [Repository workflow](repository-workflow.md) | Locally operative adoption of the portable upstream baseline | Accepted |
 
 ## Lifecycle
 
-- Keep one short record per stable topic and name it after that topic.
-- Add a record only when a maintainer could reasonably reverse an important
-  choice without understanding its trade-offs.
-- Update the existing record when its choice or rationale changes. Use Git for
-  ordinary history.
-- Keep only current consequences and alternatives; remove obsolete chronology.
-- Delete a record when the decision no longer matters to the current project.
-- Use `Proposed` while a new topic is undecided and `Accepted` once adopted.
-- Update architecture, specification, rules, and code in the same change when
-  they are affected.
+- Add a record only when a maintainer could reasonably revisit a consequential
+  choice without understanding its tradeoffs.
+- Keep one short record per independently changeable topic and use a stable,
+  lowercase, dash-separated topic name without a sequence number.
+- Use `Proposed` while a new topic has no accepted choice and `Accepted` once the
+  choice is adopted.
+- Update the topic in place when its context, choice, or rationale changes.
+- Keep earlier rationale only while it explains a current constraint,
+  compatibility requirement, migration, or recurring question.
+- Use Git for ordinary history and delete obsolete records.
+- Create a new file only for a distinct topic that can change independently, not
+  because an existing choice was revised.
 
-Start new records from [`decision.md`](decision.md). Discuss changes to accepted
-decisions in a plan or review before rewriting the record.
+Start a new record from [`decision.md`](decision.md). Keep current system facts
+in architecture or specifications and active work in a plan or issue.

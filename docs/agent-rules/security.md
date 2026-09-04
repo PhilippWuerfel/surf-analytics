@@ -2,30 +2,40 @@
 
 ## Trust Boundaries
 
-- Treat request data, uploaded CSV files, network responses, task payloads, and
-  generated output as untrusted until validated.
-- Authenticate and authorize before protected reads, writes, redirects, or
-  queued side effects.
-- Verify spot visibility, ownership, and user scope where authentication alone
-  is insufficient.
-- Treat HTMX, Alpine.js, hidden fields, and other client state as presentation,
-  not security enforcement.
+- Treat client input, files, network responses, webhooks, and model output as
+  untrusted until validated.
+- Authenticate and authorize at a trusted boundary before protected reads,
+  writes, or side effects.
+- Verify resource ownership or tenant access where authentication alone is not
+  sufficient.
+- Treat client-side session and permission state as presentation, not security
+  enforcement.
 
 ## Data And Secrets
 
-- Keep deliberately public spot data separate from private and user-specific
-  data.
+- Minimize access to sensitive data and keep deliberately public access separate
+  from private paths.
+- Do not commit, log, expose, or include secrets and personal data in fixtures or
+  examples.
+- Sanitize external errors before returning them to users or telemetry.
+- Validate uploads and binary input by supported type and size; retain them only
+  when the product requires it.
+
+## External Systems
+
+- Use least-privilege credentials and permissions.
+- Do not execute unverified network content or weaken host, certificate, or
+  signature verification for convenience.
+- Validate AI-generated output before using it in trusted operations or
+  persistence. Do not grant autonomous side effects implicitly.
+
+## Project Secrets
+
 - Keep development secrets in ignored `.envs/` files and production secrets in
   the approved deployment environment.
-- Sanitize external and internal errors before returning them to users or
-  telemetry.
-- Validate uploads by expected structure and size; retain them only when the
-  product requires it.
 
-## External Systems And Production
+## Production Security
 
-- Use least-privilege credentials and do not weaken host, certificate,
-  checksum, or signature verification for convenience.
 - Preserve the fail-loud production configuration and HTTPS/HSTS boundary in
   [`production-platform.md`](../decisions/production-platform.md).
 - Keep Sentry optional and privacy-conservative; do not enable PII, request-body,
