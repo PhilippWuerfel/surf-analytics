@@ -187,6 +187,7 @@ backups/
 # data mostly used in local services but required for setup
 data/*
 !data/.gitkeep
+!data/agent-workflow-adoption.md
 !uv.lock
 
 VPS_SECURITY_GUIDE.md

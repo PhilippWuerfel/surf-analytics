@@ -10,8 +10,8 @@ metadata:
 # Documentation Review
 
 Review only the documentation affected by the current change and its canonical
-sources. Read `AGENTS.md` and `docs/agent-rules/documentation-governance.md`
-first.
+sources. Read `AGENTS.md`, the always-on rules, and
+`docs/agent-rules/documentation.md` first.
 
 ## Review
 
@@ -20,8 +20,8 @@ first.
 2. Verify behavioral claims against the implementation and `docs/SPEC.md`.
 3. Verify architecture claims against `docs/architecture.md` and relevant
    active ADRs.
-4. Keep active plans limited to current approved work; archive completed or
-   abandoned plans.
+4. Keep plans limited to current proposed or approved work; delete completed or
+   abandoned plans after durable knowledge moves to its canonical source.
 5. Check changed local links and referenced paths directly.
 6. Check that rules and skills do not duplicate canonical content or create
    provider-specific copies.

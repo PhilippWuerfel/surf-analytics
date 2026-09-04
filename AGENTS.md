@@ -1,77 +1,55 @@
 # AGENTS.md
 
-Canonical operator guide for development agents working in this repository.
-This file is self-contained: user-level instructions may add personal
-preferences, but repository work must not depend on untracked global files.
+Operator guide for maintaining Surf Analytics.
 
 ## Project
 
-Surf analytics platform for tracking surf sessions, analyzing conditions, and
-providing personalized spot recommendations. Built with Django, PostgreSQL,
-Celery, and Redis as one containerized Django application.
+Surf Analytics is a personal surf analytics platform for tracking sessions,
+analyzing conditions, and recommending spots. It is a small, early-stage Django
+application with no legacy compatibility requirement.
 
-The project is early-stage with no users or legacy constraints. Favor simple,
-maintainable solutions over compatibility layers.
+## Always-On Guidance
+
+Before changing repository content, read:
+
+| Rule | Purpose |
+|---|---|
+| [`golden-rules.md`](docs/agent-rules/golden-rules.md) | Project absolutes for tooling, security, data, and documentation |
+| [`agent-behavior.md`](docs/agent-rules/agent-behavior.md) | Reasoning, scope, change, and verification discipline |
 
 ## Product Direction
 
-- Personal surf analytics, not a social-first platform.
+- Personal analytics, not a social-first product.
 - Recommendations combine forecasts, session history, and spot checks.
-- Responsive, PWA-ready server-rendered web app.
-- Add an API layer only when a concrete cross-platform need exists.
-
-## Working Approach
-
-- Inspect existing code and relevant docs before proposing or changing code.
-- Reproduce bugs in the closest user-facing setting before fixing them when feasible.
-- Make the smallest correct change and avoid unrelated refactors.
-- Reuse existing libraries, utilities, and project patterns.
-- State material assumptions; ask when requirements have multiple valid interpretations.
-- Add or update tests with behavior changes and run the closest verification.
-- Treat generated output, tool claims, and screenshots as evidence to inspect, not automatic proof.
-- Never revert or overwrite unrelated work in a dirty worktree.
-
-## Project Rules
-
-- For model, convention, or documented behavior changes, read `docs/SPEC.md`,
-  `docs/architecture.md`, and only the relevant ADRs from `docs/decisions/`.
-- Add an ADR only for a non-obvious architecture, UX, package, security, or
-  domain decision.
-- Use Django templates with HTMX, Alpine.js, and Tailwind CSS v4. Do not
-  introduce React, Next.js, Vue, or SPA architecture.
-- Do not duplicate source-of-truth docs, rules, or workflows in compatibility files.
-- Do not edit generated/static output when a source file exists.
+- Prefer a responsive, server-rendered web application; add an API only for a
+  concrete cross-platform consumer.
+- Prefer simple, maintainable solutions over speculative infrastructure.
 
 ## Ask First
 
 - Remove or relocate a significant UI component.
-- Make a large architecture change, add an app/service, or swap a dependency.
-- Delete architecture-significant docs, plans, decisions, or skills.
+- Add an application or service, make a large architecture change, or add or
+  replace a dependency.
 - Change behavior contrary to `docs/SPEC.md`, `docs/architecture.md`, or an
-  active ADR.
-- Depart from an approved active plan without first investigating the conflict
-  and discussing it with the developer.
-- Install dependencies or tools.
+  accepted decision.
+- Depart from an approved active plan after investigating the conflict.
 - Commit, push, publish, deploy, or perform another externally visible action.
 
 ## Commands
 
 ```bash
-make setup         # application dependencies, local config, and frontend assets
+make setup         # service dependencies, local config, and frontend assets
 make install       # uv sync service dependencies
 make assets        # vendored frontend assets and production CSS
-make vendor        # download vendored Alpine, HTMX, Leaflet, and Plotly assets
 make check         # lint + format check + fast tests
-make lint          # ruff check
-make format        # format check (no fix)
-make format-fix    # apply formatting
 make test          # fast tests, excluding integration
 make test-all      # all tests, including integration
-make typecheck     # mypy for Django apps/project
-make up            # docker compose up --build -d
-make down          # docker compose down
-make logs          # docker compose logs -f
-make smoke         # start, migrate, and verify the service container
+make typecheck     # mypy; separate from make check
+make up            # build and start the development stack
+make down          # stop the development stack
+make logs          # follow Compose logs
+make migrate       # run Django migrations in the service container
+make smoke         # start, migrate, and verify the service
 ```
 
 Single test:
@@ -80,43 +58,46 @@ Single test:
 cd services/surfhub && uv run pytest path/to/test_file.py::TestClass::test_name
 ```
 
-## Verification
+## Task Guidance
 
-- Small change: run the closest relevant test or check.
-- Feature work: run `make check` before completion.
-- Docker/runtime change: run `make smoke` when practical.
-- Type-heavy Python change: run `make typecheck`.
-- UI change: verify affected desktop and mobile flows in a browser.
-- Agent/docs change: use `.agents/skills/documentation-review/SKILL.md`.
+Load only what the task needs:
 
-## Task-Specific Guidance
-
-Load only the guidance relevant to the task:
-
-- Backend/service: `docs/agent-rules/backend.md`
-- Template/theme/static source: `docs/agent-rules/frontend.md`
-- Medium/large feature or refactor: `docs/agent-rules/planning.md`, then
-  `docs/SPEC.md`, `docs/architecture.md`, and relevant ADRs
-- Docs/rules/skills/agent setup: `.agents/skills/documentation-review/SKILL.md`
-- Architecture or decision changes: `docs/architecture.md`, then use
-  `docs/decisions/README.md` to load only relevant ADRs
-- Branch/diff review: `.agents/skills/pre-land-review/SKILL.md`
+- System boundaries or repo navigation: `docs/architecture.md`
+- Product behavior or models: `docs/SPEC.md`
+- Python or Django: `docs/agent-rules/python.md`
+- Templates, browser behavior, or static source: `docs/agent-rules/web.md`
+- Design trade-offs: `docs/agent-rules/design-principles.md`
+- Security, permissions, uploads, secrets, or external input:
+  `docs/agent-rules/security.md`
+- Testing: `docs/agent-rules/testing.md`
+- Documentation, rules, plans, decisions, or skills:
+  `docs/agent-rules/documentation.md`
+- Git operations: `docs/agent-rules/git-workflow.md`
+- Deployment or backup operations: `docs/production-deployment-guide.md`,
+  `scripts/BACKUP.md`, and `docs/decisions/production-platform.md`
+- Existing architecture choices: `docs/decisions/README.md`, then only the
+  relevant decision records
+- Long-running work: `docs/plans/README.md`, then the relevant active plan
+- Documentation review: `.agents/skills/documentation-review/SKILL.md`
+- Pre-land review: `.agents/skills/pre-land-review/SKILL.md`
 - Browser automation: `.agents/skills/playwright-cli/SKILL.md`
 
-## Project Map
+## Repository Map
 
 ```text
-services/surfhub/              # Main Django service
-  surf/                        # Spots, sessions, checks, analytics
-  weather/                     # Forecasts, historical data, tides
-  users/                       # Email auth and preferences
-  surfhub/                     # Project settings and Celery configuration
-  templates/                   # Global templates and components
-  theme/                       # Tailwind source and frontend source assets
-  static/js/                   # Generated collectstatic output; do not edit
-docs/                          # Specification, decisions, roadmap, plans, rules
-  decisions/                  # One detailed ADR per file plus compact index
-.agents/skills/                # Canonical reusable agent skills
+services/surfhub/              # Main Django service and locked environment
+  surf/                        # Spots, sessions, checks, analytics, recommendations
+    services/                  # Capability-oriented domain and query services
+  weather/                     # Forecast, history, sun, and tide logic
+  users/                       # Email authentication and user preferences
+  surfhub/                     # Settings, URLs, Celery, and error reporting
+  templates/                   # Shared Django templates and components
+  theme/static_src/            # Tailwind, JavaScript, and vendor sources
+prototypes/                    # Non-production experiments and provider probes
+scripts/                       # Backup and production deployment operations
+docs/                          # Specification, architecture, decisions, plans, rules
+.agents/skills/                # Optional repeatable workflows
+data/                          # Local datasets and generated working data
 ```
 
 ## Documentation Map
@@ -124,11 +105,12 @@ docs/                          # Specification, decisions, roadmap, plans, rules
 | Document | Purpose |
 |---|---|
 | `README.md` | Developer onboarding and setup |
-| `docs/SPEC.md` | Product behavior, models, and business rules |
-| `docs/architecture.md` | Current system shape and cross-cutting invariants |
-| `docs/decisions/README.md` | Decision index and task-to-ADR routing |
-| `docs/ROADMAP.md` | Priorities and future work |
-| `docs/plans/` | Active implementation plans |
-| `docs/archive/` | Completed historical plans |
-| `docs/agent-rules/` | Task-specific implementation guardrails |
-| `.agents/skills/` | On-demand repeatable workflows |
+| `docs/SPEC.md` | Current product behavior and domain rules |
+| `docs/architecture.md` | Current system shape, code map, flows, and boundaries |
+| `docs/decisions/README.md` | Current consequential choices and their rationale |
+| `docs/ROADMAP.md` | Product direction and future work |
+| `docs/plans/README.md` | Current multi-step work and plan lifecycle |
+| `docs/agent-rules/README.md` | Task-specific engineering guidance |
+| `docs/production-deployment-guide.md` | Production deployment runbook |
+| `scripts/BACKUP.md` | Database backup and restore runbook |
+| `.agents/skills/README.md` | Repeatable agent workflows |

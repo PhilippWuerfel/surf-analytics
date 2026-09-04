@@ -97,7 +97,9 @@ Three Django apps inside `services/surfhub/`:
 
 Background: Celery workers fetch forecasts hourly (staggered per-spot), process historical data on demand, and calculate session statistics.
 
-See [roadmap](docs/ROADMAP.md) for planned features (recommendations, alerts, trip planner).
+See the [architecture map](docs/architecture.md) for code ownership, runtime
+components, and data flows. The [roadmap](docs/ROADMAP.md) tracks product
+direction.
 
 ## Deployment
 

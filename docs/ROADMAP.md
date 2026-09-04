@@ -24,18 +24,17 @@ A personal surf analytics platform that differentiates from typical surf apps by
 ### Done
 - Session frequency bug fixed (`order_by("datetime")`)
 - `last_forecast_update` field on SurfSpot for forecast freshness tracking
-- Staggered per-spot forecast dispatch (ADR-016)
-- Public/private spots with per-user preferences (ADR-015)
-- Spot checks with check-to-session conversion (ADR-017)
-- Today's forecast interactive visualization — SVG compass, sparklines, time slider (ADR-019)
+- Staggered per-spot forecast dispatch
+- Public/private spots with per-user preferences
+- Spot checks with check-to-session conversion
+- Today's forecast interactive visualization — SVG compass, sparklines, time slider
 - 7-day forecast with HTMX day pagination
 - Session condition analysis charts (6 Plotly charts on Insights tab)
-- Design token system and component library (ADR-018)
-- Weather color token centralization (ADR-020)
-- Timezone standardization — true UTC storage, spot-local display (ADR-014)
-- Self-hosted PostgreSQL migration (ADR-021)
-- Offline tide predictions via pyTMD + FES2022b (ADR-027, resolves ADR-007)
-- Service layer refactor — `surf/services/` package by capability (ADR-024)
+- Design token system, component library, and centralized chart colors
+- Timezone standardization — true UTC storage, spot-local display
+- Self-hosted PostgreSQL migration
+- Offline tide predictions via pyTMD + FES2022b
+- Service layer refactor — `surf/services/` package by capability
 - Test coverage: 500+ tests total (surf/services/ fully covered, weather/tide covered)
 - Condition scoring engine (`surf/services/scoring.py`) — geometric weighted mean, dimension scorers, surfability gates
 
@@ -151,7 +150,8 @@ Note: Basic 7-day forecast-based trip planning is planned for Phase 2. This phas
 - Replace Phase 2 rule-based scoring with trained model
 - Training data: sessions with ratings as labels, weather conditions as features
 - Model: Gradient-boosted trees (XGBoost/LightGBM)
-- See `docs/archive/ml-recommendation-plan.md` for detailed 4-phase ML plan
+- Prototype a model only after enough reliable labeled data demonstrates an
+  advantage over the explainable scoring engine
 
 ### Native Mobile (if PWA insufficient)
 - Django REST Framework / Django Ninja API layer
