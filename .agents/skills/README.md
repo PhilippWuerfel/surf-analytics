@@ -1,5 +1,8 @@
 # Agent Skills (vendor-neutral)
 
+`AGENTS.md` routes repeatable procedures through this index. Load only the skill
+relevant to the task; do not assume clients discover this directory automatically.
+
 | Skill | Purpose |
 |----------|---------|
 | [`documentation-review`](documentation-review/SKILL.md) | semantic review of changed documentation and agent guidance |

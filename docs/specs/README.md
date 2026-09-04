@@ -31,5 +31,7 @@ change. The complete boundary between document types is defined in the
 - Use Git for history and remove a specification when it no longer adds useful
   information beyond code and tests.
 
-Start a new topic from [`spec.md`](spec.md). Projects without a demonstrated
-need for specifications should omit this directory.
+[`_template.md`](_template.md) is an authoring template, not a current
+specification. Copy it to a stable topic name and add that file, never the
+template itself, to the index. Projects without a demonstrated need for
+specifications should omit this directory.

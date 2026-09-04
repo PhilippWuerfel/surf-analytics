@@ -1,7 +1,7 @@
 # Agent Rules
 
-`AGENTS.md` loads the two core rules and routes tasks to the remaining guidance.
-Do not assume clients discover this directory automatically.
+`AGENTS.md` loads the two core rules and routes engineering tasks through this
+index. Do not assume clients discover this directory automatically.
 
 ## Always On
 
@@ -10,7 +10,6 @@ Do not assume clients discover this directory automatically.
 
 ## Load When Relevant
 
-- [`design-principles.md`](design-principles.md): boundaries, composition, and operability.
 - [`security.md`](security.md): trust boundaries, sensitive data, and external systems.
 - [`testing.md`](testing.md): test boundaries and verification evidence.
 - [`documentation.md`](documentation.md): knowledge ownership and maintenance.

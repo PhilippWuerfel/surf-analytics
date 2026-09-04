@@ -34,5 +34,7 @@ boundary between document types is defined in the
 - Create a new file only for a distinct topic that can change independently, not
   because an existing choice was revised.
 
-Start a new record from [`decision.md`](decision.md). Keep current system facts
-in architecture or specifications and active work in a plan or issue.
+[`_template.md`](_template.md) is an authoring template, not a current decision.
+Copy it to a stable topic name and add that file, never the template itself, to
+the index. Keep current system facts in architecture or specifications and
+active work in a plan or issue.

@@ -57,25 +57,16 @@ cd services/surfhub && uv run pytest path/to/test_file.py::TestClass::test_name
 Load only what the task needs:
 
 - System boundaries or repo navigation: `docs/architecture.md`
+- Engineering guidance: `docs/agent-rules/README.md`, then the relevant rule
 - Product or domain behavior: `docs/specs/README.md`, then only the relevant
   topic specification
-- Python or Django: `docs/agent-rules/python.md`
-- Templates, browser behavior, or static source: `docs/agent-rules/web.md`
-- Design trade-offs: `docs/agent-rules/design-principles.md`
-- Security, permissions, uploads, secrets, or external input:
-  `docs/agent-rules/security.md`
-- Testing: `docs/agent-rules/testing.md`
-- Documentation, rules, plans, decisions, or skills:
-  `docs/agent-rules/documentation.md`
-- Git operations: `docs/agent-rules/git-workflow.md`
 - Deployment or backup operations: `docs/production-deployment-guide.md`,
   `scripts/BACKUP.md`, and `docs/decisions/production-platform.md`
 - Existing architecture choices: `docs/decisions/README.md`, then only the
   relevant decision records
 - Long-running work: `docs/plans/README.md`, then the relevant active plan
-- Documentation review: `.agents/skills/documentation-review/SKILL.md`
-- Pre-land review: `.agents/skills/pre-land-review/SKILL.md`
-- Browser automation: `.agents/skills/playwright-cli/SKILL.md`
+- Repeatable review and browser procedures: `.agents/skills/README.md`, then the
+  relevant skill
 
 ## Repository Map
 

@@ -20,11 +20,20 @@
 - Build, deployment, or runtime changes: run the production build and an
   appropriate smoke test.
 
+## Keep Tests Trustworthy
+
+- Keep core development and test paths usable without unnecessary production
+  dependencies when practical.
+- Test substitutes must not silently turn a real failure into apparent success.
+
 ## Verification
 
 - Start with the focused check documented by the repository.
 - Expand to the aggregate project check before landing when the change warrants
   it.
+- Required build, migration, deployment, and validation steps must fail the
+  operation when they fail. Classify best-effort steps explicitly and never
+  report success while required state is unknown.
 - A required integration check must fail clearly when its prerequisites are
   absent; it must not skip all relevant tests and report success.
 - For UI changes, verify supported viewport, keyboard, focus, touch, and pointer

@@ -16,8 +16,9 @@ in the [documentation ownership table](../agent-rules/documentation.md#ownership
 
 - Name a plan `YYYY-MM-DD-topic.md`, include its date and current status, and add
   it to the active index.
-- Start from [`plan.md`](plan.md) and keep the plan current while implementation
-  proceeds.
+- [`_template.md`](_template.md) is an authoring template, not an active plan.
+  Copy it to the dated topic name, add that file rather than the template to the
+  index, and keep it current while implementation proceeds.
 - Move durable behavior and system facts to specifications or architecture and
   durable rationale to a decision when the work finishes.
 - Delete the completed plan by default and use Git for ordinary history.
