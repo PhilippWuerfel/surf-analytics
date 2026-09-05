@@ -8,7 +8,7 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = [
-    "ruff",
+    "ruff==0.15.4",
     "mypy",
     "pre-commit",
 ]

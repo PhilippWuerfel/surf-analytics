@@ -2,6 +2,8 @@
 
 from django.core.exceptions import ImproperlyConfigured
 
+from surfhub.error_reporting import configure_sentry
+
 from .base import *
 from .base import _envbool  # underscore-prefixed names are excluded by ``import *``
 
@@ -10,6 +12,8 @@ if not SECRET_KEY:  # noqa: F405
     raise ImproperlyConfigured(
         "SECRET_KEY environment variable is required in production"
     )
+
+configure_sentry()
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = _envbool("DEBUG", False)  # noqa: F405
@@ -83,11 +87,3 @@ EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT", "60"))
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "mail@localhost")
-
-# Production cache configuration
-# CACHES = {
-#     'default': {
-#         'BACKEND': 'django_prometheus.cache.backends.redis.RedisCache',
-#         'LOCATION': os.environ.get('REDIS_URL', 'redis://redis:6379/1'),
-#     }
-# }

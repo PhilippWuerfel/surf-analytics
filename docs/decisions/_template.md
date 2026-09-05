@@ -1,0 +1,20 @@
+# {{DECISION_TOPIC}}
+
+**Last reviewed:** {{YYYY-MM-DD}}
+**Status:** Proposed
+
+## Context
+
+{{CURRENT_PROBLEM_AND_RELEVANT_CONSTRAINTS}}
+
+## Decision
+
+{{CURRENT_CHOICE_AND_WHY_IT_APPLIES}}
+
+## Consequences
+
+- {{IMPORTANT_CURRENT_POSITIVE_OR_NEGATIVE_CONSEQUENCE}}
+
+## Alternatives
+
+- {{CURRENT_ALTERNATIVE_AND_WHY_IT_WAS_NOT_CHOSEN}}

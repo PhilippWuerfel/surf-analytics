@@ -2,9 +2,6 @@
 # This Docker Compose file is for local development only
 # For production deployment, use: docker-compose -f docker-compose.prod.yml up -d
 
-networks:
-  loki:
-
 services:
   db-postgres:
     image: postgres:15-alpine
@@ -15,8 +12,6 @@ services:
       - "5432:5432"
     volumes:
       - surfhub_db_data:/var/lib/postgresql/data
-    networks:
-      - loki
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
@@ -31,8 +26,6 @@ services:
       - "6379:6379"
     volumes:
       - redis_data:/data
-    networks:
-      - loki
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -61,8 +54,6 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    networks:
-      - loki
 
   celery-worker:
     container_name: surfhub_celery_worker
@@ -89,8 +80,6 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    networks:
-      - loki
 
   flower:
     container_name: surfhub_flower
@@ -111,8 +100,6 @@ services:
     depends_on:
       - redis
       - celery-worker
-    networks:
-      - loki
 
   celery-beat:
     container_name: surfhub_celery_beat
@@ -133,69 +120,9 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    networks:
-      - loki
 
-  prometheus: # monitor & store metrics and make them available for grafana
-    image: prom/prometheus:latest
-    volumes:
-      - prometheus-data:/prometheus # persist time-series metrics data and configurations
-      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
-    ports:
-      - "9090:9090"
-    networks:
-      - loki
-
-  loki: # store logs and make them available for grafana
-    image: grafana/loki:3.5.1
-    ports:
-      - "3100:3100"
-    command: -config.file=/etc/loki/loki-config.yml
-    volumes:
-      - loki-data:/loki # persist ingested logs
-      - ./observability/loki/loki-config.yml:/etc/loki/loki-config.yml
-    networks:
-      - loki
-
-  alloy: # ship logs to loki
-    image: grafana/alloy:latest
-    container_name: grafana-alloy
-    volumes:
-      - /var/lib/docker/containers:/var/lib/docker/containers:ro  # Linux only
-      - ./observability/agent/config.alloy:/etc/alloy/config.alloy
-      - alloy-data:/var/lib/alloy/data # persist alloy's position and state
-    command: run --server.http.listen-addr=0.0.0.0:12345 --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
-    ports:
-      - "12345:12345"
-    networks:
-      - loki
-    depends_on:
-      - loki
-
-  grafana: # visualize observability data
-    environment:
-      - GF_PATHS_PROVISIONING=/etc/grafana/provisioning
-      - GF_AUTH_ANONYMOUS_ENABLED=true # removes login
-      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin # grants admin role to anonymous access
-      - GF_FEATURE_TOGGLES_ENABLE=alertingSimplifiedRouting,alertingQueryAndExpressionsStepMode
-    image: grafana/grafana:latest
-    ports:
-      - "3000:3000"
-    volumes:
-      - grafana-data:/var/lib/grafana # persist dashboards, users and settings
-      - ./observability/grafana/provisioning:/etc/grafana/provisioning # automatically provision (e.g. datasources)
-    networks:
-      - loki
 volumes:
   surfhub_db_data:
     driver: local
   redis_data:
-    driver: local
-  grafana-data:
-    driver: local
-  prometheus-data:
-    driver: local
-  loki-data:
-    driver: local
-  alloy-data:
     driver: local

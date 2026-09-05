@@ -1,11 +1,19 @@
-.PHONY: install vendor lint format format-fix test test-all check ci typecheck up down logs migrate smoke
+.PHONY: setup configure install assets vendor lint format format-fix test test-all check ci typecheck up down logs migrate smoke
 
 SVC := services/surfhub
 
 # --- Install ---
 
+setup: configure install assets
+
+configure:
+	@test -f .envs/.secrets.dev || cp .envs/.secrets.dev.example .envs/.secrets.dev
+
 install:
 	cd $(SVC) && uv sync --extra test
+
+assets: vendor
+	cd $(SVC)/theme/static_src && npm ci && npm run build
 
 vendor:
 	cd $(SVC) && bash scripts/fetch-vendor-js.sh
@@ -55,6 +63,9 @@ migrate:
 
 smoke: up migrate
 	@echo "Waiting for surfhub..."
-	@docker compose exec surfhub python -c "print('OK')" \
-		&& echo "\n=> Smoke test passed" \
-		|| (echo "\n=> Smoke test FAILED" && exit 1)
+	@attempt=0; until curl --fail --silent http://localhost:8000/health/ >/dev/null; do \
+		attempt=$$((attempt + 1)); \
+		if [ $$attempt -ge 30 ]; then echo "=> Smoke test FAILED"; exit 1; fi; \
+		sleep 1; \
+	done
+	@echo "=> Smoke test passed"

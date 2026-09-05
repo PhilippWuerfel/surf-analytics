@@ -24,19 +24,18 @@ A personal surf analytics platform that differentiates from typical surf apps by
 ### Done
 - Session frequency bug fixed (`order_by("datetime")`)
 - `last_forecast_update` field on SurfSpot for forecast freshness tracking
-- Staggered per-spot forecast dispatch (ADR-016)
-- Public/private spots with per-user preferences (ADR-015)
-- Spot checks with check-to-session conversion (ADR-017)
-- Today's forecast interactive visualization — SVG compass, sparklines, time slider (ADR-019)
+- Staggered per-spot forecast dispatch
+- Public/private spots with per-user preferences
+- Spot checks with check-to-session conversion
+- Today's forecast interactive visualization — SVG compass, sparklines, time slider
 - 7-day forecast with HTMX day pagination
 - Session condition analysis charts (6 Plotly charts on Insights tab)
-- Design token system and component library (ADR-018)
-- Weather color token centralization (ADR-020)
-- Timezone standardization — true UTC storage, spot-local display (ADR-014)
-- Self-hosted PostgreSQL migration (ADR-021)
-- Offline tide predictions via pyTMD + FES2022b (ADR-027, resolves ADR-007)
-- Service layer refactor — `surf/services/` package by capability (ADR-024)
-- Test coverage: ~432 tests total (surf/services/ fully covered, weather/tide covered)
+- Design token system, component library, and centralized chart colors
+- Timezone standardization — true UTC storage, spot-local display
+- Self-hosted PostgreSQL migration
+- Offline tide predictions via pyTMD + FES2022b
+- Service layer refactor — `surf/services/` package by capability
+- Test coverage: 500+ tests total (surf/services/ fully covered, weather/tide covered)
 - Condition scoring engine (`surf/services/scoring.py`) — geometric weighted mean, dimension scorers, surfability gates
 
 ### Remaining
@@ -54,36 +53,24 @@ A personal surf analytics platform that differentiates from typical surf apps by
 ### Done
 - Scoring engine (`surf/services/scoring.py`) — geometric weighted mean, Gaussian/linear dimension scorers, surfability gates, 53 tests
 - `DEFAULT_WEIGHTS` and `SURFABILITY_GATES` constants
-- Preference derivation from session data (P10-P90 percentiles)
+- Preference derivation from session data (P25-P75 percentiles)
 - Auto-derive preferences/weights Celery tasks
 - Notebook experiments (prototypes/analysis/notebooks/20-23)
-
-### Scoring Strategy (Three Layers)
-
-1. **Session-Condition Scoring (~60%)** — primary signal
-   - Centroid approach: quality-weighted ideal condition vector per spot from past sessions
-   - Score = Gaussian similarity between forecast and centroid
-   - Spots with <3 sessions: use SessionStats avg ranges as pseudo-centroid
-
-2. **Spot Preference Scoring (~25%)** — directional alignment
-   - `UserSurfSpotPreferences` best_* fields, SessionStats ranges as fallback
-
-3. **General Condition Quality (~15%)** — surfability baseline
-   - Swell period bonus, wind speed penalty, minimum swell height threshold
+- Forecast-tab preference score visualization
 
 ### Remaining — App Integration
 
+- [ ] Explain score dimensions on the Insights tab
 - [ ] `SpotRecommendationService` in `surf/services/recommendations.py` — replace stub with scoring logic
-- [ ] Celery task `calculate_spot_scores` chained after `update_spot_forecasts`
 - [ ] Home page: scored recommendation cards
-- [ ] Score visualization on Forecast tab
-- [ ] Plan page (`/plan/`): 7-day trip planner with distance tier selector
+- [ ] Best three-day surf windows
+- [ ] Plan page (`/plan/`): multi-spot forecast outlook
 
 ### Three Use Cases
 
 1. **Today**: Best spots within driving distance, ranked by current/remaining-hours score
 2. **3-Day Windows**: Best consecutive-hour windows across spots for next 3 days
-3. **7-Day Trip Planner**: Day-by-day itinerary per distance tier
+3. **7-Day Outlook**: Day-by-day comparison across spots
 
 ### Future Enhancements
 - `spot_facing_direction` field for onshore/offshore wind classification
@@ -109,12 +96,12 @@ A personal surf analytics platform that differentiates from typical surf apps by
 
 ### Tasks & Views
 
-- Alert evaluation Celery task: runs after `calculate_spot_scores`, checks each active alert
+- Alert evaluation Celery task: runs after forecast updates and checks each active alert with the Phase 2 scoring service
 - Email delivery using existing `send_verification_email` pattern
 - Alert CRUD views: list, create, edit, delete, history
 
 ### Builds On
-- `SpotConditionScore` from Phase 2
+- Phase 2 scoring service and forecast data
 - `users/tasks.py` notification skeletons (`send_user_notification`, `_send_surf_alert`)
 
 ---
@@ -123,7 +110,7 @@ A personal surf analytics platform that differentiates from typical surf apps by
 
 **Goal**: Extend the forecast-based trip planner (Phase 2) with seasonal patterns and saved trip plans.
 
-Note: Basic 7-day trip planning (forecast-based, distance tiers) is built in Phase 2. This phase adds longer-horizon and saved planning features.
+Note: Basic 7-day forecast-based trip planning is planned for Phase 2. This phase adds longer-horizon and saved planning features.
 
 ### Scenario: General Planning (any timeframe)
 
@@ -163,7 +150,8 @@ Note: Basic 7-day trip planning (forecast-based, distance tiers) is built in Pha
 - Replace Phase 2 rule-based scoring with trained model
 - Training data: sessions with ratings as labels, weather conditions as features
 - Model: Gradient-boosted trees (XGBoost/LightGBM)
-- See `docs/archive/ml-recommendation-plan.md` for detailed 4-phase ML plan
+- Prototype a model only after enough reliable labeled data demonstrates an
+  advantage over the explainable scoring engine
 
 ### Native Mobile (if PWA insufficient)
 - Django REST Framework / Django Ninja API layer
@@ -193,5 +181,5 @@ Note: Basic 7-day trip planning (forecast-based, distance tiers) is built in Pha
 - Future: add Redis-backed Django cache for hot data (today's scores, user preferences)
 
 ### Monitoring
-- Prometheus + Grafana deployed
-- Future: custom metrics for forecast freshness, recommendation latency, alert trigger rate, API call counts
+- Optional production error reporting through Sentry
+- Future: add availability or product metrics only when a concrete operational need exists

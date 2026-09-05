@@ -8,7 +8,7 @@ version = "0.1.0"
 requires-python = ">=3.12.3"
 dependencies = [
     "django~=5.2",
-    "django-prometheus~=2.3.1",
+    "sentry-sdk[django]>=2.0",
     "python-json-logger~=3.3.0",
     "django-tailwind",
     "requests", # For Open-Meteo Marine API integration
@@ -44,7 +44,7 @@ DJANGO_SETTINGS_MODULE = "surfhub.settings.testing"
 python_files = ["tests.py", "test_*.py", "*_tests.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
-testpaths = [".", "surf", "users", "weather"]
+testpaths = ["surf", "users", "weather", "surfhub/tests"]
 addopts = "--tb=short --strict-markers"
 markers = [
     "integration: marks tests as integration tests (may be slow, require network)",
