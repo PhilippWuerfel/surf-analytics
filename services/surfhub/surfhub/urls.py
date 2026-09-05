@@ -34,7 +34,6 @@ def health_check(request):
 urlpatterns = [
     path("health/", health_check, name="health_check"),
     path("admin/", admin.site.urls),
-    path("", include("django_prometheus.urls")),
     path("accounts/", include("users.urls")),
     path("about/", about, name="about"),
     path("imprint/", imprint, name="imprint"),

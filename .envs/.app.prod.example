@@ -32,7 +32,9 @@ SECURE_CONTENT_TYPE_NOSNIFF=1
 
 # Logging
 DJANGO_LOG_LEVEL=INFO
-DJANGO_DB_LOG_LEVEL=WARNING
+
+# Optional server-side error reporting (disabled when SENTRY_DSN is empty)
+# SENTRY_DSN=
 
 # External API Keys
 # OPENMETEO_API_KEY=

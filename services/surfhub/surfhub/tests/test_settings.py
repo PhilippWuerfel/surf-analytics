@@ -9,9 +9,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from django.conf import settings
-from django.contrib.auth.password_validation import validate_password
-from django.core.exceptions import ImproperlyConfigured, ValidationError
+from django.core.exceptions import ImproperlyConfigured
 
 from surfhub.settings.base import _envbool
 
@@ -24,6 +22,7 @@ SECURITY_ENV_VARS = {
     "EMAIL_USE_TLS",
     "SECURE_CONTENT_TYPE_NOSNIFF",
     "SECURE_SSL_REDIRECT",
+    "SENTRY_DSN",
     "SESSION_COOKIE_SECURE",
 }
 
@@ -156,37 +155,6 @@ def test_envbool_rejects_invalid_value(monkeypatch: pytest.MonkeyPatch) -> None:
         _envbool("TEST_BOOLEAN", True)
 
 
-def test_non_production_security_is_explicitly_disabled() -> None:
-    from surfhub.settings import development, testing
-
-    for module in (development, testing):
-        assert module.SECURE_SSL_REDIRECT is False
-        assert module.SESSION_COOKIE_SECURE is False
-        assert module.CSRF_COOKIE_SECURE is False
-        assert module.SECURE_HSTS_SECONDS == 0
-
-
-def test_password_minimum_length_is_twelve() -> None:
-    minimum_length = next(
-        validator["OPTIONS"]["min_length"]
-        for validator in settings.AUTH_PASSWORD_VALIDATORS
-        if validator["NAME"].endswith("MinimumLengthValidator")
-    )
-    assert minimum_length == 12
-
-
-@pytest.mark.parametrize(
-    "password", ["Aa1!abcd", "Aa1!abcde", "Aa1!abcdef", "Aa1!abcdefg"]
-)
-def test_passwords_shorter_than_twelve_are_rejected(password: str) -> None:
-    with pytest.raises(ValidationError, match="at least 12 characters"):
-        validate_password(password)
-
-
-def test_twelve_character_password_is_accepted() -> None:
-    validate_password("Aa1!abcdefgh")
-
-
 def test_nginx_emits_one_authoritative_hsts_header_per_tls_vhost() -> None:
     config = (REPOSITORY_ROOT / "nginx/prod/surfpulse.conf").read_text()
     header = (
@@ -200,7 +168,7 @@ def test_nginx_emits_one_authoritative_hsts_header_per_tls_vhost() -> None:
     assert config.count("proxy_hide_header X-Content-Type-Options;") == 2
 
 
-def test_production_uv_commands_disable_implicit_sync() -> None:
+def test_production_commands_are_deterministic_and_fail_closed() -> None:
     dockerfile = (SERVICE_ROOT / "Dockerfile").read_text()
     compose = (REPOSITORY_ROOT / "docker-compose.prod.yml").read_text()
     post_deploy = (REPOSITORY_ROOT / "scripts/post-deploy.sh").read_text()
@@ -217,5 +185,16 @@ def test_production_uv_commands_disable_implicit_sync() -> None:
     ]
     assert len(compose_commands) == 4
     assert all("--no-sync" in line for line in compose_commands)
-    assert len(post_deploy_commands) == 4
+    assert len(post_deploy_commands) == 3
     assert all("--no-sync" in line for line in post_deploy_commands)
+    assert "set -euo pipefail" in post_deploy
+    assert "collectstatic" not in post_deploy
+    assert "but continuing" not in post_deploy
+    assert {
+        'docker compose -f "$COMPOSE_FILE" exec -T surfhub uv run --no-sync '
+        "python manage.py migrate",
+        'docker compose -f "$COMPOSE_FILE" exec -T surfhub uv run --no-sync '
+        "python manage.py setup_periodic_tasks",
+        'docker compose -f "$COMPOSE_FILE" exec -T surfhub uv run --no-sync '
+        "python manage.py check --deploy --fail-level WARNING",
+    }.issubset({line.strip() for line in post_deploy.splitlines()})

@@ -34,8 +34,23 @@ PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 
 BACKUP_ENV_FILE="${BACKUP_ENV_FILE:-$PROJECT_ROOT/.envs/.backup}"
 if [[ -f "$BACKUP_ENV_FILE" ]]; then
+    # Preserve values explicitly supplied by the caller. A sourced file would
+    # otherwise overwrite exported environment variables.
+    declare -A caller_env=()
+    for name in DATABASE_URL COMPOSE_FILE DB_SERVICE DB_USER DB_NAME BACKUP_DIR BACKUP_RETAIN_DAYS RCLONE_REMOTE; do
+        if [[ -v "$name" ]]; then
+            caller_env["$name"]="${!name}"
+        fi
+    done
+
     # shellcheck source=/dev/null
     source "$BACKUP_ENV_FILE"
+
+    for name in "${!caller_env[@]}"; do
+        printf -v "$name" '%s' "${caller_env[$name]}"
+        export "$name"
+    done
+    unset caller_env name
 fi
 
 # --- Configuration (defaults for anything not set above) ---------------------

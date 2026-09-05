@@ -9,11 +9,6 @@ DEBUG = True
 # Production refuses to start without a real key (see production.py).
 SECRET_KEY = SECRET_KEY or "dev-insecure-key-not-for-prod"  # noqa: F405
 
-SECURE_SSL_REDIRECT = False
-SESSION_COOKIE_SECURE = False
-CSRF_COOKIE_SECURE = False
-SECURE_HSTS_SECONDS = 0
-
 # Development allowed hosts
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver", "0.0.0.0"]
 

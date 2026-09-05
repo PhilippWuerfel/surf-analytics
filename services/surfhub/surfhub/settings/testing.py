@@ -8,19 +8,14 @@ DEBUG = True
 # Tests run without a SECRET_KEY in the environment; supply an insecure fallback.
 SECRET_KEY = SECRET_KEY or "test-insecure-key-not-for-prod"  # noqa: F405
 
-SECURE_SSL_REDIRECT = False
-SESSION_COOKIE_SECURE = False
-CSRF_COOKIE_SECURE = False
-SECURE_HSTS_SECONDS = 0
-
 # Test-specific allowed hosts
 ALLOWED_HOSTS = ["testserver", "localhost", "127.0.0.1"]
 
 # Testing apps (none currently needed)
 # INSTALLED_APPS += []
 
-# Testing middleware (none currently needed)
-# MIDDLEWARE += []
+# Static files are not collected during tests.
+MIDDLEWARE.remove("whitenoise.middleware.WhiteNoiseMiddleware")  # noqa: F405
 
 # Use in-memory database for faster tests
 DATABASES = {

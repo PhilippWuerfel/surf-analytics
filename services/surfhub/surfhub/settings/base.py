@@ -91,7 +91,6 @@ DJANGO_APPS = [
 ]
 
 THIRD_PARTY_APPS = [
-    "django_prometheus",
     "django_countries",  # Country selection with autocomplete
     "tailwind",
     "theme",
@@ -115,8 +114,6 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    # monitoring
-    "django_prometheus.middleware.PrometheusAfterMiddleware",
 ]
 
 ROOT_URLCONF = "surfhub.urls"
@@ -143,7 +140,7 @@ WSGI_APPLICATION = "surfhub.wsgi.application"
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 DATABASES = {
     "default": {
-        "ENGINE": "django_prometheus.db.backends.postgresql",
+        "ENGINE": "django.db.backends.postgresql",
         "NAME": os.getenv("POSTGRES_DB", "surfhub_db"),
         "USER": os.getenv("POSTGRES_USER", "surfhub"),
         "PASSWORD": os.getenv("POSTGRES_PASSWORD", "surfhub"),

@@ -45,27 +45,13 @@ fi
 
 # Run database migrations
 log "Running database migrations..."
-if docker compose -f "$COMPOSE_FILE" exec -T surfhub uv run --no-sync python manage.py migrate; then
-    log "Database migrations completed successfully"
-else
-    log "WARN: Database migrations failed, but continuing..."
-fi
-
-# Collect static files
-log "Collecting static files..."
-if docker compose -f "$COMPOSE_FILE" exec -T surfhub uv run --no-sync python manage.py collectstatic --noinput; then
-    log "Static files collected successfully"
-else
-    log "WARN: Static file collection failed, but continuing..."
-fi
+docker compose -f "$COMPOSE_FILE" exec -T surfhub uv run --no-sync python manage.py migrate
+log "Database migrations completed successfully"
 
 # Set up periodic tasks
 log "Setting up periodic tasks..."
-if docker compose -f "$COMPOSE_FILE" exec -T surfhub uv run --no-sync python manage.py setup_periodic_tasks; then
-    log "Periodic tasks configured successfully"
-else
-    log "WARN: Periodic tasks setup failed, but continuing..."
-fi
+docker compose -f "$COMPOSE_FILE" exec -T surfhub uv run --no-sync python manage.py setup_periodic_tasks
+log "Periodic tasks configured successfully"
 
 # Final health check
 log "Performing final application health check..."
@@ -78,11 +64,8 @@ fi
 
 # Security checklist
 log "Running Django production security checklist..."
-if docker compose -f "$COMPOSE_FILE" exec -T surfhub uv run --no-sync python manage.py check --deploy; then
-    log "Security checklist passed"
-else
-    log "WARN: Security checklist has warnings - check logs"
-fi
+docker compose -f "$COMPOSE_FILE" exec -T surfhub uv run --no-sync python manage.py check --deploy --fail-level WARNING
+log "Security checklist passed"
 
 # Show recent application logs
 log "Recent application logs:"

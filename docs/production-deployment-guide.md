@@ -1,8 +1,9 @@
 # Production Deployment Guide
 
-## ✅ Current Production Setup (Secure)
+## Current Production Setup
 
-This documents the **final secure CI/CD deployment configuration** for the surf-analytics application.
+This documents the intentionally small CI/CD deployment configuration for the
+surf-analytics application.
 
 ### Architecture Overview
 
@@ -11,10 +12,10 @@ GitHub Actions → SSH → VPS → Sudo → Protected Scripts → Docker Operati
 ```
 
 **Security Model:**
-- 🔒 **github-actions user**: Minimal permissions (SSH access only)
-- 🔒 **Protected scripts**: Root-owned, immutable deployment logic
-- 🔒 **Limited sudo**: Only specific deployment scripts allowed
-- 🔒 **Docker isolation**: No direct docker group access
+- **github-actions user**: SSH access and sudo access to named deployment scripts
+- **Protected scripts**: Root-owned deployment entry points
+- **Limited sudo**: Only specific deployment scripts allowed
+- **Docker isolation**: No direct docker group access
 
 ### File Structure
 
@@ -23,9 +24,9 @@ GitHub Actions → SSH → VPS → Sudo → Protected Scripts → Docker Operati
 ├── .git/                         # Git operations (github-actions access)
 ├── services/                     # Application code
 ├── docker-compose.prod.yml       # Production compose file
-└── .envs/                        # Environment files (github-actions owns)
-    ├── .app.prod                 # Django + Redis + API keys (600)
-    └── .postgres.prod            # PostgreSQL container credentials (600)
+└── .envs/                        # Environment files (surf owns)
+    ├── .app.prod                 # Django + Redis + API keys (640)
+    └── .postgres.prod            # PostgreSQL container credentials (640)
 
 /opt/deployment-scripts/          # Protected scripts (root owns)
 ├── pre-deploy.sh                 # Git operations (runs as github-actions)
@@ -73,34 +74,71 @@ github-actions ALL=(root) NOPASSWD: /opt/deployment-scripts/deploy-production.sh
    ssh github-actions@vps 'sudo /opt/deployment-scripts/post-deploy.sh v1.0.0'
    ```
    - Database migrations
-   - Static file collection
    - Periodic task setup
    - Final health verification
    - Django production security checklist
+   - Any failed required step stops the deployment workflow
 
 ### Security Features
 
-**✅ Achieved Security Goals:**
-- **No docker group membership** for github-actions user (eliminates root-equivalent access)
-- **Immutable deployment scripts** (root-owned, github-actions cannot modify)
+**Current Security Properties:**
+- **No direct Docker commands** for the `github-actions` user
+- **Immutable deployment entry points** (root-owned, github-actions cannot modify)
 - **Limited sudo scope** (only specific deployment operations)
 - **Proper access separation** (Git operations vs Docker operations)
 - **Protected environment files** (.app.prod, .postgres.prod)
 
-**🔒 Security Boundaries:**
+**Security Boundaries:**
 - **github-actions user** cannot directly access Docker daemon
 - **github-actions user** cannot modify deployment scripts
-- **Deployment logic** is protected from tampering
 - **Environment secrets** have restricted file permissions
+
+The deployment scripts build Compose inputs from the checkout owned by the
+`github-actions` user. This limits direct Docker access but does not remove all
+root-equivalent influence through those inputs. The accepted setup remains a
+pragmatic boundary for this small deployment, not a hardened multi-tenant model.
+
+### Updating Protected Deployment Scripts
+
+The workflow executes root-owned copies under `/opt/deployment-scripts/`, not the
+repository files directly. A tag push triggers deployment immediately, so when
+`post-deploy.sh` changes, install its exact local tag version before pushing the
+tag. Use private, unique staging files so another account cannot replace the
+script before its root-owned installation:
+
+```bash
+set -euo pipefail
+TAG=v0.0.0
+git rev-parse "$TAG^{commit}"  # compare with the reviewed commit
+
+LOCAL_SCRIPT=$(mktemp)
+trap 'rm -f "$LOCAL_SCRIPT"' EXIT
+git show "$TAG:scripts/post-deploy.sh" > "$LOCAL_SCRIPT"
+chmod 600 "$LOCAL_SCRIPT"
+
+REMOTE_SCRIPT=$(ssh surf@vps 'umask 077 && mktemp "$HOME/post-deploy.XXXXXX"')
+scp "$LOCAL_SCRIPT" "surf@vps:$REMOTE_SCRIPT"
+
+ssh surf@vps "sudo install -o root -g root -m 0755 \
+  '$REMOTE_SCRIPT' /opt/deployment-scripts/post-deploy.sh && \
+  sudo cmp '$REMOTE_SCRIPT' /opt/deployment-scripts/post-deploy.sh && \
+  rm -f '$REMOTE_SCRIPT'"
+
+git push origin "$TAG"
+```
+
+Do not let the `github-actions` user replace these files automatically; that
+would remove the protected-script boundary. A successful `cmp` before the tag
+push confirms that the installed script matches the reviewed tag object.
 
 ### Configuration Management
 
 **Environment File Ownership:**
 ```bash
-la -l .envs/
-# Production env files (github-actions owns)
--rw-r----- github-actions:github-actions .app.prod
--rw-r----- github-actions:github-actions .postgres.prod
+ls -l .envs/
+# Production env files (surf owns; github-actions group can read)
+-rw-r----- surf github-actions .app.prod
+-rw-r----- surf github-actions .postgres.prod
 ```
 
 **Updating Production Configuration:**
@@ -168,7 +206,8 @@ docker ps  # Should get permission denied
 git tag v0.0.0-test
 git push origin v0.0.0-test
 
-# Or manually trigger via GitHub Actions UI
+# Or rerun an existing remote tag explicitly
+gh workflow run deploy-production.yml --ref v0.0.0
 ```
 
 **Monitor Deployment:**
@@ -311,11 +350,7 @@ free -h
 
 ## Summary
 
-This setup achieves **production-grade security** while maintaining deployment automation:
-
-- ✅ **Secure**: Limited permissions, immutable scripts, proper access control
-- ✅ **Automated**: Full CI/CD pipeline with health checks
-- ✅ **Maintainable**: Clear separation of concerns, comprehensive logging
-- ✅ **Reliable**: Two-tier health checks, graceful error handling
-
-The deployment pipeline is now **production-ready** with enterprise-level security practices.
+This setup supports the current small production service with tagged releases,
+pre-deploy tests, container health checks, and explicit post-deploy validation.
+It intentionally uses manual protected-script installation and manual recovery
+instead of zero-downtime or automatic rollback machinery.
