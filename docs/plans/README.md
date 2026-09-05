@@ -9,6 +9,9 @@ in the [documentation ownership table](../agent-rules/documentation.md#ownership
 
 | Plan | Date | Status |
 |---|---|---|
+| [PR 34 production hardening closeout](2026-09-05-pr34-production-hardening-closeout.md) | 2026-09-05 | Ready; execute first |
+| [PR 35 button context closeout](2026-09-05-pr35-button-context-closeout.md) | 2026-09-05 | Ready; execute after PR 34 |
+| [PR 36 chart midnight closeout](2026-09-05-pr36-chart-midnight-closeout.md) | 2026-09-05 | Ready; execute after PR 35 |
 | [Hardening](2026-06-13-hardening.md) | 2026-06-13 | Active; Phase 3 is next |
 | [Workflow-adoption findings](2026-09-03-workflow-adoption-findings.md) | 2026-09-03 | Proposed for discussion |
 
