@@ -65,6 +65,7 @@ make test          # fast suite, excludes integration tests
 make test-all      # includes live/network integration tests
 make test-postgres # PostgreSQL suite with real migrations
 make test-coverage # application-only Python coverage
+make test-release  # isolated release/SSH/deployment failure paths
 make check         # lint, format check, and fast tests
 make typecheck     # separate mypy check
 make smoke         # build/start, migrate, and check health

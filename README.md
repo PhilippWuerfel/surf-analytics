@@ -92,7 +92,7 @@ global setup script is required.
 `make check` runs lint, formatting and fast tests using SQLite, eager Celery
 tasks and disabled migrations. `make test-coverage` measures application Python
 code, excluding tests and migrations. `make test-all` also includes live-provider
-tests. `make typecheck` remains separate; its existing errors are not a CI gate.
+tests. `make typecheck` remains separate; its existing errors are not a required gate.
 
 For PostgreSQL coverage, point `POSTGRES_HOST`, `POSTGRES_DB`, `POSTGRES_USER`,
 `POSTGRES_PASSWORD` and `POSTGRES_PORT` at a disposable local database and run
@@ -104,9 +104,12 @@ or live workers.
 The `Validate application` GitHub workflow runs on PRs, main pushes and manual
 dispatch. It checks the fast suite, PostgreSQL 15 migrations/tests and production
 image build in separate jobs, with read-only repository permission and no deploy
-steps or production secrets. The existing tag/manual production workflow is
-separate; proposed deployment changes receive their own review and rollout
-decision.
+steps or production secrets. `make test-release` checks isolated release failure
+paths (including a local OpenSSH server). The separate release workflow reuses
+validation at the exact tag SHA before deployment; see the
+[deployment guide](docs/production-deployment-guide.md) for required host-key
+configuration, protected-script installation and recovery procedures.
+Deployment changes require their own review and rollout decision.
 
 ## Architecture
 
