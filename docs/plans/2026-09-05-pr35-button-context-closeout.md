@@ -1,7 +1,7 @@
 # PR 35 Button Context Closeout
 
 **Date:** 2026-09-05
-**Status:** Ready; execute after PR 34
+**Status:** Ready
 
 ## Outcome
 
@@ -21,7 +21,7 @@ boundary. A custom template tag or component abstraction is unnecessary.
 
 ## Scope
 
-- Start from the latest `main` after PR 34 is merged.
+- Start from the latest `main`.
 - Add `only` to real button component includes and pass every value each button
   needs explicitly.
 - Preserve all intentional button icons, labels, titles, links, HTMX attributes,

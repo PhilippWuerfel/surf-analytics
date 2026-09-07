@@ -102,34 +102,37 @@ pragmatic boundary for this small deployment, not a hardened multi-tenant model.
 
 The workflow executes root-owned copies under `/opt/deployment-scripts/`, not the
 repository files directly. A tag push triggers deployment immediately, so when
-`post-deploy.sh` changes, install its exact local tag version before pushing the
-tag. Use private, unique staging files so another account cannot replace the
-script before its root-owned installation:
+`deploy-production.sh` or `post-deploy.sh` changes, install each changed
+script's exact local tag version before pushing the tag. Use private, unique
+staging files so another account cannot replace a script before its root-owned
+installation:
 
 ```bash
 set -euo pipefail
 TAG=v0.0.0
+SCRIPT=post-deploy.sh  # Or deploy-production.sh
 git rev-parse "$TAG^{commit}"  # compare with the reviewed commit
 
 LOCAL_SCRIPT=$(mktemp)
 trap 'rm -f "$LOCAL_SCRIPT"' EXIT
-git show "$TAG:scripts/post-deploy.sh" > "$LOCAL_SCRIPT"
+git show "$TAG:scripts/$SCRIPT" > "$LOCAL_SCRIPT"
 chmod 600 "$LOCAL_SCRIPT"
 
-REMOTE_SCRIPT=$(ssh surf@vps 'umask 077 && mktemp "$HOME/post-deploy.XXXXXX"')
+REMOTE_SCRIPT=$(ssh surf@vps "umask 077 && mktemp \"\$HOME/${SCRIPT}.XXXXXX\"")
 scp "$LOCAL_SCRIPT" "surf@vps:$REMOTE_SCRIPT"
 
 ssh surf@vps "sudo install -o root -g root -m 0755 \
-  '$REMOTE_SCRIPT' /opt/deployment-scripts/post-deploy.sh && \
-  sudo cmp '$REMOTE_SCRIPT' /opt/deployment-scripts/post-deploy.sh && \
+  '$REMOTE_SCRIPT' /opt/deployment-scripts/$SCRIPT && \
+  sudo cmp '$REMOTE_SCRIPT' /opt/deployment-scripts/$SCRIPT && \
   rm -f '$REMOTE_SCRIPT'"
 
 git push origin "$TAG"
 ```
 
 Do not let the `github-actions` user replace these files automatically; that
-would remove the protected-script boundary. A successful `cmp` before the tag
-push confirms that the installed script matches the reviewed tag object.
+would remove the protected-script boundary. Repeat this procedure for every
+changed protected script. A successful `cmp` before the tag push confirms that
+each installed script matches the reviewed tag object.
 
 ### Configuration Management
 

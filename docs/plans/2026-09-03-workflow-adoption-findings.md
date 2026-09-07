@@ -50,11 +50,8 @@ recovers the service.
 - Add a safe script-level test or dry-run harness for command construction and
   exit propagation.
 
-**Selected closeout:** Implement the minimum fail-closed behavior in
-[the PR 34 closeout plan](2026-09-05-pr34-production-hardening-closeout.md).
-Required setup and security checks report failure, recovery remains manual, and
-the protected script is installed manually. The plan does not add rollback or
-rollout infrastructure.
+**Accepted resolution:** The fail-closed deployment policy is recorded in the
+[production platform decision](../decisions/production-platform.md).
 
 ### 2. Separate continuous verification from production deployment
 
