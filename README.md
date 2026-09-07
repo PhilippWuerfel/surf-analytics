@@ -105,7 +105,8 @@ The `Validate application` GitHub workflow runs on PRs, main pushes and manual
 dispatch. It checks the fast suite, PostgreSQL 15 migrations/tests and production
 image build in separate jobs, with read-only repository permission and no deploy
 steps or production secrets. The existing tag/manual production workflow is
-separate; its release-boundary hardening is ongoing.
+separate; proposed deployment changes receive their own review and rollout
+decision.
 
 ## Architecture
 
