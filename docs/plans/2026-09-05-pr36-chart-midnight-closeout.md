@@ -1,7 +1,7 @@
 # PR 36 Chart Midnight Closeout
 
 **Date:** 2026-09-05
-**Status:** Ready; execute after PR 35
+**Status:** Paused; resume after the [dependency refresh](2026-09-07-dependency-refresh.md) and PR 35
 
 ## Outcome
 
