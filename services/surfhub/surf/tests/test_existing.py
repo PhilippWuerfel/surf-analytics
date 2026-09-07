@@ -488,13 +488,13 @@ def test_spot_creation_different_countries(
     lon: float,
 ) -> None:
     """Test creating surf spots from different countries via form submission."""
-    from django.contrib.auth import get_user_model
     from django.test import Client
     from django.urls import reverse
 
-    user = get_user_model()
+    from users.models import CustomUser
+
     client = Client()
-    _ = user.objects.create_user(email="test@example.com", password="testpass123")
+    _ = CustomUser.objects.create_user(email="test@example.com", password="testpass123")
     client.login(email="test@example.com", password="testpass123")
 
     form_data = {

@@ -35,7 +35,7 @@ class DisableMigrations:
         return None
 
 
-MIGRATION_MODULES = DisableMigrations()
+MIGRATION_MODULES: DisableMigrations | dict[str, str | None] = DisableMigrations()
 
 # Test logging - minimal output unless debugging
 LOGGING = {
