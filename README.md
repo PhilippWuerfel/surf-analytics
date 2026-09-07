@@ -110,25 +110,6 @@ validation at the exact tag SHA before deployment; see the
 [deployment guide](docs/production-deployment-guide.md) for required host-key
 configuration, protected-script installation and recovery procedures.
 
-`Dependency and extended reports` runs separately on PRs, every Monday, and
-manual dispatch. It reports live integration tests, mypy, Python lockfile
-advisories (root/service, all groups and extras for the audit interpreter), npm
-lockfile advisories, and production image OS/language advisories. Isolated,
-version-pinned pip-audit and checksum-pinned Trivy do not enter runtime
-dependencies. JSON/text artifacts are kept for 14 days. Findings and failed
-measurements make their report jobs fail visibly; these reports are not part of
-the required fast/release validation while existing findings are triaged.
-Do not treat them as clean or approve a release's security risk implicitly.
-
-The same workflow verifies downloaded vendor checksums and reports upstream
-Alpine, HTMX, Leaflet and Plotly versions. It reports pre-commit pin updates in a
-checkout-only diff without creating commits or PRs. Outdated pins fail those
-report jobs; review compatibility and checksums before changing them.
-Dependabot covers uv, npm, Docker/Compose and Actions with a limit of three open
-PRs per configured ecosystem/directory and grouped minor/patch updates. Its jobs
-also require non-colliding remote branch names; configuration alone does not
-prove updater operation.
-
 ## Architecture
 
 Three Django apps inside `services/surfhub/`:
