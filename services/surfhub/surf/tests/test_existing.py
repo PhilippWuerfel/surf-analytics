@@ -286,7 +286,8 @@ class SurfViewsTest(TestCase):
         assert response.status_code == 200
         self.assertContains(response, "Test Spot")
 
-    def test_spot_detail_view(self):
+    @patch("surf.services.forecast.fetch_forecast_for_spot")
+    def test_spot_detail_view(self, mock_fetch: MagicMock) -> None:
         """Test spot detail view."""
         self.client.login(email="test@example.com", password="testpass123")
         response = self.client.get(reverse("surf:spot_detail", args=[self.spot.id]))
@@ -476,9 +477,16 @@ class SurfViewsTest(TestCase):
     ],
 )
 @pytest.mark.django_db
+@patch("surf.views.fetch_forecast_for_spot")
 def test_spot_creation_different_countries(
-    spot_name, country_code, region, expected_country_name, lat, lon
-):
+    mock_fetch: MagicMock,
+    spot_name: str,
+    country_code: str,
+    region: str,
+    expected_country_name: str,
+    lat: float,
+    lon: float,
+) -> None:
     """Test creating surf spots from different countries via form submission."""
     from django.contrib.auth import get_user_model
     from django.test import Client
@@ -1726,7 +1734,8 @@ class NavActiveTest(TestCase):
         response = self.client.get(reverse("surf:session_list"))
         assert response.context["nav_active"] == "logbook"
 
-    def test_spot_detail_nav_active(self):
+    @patch("surf.services.forecast.fetch_forecast_for_spot")
+    def test_spot_detail_nav_active(self, mock_fetch: MagicMock) -> None:
         response = self.client.get(reverse("surf:spot_detail", args=[self.spot.id]))
         assert response.context["nav_active"] == "spots"
 
@@ -1897,7 +1906,8 @@ class SpotDetailTabsTest(TestCase):
             created_by=self.user,
         )
 
-    def test_tab_labels_renamed(self):
+    @patch("surf.services.forecast.fetch_forecast_for_spot")
+    def test_tab_labels_renamed(self, mock_fetch: MagicMock) -> None:
         """Insights and Log tabs replace History and Personal."""
         response = self.client.get(reverse("surf:spot_detail", args=[self.spot.id]))
         assert response.status_code == 200

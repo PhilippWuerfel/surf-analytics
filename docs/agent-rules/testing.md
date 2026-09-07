@@ -46,6 +46,10 @@
 - Use `surfhub.settings.testing` for the fast Django suite.
 - Keep migrations disabled and Celery tasks eager in that environment.
 - Mark live-provider and external-protocol tests with `integration`.
+- Non-integration tests reject real HTTP through Requests. Mock the external
+  boundary in view/unit tests; keep live-provider checks explicitly marked.
+- Isolated tests use an in-memory Celery broker/result backend and eager tasks;
+  they must not require an available Redis service.
 - Use `surfhub.settings.testing_postgres` for the separate PostgreSQL suite. It
   retains isolated test email/cache and eager Celery, but uses the configured
   PostgreSQL connection and enables migrations. Supply a disposable database;
