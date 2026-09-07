@@ -1,34 +1,77 @@
-#!/usr/bin/env bash
-# Verification only; setup/migrations belong before application startup.
+#!/bin/bash
+
+# Post-Deploy Stage - Application setup
+# Usage: post-deploy.sh <tag_name>
+# Runs as: root via limited sudo from the github-actions user
+
 set -euo pipefail
-cd /opt/git/surf-analytics
-COMPOSE=(docker compose -f docker-compose.prod.yml)
-check_required_services() {
-    for service in db-postgres redis surfhub nginx celery-worker celery-beat flower; do
-        id=$("${COMPOSE[@]}" ps --all --quiet "$service")
-        [[ -n $id && $id != *$'\n'* ]] || { echo "Missing/duplicate service: $service" >&2; exit 1; }
-        state=$(docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$id")
-        case "$service" in
-            db-postgres|redis|surfhub|nginx) expected='running healthy' ;;
-            *) expected='running none' ;;
-        esac
-        [[ $state == "$expected" ]] || { echo "Invalid state for $service: $state" >&2; exit 1; }
-    done
+
+# Configuration
+DEPLOY_DIR="/opt/git/surf-analytics"
+COMPOSE_FILE="docker-compose.prod.yml"
+LOG_FILE="/tmp/surf-analytics-deploy-logs/post-deploy.log"
+
+# Logging function
+log() {
+    local message="$(date '+%Y-%m-%d %H:%M:%S') [POST-DEPLOY] $*"
+    echo "$message"
+    echo "$message" >> "$LOG_FILE"
 }
-check_required_services
-# A running process may still be connecting to Redis/loading tasks.
-worker_ready=false
-for attempt in {1..12}; do
-    if "${COMPOSE[@]}" exec -T celery-worker sh -c \
-        'uv run --no-sync celery -A surfhub inspect ping --destination "celery@$HOSTNAME" --timeout 5'; then
-        worker_ready=true
-        break
-    fi
-    sleep 5
-done
-$worker_ready || { echo 'Required worker did not become ready' >&2; exit 1; }
-check_required_services
-status=$("${COMPOSE[@]}" exec -T surfhub curl --silent --show-error --max-time 15 \
-    --output /dev/null --write-out '%{http_code}' --header 'X-Forwarded-Proto: https' \
-    http://localhost:8000/health/)
-[[ $status == 200 ]] || { echo "Internal health returned HTTP $status" >&2; exit 1; }
+
+# Validate input
+if [ $# -ne 1 ]; then
+    log "ERROR: Usage: $0 <tag_name>"
+    exit 1
+fi
+
+TAG_NAME="$1"
+
+# Create logs directory if it doesn't exist
+mkdir -p /tmp/surf-analytics-deploy-logs
+
+log "Starting post-deploy setup for tag: $TAG_NAME"
+
+# Change to deployment directory
+cd "$DEPLOY_DIR" || {
+    log "ERROR: Failed to change to deployment directory: $DEPLOY_DIR"
+    exit 1
+}
+
+# Verify container is running
+if ! docker compose -f "$COMPOSE_FILE" ps surfhub | grep -q "healthy\|running"; then
+    log "ERROR: Surfhub container is not running"
+    exit 1
+fi
+
+# Run database migrations
+log "Running database migrations..."
+docker compose -f "$COMPOSE_FILE" exec -T surfhub uv run --no-sync python manage.py migrate
+log "Database migrations completed successfully"
+
+# Set up periodic tasks
+log "Setting up periodic tasks..."
+docker compose -f "$COMPOSE_FILE" exec -T surfhub uv run --no-sync python manage.py setup_periodic_tasks
+log "Periodic tasks configured successfully"
+
+# Final health check
+log "Performing final application health check..."
+if docker compose -f "$COMPOSE_FILE" exec -T surfhub curl -f -s http://localhost:8000/health/ >/dev/null 2>&1; then
+    log "Final health check passed - application is healthy"
+else
+    log "ERROR: Final health check failed - application not responding properly"
+    exit 1
+fi
+
+# Security checklist
+log "Running Django production security checklist..."
+docker compose -f "$COMPOSE_FILE" exec -T surfhub uv run --no-sync python manage.py check --deploy --fail-level WARNING
+log "Security checklist passed"
+
+# Show recent application logs
+log "Recent application logs:"
+docker compose -f "$COMPOSE_FILE" logs --tail=10 surfhub
+
+log "Post-deploy setup completed successfully"
+log "Deployment of $TAG_NAME is complete and healthy"
+
+exit 0

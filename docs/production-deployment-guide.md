@@ -1,200 +1,239 @@
 # Production Deployment Guide
 
-## Release Boundary
+## Current Production Setup
 
-The repository defines a single-VPS Docker Compose deployment. The accepted
-[platform decision](decisions/production-platform.md) remains unchanged.
-Repository script changes take effect only after an operator installs their
-reviewed versions under `/opt/deployment-scripts/`. Do not assume the running VPS
-already uses the version in the checkout.
+This documents the intentionally small CI/CD deployment configuration for the
+surf-analytics application.
 
-`deploy-production.yml` accepts version-tag pushes and manual dispatch **on a
-version tag**. Branch dispatch fails before validation/deployment credentials
-are used. The release gate resolves the remote tag to an immutable commit SHA
-and tag object ID, and requires that commit to be an ancestor of freshly fetched
-remote `main`. Annotated and lightweight tags are supported. A replaced tag
-object is rejected even if its commit is unchanged.
+### Architecture Overview
 
-The release reuses `ci.yml` at that exact SHA: lint/fast tests, PostgreSQL 15 real
-migrations/tests, the production image build, and isolated release failure paths
-must all pass before the deployment job can start. PR validation has read-only
-permissions and receives no production secrets. It cannot call deployment.
-Manual reruns revalidate the tag against current remote refs on the VPS.
-
-GitHub concurrency serializes production runs without cancelling an active run.
-GitHub may replace an older pending run when another queues; this is not a FIFO
-release queue. A non-blocking host `flock` covers checkout, build, migration and
-internal verification, including manual invocations of the protected entry
-point. A concurrent invocation fails before checkout. Public HTTPS verification
-runs afterward on the GitHub runner, still under workflow concurrency.
-
-## Operator Prerequisites
-
-Before the first release using this workflow:
-
-- Review/merge the change separately; authorize the specific release/tag.
-- Independently authenticate the VPS SSH host key, for example by reading
-  `/etc/ssh/ssh_host_ed25519_key.pub` and its `ssh-keygen -lf` fingerprint through
-  an authenticated provider console. Store the resulting known_hosts line as
-  `VPS_KNOWN_HOSTS`. For a non-default port use `[hostname]:port`. Do not trust
-  unauthenticated `ssh-keyscan` output as the source of truth.
-- Configure existing secrets `VPS_HOST`, `VPS_USER`, `VPS_PORT` and `VPS_SSH_KEY`.
-  Set repository variable `PUBLIC_HEALTH_URL=https://surfpulse.eu/health/`.
-  The SSH client uses strict host checking and no ambient SSH configuration.
-- Inventory live OS, Docker/Compose, image digests/architectures and PostgreSQL
-  version; verify Compose supports `up --wait --wait-timeout`. Check free disk
-  and current backup freshness, off-host copy and restore evidence. Never print
-  full container inspection or environment files to CI logs.
-- Install **all four** reviewed protected scripts as described below and update
-  sudoers to the single entry point. The host needs `flock`, `runuser`, Git and
-  Docker Compose. The `github-actions` account needs authenticated Git read
-  access to `origin`, with a trusted GitHub SSH host key.
-- Choose a maintenance window. This is a stop/migrate/start release, not a
-  zero-downtime rollout. Confirm a recovery plan for the actual migrations.
-
-Environment approvals/branch protection are not assumed to be available on the
-repository's GitHub plan. Repository checks do not replace operator approval.
-Old tags can contain the former workflow; only release commits containing the
-new workflow. The new protected entry point refuses legacy one-argument calls.
-
-## Host Layout And Permissions
-
-```text
-/opt/git/surf-analytics/          # github-actions-owned source checkout
-  .envs/.app.prod                # surf:github-actions, 0640
-  .envs/.postgres.prod           # surf:github-actions, 0640
-  data/                         # preserved tide data and other local data
-/opt/deployment-scripts/         # root-owned, not writable by github-actions
-  deploy-production.sh           # only sudo entry point
-  pre-deploy.sh                  # Git validation/checkout, run as github-actions
-  verify-release.sh              # shared remote identity/ancestry validation
-  post-deploy.sh                 # internal verification, called by entry point
-/run/lock/surf-analytics-deploy.lock  # root-owned deployment lock
+```
+GitHub Actions → SSH → VPS → Sudo → Protected Scripts → Docker Operations
 ```
 
-The `github-actions` account has no Docker group membership. The protected
-entry point invokes Git operations through `runuser -u github-actions`, then
-runs Docker as root. Keep the directory and every protected script root-owned.
-Replace the old multi-script sudo rule with:
+**Security Model:**
+- **github-actions user**: SSH access and sudo access to named deployment scripts
+- **Protected scripts**: Root-owned deployment entry points
+- **Limited sudo**: Only specific deployment scripts allowed
+- **Docker isolation**: No direct docker group access
 
-```sudoers
-github-actions ALL=(root) NOPASSWD: /opt/deployment-scripts/deploy-production.sh
+### File Structure
+
+```
+/opt/git/surf-analytics/          # Source repository (github-actions owns)
+├── .git/                         # Git operations (github-actions access)
+├── services/                     # Application code
+├── docker-compose.prod.yml       # Production compose file
+└── .envs/                        # Environment files (surf owns)
+    ├── .app.prod                 # Django + Redis + API keys (640)
+    └── .postgres.prod            # PostgreSQL container credentials (640)
+
+/opt/deployment-scripts/          # Protected scripts (root owns)
+├── pre-deploy.sh                 # Git operations (runs as github-actions)
+├── deploy-production.sh          # Docker operations (runs as root via sudo)
+└── post-deploy.sh                # App setup (runs as root via sudo)
 ```
 
-Validate the candidate sudoers file with `visudo -cf` before installation and
-verify `sudo -l` afterward. Do not grant sudo access to an arbitrary shell,
-`runuser`, Docker, or a script in the writable repository.
+### User Permissions
 
-The Compose inputs and Dockerfile remain in a checkout writable by
-`github-actions`. This pragmatic single-operator boundary still permits
-root-equivalent influence through those inputs; it is not a hardened
-multi-tenant isolation model. Do not mutate the host checkout concurrently with
-a release or run old/manual Compose startup commands around the host lock.
+| User | Groups | Access | Purpose |
+|------|--------|--------|---------|
+| **github-actions** | `github-actions` | SSH, limited sudo | CI/CD execution |
+| **surf** | `surf`, `sudo`, `github-actions`, `docker` | Full project access | Development & management |
+| **root** | - | System administration | Script execution via sudo |
 
-## Installing Protected Scripts
+### Sudoers Configuration
 
-Installation is a separate, explicitly approved operator action, performed
-before creating/pushing the release tag. Use the full reviewed commit SHA, not
-a moving branch. For each of `deploy-production.sh`, `pre-deploy.sh`,
-`verify-release.sh`, and `post-deploy.sh`:
+```bash
+# /etc/sudoers.d/github-actions
+github-actions ALL=(root) NOPASSWD: /opt/deployment-scripts/deploy-production.sh, /opt/deployment-scripts/pre-deploy.sh, /opt/deployment-scripts/post-deploy.sh
+```
+
+### Deployment Pipeline
+
+**GitHub Actions Workflow (`deploy-production.yml`):**
+
+1. **Pre-Deploy Stage** - Runs as `github-actions` user
+   ```bash
+   ssh github-actions@vps '/opt/deployment-scripts/pre-deploy.sh v1.0.0'
+   ```
+   - Git fetch operations
+   - Repository status checks
+   - Uses github-actions SSH keys for GitHub access
+
+2. **Deploy Stage** - Runs as `root` via sudo
+   ```bash
+   ssh github-actions@vps 'sudo /opt/deployment-scripts/deploy-production.sh v1.0.0'
+   ```
+   - Docker compose operations
+   - Container health checks
+   - Full docker socket access
+
+3. **Post-Deploy Stage** - Runs as `root` via sudo
+   ```bash
+   ssh github-actions@vps 'sudo /opt/deployment-scripts/post-deploy.sh v1.0.0'
+   ```
+   - Database migrations
+   - Periodic task setup
+   - Final health verification
+   - Django production security checklist
+   - Any failed required step stops the deployment workflow
+
+### GitHub Actions SSH Host Verification
+
+Set the repository Actions secret `VPS_KNOWN_HOSTS` to the VPS public host-key
+entry in OpenSSH `known_hosts` format. Independently verify its fingerprint
+through a trusted channel, such as the provider console, before storing it;
+`ssh-keyscan` output alone does not authenticate the server. Match `VPS_HOST`
+and `VPS_PORT`: use `host key-type public-key` for port 22 or
+`[host]:port key-type public-key` for a nonstandard port. Never store the server's
+private host key here. Review key rotations through the same trusted channel.
+
+The workflow requires this secret and rejects unknown or changed host keys.
+It passes refs and SSH data through environment variables, validates the existing
+release-name format before SSH, limits its GitHub token to `contents: read`,
+and disables credential persistence in both checkouts. Its four action references
+pin the existing v5 actions to full commit SHAs; Python and uv settings are unchanged.
+These token settings do not change the VPS's Git credentials.
+
+### Security Features
+
+**Current Security Properties:**
+- **No direct Docker commands** for the `github-actions` user
+- **Immutable deployment entry points** (root-owned, github-actions cannot modify)
+- **Limited sudo scope** (only specific deployment operations)
+- **Proper access separation** (Git operations vs Docker operations)
+- **Protected environment files** (.app.prod, .postgres.prod)
+
+**Security Boundaries:**
+- **github-actions user** cannot directly access Docker daemon
+- **github-actions user** cannot modify deployment scripts
+- **Environment secrets** have restricted file permissions
+
+The deployment scripts build Compose inputs from the checkout owned by the
+`github-actions` user. This limits direct Docker access but does not remove all
+root-equivalent influence through those inputs. The accepted setup remains a
+pragmatic boundary for this small deployment, not a hardened multi-tenant model.
+
+### Updating Protected Deployment Scripts
+
+The workflow executes root-owned copies under `/opt/deployment-scripts/`, not the
+repository files directly. A tag push triggers deployment immediately, so when
+`deploy-production.sh` or `post-deploy.sh` changes, install each changed
+script's exact local tag version before pushing the tag. Use private, unique
+staging files so another account cannot replace a script before its root-owned
+installation:
 
 ```bash
 set -euo pipefail
-RELEASE_SHA='<full-reviewed-commit-sha>'
-SCRIPT=deploy-production.sh  # repeat for all four files
+TAG=v0.0.0
+SCRIPT=post-deploy.sh  # Or deploy-production.sh
+git rev-parse "$TAG^{commit}"  # compare with the reviewed commit
+
 LOCAL_SCRIPT=$(mktemp)
 trap 'rm -f "$LOCAL_SCRIPT"' EXIT
-git show "$RELEASE_SHA:scripts/$SCRIPT" > "$LOCAL_SCRIPT"
+git show "$TAG:scripts/$SCRIPT" > "$LOCAL_SCRIPT"
 chmod 600 "$LOCAL_SCRIPT"
 
-# Use independently authenticated SSH known_hosts for operator access too.
-REMOTE_SCRIPT=$(ssh -o StrictHostKeyChecking=yes surf@vps "umask 077 && mktemp \"\$HOME/${SCRIPT}.XXXXXX\"")
-scp -o StrictHostKeyChecking=yes "$LOCAL_SCRIPT" "surf@vps:$REMOTE_SCRIPT"
-ssh -o StrictHostKeyChecking=yes surf@vps "sudo install -o root -g root -m 0755 \
+REMOTE_SCRIPT=$(ssh surf@vps "umask 077 && mktemp \"\$HOME/${SCRIPT}.XXXXXX\"")
+scp "$LOCAL_SCRIPT" "surf@vps:$REMOTE_SCRIPT"
+
+ssh surf@vps "sudo install -o root -g root -m 0755 \
   '$REMOTE_SCRIPT' /opt/deployment-scripts/$SCRIPT && \
   sudo cmp '$REMOTE_SCRIPT' /opt/deployment-scripts/$SCRIPT && \
   rm -f '$REMOTE_SCRIPT'"
+
+git push origin "$TAG"
 ```
 
-Use a private staging file, never a predictable shared `/tmp` path. Pause
-release activity during installation of the set. Before Docker operations the
-entry point compares all four installed files against the validated checkout;
-a partial or stale installation fails. The workflow cannot install its own
-protected scripts. Never push a tag just to test installation.
+Do not let the `github-actions` user replace these files automatically; that
+would remove the protected-script boundary. Repeat this procedure for every
+changed protected script. A successful `cmp` before the tag push confirms that
+each installed script matches the reviewed tag object.
 
-## Deployment Sequence And Failure Semantics
+### Configuration Management
 
-One authenticated SSH command invokes:
-
+**Environment File Ownership:**
 ```bash
-sudo -n /opt/deployment-scripts/deploy-production.sh <tag> <tested-sha> <tag-object-id>
+ls -l .envs/
+# Production env files (surf owns; github-actions group can read)
+-rw-r----- surf github-actions .app.prod
+-rw-r----- surf github-actions .postgres.prod
 ```
 
-1. Acquire the host lock; reject concurrent deployment.
-2. Require a clean checkout, fetch only the requested remote tag and current
-   main, reject a changed tag/SHA or foreign commit, and checkout the tested SHA
-   detached. Preserve ignored environment files, data and volumes.
-3. Verify the installed script set and build production images while the
-   previous containers still run. A build failure leaves them running.
-4. Stop nginx, web, worker, Beat and Flower. Start only PostgreSQL and Redis and
-   wait for their healthchecks. No fallback ignores a failed stop/start.
-5. Run a one-off application container with `--no-deps` for real `migrate
-   --noinput`, `migrate --check`, periodic-task setup and deploy security checks
-   (warnings fail). Each must complete successfully before application startup.
-6. Start web, worker, Beat, Flower and nginx; wait for Compose readiness.
-7. Require exactly one container for each of the seven required roles. Database,
-   Redis, web and nginx must be exactly `running healthy`; worker, Beat and
-   Flower must be exactly `running none` (they have no Docker healthcheck).
-   Require a ping from this specific Celery worker (bounded startup retries)
-   and exact HTTP 200 on the
-   internal web health endpoint. Internal probes supply the trusted proxy HTTPS
-   signal so a redirect cannot masquerade as readiness. Beat's running state does not prove that a
-   scheduled task has executed; real async smoke remains a separate check.
-8. On the runner, require public `/health/` to return exactly HTTP 200 over
-   certificate-verified HTTPS without redirects. TLS/connection/HTTP failures
-   fail the release. Only then is the entire workflow successful.
+**Updating Production Configuration:**
+```bash
+# As surf user - upload new .app.prod file
+scp .envs/.app.prod surf@vps:~/temp/
+```
+ssh as surf user to server and make it readable by github-actions group
+```bash
+ssh surf@vps
+mv ~/temp/.app.prod /opt/git/surf-analytics/.envs/.app.prod
+chgrp github-actions /opt/git/surf-analytics/.envs/.app.prod
+chmod 640 /opt/git/surf-analytics/.envs/.app.prod
+```
 
-Migration/setup failure leaves ingress and consumers stopped, with DB/Redis
-available for diagnosis. A later readiness/public-check failure may leave some
-new services running; workflow failure does not imply automatic shutdown or
-rollback. Console output is in GitHub Actions; inspect only targeted host logs
-when diagnosing errors. Scripts do not dump application logs or environment
-values automatically.
+### Logging
 
-## Recovery
+All deployment operations log to `/tmp/surf-analytics-deploy-logs/`:
+- `deploy.log` - Docker operations and health checks
+- `post-deploy.log` - Application setup and migrations
+- Console output visible in GitHub Actions
 
-Recovery requires a separately approved operator action. Before releasing,
-record the previous commit/tag, installed script versions, image IDs and backup
-identifier. Keep a verified off-host backup and test restore procedure from the
-[backup runbook](../scripts/BACKUP.md).
+Logs automatically cleared on system reboot (temporary storage).
 
-After failure, first inspect migration state and targeted service status. For a
-build failure, the old running containers are still available. For a migration
-failure, keep consumers stopped while deciding whether to finish the migration
-or restore. Reverting code does not undo schema/data changes. If migrations are
-backward compatible, reinstall the protected script set for a reviewed recovery
-release and rerun validation/deployment. Otherwise restore the matching backup
-in the maintenance window before starting compatible code. Never automatically
-force-move a tag or discard production volumes. Retain the previous images until
-recovery is no longer needed; this workflow does not prune them.
+### Health Checks
 
-## Validation And Troubleshooting
+**Two-tier health verification:**
+1. **Container Status**: Docker compose container health
+2. **Application Health**: Django `/health/` endpoint verification
 
-`make test-release` exercises temporary Git remotes, command fixtures and a real
-local OpenSSH host-key handshake. It requires Python 3, Git, Bash, `flock`,
-OpenSSH client/server and standard Unix tools. Fixtures live under ignored
-`data/release-tests/`; they never contact production. They cover moved/replaced
-and missing tags, foreign main ancestry, dirty checkouts, lock contention,
-migration/setup failure, incorrect or missing role states and HTTP/TLS errors.
-A container build plus isolated production-shaped smoke is also required when
-changing deployment behavior; mocks alone do not establish Compose semantics.
+**Health check flow:**
+- Deploy stage: Container-level health only (before migrations)
+- Post-deploy stage: Full application health (after migrations)
 
-For live inventory, record only selected fields: `/etc/os-release`,
-`docker version --format`, `docker compose version`, container image IDs and
-`docker image inspect --format '{{json .RepoDigests}} {{.Architecture}}'`,
-`postgres --version`, and backup timestamps/restore evidence. Full inspect and
-`docker compose config` output can contain secrets. Use authenticated SSH and
-read-only commands; do not install scripts or start/stop production to measure.
+### Troubleshooting
+
+**Common Issues:**
+
+1. **SSH Key Access**: Ensure github-actions user has proper SSH keys for GitHub
+2. **Environment File Permissions**: Verify github-actions can read .app.prod and .postgres.prod (640 perms)
+3. **Sudoers Rule**: Test with `sudo -l` as github-actions user
+4. **Docker Socket**: Should only be accessible via sudo-executed scripts
+
+**Manual Testing:**
+```bash
+# Test as github-actions user
+ssh github-actions@vps
+
+# Test Git operations (should work)
+/opt/deployment-scripts/pre-deploy.sh v0.2.6-test
+
+# Test Docker operations (should work with sudo)
+sudo /opt/deployment-scripts/deploy-production.sh v0.2.6-test
+sudo /opt/deployment-scripts/post-deploy.sh v0.2.6-test
+
+# Test Docker access (should fail - security working)
+docker ps  # Should get permission denied
+```
+
+### Production Deployment Commands
+
+**Trigger Deployment:**
+```bash
+# Create and push tag to trigger CI/CD
+git tag v0.0.0-test
+git push origin v0.0.0-test
+
+# Or rerun an existing remote tag explicitly
+gh workflow run deploy-production.yml --ref v0.0.0
+```
+
+**Monitor Deployment:**
+- GitHub Actions logs: Real-time deployment progress
+- VPS logs: `/tmp/surf-analytics-deploy-logs/`
+- Application health: `https://yourdomain.com/health/`
 
 ### Database Backups
 
@@ -332,6 +371,6 @@ free -h
 ## Summary
 
 This setup supports the current small production service with tagged releases,
-immutable-release validation, migration gating and explicit health verification.
+pre-deploy tests, container health checks, and explicit post-deploy validation.
 It intentionally uses manual protected-script installation and manual recovery
 instead of zero-downtime or automatic rollback machinery.

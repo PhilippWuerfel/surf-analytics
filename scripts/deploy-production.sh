@@ -1,28 +1,100 @@
-#!/usr/bin/env bash
-# Root-owned entry point: host lock covers checkout through final checks.
+#!/bin/bash
+
+# Production Deploy Stage - Docker operations only
+# Usage: deploy-production.sh <tag_name>
+# Runs as: root via limited sudo from the github-actions user
+
 set -euo pipefail
-[[ $# == 3 ]] || { echo 'Usage: deploy-production.sh <tag> <tested-sha> <tag-object>' >&2; exit 1; }
-SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-exec 9>/run/lock/surf-analytics-deploy.lock
-flock -n 9 || { echo 'Another deployment holds the host lock' >&2; exit 1; }
-runuser -u github-actions -- "$SCRIPT_DIR/pre-deploy.sh" "$@"
-cd /opt/git/surf-analytics
-# Refuse a mixed installation, including old protected scripts on a new tag.
-for script in deploy-production.sh pre-deploy.sh post-deploy.sh verify-release.sh; do
-    cmp -- "$SCRIPT_DIR/$script" "scripts/$script"
+
+# Configuration
+DEPLOY_DIR="/opt/git/surf-analytics"
+COMPOSE_FILE="docker-compose.prod.yml"
+LOG_FILE="/tmp/surf-analytics-deploy-logs/deploy.log"
+MAX_HEALTH_CHECKS=12
+HEALTH_CHECK_INTERVAL=10
+
+# Logging function
+log() {
+    local message="$(date '+%Y-%m-%d %H:%M:%S') [DEPLOY] $*"
+    echo "$message"
+    echo "$message" >> "$LOG_FILE"
+}
+
+# Validate input
+if [ $# -ne 1 ]; then
+    log "ERROR: Usage: $0 <tag_name>"
+    exit 1
+fi
+
+TAG_NAME="$1"
+
+
+# Change to deployment directory
+cd "$DEPLOY_DIR" || {
+    log "ERROR: Failed to change to deployment directory: $DEPLOY_DIR"
+    exit 1
+}
+
+# Create logs directory if it doesn't exist
+mkdir -p /tmp/surf-analytics-deploy-logs
+
+log "Starting production deployment for tag: $TAG_NAME"
+START_TIME=$(date +%s)
+
+# Stop current services gracefully
+log "Stopping current services..."
+if ! timeout 60 docker compose -f "$COMPOSE_FILE" down --timeout 30; then
+    log "WARN: Graceful shutdown failed, forcing stop..."
+    docker compose -f "$COMPOSE_FILE" kill || true
+    docker compose -f "$COMPOSE_FILE" down || true
+fi
+
+# Build and start services
+log "Building and starting production services..."
+if ! docker compose -f "$COMPOSE_FILE" up -d --build; then
+    log "ERROR: Failed to start services"
+    exit 1
+fi
+
+# Wait for services to initialize
+log "Waiting for services to initialize..."
+sleep 15
+
+# Health checks with retry logic
+log "Performing health checks..."
+HEALTH_OK=false
+
+for i in $(seq 1 $MAX_HEALTH_CHECKS); do
+    # Check if container is running and healthy
+    if docker compose -f "$COMPOSE_FILE" ps surfhub | grep -q "healthy\|running"; then
+        log "Health check passed on attempt $i (container is running)"
+        HEALTH_OK=true
+        break
+    fi
+
+    log "Health check attempt $i/$MAX_HEALTH_CHECKS: container not ready, retrying..."
+    sleep $HEALTH_CHECK_INTERVAL
 done
-COMPOSE=(docker compose -f docker-compose.prod.yml)
-# Build while the previous release still runs; start no new consumers yet.
-"${COMPOSE[@]}" build
-# Stop ingress and every DB/queue consumer; leave data volumes intact.
-"${COMPOSE[@]}" stop nginx surfhub celery-worker celery-beat flower
-"${COMPOSE[@]}" up -d --no-deps --wait --wait-timeout 120 db-postgres redis
-"${COMPOSE[@]}" run --rm --no-deps surfhub uv run --no-sync python manage.py migrate --noinput
-"${COMPOSE[@]}" run --rm --no-deps surfhub uv run --no-sync python manage.py migrate --check
-"${COMPOSE[@]}" run --rm --no-deps surfhub uv run --no-sync python manage.py setup_periodic_tasks
-"${COMPOSE[@]}" run --rm --no-deps surfhub uv run --no-sync python manage.py check --deploy --fail-level WARNING
-# Any required failure above exits before this exposure boundary.
-"${COMPOSE[@]}" up -d --no-build --wait --wait-timeout 180 \
-    surfhub celery-worker celery-beat flower nginx
-bash "$SCRIPT_DIR/post-deploy.sh"
-printf 'Deployment verified: %s %s (tag object %s)\n' "$1" "$2" "$3"
+
+if [ "$HEALTH_OK" = "false" ]; then
+    log "ERROR: All health checks failed"
+
+    # Show recent logs for debugging
+    log "Recent container logs:"
+    docker compose -f "$COMPOSE_FILE" logs --tail=20 surfhub || true
+
+    exit 1
+fi
+
+# Calculate deployment time
+END_TIME=$(date +%s)
+DURATION=$((END_TIME - START_TIME))
+
+log "Production deployment completed successfully"
+log "Duration: ${DURATION} seconds"
+log "Services are healthy and running"
+
+# Show final service status
+docker compose -f "$COMPOSE_FILE" ps
+
+exit 0

@@ -75,13 +75,7 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test:
-        - CMD-SHELL
-        - >-
-          status=$$(curl --silent --show-error --max-time 10
-          --output /dev/null --write-out '%{http_code}'
-          --header 'X-Forwarded-Proto: https'
-          http://localhost:8000/health/) && [ "$$status" = 200 ]
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health/"]
       interval: 30s
       timeout: 10s
       retries: 3

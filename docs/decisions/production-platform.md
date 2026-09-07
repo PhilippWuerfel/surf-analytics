@@ -1,6 +1,6 @@
 # Production Platform
 
-**Last reviewed:** 2026-09-07
+**Last reviewed:** 2026-09-05
 **Status:** Accepted
 
 ## Context
@@ -22,9 +22,8 @@ Use optional DSN-gated Sentry for unhandled server errors with PII, request
 bodies, local variables, and log capture off.
 
 Protected deployment scripts are installed manually from the reviewed release.
-Required migrations and setup finish before application consumers start.
-Required readiness and public TLS checks fail the workflow on error; recovery
-remains a manual operator action.
+Required post-deploy setup failures stop the workflow; recovery remains a manual
+operator action.
 
 ## Consequences
 
