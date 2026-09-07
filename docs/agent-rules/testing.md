@@ -46,6 +46,11 @@
 - Use `surfhub.settings.testing` for the fast Django suite.
 - Keep migrations disabled and Celery tasks eager in that environment.
 - Mark live-provider and external-protocol tests with `integration`.
+- Use `surfhub.settings.testing_postgres` for the separate PostgreSQL suite. It
+  retains isolated test email/cache and eager Celery, but uses the configured
+  PostgreSQL connection and enables migrations. Supply a disposable database;
+  pytest needs permission to create its own test database. This suite does not
+  establish real broker/worker behavior.
 
 ## Project Commands
 
@@ -54,6 +59,8 @@ These commands are intentionally repeated here as a task-local quick reference:
 ```bash
 make test          # fast suite, excludes integration tests
 make test-all      # includes live/network integration tests
+make test-postgres # PostgreSQL suite with real migrations
+make test-coverage # application-only Python coverage
 make check         # lint, format check, and fast tests
 make typecheck     # separate mypy check
 make smoke         # build/start, migrate, and check health
