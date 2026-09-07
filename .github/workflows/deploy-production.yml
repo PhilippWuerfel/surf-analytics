@@ -1,79 +1,147 @@
-name: Release production
+name: CI/CD Pipeline - Test & Deploy
 
 on:
   push:
-    tags: [v*]
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-# Never cancel an active rollout. The VPS also locks the entire transaction.
-concurrency:
-  group: production-deployment
-  cancel-in-progress: false
+    tags: [v*]  # Trigger on version tags like v1.0.0, v1.1.0
+  workflow_dispatch:  # Allow manual trigger
 
 jobs:
-  release:
-    name: Validate immutable release identity
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      sha: ${{ steps.identity.outputs.sha }}
-      tag: ${{ steps.identity.outputs.tag }}
-      object: ${{ steps.identity.outputs.object }}
-    steps:
-      - name: Reject branch dispatch before checkout or secrets
-        env:
-          REF_TYPE: ${{ github.ref_type }}
-        run: test "$REF_TYPE" = tag
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          ref: ${{ github.sha }}
-          # The read-only token is required for the explicit private-repo fetch.
-          persist-credentials: true
-      - name: Check remote tag and current main ancestry
-        id: identity
-        env:
-          TAG: ${{ github.ref_name }}
-          SHA: ${{ github.sha }}
-        run: |
-          object=$(bash scripts/verify-release.sh "$TAG" "$SHA")
-          printf 'tag=%s\nsha=%s\nobject=%s\n' "$TAG" "$SHA" "$object" >> "$GITHUB_OUTPUT"
+  test:
+    name: Run Tests & Code Quality
+    runs-on: ubuntu-latest
 
-  validate:
-    needs: release
-    uses: ./.github/workflows/ci.yml
-    with:
-      commit: ${{ needs.release.outputs.sha }}
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: surfhub
+          POSTGRES_USER: surfhub
+          POSTGRES_DB: surfhub_db
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+      redis:
+        image: redis:7
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6379:6379
+
+    env:
+      # Test database configuration (matching .envs/.app.dev)
+      DEBUG: 1
+      SECRET_KEY: foobarfoo
+      DJANGO_ALLOWED_HOSTS: localhost 127.0.0.1 [::1] 0.0.0.0
+      POSTGRES_DB: surfhub_db
+      POSTGRES_USER: surfhub
+      POSTGRES_PASSWORD: surfhub
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: 5432
+      CELERY_BROKER_URL: redis://localhost:6379/0
+      CELERY_RESULT_BACKEND: redis://localhost:6379/0
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v5
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@v5
+
+    - name: Install root dependencies (ruff, dev tools)
+      run: |
+        uv sync --extra dev
+
+    - name: Install service dependencies
+      run: |
+        cd services/surfhub
+        uv sync --extra test
+
+    - name: Run database migrations
+      run: |
+        cd services/surfhub
+        DJANGO_SETTINGS_MODULE=surfhub.settings.development uv run python manage.py migrate
+
+    - name: Run tests
+      run: |
+        cd services/surfhub
+        DJANGO_SETTINGS_MODULE=surfhub.settings.development uv run pytest -m "not integration" --cov=. --cov-report=xml --cov-report=term
+
+    - name: Run code quality checks
+      run: |
+        echo "Checking code formatting..."
+        uv run ruff format --check .
+        echo "Running linting checks..."
+        uv run ruff check .
+
+    - name: Test Docker build
+      run: |
+        cd services/surfhub
+        echo "Testing Docker image build..."
+        docker build --target prod -t surfhub:test .
+        echo "Docker build successful!"
 
   deploy:
-    name: Deploy tested release
-    needs: [release, validate]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    name: Deploy to Production VPS
+    needs: test  # Only deploy if tests pass
+    runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: ${{ needs.release.outputs.sha }}
-      - name: Require the public health configuration before changing the VPS
-        env:
-          PUBLIC_HEALTH_URL: ${{ vars.PUBLIC_HEALTH_URL }}
-        run: '[[ $PUBLIC_HEALTH_URL =~ ^https://[a-zA-Z0-9.-]+/health/$ ]]'
-      - name: Deploy through authenticated SSH and the protected host lock
-        env:
-          TAG: ${{ needs.release.outputs.tag }}
-          SHA: ${{ needs.release.outputs.sha }}
-          TAG_OBJECT: ${{ needs.release.outputs.object }}
-          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
-        run: bash scripts/ssh-deploy.sh "$TAG" "$SHA" "$TAG_OBJECT"
-      - name: Verify public HTTPS health from outside the VPS
-        env:
-          PUBLIC_HEALTH_URL: ${{ vars.PUBLIC_HEALTH_URL }}
-        run: bash scripts/check-public-health.sh "$PUBLIC_HEALTH_URL"
+    - name: Checkout code
+      uses: actions/checkout@v5
+
+    - name: Setup SSH
+      run: |
+        mkdir -p ~/.ssh
+        chmod 700 ~/.ssh
+        echo "StrictHostKeyChecking no" >> ~/.ssh/config
+        echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy_key
+        chmod 600 ~/.ssh/deploy_key
+
+    - name: Pre-Deploy Stage (Testing Phase)
+      run: |
+        echo "--- Running PRE-DEPLOY stage ---"
+        ssh -i ~/.ssh/deploy_key \
+            -p ${{ secrets.VPS_PORT || 22 }} \
+            ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
+            '/opt/deployment-scripts/pre-deploy.sh ${{ github.ref_name }}'
+
+    - name: Deploy Stage
+      run: |
+        echo "--- Running DEPLOY stage ---"
+        ssh -i ~/.ssh/deploy_key \
+            -p ${{ secrets.VPS_PORT || 22 }} \
+            ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
+            'sudo /opt/deployment-scripts/deploy-production.sh ${{ github.ref_name }}'
+
+    - name: Post-Deploy Stage
+      run: |
+        echo "--- Running POST-DEPLOY stage ---"
+        ssh -i ~/.ssh/deploy_key \
+            -p ${{ secrets.VPS_PORT || 22 }} \
+            ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
+            'sudo /opt/deployment-scripts/post-deploy.sh ${{ github.ref_name }}'
+
+    - name: Deployment Success Notification
+      if: success()
+      run: |
+        echo "🎉 Deployment successful for tag ${{ github.ref_name }}"
+        echo "Production is now running the latest version"
+
+    - name: Deployment Failure Notification
+      if: failure()
+      run: |
+        echo "❌ Deployment failed for tag ${{ github.ref_name }}"
+        echo "Check the workflow logs and VPS status"

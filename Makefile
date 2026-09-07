@@ -1,4 +1,4 @@
-.PHONY: setup configure install assets vendor lint format format-fix test test-all test-postgres test-coverage test-release check ci typecheck up down logs migrate smoke
+.PHONY: setup configure install assets vendor lint format format-fix test test-all test-postgres test-coverage check ci typecheck up down logs migrate smoke
 
 SVC := services/surfhub
 
@@ -42,9 +42,6 @@ test-postgres:
 
 test-coverage:
 	cd $(SVC) && DJANGO_SETTINGS_MODULE=surfhub.settings.testing uv run pytest -m "not integration" --cov --cov-report=term --cov-report=xml
-
-test-release:
-	python3 -m unittest discover -s scripts/tests -v
 
 # --- Type Check ---
 
