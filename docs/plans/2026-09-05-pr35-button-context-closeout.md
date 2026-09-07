@@ -1,7 +1,7 @@
 # PR 35 Button Context Closeout
 
 **Date:** 2026-09-05
-**Status:** Ready
+**Status:** Paused; resume after the [dependency refresh](2026-09-07-dependency-refresh.md)
 
 ## Outcome
 
