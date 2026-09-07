@@ -168,10 +168,9 @@ def test_nginx_emits_one_authoritative_hsts_header_per_tls_vhost() -> None:
     assert config.count("proxy_hide_header X-Content-Type-Options;") == 2
 
 
-def test_production_commands_are_deterministic_and_fail_closed() -> None:
+def test_production_container_commands_are_deterministic() -> None:
     dockerfile = (SERVICE_ROOT / "Dockerfile").read_text()
     compose = (REPOSITORY_ROOT / "docker-compose.prod.yml").read_text()
-    post_deploy = (REPOSITORY_ROOT / "scripts/post-deploy.sh").read_text()
 
     assert "uv run --no-sync python manage.py collectstatic" in dockerfile
     assert 'CMD ["uv", "run", "--no-sync", "gunicorn"' in dockerfile
@@ -180,21 +179,7 @@ def test_production_commands_are_deterministic_and_fail_closed() -> None:
         for line in compose.splitlines()
         if line.strip().startswith("command: uv run")
     ]
-    post_deploy_commands = [
-        line for line in post_deploy.splitlines() if "surfhub uv run" in line
-    ]
     assert len(compose_commands) == 4
     assert all("--no-sync" in line for line in compose_commands)
-    assert len(post_deploy_commands) == 3
-    assert all("--no-sync" in line for line in post_deploy_commands)
-    assert "set -euo pipefail" in post_deploy
-    assert "collectstatic" not in post_deploy
-    assert "but continuing" not in post_deploy
-    assert {
-        'docker compose -f "$COMPOSE_FILE" exec -T surfhub uv run --no-sync '
-        "python manage.py migrate",
-        'docker compose -f "$COMPOSE_FILE" exec -T surfhub uv run --no-sync '
-        "python manage.py setup_periodic_tasks",
-        'docker compose -f "$COMPOSE_FILE" exec -T surfhub uv run --no-sync '
-        "python manage.py check --deploy --fail-level WARNING",
-    }.issubset({line.strip() for line in post_deploy.splitlines()})
+    # Script failure semantics are exercised by make test-release, including
+    # migration completion before web/worker/Beat startup.
