@@ -91,6 +91,8 @@ jobs:
         working-directory: services/surfhub
         run: uv run --no-sync python manage.py makemigrations --check --dry-run
       - name: Tests against PostgreSQL with migrations enabled
+        env:
+          PYTEST_ADDOPTS: "-vv --durations=10 -o faulthandler_timeout=60"
         run: make test-postgres
 
   image:
