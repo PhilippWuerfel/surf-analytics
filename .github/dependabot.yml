@@ -3,6 +3,10 @@ version: 2
 updates:
   - package-ecosystem: "github-actions"
     directory: "/"
+    open-pull-requests-limit: 3
+    groups:
+      compatible-updates:
+        update-types: ["minor", "patch"]
     schedule:
       interval: "weekly"
       day: "monday"
@@ -13,6 +17,10 @@ updates:
     directories:
       - "/"
       - "/services/surfhub"
+    open-pull-requests-limit: 3
+    groups:
+      compatible-updates:
+        update-types: ["minor", "patch"]
     schedule:
       interval: "weekly"
       day: "monday"
@@ -21,6 +29,10 @@ updates:
 
   - package-ecosystem: "npm"
     directory: "/services/surfhub/theme/static_src"
+    open-pull-requests-limit: 3
+    groups:
+      compatible-updates:
+        update-types: ["minor", "patch"]
     schedule:
       interval: "weekly"
       day: "monday"
@@ -29,6 +41,10 @@ updates:
 
   - package-ecosystem: "docker"
     directory: "/services/surfhub"
+    open-pull-requests-limit: 3
+    groups:
+      compatible-updates:
+        update-types: ["minor", "patch"]
     schedule:
       interval: "weekly"
       day: "monday"
@@ -37,6 +53,10 @@ updates:
 
   - package-ecosystem: "docker-compose"
     directory: "/"
+    open-pull-requests-limit: 3
+    groups:
+      compatible-updates:
+        update-types: ["minor", "patch"]
     schedule:
       interval: "weekly"
       day: "monday"
