@@ -8,7 +8,7 @@ from .base import *
 from .base import _envbool  # underscore-prefixed names are excluded by ``import *``
 
 # Fail loud rather than booting with an insecure inherited default.
-if not SECRET_KEY:  # noqa: F405
+if not (SECRET_KEY or "").strip():  # noqa: F405
     raise ImproperlyConfigured(
         "SECRET_KEY environment variable is required in production"
     )
@@ -62,10 +62,12 @@ LOGGING["loggers"].update(
 
 # Security settings for production
 SECURE_SSL_REDIRECT = _envbool("SECURE_SSL_REDIRECT", True)  # noqa: F405
-SECURE_HSTS_SECONDS = int(os.environ.get("SECURE_HSTS_SECONDS", default=31536000))
+SECURE_HSTS_SECONDS = 31536000
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SECURE_HSTS_PRELOAD = True
-SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_CONTENT_TYPE_NOSNIFF = _envbool(  # noqa: F405
+    "SECURE_CONTENT_TYPE_NOSNIFF", True
+)
 # nginx terminates TLS and forwards X-Forwarded-Proto (surfpulse.conf); clients
 # cannot reach Django directly, so trusting this header is safe. Without it
 # request.is_secure() is always False and the HSTS header is never emitted.
@@ -81,8 +83,8 @@ EMAIL_BACKEND = os.environ.get(
 )
 EMAIL_HOST = os.environ.get("EMAIL_HOST", "localhost")
 EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
-EMAIL_USE_TLS = bool(int(os.environ.get("EMAIL_USE_TLS", "1")))
-EMAIL_USE_SSL = bool(int(os.environ.get("EMAIL_USE_SSL", "0")))
+EMAIL_USE_TLS = _envbool("EMAIL_USE_TLS", True)  # noqa: F405
+EMAIL_USE_SSL = _envbool("EMAIL_USE_SSL", False)  # noqa: F405
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT", "60"))

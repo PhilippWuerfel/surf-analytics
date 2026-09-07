@@ -2,7 +2,7 @@
 
 # Production Deploy Stage - Docker operations only
 # Usage: deploy-production.sh <tag_name>
-# Runs as: github-actions user (requires docker group membership)
+# Runs as: root via limited sudo from the github-actions user
 
 set -euo pipefail
 

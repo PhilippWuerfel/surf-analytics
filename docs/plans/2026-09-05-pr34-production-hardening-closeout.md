@@ -1,7 +1,7 @@
 # PR 34 Production Hardening Closeout
 
 **Date:** 2026-09-05
-**Status:** Ready; execute first
+**Status:** In progress
 
 ## Outcome
 
@@ -80,29 +80,23 @@ false successful deployment.
    failure and a deploy-check warning produce a nonzero script result in a
    disposable or stubbed run.
 
-6. Update `docs/production-deployment-guide.md` with the root-operated command
-   that installs the reviewed repository script as
-   `/opt/deployment-scripts/post-deploy.sh`. Make this installation a release
-   prerequisite whenever a protected deployment script changes:
-
-   ```bash
-   sudo install -o root -g root -m 0755 \
-     /opt/git/surf-analytics/scripts/post-deploy.sh \
-     /opt/deployment-scripts/post-deploy.sh
-   sudo cmp /opt/git/surf-analytics/scripts/post-deploy.sh \
-     /opt/deployment-scripts/post-deploy.sh
-   ```
-
-   Verification: run these commands from the reviewed tag before triggering its
-   release; `cmp` exits successfully.
+6. Update
+   [`docs/production-deployment-guide.md`](../production-deployment-guide.md#updating-protected-deployment-scripts)
+   with the root-operated procedure that installs the reviewed
+   `post-deploy.sh` as `/opt/deployment-scripts/post-deploy.sh`. Extract it from
+   the local release tag, transfer it through private unique staging files, and
+   install and compare it before pushing the tag that triggers deployment.
+   Verification: confirm `TAG` resolves to the reviewed commit and `cmp` exits
+   successfully before the final tag-push command.
 
 7. Add the smallest regression assertions needed for strict settings, production
    command construction, the unsplit deploy check, header ownership, and user
    password guidance. Drop tests for redundant development/testing overrides.
    Verification: focused tests pass, followed by `make check` and `make smoke`.
 
-8. Review only the resolved `main...HEAD` diff, then update PR 34 after explicit
-   approval to push.
+8. Review the resolved merge in the index with `git diff --cached main`, obtain
+   explicit commit approval, complete the merge commit, and then review
+   `main...HEAD`. Update PR 34 only after explicit approval to push.
    Verification: `git diff --check main...HEAD` and a pre-land review find no
    stale PR-33 reversions or unrelated files.
 

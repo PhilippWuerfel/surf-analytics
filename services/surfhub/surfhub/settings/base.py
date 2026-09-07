@@ -15,20 +15,23 @@ import os
 import sys
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 from pythonjsonlogger import json as jsonlogger
 
 
 def _envbool(name: str, default: bool = False) -> bool:
-    """Parse a boolean environment variable tolerantly.
+    """Parse a boolean environment variable or fail on an invalid value."""
+    value = os.environ.get(name)
+    if value is None:
+        return default
 
-    Accepts 1/true/yes/on (case-insensitive) as True; everything else is False.
-    Avoids the ``int("true") -> ValueError`` footgun of the old ``int(...)`` parsing.
-    """
-    return os.environ.get(name, str(int(default))).strip().lower() in (
-        "1",
-        "true",
-        "yes",
-        "on",
+    normalized = value.strip().lower()
+    if normalized in {"1", "true", "yes", "on"}:
+        return True
+    if normalized in {"0", "false", "no", "off"}:
+        return False
+    raise ImproperlyConfigured(
+        f"{name} must be one of: 1, true, yes, on, 0, false, no, off"
     )
 
 

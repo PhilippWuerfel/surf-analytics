@@ -1,6 +1,6 @@
 # Production Platform
 
-**Last reviewed:** 2026-09-03
+**Last reviewed:** 2026-09-05
 **Status:** Accepted
 
 ## Context
@@ -15,9 +15,15 @@ Docker Compose on one VPS. Store periodic schedules in PostgreSQL through
 `django-celery-beat`.
 
 Production refuses to start without required secrets. nginx is the only public
-ingress and terminates TLS; Django trusts its forwarded HTTPS signal and applies
-secure-cookie and HSTS settings. Use optional DSN-gated Sentry for unhandled
-server errors with PII, request bodies, local variables, and log capture off.
+ingress, terminates TLS, and owns the externally visible HSTS and nosniff
+headers. Django trusts its forwarded HTTPS signal, applies secure-cookie and
+aligned HSTS settings, and runs deploy checks with warnings treated as failures.
+Use optional DSN-gated Sentry for unhandled server errors with PII, request
+bodies, local variables, and log capture off.
+
+Protected deployment scripts are installed manually from the reviewed release.
+Required post-deploy setup failures stop the workflow; recovery remains a manual
+operator action.
 
 ## Consequences
 
@@ -26,6 +32,7 @@ server errors with PII, request bodies, local variables, and log capture off.
 - Backups, host security, upgrade discipline, and recovery are project
   responsibilities.
 - Docker logs and `/health/` remain the default operational surface.
+- Deployment failure is visible without adding rollback or rollout machinery.
 
 ## Alternatives
 
@@ -35,3 +42,5 @@ server errors with PII, request bodies, local variables, and log capture off.
   this deployment.
 - A silent production secret fallback would turn configuration errors into a
   security failure.
+- Emitting the same security header from Django and nginx can produce duplicate
+  or conflicting externally visible policy.

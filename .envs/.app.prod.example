@@ -24,14 +24,11 @@ FLOWER_BASIC_AUTH=CHANGE_ME
 
 # Security Settings (SSL termination handled by nginx reverse proxy)
 # Django trusts X-Forwarded-Proto from nginx, so SSL redirect is safe to enable.
+# HSTS is owned by nginx/prod/surfpulse.conf.
 SECURE_SSL_REDIRECT=1
 SESSION_COOKIE_SECURE=1
 CSRF_COOKIE_SECURE=1
 SECURE_CONTENT_TYPE_NOSNIFF=1
-SECURE_HSTS_SECONDS=31536000 # lower this while first verifying TLS, then restore
-
-# Logging
-DJANGO_LOG_LEVEL=INFO
 
 # Optional server-side error reporting (disabled when SENTRY_DSN is empty)
 # SENTRY_DSN=
@@ -44,7 +41,8 @@ STORMGLASS_API_KEY=CHANGE_ME
 EMAIL_BACKEND=CHANGE_ME
 EMAIL_HOST=CHANGE_ME
 EMAIL_PORT=CHANGE_ME
-EMAIL_USE_TLS=CHANGE_ME
+EMAIL_USE_TLS=1
+EMAIL_USE_SSL=0
 EMAIL_HOST_USER=CHANGE_ME
 EMAIL_HOST_PASSWORD=CHANGE_ME
 EMAIL_TIMEOUT=CHANGE_ME
