@@ -2,7 +2,7 @@
 
 # Post-Deploy Stage - Application setup
 # Usage: post-deploy.sh <tag_name>
-# Runs as: github-actions user (uses docker exec)
+# Runs as: root via limited sudo from the github-actions user
 
 set -euo pipefail
 

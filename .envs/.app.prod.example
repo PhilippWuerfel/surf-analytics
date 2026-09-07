@@ -30,9 +30,6 @@ SESSION_COOKIE_SECURE=1
 CSRF_COOKIE_SECURE=1
 SECURE_CONTENT_TYPE_NOSNIFF=1
 
-# Logging
-DJANGO_LOG_LEVEL=INFO
-
 # Optional server-side error reporting (disabled when SENTRY_DSN is empty)
 # SENTRY_DSN=
 
