@@ -81,13 +81,84 @@ github-actions ALL=(root) NOPASSWD: /opt/deployment-scripts/deploy-production.sh
 
 ### GitHub Actions SSH Host Verification
 
-Set the repository Actions secret `VPS_KNOWN_HOSTS` to the VPS public host-key
-entry in OpenSSH `known_hosts` format. Independently verify its fingerprint
-through a trusted channel, such as the provider console, before storing it;
-`ssh-keyscan` output alone does not authenticate the server. Match `VPS_HOST`
-and `VPS_PORT`: use `host key-type public-key` for port 22 or
-`[host]:port key-type public-key` for a nonstandard port. Never store the server's
-private host key here. Review key rotations through the same trusted channel.
+The repository Actions secret `VPS_KNOWN_HOSTS` authenticates the VPS to the
+workflow. It contains the server's **public** host-key entry in OpenSSH
+`known_hosts` format, not a fingerprint or a private key. The separate
+`VPS_SSH_KEY` authenticates the deployment user and remains unchanged.
+
+#### 1. Establish the trusted fingerprint
+
+Use your existing SSH access to the VPS, with host checking enabled. This is a
+trusted source only if the connection's hostkey was previously verified
+independently. An existing connection alone, a newly accepted unverified key,
+or `StrictHostKeyChecking=no` does not establish that trust.
+
+If that prerequisite is not established, use an independent channel instead.
+For an IONOS VPS, the browser console is an alternative: **Server & Cloud >
+Infrastructure > Servers > Actions > Open remote console**, then log in to Linux.
+See the [IONOS console instructions](https://www.ionos.com/help/server-cloud-infrastructure/first-steps-vps/using-the-remote-console-for-server-access-vps-vps-linux-vps-windows-and-migrated-cloud-servers/).
+
+In the trusted SSH session (or the alternative console), read the public ED25519
+host-key fingerprint:
+
+```bash
+sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub -E sha256
+```
+
+Record the complete `SHA256:...` value. This command does not generate keys or
+restart SSH. If the public-key file is absent, stop and identify the server's
+configured host-key type; do not generate or rotate keys to follow this example.
+
+#### 2. Retrieve and compare the public key
+
+On the operator's **local computer**, use exactly the hostname/IP and SSH port
+configured as `VPS_HOST` and `VPS_PORT` in GitHub. The workflow defaults to port
+22 when `VPS_PORT` is unset. Replace these example values:
+
+```bash
+HOST='vps.example.com'
+PORT='22'
+KNOWN_HOSTS=$(mktemp)
+ssh-keyscan -p "$PORT" -t ed25519 "$HOST" > "$KNOWN_HOSTS"
+ssh-keygen -lf "$KNOWN_HOSTS" -E sha256
+```
+
+The scan is untrusted until its full fingerprint matches step 1. If scanning
+fails, returns no keys, or any returned key has an unexpected fingerprint, stop
+and investigate. Never disable host checking or accept a changed key just to
+make deployment pass.
+
+After an exact match, display the entry:
+
+```bash
+cat "$KNOWN_HOSTS"
+```
+
+Copy the complete `host ssh-ed25519 AAAA...` line with the actual full key. For a
+nonstandard port, `ssh-keyscan` produces `[host]:port ssh-ed25519 AAAA...`.
+Do not copy the `# ... SSH-2.0-...` banner, ellipsis placeholders, or the
+`SHA256:...` fingerprint instead of the key.
+
+#### 3. Store the verified entry in GitHub
+
+In the repository, open **Settings > Secrets and variables > Actions**. Under
+**Repository secrets**, choose **New repository secret** (or update the existing
+secret), name it `VPS_KNOWN_HOSTS`, paste the verified complete entry, and save.
+See [GitHub's secret setup instructions](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets).
+Never paste a server private host key or a login private key into this secret.
+Do not record real secret values, host inventories, or screenshots in the repo.
+
+After saving, remove the local temporary file:
+
+```bash
+rm -- "$KNOWN_HOSTS"
+```
+
+Saving the secret does not deploy anything. Do **not** push a tag or dispatch the
+production workflow just to test this setup; both can trigger deployment. A
+successful save is not evidence of a successful production SSH connection.
+For host-key rotation or a hostname/port change, repeat the independent
+verification before updating the secret. Keep release approval separate.
 
 The workflow requires this secret and rejects unknown or changed host keys.
 It passes refs and SSH data through environment variables, validates the existing
