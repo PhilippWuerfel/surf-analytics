@@ -87,6 +87,27 @@ same guide through the one-line [`CLAUDE.md`](CLAUDE.md) compatibility import.
 Canonical reusable skills live in [`.agents/skills/`](.agents/skills/); no
 global setup script is required.
 
+### Validation
+
+`make check` runs lint, formatting and fast tests using SQLite, eager Celery
+tasks and disabled migrations. `make test-coverage` measures application Python
+code, excluding tests and migrations. `make test-all` also includes live-provider
+tests. `make typecheck` remains separate; its existing errors are not a CI gate.
+
+For PostgreSQL coverage, point `POSTGRES_HOST`, `POSTGRES_DB`, `POSTGRES_USER`,
+`POSTGRES_PASSWORD` and `POSTGRES_PORT` at a disposable local database and run
+`make test-postgres`. It enables real migrations while retaining isolated email,
+cache and eager task settings. pytest creates a separate test database; the
+database role needs permission to create it. This does not validate Redis delivery
+or live workers.
+
+The `Validate application` GitHub workflow runs on PRs, main pushes and manual
+dispatch. It checks the fast suite, PostgreSQL 15 migrations/tests and production
+image build in separate jobs, with read-only repository permission and no deploy
+steps or production secrets. The existing tag/manual production workflow is
+separate; proposed deployment changes receive their own review and rollout
+decision.
+
 ## Architecture
 
 Three Django apps inside `services/surfhub/`:

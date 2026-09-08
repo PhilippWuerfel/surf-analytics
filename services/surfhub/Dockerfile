@@ -40,7 +40,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # Install uv
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.12.10 /uv /bin/uv
 
 # Copy project configuration and lock file
 COPY pyproject.toml uv.lock ./
@@ -49,7 +49,7 @@ COPY pyproject.toml uv.lock ./
 # --no-default-groups excludes the dev dependency group (ruff/mypy/browser-reload/
 # debugpy) so it never reaches the prod image; dev/test stages re-sync to add it.
 ENV UV_PROJECT_ENVIRONMENT=/app/.venv-docker
-RUN uv sync --frozen --no-default-groups
+RUN uv sync --locked --no-default-groups
 
 # Copy application files
 COPY . .
@@ -66,7 +66,7 @@ FROM builder AS dev
 ENV LOG=1
 ENV UV_PROJECT_ENVIRONMENT=/app/.venv-docker
 # install test dependencies
-RUN uv sync --frozen --extra test
+RUN uv sync --locked --extra test
 
 CMD ["uv", "run", "python", "manage.py", "runserver", "0.0.0.0:8000"]
 
@@ -77,7 +77,7 @@ FROM builder AS test
 ENV LOG=1
 ENV UV_PROJECT_ENVIRONMENT=/app/.venv-docker
 # install test dependencies
-RUN uv sync --frozen --extra test
+RUN uv sync --locked --extra test
 CMD ["uv", "run", "pytest"]
 
 # ----- PROD STAGE -----

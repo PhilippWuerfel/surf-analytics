@@ -35,7 +35,7 @@ class DisableMigrations:
         return None
 
 
-MIGRATION_MODULES = DisableMigrations()
+MIGRATION_MODULES: DisableMigrations | dict[str, str | None] = DisableMigrations()
 
 # Test logging - minimal output unless debugging
 LOGGING = {
@@ -70,6 +70,8 @@ CACHES = {
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 
 # Celery - run tasks synchronously during tests
+CELERY_BROKER_URL = "memory://"
+CELERY_RESULT_BACKEND = "cache+memory://"
 CELERY_TASK_ALWAYS_EAGER = True
 CELERY_TASK_EAGER_PROPAGATES = True
 

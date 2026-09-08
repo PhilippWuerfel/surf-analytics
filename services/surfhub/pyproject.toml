@@ -50,6 +50,16 @@ markers = [
     "integration: marks tests as integration tests (may be slow, require network)",
 ]
 
+[tool.coverage.run]
+source = ["surf", "weather", "users", "surfhub"]
+omit = [
+    "*/tests/*",
+    "*/tests.py",
+    "*/test_*.py",
+    "*/conftest.py",
+    "*/migrations/*",
+]
+
 
 [tool.hatch.build.targets.wheel]
 packages = ["surf", "users", "weather", "surfhub"]

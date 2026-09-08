@@ -1,7 +1,7 @@
 # Repository Dependency Refresh
 
 **Date:** 2026-09-07
-**Status:** Approved for execution; Phase 1 authorized on 2026-09-07
+**Status:** Approved; Phase 1 reduced to local validation preparation on 2026-09-07
 **Priority:** Execute before PR 35 and PR 36; PR 36 still follows PR 35.
 **Planning branch:** `chore/dependency-refresh-plan-2026-09`
 **Baseline:** `origin/main` at `211c63f`, fetched on 2026-09-07.
@@ -358,8 +358,8 @@ See [nginx security advisories](https://nginx.org/en/security_advisories.html).
 
 The current npm result does not cover OS packages, native wheel libraries,
 vendored JS, actions, host software, or undisclosed vulnerabilities. No image/OS
-scanner was installed or run in this planning baseline. Phase 1 selects a pinned
-scanner (e.g. Trivy) and Python audit command with owner approval as necessary;
+scanner was installed or run in this planning baseline. Dependency phases select
+pinned local image/Python audit tools, using the preserved audit draft as input;
 do not call this repository vulnerability-free based on the present queries.
 
 Release gate: no known applicable critical/high vulnerability with an available
@@ -382,8 +382,13 @@ Start each implementation branch from freshly fetched, clean `origin/main`
 after the preceding approved PR has landed. Suggested prefix:
 `chore/dependency-refresh-<phase>-<topic>`. The planning branch contains only
 the plan and priority/index updates. Preserve recent descriptive commit style.
-The planning PR can remain under review while Phase 1 starts from current main;
-reference it from the implementation PR rather than duplicating the plan diff.
+The planning PR can remain under review while the preparation draft is based on
+its branch, so the plan is present in the implementation worktree. Show only the
+preparation diff by targeting that planning branch until the plan lands. The
+separate deployment draft may similarly target preparation while it is parked
+for review. Retarget to fresh main and rerun checks after prerequisites land;
+do not merge or deploy a draft with unmerged prerequisites. Subsequent dependency
+phases start from main after the preceding approved phase lands.
 Use merge commits for these phase PRs so tested checkpoints remain visible;
 do not rebase or force-push published branches without permission.
 
@@ -414,36 +419,53 @@ revert the current candidate locally and retain its failure evidence.
 **Gate:** reference and its documented limits reviewed by owner; no unknown setup
 failure presented as success; plan approved. No version changes yet.
 
-### Phase 1 — Make Updates And Validation Trustworthy
+### Phase 1 — Minimal Local Validation Preparation
 
 1. Add non-deploying PR CI, explicit test settings, and a separate real
    PostgreSQL migration/constraint job aligned with production major 15. Fast
    SQLite/eager-Celery tests and PostgreSQL/Redis runtime coverage have different
    purposes. Fix qualified PostgreSQL healthcheck and product-only coverage.
-2. Separate release deployment from validation; enforce valid version tag,
-   tested immutable SHA and ancestry against current main, verify the same SHA
-   in protected VPS scripts, use authenticated known_hosts and deployment
-   concurrency. Manual dispatch must not turn a branch ref into a release.
-3. Update Actions with migration review and SHA pins, pin uv, use locked syncs.
-   Validate PR paths including Dependabot without production secrets. Install
-   selected audit tools in isolated CI/tool environments, not runtime deps.
-4. Make migration failure prevent public web/worker/Beat startup. Validate exact
-   required-service states and public HTTP/TLS health. Test moved tags, foreign
-   commits, bad host key, failed migrations and unhealthy/stopped services using
-   isolated fixtures/mocks; do not deliberately break production.
-5. Repair the `dependabot` branch collision only after concrete remote approval.
-   Add Actions coverage, sensible groups and update limits. Include vendored JS
-   and hook pins in an explicit recurring update check. Prove actual update
-   jobs succeed; configuration presence alone is insufficient.
-6. Report mypy separately until configuration and existing errors are triaged.
-   Keep failures visible; do not introduce `continue-on-error` to a newly
-   declared required gate. Correct coverage source/omit settings before setting
-   a threshold; do not preserve 83% as a product-only baseline.
+2. Pin uv and the new PR Actions, use locked installs, and keep the production
+   deployment workflow/scripts and production Compose behavior unchanged.
+3. Isolate UI/unit tests from live HTTP and Redis; retain explicit networked
+   integration tests. Confirm the same suite with the CI Python and PostgreSQL
+   locally. Use the local Docker environment for iteration, then CI to confirm
+   a tested checkpoint rather than as the primary debugging loop.
+4. Correct application coverage and retain the known mypy baseline separately.
+   Add Actions to Dependabot's existing configuration. Extensive scheduled
+   reporting and new release machinery are not prerequisites for local updates.
 
-**Gate:** checks and failure-path tests pass locally; after authorized push a PR
-run proves deployment is unreachable. Review environment/protection limitations
-explicitly. Update deployment runbook alongside implemented script behavior.
-Protected script installation remains a separately approved operational action.
+**Gate:** local checks, PostgreSQL migrations/tests and production build pass;
+PR CI confirms that checkpoint without access to deployment secrets. Owner
+reviews the preparation PR before Phase 2 starts. No release/deployment behavior
+changes in this PR. Further implementation is visible in the main conversation;
+background sessions require an agreed, working monitoring surface first.
+
+### Separate Work Package — Deployment Safety Review
+
+Preserve the already drafted deployment changes on a separate branch/PR, outside
+the dependency-update critical path. A draft is a review proposal, not a rollout
+recommendation. Before approving any change, inspect the actual VPS configuration,
+protected-script ownership, sudo boundary, Compose version, backups and recovery.
+
+Review each proposed correction independently: immutable tested tag/SHA/main
+identity, authenticated SSH host keys, concurrency, migration/start ordering and
+exact internal/public health. Prefer the smallest correction justified by a
+confirmed failure. Changes to script arguments and protected installation require
+a documented compatibility and recovery procedure. Local fixtures, real local
+Compose rehearsals and negative tests support review but do not prove VPS safety.
+Keep rollout approval and protected-script installation separate from PR review.
+
+The additional audit/reporting workflow draft is also deferred. Run vulnerability
+checks locally during each dependency phase and retain the evidence; select
+isolated pinned audit tools without adding them to runtime dependencies. Decide
+on recurring vendor/hook checks, grouping and reporting automation separately.
+The `dependabot` branch collision still needs concrete remote-operation approval;
+configuration alone does not establish working update jobs.
+
+**Gate before any production rollout:** assess the known deployment risks and
+approve the necessary minimal corrections and recovery procedure. Local dependency
+updates may proceed after preparation review without merging this broader draft.
 
 ### Phase 2 — Security Maintenance Release
 
@@ -459,7 +481,8 @@ Protected script installation remains a separately approved operational action.
 
 **Gate:** remediable security findings resolved and no new regression. Prepare
 an early patch release so security fixes do not wait for optional larger
-migrations. Deploy only after explicit approval and phase 1 release safeguards.
+migrations. Deploy only after explicit approval and the separate deployment
+safety assessment described above.
 
 ### Phase 3 — Application Libraries And Developer Tools
 
