@@ -188,39 +188,40 @@ pragmatic boundary for this small deployment, not a hardened multi-tenant model.
 
 ### Updating Protected Deployment Scripts
 
-The workflow executes root-owned copies under `/opt/deployment-scripts/`, not the
-repository files directly. A tag push triggers deployment immediately, so when
-`deploy-production.sh` or `post-deploy.sh` changes, install each changed
-script's exact local tag version before pushing the tag. Use private, unique
-staging files so another account cannot replace a script before its root-owned
-installation:
+The workflow runs the root-owned copies in `/opt/deployment-scripts/` using the
+existing sudoers rules. When a script changes, review its contents, copy it to
+the VPS and reinstall it. No installer or hash comparison is required; the CI
+does not compare the installed copies against the repository.
+
+Use the reviewed local files intended for the release and your existing verified
+SSH access as `surf`. The examples show all three scripts; copy and install only
+those that changed. Stop if any command fails.
+
+**1. On your local computer**, from the repository root (replace `YOUR-HOST`):
 
 ```bash
-set -euo pipefail
-TAG=v0.0.0
-SCRIPT=post-deploy.sh  # Or deploy-production.sh
-git rev-parse "$TAG^{commit}"  # compare with the reviewed commit
-
-LOCAL_SCRIPT=$(mktemp)
-trap 'rm -f "$LOCAL_SCRIPT"' EXIT
-git show "$TAG:scripts/$SCRIPT" > "$LOCAL_SCRIPT"
-chmod 600 "$LOCAL_SCRIPT"
-
-REMOTE_SCRIPT=$(ssh surf@vps "umask 077 && mktemp \"\$HOME/${SCRIPT}.XXXXXX\"")
-scp "$LOCAL_SCRIPT" "surf@vps:$REMOTE_SCRIPT"
-
-ssh surf@vps "sudo install -o root -g root -m 0755 \
-  '$REMOTE_SCRIPT' /opt/deployment-scripts/$SCRIPT && \
-  sudo cmp '$REMOTE_SCRIPT' /opt/deployment-scripts/$SCRIPT && \
-  rm -f '$REMOTE_SCRIPT'"
-
-git push origin "$TAG"
+scp scripts/pre-deploy.sh scripts/deploy-production.sh scripts/post-deploy.sh \
+  surf@YOUR-HOST:~/
 ```
 
-Do not let the `github-actions` user replace these files automatically; that
-would remove the protected-script boundary. Repeat this procedure for every
-changed protected script. A successful `cmp` before the tag push confirms that
-each installed script matches the reviewed tag object.
+For a nonstandard SSH port, add `-P PORT` to `scp`.
+
+**2. On the VPS:** replace the protected copies and delete each uploaded Home
+copy only after its installation succeeds.
+
+```bash
+sudo install -o root -g root -m 0755 ~/pre-deploy.sh /opt/deployment-scripts/ && rm ~/pre-deploy.sh
+sudo install -o root -g root -m 0755 ~/deploy-production.sh /opt/deployment-scripts/ && rm ~/deploy-production.sh
+sudo install -o root -g root -m 0755 ~/post-deploy.sh /opt/deployment-scripts/ && rm ~/post-deploy.sh
+```
+
+`install` overwrites the old protected file; no separate deletion there is needed.
+The sudoers rules remain unchanged. `github-actions` must not be allowed to
+overwrite the protected copies itself.
+
+Install changed scripts **before** pushing the next release tag, which triggers
+deployment. Copying/installing files does not run the scripts, restart containers
+or deploy the application. Keep deployment approval separate.
 
 ### Configuration Management
 
