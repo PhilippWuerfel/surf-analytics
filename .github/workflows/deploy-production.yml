@@ -5,6 +5,9 @@ on:
     tags: [v*]  # Trigger on version tags like v1.0.0, v1.1.0
   workflow_dispatch:  # Allow manual trigger
 
+permissions:
+  contents: read
+
 jobs:
   test:
     name: Run Tests & Code Quality
@@ -50,15 +53,17 @@ jobs:
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v5
+      uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      with:
+        persist-credentials: false
 
     - name: Set up Python
-      uses: actions/setup-python@v5
+      uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
       with:
         python-version: '3.12'
 
     - name: Install uv
-      uses: astral-sh/setup-uv@v5
+      uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
 
     - name: Install root dependencies (ruff, dev tools)
       run: |
@@ -97,51 +102,75 @@ jobs:
     name: Deploy to Production VPS
     needs: test  # Only deploy if tests pass
     runs-on: ubuntu-latest
+    env:
+      TAG_NAME: ${{ github.ref_name }}
+      VPS_PORT: ${{ secrets.VPS_PORT || 22 }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+      VPS_HOST: ${{ secrets.VPS_HOST }}
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v5
+      uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      with:
+        persist-credentials: false
 
     - name: Setup SSH
+      env:
+        VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
       run: |
+        test -n "$VPS_SSH_KEY"
+        test -n "$VPS_KNOWN_HOSTS"
         mkdir -p ~/.ssh
         chmod 700 ~/.ssh
-        echo "StrictHostKeyChecking no" >> ~/.ssh/config
-        echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy_key
-        chmod 600 ~/.ssh/deploy_key
+        umask 077
+        printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+        printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+        chmod 600 ~/.ssh/deploy_key ~/.ssh/known_hosts
 
     - name: Pre-Deploy Stage (Testing Phase)
       run: |
+        # Match pre-deploy.sh before passing the tag to the remote shell.
+        if [[ ! "$TAG_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9]+)?$ ]]; then
+          echo "Invalid tag format. Expected: v1.0.0"
+          exit 1
+        fi
         echo "--- Running PRE-DEPLOY stage ---"
         ssh -i ~/.ssh/deploy_key \
-            -p ${{ secrets.VPS_PORT || 22 }} \
-            ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
-            '/opt/deployment-scripts/pre-deploy.sh ${{ github.ref_name }}'
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            -o GlobalKnownHostsFile=/dev/null \
+            -p "$VPS_PORT" -l "$VPS_USER" -- "$VPS_HOST" \
+            "/opt/deployment-scripts/pre-deploy.sh '$TAG_NAME'"
 
     - name: Deploy Stage
       run: |
         echo "--- Running DEPLOY stage ---"
         ssh -i ~/.ssh/deploy_key \
-            -p ${{ secrets.VPS_PORT || 22 }} \
-            ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
-            'sudo /opt/deployment-scripts/deploy-production.sh ${{ github.ref_name }}'
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            -o GlobalKnownHostsFile=/dev/null \
+            -p "$VPS_PORT" -l "$VPS_USER" -- "$VPS_HOST" \
+            "sudo /opt/deployment-scripts/deploy-production.sh '$TAG_NAME'"
 
     - name: Post-Deploy Stage
       run: |
         echo "--- Running POST-DEPLOY stage ---"
         ssh -i ~/.ssh/deploy_key \
-            -p ${{ secrets.VPS_PORT || 22 }} \
-            ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
-            'sudo /opt/deployment-scripts/post-deploy.sh ${{ github.ref_name }}'
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            -o GlobalKnownHostsFile=/dev/null \
+            -p "$VPS_PORT" -l "$VPS_USER" -- "$VPS_HOST" \
+            "sudo /opt/deployment-scripts/post-deploy.sh '$TAG_NAME'"
 
     - name: Deployment Success Notification
       if: success()
       run: |
-        echo "🎉 Deployment successful for tag ${{ github.ref_name }}"
+        printf '🎉 Deployment successful for tag %s\n' "$TAG_NAME"
         echo "Production is now running the latest version"
 
     - name: Deployment Failure Notification
       if: failure()
       run: |
-        echo "❌ Deployment failed for tag ${{ github.ref_name }}"
+        printf '❌ Deployment failed for tag %s\n' "$TAG_NAME"
         echo "Check the workflow logs and VPS status"
