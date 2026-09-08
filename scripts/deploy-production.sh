@@ -66,8 +66,9 @@ HEALTH_OK=false
 
 for i in $(seq 1 $MAX_HEALTH_CHECKS); do
     # Check if container is running and healthy
-    if docker compose -f "$COMPOSE_FILE" ps surfhub | grep -q "healthy\|running"; then
-        log "Health check passed on attempt $i (container is running)"
+    CONTAINER_ID=$(docker compose -f "$COMPOSE_FILE" ps -q surfhub)
+    if [ -n "$CONTAINER_ID" ] && [ "$(docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$CONTAINER_ID")" = "running healthy" ]; then
+        log "Health check passed on attempt $i (container is running and healthy)"
         HEALTH_OK=true
         break
     fi

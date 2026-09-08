@@ -37,9 +37,10 @@ cd "$DEPLOY_DIR" || {
     exit 1
 }
 
-# Verify container is running
-if ! docker compose -f "$COMPOSE_FILE" ps surfhub | grep -q "healthy\|running"; then
-    log "ERROR: Surfhub container is not running"
+# Verify container is running and healthy
+CONTAINER_ID=$(docker compose -f "$COMPOSE_FILE" ps -q surfhub)
+if [ -z "$CONTAINER_ID" ] || [ "$(docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$CONTAINER_ID")" != "running healthy" ]; then
+    log "ERROR: Surfhub container is not running and healthy"
     exit 1
 fi
 
@@ -55,7 +56,7 @@ log "Periodic tasks configured successfully"
 
 # Final health check
 log "Performing final application health check..."
-if docker compose -f "$COMPOSE_FILE" exec -T surfhub curl -f -s http://localhost:8000/health/ >/dev/null 2>&1; then
+if HTTP_STATUS=$(docker compose -f "$COMPOSE_FILE" exec -T surfhub curl -fsS -o /dev/null -w '%{http_code}' -H 'X-Forwarded-Proto: https' http://localhost:8000/health/) && [ "$HTTP_STATUS" = "200" ]; then
     log "Final health check passed - application is healthy"
 else
     log "ERROR: Final health check failed - application not responding properly"
