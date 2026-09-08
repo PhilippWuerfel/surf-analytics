@@ -2,13 +2,21 @@
 
 Backup and restore for PostgreSQL running in Docker Compose. Runs `pg_dump` inside the container via `docker compose exec` — no port exposure or DATABASE_URL needed.
 
-Optional `--direct` mode connects via `DATABASE_URL` (TCP) for external databases (e.g. one-time Supabase dump).
+Optional `--direct` mode creates a dump via `DATABASE_URL` (TCP) for external
+databases. Restore always targets the configured Docker Compose database, even
+when `--direct` is supplied.
+
+**Direct-mode limitation:** the current script prints `DATABASE_URL` when starting
+a dump. Do not use a credential-bearing URL until that logging is corrected;
+do not capture or share credentials in backup logs.
 
 ## Requirements
 
-- `docker` and `docker compose` (no `pg_dump` install needed on host)
-- User running the script must have Docker socket access (be in the `docker` group)
-- For `--direct` mode: `pg_dump` / `psql` on the host (`sudo apt install postgresql-client`)
+- For container backup/restore: `docker` and `docker compose` (no `pg_dump`
+  install needed on host)
+- For container backup/restore, the user running the script must have Docker
+  socket access (for example, the operator's `surf` account in the `docker` group)
+- For direct dumps: `pg_dump` on the host (`sudo apt install postgresql-client`)
 
 ## Setup
 
@@ -30,7 +38,7 @@ Create the log file (surf user can't create files in `/var/log/`):
 sudo touch /var/log/db-backup.log && sudo chown surf:surf /var/log/db-backup.log
 ```
 
-Add cron job (daily at 3 AM):
+Add cron job as `surf` (daily at 3 AM in the host cron timezone):
 ```bash
 crontab -e
 ```
@@ -105,6 +113,16 @@ RCLONE_REMOTE=nextcloud:backups/surfpulse
 | `./scripts/backup-database.sh --direct` | Backup via DATABASE_URL (TCP) |
 | `./scripts/backup-database.sh --direct --schema public` | Dump only public schema |
 
+### Restore limitations
+
+Restoration is destructive and requires an explicit `yes` confirmation. Select
+the intended Compose file, database and backup before proceeding; stop writers
+and review migration compatibility under a separately approved recovery plan.
+
+The script pipes SQL into `psql` without `ON_ERROR_STOP`, so SQL errors can appear
+without a failing script exit. Inspect restore output and validate the restored
+data; the `Restore complete` message alone is not proof of a successful restore.
+
 ### Local development
 
 Override the compose file to use your dev stack:
@@ -116,10 +134,14 @@ COMPOSE_FILE=docker-compose.yml ./scripts/backup-database.sh --restore latest
 
 ## Configuration
 
-Override via environment variables (all have sensible defaults):
+The script sources the shell configuration file `.envs/.backup` when present.
+Caller-supplied environment variables take precedence over values in that file;
+otherwise the defaults below apply. Keep the file private and operator-controlled
+because sourcing it executes shell code.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
+| `BACKUP_ENV_FILE` | `<project>/.envs/.backup` | Alternative shell configuration file |
 | `COMPOSE_FILE` | `<project>/docker-compose.prod.yml` | Docker Compose file to use |
 | `DB_SERVICE` | `db-postgres` | Compose service name |
 | `DB_USER` | `surfhub` | PostgreSQL user |
@@ -128,4 +150,11 @@ Override via environment variables (all have sensible defaults):
 | `BACKUP_RETAIN_DAYS` | `30` | Auto-delete backups older than this |
 | `RCLONE_REMOTE` | *(none)* | rclone remote path for `--sync` (e.g. `nextcloud:backups/surfpulse`) |
 
-For `--direct` mode, set `DATABASE_URL` in `.envs/.backup` (see `.envs/.backup.example`).
+For direct dump configuration, see [`.envs/.backup.example`](../.envs/.backup.example)
+and the direct-mode logging limitation above.
+
+Local files are pruned after successful backup creation using
+`BACKUP_RETAIN_DAYS`; `0` disables pruning. Sync uses `rclone copy` for the newest
+backup only: it neither uploads all older backups nor deletes remote copies.
+Configure remote retention separately and test recoverability independently of
+a successful upload.

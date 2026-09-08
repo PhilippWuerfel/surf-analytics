@@ -1,6 +1,6 @@
 # Production Platform
 
-**Last reviewed:** 2026-09-05
+**Last reviewed:** 2026-09-08
 **Status:** Accepted
 
 ## Context
@@ -23,7 +23,11 @@ bodies, local variables, and log capture off.
 
 Protected deployment scripts are installed manually from the reviewed release.
 Required post-deploy setup failures stop the workflow; recovery remains a manual
-operator action.
+operator action. The current script stops the stack before building its
+replacement. The narrow SSH and health-gate fixes do not add build-before-stop
+orchestration or rollback.
+See the [deployment runbook](../production-deployment-guide.md) for installation,
+verification and recovery limits.
 
 ## Consequences
 

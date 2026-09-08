@@ -2,8 +2,10 @@
 
 ## Current Production Setup
 
-This documents the intentionally small CI/CD deployment configuration for the
-surf-analytics application.
+This runbook describes the repository's intended single-VPS deployment and the
+operator-managed host setup. Host users, permissions, installed script copies,
+backup jobs and swap must be checked on the VPS; repository configuration or a
+successful Actions run alone does not establish their current state.
 
 ### Architecture Overview
 
@@ -44,30 +46,37 @@ GitHub Actions → SSH → VPS → Sudo → Protected Scripts → Docker Operati
 
 ### Sudoers Configuration
 
-```bash
+```text
 # /etc/sudoers.d/github-actions
 github-actions ALL=(root) NOPASSWD: /opt/deployment-scripts/deploy-production.sh, /opt/deployment-scripts/pre-deploy.sh, /opt/deployment-scripts/post-deploy.sh
 ```
 
 ### Deployment Pipeline
 
-**GitHub Actions Workflow (`deploy-production.yml`):**
+**GitHub Actions Workflow ([`deploy-production.yml`](../.github/workflows/deploy-production.yml)):**
+
+Version-tag pushes and manual dispatch run the test job before deployment.
+Use an existing release tag for manual dispatch; refs must match
+`vMAJOR.MINOR.PATCH` with an optional alphanumeric suffix such as `-rc1`.
+Ordinary PR/main verification is separate in [`ci.yml`](../.github/workflows/ci.yml)
+and cannot deploy.
 
 1. **Pre-Deploy Stage** - Runs as `github-actions` user
    ```bash
    ssh github-actions@vps '/opt/deployment-scripts/pre-deploy.sh v1.0.0'
    ```
    - Git fetch operations
-   - Repository status checks
+   - Checks out the requested tag and verifies required deployment files exist
+   - Logs the previous commit for reference; does not enforce a clean checkout
    - Uses github-actions SSH keys for GitHub access
 
 2. **Deploy Stage** - Runs as `root` via sudo
    ```bash
    ssh github-actions@vps 'sudo /opt/deployment-scripts/deploy-production.sh v1.0.0'
    ```
-   - Docker compose operations
-   - Container health checks
-   - Full docker socket access
+   - Stops the current stack, then builds and starts its replacement
+   - Requires the `surfhub` container to report exactly `running healthy`
+   - Full Docker socket access; no automatic rollback
 
 3. **Post-Deploy Stage** - Runs as `root` via sudo
    ```bash
@@ -75,9 +84,12 @@ github-actions ALL=(root) NOPASSWD: /opt/deployment-scripts/deploy-production.sh
    ```
    - Database migrations
    - Periodic task setup
-   - Final health verification
-   - Django production security checklist
+   - Internal `/health/` request must succeed with exactly HTTP 200
+   - `check --deploy --fail-level WARNING` (warnings fail deployment)
    - Any failed required step stops the deployment workflow
+
+Static assets are built and collected in the production Docker image; the
+post-deploy script does not run `collectstatic` again.
 
 ### GitHub Actions SSH Host Verification
 
@@ -195,7 +207,9 @@ does not compare the installed copies against the repository.
 
 Use the reviewed local files intended for the release and your existing verified
 SSH access as `surf`. The examples show all three scripts; copy and install only
-those that changed. Stop if any command fails.
+those that changed. Confirm the working files match the reviewed release and use
+an operator-controlled home directory and staging files that other users cannot
+replace. Stop if any command fails.
 
 **1. On your local computer**, from the repository root (replace `YOUR-HOST`):
 
@@ -248,22 +262,40 @@ chmod 640 /opt/git/surf-analytics/.envs/.app.prod
 
 ### Logging
 
-All deployment operations log to `/tmp/surf-analytics-deploy-logs/`:
+Deploy and post-deploy stages append to `/tmp/surf-analytics-deploy-logs/`:
 - `deploy.log` - Docker operations and health checks
 - `post-deploy.log` - Application setup and migrations
-- Console output visible in GitHub Actions
+- All three stages also write console output visible in GitHub Actions;
+  pre-deploy has no separate log file
 
-Logs automatically cleared on system reboot (temporary storage).
+These are temporary files, not durable audit storage. Retention depends on the
+host's `/tmp` cleanup policy.
 
 ### Health Checks
 
-**Two-tier health verification:**
-1. **Container Status**: Docker compose container health
-2. **Application Health**: Django `/health/` endpoint verification
+The deploy stage waits for the `surfhub` container's exact Docker state
+`running healthy`; running without a healthcheck, starting, unhealthy, exited
+and absent containers do not pass. Post-deploy checks the same state before
+running migrations and periodic-task setup.
 
-**Health check flow:**
-- Deploy stage: Container-level health only (before migrations)
-- Post-deploy stage: Full application health (after migrations)
+The Compose healthcheck and the final post-deploy probe call
+`http://localhost:8000/health/` inside `surfhub` with
+`X-Forwarded-Proto: https`. Both require a successful curl transfer and exactly
+HTTP 200, not a redirect or another 2xx status. The header exercises Django's
+existing trusted-proxy configuration without disabling HTTPS redirects.
+
+`/health/` returns a static Django response. It does not query PostgreSQL or
+Redis, exercise Celery/Beat/Flower, or test public nginx/TLS reachability. The
+migrations, task setup and Django security check are separate required steps;
+passing the health endpoint alone is not full-stack validation.
+
+The focused local regression checks do not need Docker or VPS access:
+
+```bash
+python3 -m unittest discover -s scripts/tests -p 'test_deployment_*.py' -v
+```
+
+These tests are separate from `make check` and the current CI jobs.
 
 ### Troubleshooting
 
@@ -274,15 +306,19 @@ Logs automatically cleared on system reboot (temporary storage).
 3. **Sudoers Rule**: Test with `sudo -l` as github-actions user
 4. **Docker Socket**: Should only be accessible via sudo-executed scripts
 
-**Manual Testing:**
+**Manual stage execution (requires deployment approval):**
+These commands change the checkout, restart production and run migrations. They
+are not read-only diagnostics. Substitute an approved release tag; use the
+health and log observations above for inspection without running a deployment.
+
 ```bash
-# Test as github-actions user
+# Connect as github-actions user
 ssh github-actions@vps
 
-# Test Git operations (should work)
+# Check out the approved release
 /opt/deployment-scripts/pre-deploy.sh v0.2.6-test
 
-# Test Docker operations (should work with sudo)
+# Deploy it and run required setup
 sudo /opt/deployment-scripts/deploy-production.sh v0.2.6-test
 sudo /opt/deployment-scripts/post-deploy.sh v0.2.6-test
 
@@ -290,9 +326,22 @@ sudo /opt/deployment-scripts/post-deploy.sh v0.2.6-test
 docker ps  # Should get permission denied
 ```
 
+### Failure Recovery
+
+A failed deploy or post-deploy stage does not restore the previous checkout,
+containers or database. The current script stops services before building the
+replacement, so build failure can leave the service down.
+
+Stop further release attempts, inspect the failing stage and container logs, and
+identify the previous revision from pre-deploy output. Choose an approved
+forward fix or manual recovery. Before reverting code or restoring a backup,
+check migration/schema compatibility and the data lost by restoration. Use the
+[backup and restore runbook](../scripts/BACKUP.md); a workflow rerun is another
+deployment, not an automatic rollback.
+
 ### Production Deployment Commands
 
-**Trigger Deployment:**
+**Trigger Deployment (only after release approval and script installation):**
 ```bash
 # Create and push tag to trigger CI/CD
 git tag v0.0.0-test
@@ -309,55 +358,10 @@ gh workflow run deploy-production.yml --ref v0.0.0
 
 ### Database Backups
 
-**Script:** `scripts/backup-database.sh` — runs `pg_dump` inside the container via `docker compose exec`. No port exposure or host tools needed.
-
-**Log file setup (one-time):**
-```bash
-sudo touch /var/log/db-backup.log && sudo chown surf:surf /var/log/db-backup.log
-```
-
-**Cron (surf user):**
-```cron
-0 3 * * * /opt/git/surf-analytics/scripts/backup-database.sh --sync >> /var/log/db-backup.log 2>&1
-```
-
-**Logrotate** (`/etc/logrotate.d/db-backup`):
-```
-/var/log/db-backup.log {
-    weekly
-    rotate 4
-    compress
-    missingok
-    notifempty
-}
-```
-
-**Manual commands:**
-```bash
-./scripts/backup-database.sh              # create backup
-./scripts/backup-database.sh --list       # list backups
-./scripts/backup-database.sh --restore latest   # restore (interactive confirm)
-```
-
-Backups stored in `/opt/git/surf-analytics/backups/`, auto-pruned after 30 days.
-
-**Off-host sync (rclone → Nextcloud):**
-
-Backups are synced to Nextcloud via WebDAV after each backup using rclone.
-
-```bash
-# Setup (one-time, as surf user)
-sudo apt install rclone
-rclone config   # create "nextcloud" remote with WebDAV URL + app password
-
-# Add to .envs/.backup
-echo 'RCLONE_REMOTE=nextcloud:backups/surfpulse' >> /opt/git/surf-analytics/.envs/.backup
-
-# Update cron to include --sync (see cron entry above)
-crontab -e
-```
-
-See `scripts/BACKUP.md` for full docs.
+Use the [PostgreSQL backup runbook](../scripts/BACKUP.md) for backup and restore
+commands, configuration, cron/logrotate setup, retention and optional rclone
+off-host copies. Backup creation and off-host sync are not deployment steps;
+verify the operator-managed schedule and recoverability separately.
 
 ### FES2022b Tide Model Data
 
@@ -397,14 +401,14 @@ celery-worker:
     - ./data/ocean/fes2022b/ocean_tide_extrapolated:/data/fes2022b:ro
 ```
 
-**Environment variable** (already in `.envs/.app.prod`):
+**Environment variable:** ensure the operator-managed `.envs/.app.prod` sets:
 ```
 TIDE_MODEL_DIR=/data/fes2022b
 ```
 
 **After data is in place:**
 ```bash
-# Run initial extraction for all spots
+# Queue initial extraction for all spots (runs asynchronously on celery-worker)
 sudo docker compose -f docker-compose.prod.yml exec surfhub \
   uv run --no-sync python manage.py extract_tide_constituents --all
 
@@ -412,7 +416,7 @@ sudo docker compose -f docker-compose.prod.yml exec surfhub \
 sudo docker compose -f docker-compose.prod.yml exec surfhub \
   uv run --no-sync python manage.py setup_periodic_tasks
 
-# Verify extraction worked
+# After worker tasks finish, verify stored constituents
 sudo docker compose -f docker-compose.prod.yml exec surfhub \
   uv run --no-sync python manage.py shell -c "
 from weather.models import TideConstituent
@@ -424,7 +428,8 @@ print(f'{TideConstituent.objects.count()} spots have tide constants')
 
 ### Swap
 
-2GB swap configured as OOM safety net for PostgreSQL + Django running together:
+For the intended 2 GB swap safety net, check `free -h` and the existing host
+configuration first. Run this setup only if swap is not already provisioned:
 
 ```bash
 # Setup (one-time)

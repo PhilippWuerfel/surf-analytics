@@ -66,17 +66,16 @@ extraction is needed.
 ```bash
 # Root: dev tools (ruff, pre-commit)
 uv sync --extra dev
-pre-commit install
+uv run pre-commit install
 
-# Service: Django + dependencies
-cd services/surfhub
-uv sync --extra test
+# Service: Django + test dependencies (from repository root)
+make install
 
-# Run tests
-pytest .
+# Run fast tests (from repository root)
+make test
 
 # Format + lint
-uv run ruff format . && uv run ruff check .
+make format-fix lint
 
 # Tailwind CSS watch mode (for new utility classes)
 cd services/surfhub/theme/static_src && npm run dev
@@ -105,8 +104,10 @@ The `Validate application` GitHub workflow runs on PRs, main pushes and manual
 dispatch. It checks the fast suite, PostgreSQL 15 migrations/tests and production
 image build in separate jobs, with read-only repository permission and no deploy
 steps or production secrets. The existing tag/manual production workflow is
-separate; proposed deployment changes receive their own review and rollout
-decision.
+separate and still uses development settings, PostgreSQL 16 and Redis for its
+test job rather than the isolated PostgreSQL 15 suite. `make ci` is only an alias
+for `make check`, not a reproduction of either complete GitHub workflow.
+Deployment changes and production rollout require separate approval.
 
 ## Architecture
 
@@ -116,7 +117,9 @@ Three Django apps inside `services/surfhub/`:
 - **weather/** — Forecast fetching (Open-Meteo), historical data (StormGlass), weather caching
 - **users/** — Email-based authentication, user preferences, email verification
 
-Background: Celery workers fetch forecasts hourly (staggered per-spot), process historical data on demand, and calculate session statistics.
+Background: Celery workers refresh forecasts every three hours (staggered
+per-spot), process historical data on demand, and calculate session statistics.
+The forecast service also queues a refresh when cached forecasts are stale.
 
 See the [architecture map](docs/architecture.md) for code ownership, runtime
 components, and data flows. [Specifications](docs/specs/) describe stable
@@ -125,7 +128,12 @@ direction.
 
 ## Deployment
 
-Docker Compose + GitHub Actions CI/CD. Version tags (`v{MAJOR}.{MINOR}.{PATCH}`) trigger production deployment.
+Docker Compose + GitHub Actions CI/CD. Version-tag pushes trigger the production
+workflow; it accepts `v{MAJOR}.{MINOR}.{PATCH}` with an optional alphanumeric
+suffix such as `-rc1`. Manual dispatch can redeploy an existing release tag.
+See the [production deployment guide](docs/production-deployment-guide.md) for
+SSH trust setup, manual protected-script installation, health gates and recovery
+limits.
 
 ## Error Monitoring
 

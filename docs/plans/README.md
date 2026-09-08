@@ -9,11 +9,11 @@ in the [documentation ownership table](../agent-rules/documentation.md#ownership
 
 | Plan | Date | Status |
 |---|---|---|
-| [Repository dependency refresh](2026-09-07-dependency-refresh.md) | 2026-09-07 | Minimal preparation in review; deployment work separate; priority over PR 35/36 |
+| [Repository dependency refresh](2026-09-07-dependency-refresh.md) | 2026-09-07 | Phase 1 merged; Phase 2 scope next for approval; priority over PR 35/36 |
 | [PR 35 button context closeout](2026-09-05-pr35-button-context-closeout.md) | 2026-09-05 | Paused; resume after dependency refresh |
 | [PR 36 chart midnight closeout](2026-09-05-pr36-chart-midnight-closeout.md) | 2026-09-05 | Paused; resume after dependency refresh and PR 35 |
 | [Hardening](2026-06-13-hardening.md) | 2026-06-13 | Active; Phase 3 is next |
-| [Workflow-adoption findings](2026-09-03-workflow-adoption-findings.md) | 2026-09-03 | Proposed for discussion |
+| [Workflow-adoption findings](2026-09-03-workflow-adoption-findings.md) | 2026-09-03 | Proposed remaining decisions; merged findings resolved |
 
 ## Lifecycle
 

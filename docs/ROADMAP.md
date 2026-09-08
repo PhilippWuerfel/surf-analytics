@@ -1,6 +1,10 @@
 # Product Roadmap
 
-Last updated: 2026-03-25
+Last reviewed: 2026-09-08
+
+This document records future direction, not release history or an implementation
+approval. See [specifications](specs/README.md) for current behavior and
+[active plans](plans/README.md) for coordinated work. Completed work lives in Git.
 
 ## Vision
 
@@ -21,25 +25,8 @@ A personal surf analytics platform that differentiates from typical surf apps by
 
 **Status**: Mostly complete
 
-### Done
-- Session frequency bug fixed (`order_by("datetime")`)
-- `last_forecast_update` field on SurfSpot for forecast freshness tracking
-- Staggered per-spot forecast dispatch
-- Public/private spots with per-user preferences
-- Spot checks with check-to-session conversion
-- Today's forecast interactive visualization — SVG compass, sparklines, time slider
-- 7-day forecast with HTMX day pagination
-- Session condition analysis charts (6 Plotly charts on Insights tab)
-- Design token system, component library, and centralized chart colors
-- Timezone standardization — true UTC storage, spot-local display
-- Self-hosted PostgreSQL migration
-- Offline tide predictions via pyTMD + FES2022b
-- Service layer refactor — `surf/services/` package by capability
-- Test coverage: 500+ tests total (surf/services/ fully covered, weather/tide covered)
-- Condition scoring engine (`surf/services/scoring.py`) — geometric weighted mean, dimension scorers, surfability gates
-
 ### Remaining
-- [ ] **Users app test expansion** — still at 22 tests, expand for auth flows, email verification, settings
+- [ ] **Users app test expansion** — expand auth-flow, email-verification and settings coverage in coordination with the [hardening plan](plans/2026-06-13-hardening.md)
 - [ ] **Weather service edge case tests** — API errors, rate limits, null handling
 
 ---
@@ -49,14 +36,6 @@ A personal surf analytics platform that differentiates from typical surf apps by
 **Goal**: Replace the stub recommendation service with a session-data-driven scoring engine. Core differentiator — users see today's best spots, best windows, and can plan trips.
 
 **Status**: Scoring engine built, integration pending
-
-### Done
-- Scoring engine (`surf/services/scoring.py`) — geometric weighted mean, Gaussian/linear dimension scorers, surfability gates, 53 tests
-- `DEFAULT_WEIGHTS` and `SURFABILITY_GATES` constants
-- Preference derivation from session data (P25-P75 percentiles)
-- Auto-derive preferences/weights Celery tasks
-- Notebook experiments (prototypes/analysis/notebooks/20-23)
-- Forecast-tab preference score visualization
 
 ### Remaining — App Integration
 
