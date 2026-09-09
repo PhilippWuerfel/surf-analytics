@@ -359,6 +359,9 @@ gh workflow run deploy-production.yml --ref v0.0.0
 
 ### PostgreSQL 15 to 18 Upgrade
 
+Completed on 2026-09-09 with release `v0.5.4-updatepg18redis8`. The following is
+migration context, not a step to repeat during ordinary deployments.
+
 The runtime update keeps the `postgres_data` volume name but changes its mount
 from `/var/lib/postgresql/data` to `/var/lib/postgresql`. Existing PG15 data must
 not be reused as PG18's data directory. For the agreed rollout with no active
@@ -370,12 +373,10 @@ Check out the reviewed new commit, start only PG18, restore with the same backup
 script and review its output, then trigger the normal tag deployment. Do not use
 `down -v` or deploy the full stack before restoration.
 
-The [active rollout plan](plans/2026-09-09-runtime-rollout.md) contains short,
-individual commands for the operator; the worker only explains and checks
-feedback. Redis's volume is left intact, but the PostgreSQL backup does not cover
-Redis recovery: do not blindly downgrade Redis8 persistence to Redis7.
-This is a manual one-time operation, not a new deployment service or CI bypass.
-The plan must be closed after verified rollout and durable guidance retained here.
+The [completed rollout record](plans/2026-09-09-runtime-rollout.md) retains the
+agreed individual commands. Redis's volume was left intact; the PostgreSQL backup
+does not cover Redis recovery. Do not blindly downgrade Redis8 persistence to
+Redis7. No new deployment service or CI bypass was introduced.
 
 ### Database Backups
 

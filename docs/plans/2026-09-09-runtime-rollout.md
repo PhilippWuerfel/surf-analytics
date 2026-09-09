@@ -1,7 +1,12 @@
 # Runtime Production Rollout
 
 **Date:** 2026-09-09
-**Status:** Simplified procedure agreed; operator-led rollout pending.
+**Status:** Completed — the operator confirmed a successful rollout on 2026-09-09.
+
+Release `v0.5.4-updatepg18redis8` deployed commit `cc8de34`;
+[CI and deployment passed](https://github.com/PhilippWuerfel/surf-analytics/actions/runs/34354168302).
+The agreed procedure below is retained as a record of the one-time PG15-to-PG18
+migration, not active guidance. Do not repeat it on the upgraded VPS.
 
 Use your own verified SSH session as `surf`. Run commands individually, replace
 placeholders, and stop on errors. Before downtime, confirm passing review/CI for
