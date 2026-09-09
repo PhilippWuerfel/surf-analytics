@@ -15,7 +15,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16
+        image: postgres:15.19-alpine@sha256:fe0737ba566a2c5b2a28f34433c0a423261900ec17b9bf7ad115e1aae7e57f1b
         env:
           POSTGRES_PASSWORD: surfhub
           POSTGRES_USER: surfhub
@@ -29,7 +29,7 @@ jobs:
           - 5432:5432
 
       redis:
-        image: redis:7
+        image: redis:7.4.11-alpine@sha256:ff02b58f971e7d7d156a1267e283fcbbeee91773b6aa36c49dac28ecfe28eadf
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 10s
@@ -39,6 +39,7 @@ jobs:
           - 6379:6379
 
     env:
+      UV_LOCKED: '1'
       # Test database configuration (matching .envs/.app.dev)
       DEBUG: 1
       SECRET_KEY: foobarfoo
@@ -60,36 +61,39 @@ jobs:
     - name: Set up Python
       uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
       with:
-        python-version: '3.12'
+        python-version: '3.12.14'
 
     - name: Install uv
       uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      with:
+        version: '0.12.10'
+        enable-cache: false
 
     - name: Install root dependencies (ruff, dev tools)
       run: |
-        uv sync --extra dev
+        uv sync --locked --extra dev
 
     - name: Install service dependencies
       run: |
         cd services/surfhub
-        uv sync --extra test
+        uv sync --locked --extra test
 
     - name: Run database migrations
       run: |
         cd services/surfhub
-        DJANGO_SETTINGS_MODULE=surfhub.settings.development uv run python manage.py migrate
+        DJANGO_SETTINGS_MODULE=surfhub.settings.development uv run --no-sync python manage.py migrate
 
     - name: Run tests
       run: |
         cd services/surfhub
-        DJANGO_SETTINGS_MODULE=surfhub.settings.development uv run pytest -m "not integration" --cov=. --cov-report=xml --cov-report=term
+        DJANGO_SETTINGS_MODULE=surfhub.settings.development uv run --no-sync pytest -m "not integration" --cov=. --cov-report=xml --cov-report=term
 
     - name: Run code quality checks
       run: |
         echo "Checking code formatting..."
-        uv run ruff format --check .
+        uv run --no-sync ruff format --check .
         echo "Running linting checks..."
-        uv run ruff check .
+        uv run --no-sync ruff check .
 
     - name: Test Docker build
       run: |

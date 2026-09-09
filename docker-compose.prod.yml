@@ -8,7 +8,7 @@ volumes:
 services:
   db-postgres:
     container_name: surfhub_db_prod
-    image: postgres:15-alpine
+    image: postgres:15.19-alpine@sha256:fe0737ba566a2c5b2a28f34433c0a423261900ec17b9bf7ad115e1aae7e57f1b
     env_file:
       - ./.envs/.postgres.prod
     volumes:
@@ -36,7 +36,7 @@ services:
 
   nginx:
     container_name: nginx_prod
-    image: nginx:1.27-alpine
+    image: nginx:1.30.4-alpine@sha256:dc5069ad14f19660b141b21236140b91656bf89bbc3e2417c70ae650cd66104c
     ports:
       - "80:80"
       - "443:443"
@@ -132,7 +132,7 @@ services:
 
   redis:
     container_name: redis_prod
-    image: redis:7-alpine
+    image: redis:7.4.11-alpine@sha256:ff02b58f971e7d7d156a1267e283fcbbeee91773b6aa36c49dac28ecfe28eadf
     expose:
       - "6379"
     networks:

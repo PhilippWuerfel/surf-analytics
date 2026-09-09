@@ -24,7 +24,7 @@ COPY theme/templates ./theme/templates
 RUN cd theme/static_src && npm run build
 
 # ----- BASE BUILD STAGE -----
-FROM python:3.12.3-slim AS builder
+FROM python:3.12.14-slim-bookworm@sha256:782412e85d0f0984994c290652577d4018aff08145c85b262bb63dc0c7522254 AS builder
 
 # set work directory
 WORKDIR /app
@@ -34,13 +34,16 @@ ENV PYTHONUNBUFFERED=1
 ENV PYTHONDONTWRITEBYTECODE=1
 
 RUN apt-get update \
-    # dependencies for building Python packages
-    && apt-get install -y build-essential curl \
+    # Build dependencies and the security-patched base-image PCRE2 library
+    && apt-get install -y --no-install-recommends build-essential curl libpcre2-8-0 \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
 # Install uv
-COPY --from=ghcr.io/astral-sh/uv:0.12.10 /uv /bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.12.10@sha256:2bb3ebca0a796a155094a27773d290c4b074572e6107f171d88d086682fd2500 /uv /bin/uv
+
+# Patch the pip bundled with Python; application dependencies remain in uv.lock.
+RUN uv pip install --python /usr/local/bin/python --no-cache pip==26.2.1
 
 # Copy project configuration and lock file
 COPY pyproject.toml uv.lock ./

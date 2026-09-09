@@ -3,7 +3,7 @@ name = "surf-analytics"
 version = "0.1.0"
 description = "Surf analytics platform for session tracking and condition analysis"
 readme = "README.md"
-requires-python = ">=3.12.3"
+requires-python = ">=3.12.14"
 dependencies = []
 
 [project.optional-dependencies]
