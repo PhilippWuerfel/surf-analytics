@@ -68,7 +68,7 @@ packages = ["surf", "users", "weather", "surfhub"]
 # Default group: installed by `uv sync` for dev/test images, excluded from the
 # prod image via `uv sync --no-default-groups` (see Dockerfile builder stage).
 dev = [
-    "ruff>=0.15.4",
+    "ruff>=0.16.6",
     "mypy>=1.10",
     "django-stubs>=5.0",
     "django-browser-reload>=1.18",  # dev-only live reload (not wired into prod)
