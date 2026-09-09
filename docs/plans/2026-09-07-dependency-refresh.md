@@ -1,10 +1,10 @@
 # Repository Dependency Refresh
 
 **Date:** 2026-09-07
-**Status:** Approved; Phase 1 reduced to local validation preparation on 2026-09-07
+**Status:** Active; Phase 1 merged; Phase 2 scope is next for owner approval
 **Priority:** Execute before PR 35 and PR 36; PR 36 still follows PR 35.
-**Planning branch:** `chore/dependency-refresh-plan-2026-09`
-**Baseline:** `origin/main` at `211c63f`, fetched on 2026-09-07.
+**Current checkpoint:** `main` at `d46b1ac`, verified against GitHub on 2026-09-08.
+**Original measurement baseline:** `211c63f` on 2026-09-07.
 
 ## Outcome
 
@@ -18,6 +18,42 @@ and existing product contracts.
 This document proposes the execution workflow. Creating it does not authorize
 commits, pushes, merges, releases, production changes, or all later phases. Stop
 after each phase's evidence review until the owner authorizes the next phase.
+
+## Current Progress — 2026-09-08
+
+- Planning PR [#38](https://github.com/PhilippWuerfel/surf-analytics/pull/38)
+  and preparation PR [#39](https://github.com/PhilippWuerfel/surf-analytics/pull/39)
+  are merged. Phase 1's non-deploying PR CI, PostgreSQL migration suite,
+  application-only coverage, HTTP/broker test isolation, pinned Actions and
+  version-pinned uv with locked Docker installs are implemented. Main
+  [run 34236511859](https://github.com/PhilippWuerfel/surf-analytics/actions/runs/34236511859)
+  passed all three jobs at `d46b1ac`: fast checks, PostgreSQL checks and prod build.
+- The bounded deployment corrections are merged in
+  [#40](https://github.com/PhilippWuerfel/surf-analytics/pull/40) (SSH host
+  verification, input/token handling and existing Action pins) and
+  [#41](https://github.com/PhilippWuerfel/surf-analytics/pull/41) (exact existing
+  container/HTTP health gates). These do not implement the broader release,
+  migration-order, all-role health or recovery proposals below.
+- Production workflow
+  [run 34245291710](https://github.com/PhilippWuerfel/surf-analytics/actions/runs/34245291710)
+  succeeded for `v0.5.3-security02` at `d46b1ac`, including its test and deployment
+  jobs. This is runner evidence, not an independent current VPS inventory or
+  proof that installed protected scripts match the repository.
+- Phase 2 has **not** started: root/service Python and npm lockfiles are unchanged
+  from the original baseline. The release tag above is not a package-security
+  refresh. CI uses Python 3.12.14, while the Dockerfile still uses 3.12.3.
+- The remote `dependabot` branch collision was reconfirmed in
+  [run 34215514684](https://github.com/PhilippWuerfel/surf-analytics/actions/runs/34215514684).
+  After owner approval, the branch was deleted with an exact-SHA lease on
+  2026-09-08; it had no unique commits against main and no open PR. Remote absence
+  was verified. Successful subsequent updater jobs remain unverified; deleting
+  the blocker is not evidence that update PR creation now succeeds.
+- PR 35 and PR 36 remain open and paused. PR 36 currently conflicts with main;
+  reconcile it only at its existing closeout checkpoint, after PR 35.
+
+Historical measurements below remain dated evidence, not current runtime or
+security claims. Unfinished Phase 0 inventory/reference gaps and phase-specific
+checks still apply. Phase 1's merge does not authorize later upgrades or rollout.
 
 ## Scope And Sources Of Truth
 
@@ -49,12 +85,15 @@ gitignored. Do not commit database dumps, raw runner logs, account data, browser
 storage, screenshots containing private records, or credentials. This plan
 contains the shareable findings needed to resume on another machine.
 
-### GitHub And The Supplied Report
+### GitHub And The Supplied Report — Original 2026-09-07 Baseline
+
+The findings in this subsection describe the pre-preparation baseline. Use the
+current progress checkpoint above for merged corrections and later runs.
 
 The report `data/2026-09-07-ci-cd-deployment-status-report.md` is useful input,
 not an authoritative specification. Its runner evidence was independently read:
 
-- The latest production workflow run is
+- The latest production workflow run at that measurement was
   [34108616103](https://github.com/PhilippWuerfel/surf-analytics/actions/runs/34108616103),
   successful on tag `v0.5.2-hardening`, SHA
   `c8520901323e830c3bf4fb8ba66048876c91aaf8`. Both job metadata and the full
@@ -74,11 +113,11 @@ not an authoritative specification. Its runner evidence was independently read:
   generated/test-support code contaminate the reported `--cov=.` baseline.
   Expected constraint failures, scanner 404s, and noninteractive apt messages
   are not themselves application regressions.
-- Newly identified: [Dependabot run 34110259120](https://github.com/PhilippWuerfel/surf-analytics/actions/runs/34110259120)
-  fails because remote branch `dependabot` prevents creation of
-  `dependabot/...` refs. The branch exists and has no commits unique against the
-  measured `origin/main`. Check its current SHA and PR references again before
-  asking to remove or rename it; do not delete it automatically.
+- [Dependabot run 34110259120](https://github.com/PhilippWuerfel/surf-analytics/actions/runs/34110259120)
+  failed because remote branch `dependabot` prevented creation of
+  `dependabot/...` refs. It had no commits unique against the measured main.
+  The approved branch deletion and remaining validation are recorded in the
+  current progress checkpoint above.
 - GitHub reports no environments. Rulesets and main protection queries return
   HTTP 403 with a private-repository plan restriction. Do not assume environment
   approvals or enforced branch rules are available. Repository-side checks and
@@ -92,7 +131,7 @@ not an authoritative specification. Its runner evidence was independently read:
   running PostgreSQL/Redis/nginx patches remain unmeasured. The backup identifies
   PostgreSQL/pg_dump 15.17 on September 6; that does not prove today's VPS patch.
 
-### Local Environment And Verification
+### Local Environment And Verification — Original 2026-09-07 Baseline
 
 | Check | Measured result | Evidence file |
 |---|---|---|
@@ -337,16 +376,21 @@ Version-specific PyPI responses identify the following affected locked packages.
 Aliases such as PYSEC/GHSA can describe the same vulnerability; do not add their
 counts together or equate a version match with demonstrated exploitability.
 
-| Package | Locked | Reported fixed releases to cover during remediation |
-|---|---|---|
-| Django | 5.2.12 | Multiple fixes through 5.2.17; choose latest 5.2 patch |
-| click | 8.2.1 | >=8.3.3 |
-| idna | 3.10 | >=3.15 |
-| lxml | 6.0.2 | >=6.1.0 |
-| pytest | 8.4.1 | >=9.0.3; test/development exposure |
-| sqlparse | 0.5.5 | >=0.6.0 |
-| tornado | 6.5.5 | Multiple fixes through 6.5.8; Flower path |
-| urllib3 | 2.6.3 | >=2.7.0 |
+| Package | Locked | Reported fixed releases | Candidate rechecked 2026-09-08 |
+|---|---|---|---|
+| Django | 5.2.12 | Multiple fixes through 5.2.17; stay on 5.2 LTS | 5.2.17 |
+| click | 8.2.1 | >=8.3.3 | 8.5.0 |
+| idna | 3.10 | >=3.15 | 3.19 |
+| lxml | 6.0.2 | >=6.1.0 | 6.1.3 |
+| pytest | 8.4.1 | >=9.0.3; test/development exposure | 9.1.1 |
+| sqlparse | 0.5.5 | >=0.6.0 | 0.6.0 |
+| tornado | 6.5.5 | Multiple fixes through 6.5.8; Flower path | 6.5.8 |
+| urllib3 | 2.6.3 | >=2.7.0 | 2.7.0 |
+
+The rechecked candidates have non-yanked artifacts and no non-withdrawn advisory
+entries in their version-specific PyPI responses. This verifies metadata only:
+release notes, solver compatibility, native libraries and runtime tests remain
+unchecked. These are not accepted pins or a complete security audit.
 
 Primary package evidence is reproducible via
 `https://pypi.org/pypi/<package>/<locked-version>/json`, including advisory links,
@@ -380,15 +424,10 @@ becomes too large to manage reliably.
 
 Start each implementation branch from freshly fetched, clean `origin/main`
 after the preceding approved PR has landed. Suggested prefix:
-`chore/dependency-refresh-<phase>-<topic>`. The planning branch contains only
-the plan and priority/index updates. Preserve recent descriptive commit style.
-The planning PR can remain under review while the preparation draft is based on
-its branch, so the plan is present in the implementation worktree. Show only the
-preparation diff by targeting that planning branch until the plan lands. The
-separate deployment draft may similarly target preparation while it is parked
-for review. Retarget to fresh main and rerun checks after prerequisites land;
-do not merge or deploy a draft with unmerged prerequisites. Subsequent dependency
-phases start from main after the preceding approved phase lands.
+`chore/dependency-refresh-<phase>-<topic>`. Planning, preparation and the bounded
+deployment PRs have landed; no stacked draft prerequisite remains. Preserve
+recent descriptive commit style and keep documentation-only cleanup separate
+from the next package implementation.
 Use merge commits for these phase PRs so tested checkpoints remain visible;
 do not rebase or force-push published branches without permission.
 
@@ -421,6 +460,9 @@ failure presented as success; plan approved. No version changes yet.
 
 ### Phase 1 — Minimal Local Validation Preparation
 
+**Status:** Implemented and merged in PR #39; subsequent main CI passed at
+`d46b1ac`. The scope below records this completed prerequisite, not pending work.
+
 1. Add non-deploying PR CI, explicit test settings, and a separate real
    PostgreSQL migration/constraint job aligned with production major 15. Fast
    SQLite/eager-Celery tests and PostgreSQL/Redis runtime coverage have different
@@ -443,9 +485,10 @@ background sessions require an agreed, working monitoring surface first.
 
 ### Separate Work Package — Deployment Safety Review
 
-Preserve the already drafted deployment changes on a separate branch/PR, outside
-the dependency-update critical path. A draft is a review proposal, not a rollout
-recommendation. Before approving any change, inspect the actual VPS configuration,
+**Status:** Narrow corrections merged as PRs #40/#41; the later deployment
+workflow succeeded as recorded above. Do not reopen those PRs or describe them
+as pending drafts. Broader deployment proposals were not implemented by them.
+Before approving further changes, inspect the actual VPS configuration,
 protected-script ownership, sudo boundary, Compose version, backups and recovery.
 
 Review each proposed correction independently: immutable tested tag/SHA/main
@@ -460,14 +503,58 @@ The additional audit/reporting workflow draft is also deferred. Run vulnerabilit
 checks locally during each dependency phase and retain the evidence; select
 isolated pinned audit tools without adding them to runtime dependencies. Decide
 on recurring vendor/hook checks, grouping and reporting automation separately.
-The `dependabot` branch collision still needs concrete remote-operation approval;
-configuration alone does not establish working update jobs.
+The `dependabot` branch collision has been removed with owner approval;
+configuration and branch deletion alone do not establish working update jobs.
+All configured ecosystems are documented as supported; no YAML change was
+justified by the inspected failures. GitHub currently lists uv support as v0.11,
+which does not prove compatibility with every uv 0.12.10 lockfile. Verify the next
+actual jobs before concluding updater recovery.
+
+Manual review still covers downloaded assets/hooks, OS packages, workflow runtime
+version strings and service images, and the Dockerfile's uv `COPY --from` image
+(the inspected upstream Docker parser handles `FROM` lines, not that reference).
+See [GitHub ecosystem support](https://docs.github.com/en/code-security/dependabot/ecosystems-supported-by-dependabot/supported-ecosystems-and-repositories)
+and the [Docker parser](https://github.com/dependabot/dependabot-core/blob/main/docker/lib/dependabot/docker/file_parser.rb).
+Do not add speculative automation or downgrade uv to work around an unobserved
+compatibility failure.
 
 **Gate before any production rollout:** assess the known deployment risks and
 approve the necessary minimal corrections and recovery procedure. Local dependency
-updates may proceed after preparation review without merging this broader draft.
+updates may proceed after their phase approval without bundling broader deployment
+changes.
 
 ### Phase 2 — Security Maintenance Release
+
+**Status:** Not started. Proposed first implementation checkpoint for owner
+approval: Python security maintenance, followed by infrastructure patches within
+this same phase. Do not call the first checkpoint a completed Phase 2 release.
+
+- Update the Docker Python 3.12 patch while keeping Debian 12 explicit
+  (`3.12.14-slim-bookworm` candidate), and resolve architecture/tag/digest before
+  pinning it and the existing uv 0.12.10 image. Do not silently adopt a different
+  base distribution with a floating `slim` tag.
+- Align root/service `requires-python` and their lock metadata to that Python
+  floor. Keep Django on the 5.2 LTS patch line and target only the eight security
+  entries above plus necessary solver coupling in the service lock. Review the
+  pytest major migration explicitly; do not run an unrestricted lock upgrade or
+  refresh unrelated root tools.
+- Align release-test Python/uv versions and locked installs with PR validation.
+  Keep deployment-control redesign and Action major upgrades out. The release
+  workflow still has development test settings and PostgreSQL 16; the subsequent
+  infrastructure checkpoint must address the planned PostgreSQL 15 alignment.
+- Iterate in isolated local Docker containers. Use the owner's unchanged
+  `data/db/db_2026-09-06_030001.sql.gz` backup for a separate restored PostgreSQL
+  database, never overwrite the running development/reference databases or
+  volumes. Keep private restore data and local credentials out of Git and logs.
+  Retain the full-repository test mount workaround from Phase 0 rather than
+  folding the Docker test-layout repair from Phase 4 into this patch.
+- Before reviewing that checkpoint, run focused and aggregate tests, real
+  PostgreSQL migrations/tests, dev/test/prod builds, controlled real-worker
+  checks, the patch-level browser core and refreshed audits. Select any new
+  pinned audit tools with owner approval; metadata queries alone are not the
+  release gate. No production access or rollout is implied.
+
+The complete Phase 2 scope remains:
 
 1. Update Python within 3.12, Django within 5.2, uv pin and vulnerable Python
    transitive entries. Update pytest as an explicit security-driven major step
