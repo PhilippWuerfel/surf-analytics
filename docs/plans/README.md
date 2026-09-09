@@ -9,7 +9,8 @@ in the [documentation ownership table](../agent-rules/documentation.md#ownership
 
 | Plan | Date | Status |
 |---|---|---|
-| [Repository dependency refresh](2026-09-07-dependency-refresh.md) | 2026-09-07 | Tested checkpoint approved for PR; joint latest-stable Python/PostgreSQL/Redis trial next |
+| [Repository dependency refresh](2026-09-07-dependency-refresh.md) | 2026-09-07 | PR #43 merged; current-stable runtime trial passed; rollout approved |
+| [Runtime production rollout](2026-09-09-runtime-rollout.md) | 2026-09-09 | Approved; independent review complete; CI and verified SSH target pending |
 | [PR 35 button context closeout](2026-09-05-pr35-button-context-closeout.md) | 2026-09-05 | Paused; resume after dependency refresh |
 | [PR 36 chart midnight closeout](2026-09-05-pr36-chart-midnight-closeout.md) | 2026-09-05 | Paused; resume after dependency refresh and PR 35 |
 | [Hardening](2026-06-13-hardening.md) | 2026-06-13 | Active; Phase 3 is next |

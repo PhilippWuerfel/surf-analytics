@@ -176,7 +176,8 @@ The workflow requires this secret and rejects unknown or changed host keys.
 It passes refs and SSH data through environment variables, validates the existing
 release-name format before SSH, limits its GitHub token to `contents: read`,
 and disables credential persistence in both checkouts. Its four action references
-pin the existing v5 actions to full commit SHAs; Python and uv settings are unchanged.
+pin the existing v5 actions to full commit SHAs. Python and uv versions are
+explicitly pinned in the workflow.
 These token settings do not change the VPS's Git credentials.
 
 ### Security Features
@@ -355,6 +356,22 @@ gh workflow run deploy-production.yml --ref v0.0.0
 - GitHub Actions logs: Real-time deployment progress
 - VPS logs: `/tmp/surf-analytics-deploy-logs/`
 - Application health: `https://yourdomain.com/health/`
+
+### PostgreSQL 15 to 18 Upgrade
+
+The runtime update keeps the `postgres_data` volume name but changes its mount
+from `/var/lib/postgresql/data` to `/var/lib/postgresql`. Existing PG15 data must
+not be reused as PG18's data directory. During the approved maintenance window,
+stop writers, make and verify a fresh PG15 dump, stop Compose, and recreate only
+the inspected PostgreSQL volume. Check out the reviewed new commit, start only
+PG18, strictly restore and verify the dump, then trigger the normal tag deployment.
+Do not use `down -v` or deploy the full stack before restoration.
+
+The [active rollout plan](plans/2026-09-09-runtime-rollout.md) contains the exact
+preparation, restore, tag and recovery instructions. It also preserves stopped
+Redis persistence because a return from Redis8 to Redis7 is not assumed safe.
+This is a manual one-time operation, not a new deployment service or CI bypass.
+The plan must be closed after verified rollout and durable guidance retained here.
 
 ### Database Backups
 
