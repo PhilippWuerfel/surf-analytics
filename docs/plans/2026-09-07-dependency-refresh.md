@@ -169,10 +169,12 @@ The owner subsequently approved a separate PR, independent pre-land review and
 manual VPS preparation before tag deployment. Branch
 `chore/runtime-python314-postgres18-redis8` aligns Compose/workflow pins to the
 verified versions, preserving volume names and changing the PG18 mount path.
-The [rollout plan](2026-09-09-runtime-rollout.md) holds the SSH preparation commands
-and recovery boundaries. The operator supplies connection details privately and
-executes each step; the worker only guides. No production migration or deployment
-is claimed. Security review limits remain.
+The [rollout plan](2026-09-09-runtime-rollout.md) holds the agreed simple procedure:
+use the existing backup script, stop Compose, select and recreate only the
+PostgreSQL volume, start PG18, restore with the same script, then deploy by tag.
+There is no separate writer-stop phase with no active users. The operator executes
+each step; the worker only explains and responds to questions. No production
+migration or deployment is claimed. Security review limits remain.
 
 ## Remaining Update Groups
 

@@ -1,80 +1,76 @@
 # Runtime Production Rollout
 
 **Date:** 2026-09-09
-**Status:** Operator-led rollout pending. The worker explains; the operator executes.
+**Status:** Simplified procedure agreed; operator-led rollout pending.
 
 Use your own verified SSH session as `surf`. Run commands individually, replace
 placeholders, and stop on errors. Before downtime, confirm passing review/CI for
 the release commit, the correct production backup configuration, no concurrent
 deployment and the [deployment prerequisites](../production-deployment-guide.md).
-Keep backups and restore logs private. Do not repeat the deletion step.
+Keep the backup private and outside the database volume. Do not repeat deletion.
+The owner confirms there are no active users: back up the running database, then
+stop Compose, without a separate writer-stop phase. Background changes after the
+dump snapshot are not retained after restoration.
 
-## 1. Prepare and stop writers
+## 1. Prepare
 
-Check that the checkout is clean and the new commit is available; record the old
-HEAD for recovery. Fetch only downloads Git data, it does not deploy anything.
+Check that the checkout is clean; fetch the reviewed release commit, including
+the backup script's SQL error-stop fix. Record the old HEAD for recovery.
+Fetching does not deploy anything.
 
 ```bash
 cd /opt/git/surf-analytics
-set -o pipefail
 sudo -u github-actions git status --short
 sudo -u github-actions git fetch origin
-sudo -u github-actions git show -s --oneline REVIEWED_COMMIT_SHA
 sudo -u github-actions git rev-parse HEAD
-docker compose -f docker-compose.prod.yml stop nginx celery-beat
-docker compose -f docker-compose.prod.yml stop --timeout 120 celery-worker surfhub flower
 ```
 
-## 2. Back up while PostgreSQL is still running
+## 2. Create the backup, then stop Compose
 
-Set `BACKUP` to the exact file reported by the existing backup command, outside
-the database volume. Note the session count for comparison after restoration.
-
-```bash
-umask 077
-COMPOSE_FILE=docker-compose.prod.yml ./scripts/backup-database.sh
-BACKUP=/absolute/path/to/the/new-backup.sql.gz
-gzip -t "$BACKUP"
-sha256sum "$BACKUP" > "$BACKUP.sha256"
-docker exec surfhub_db_prod sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT count(*) FROM surf_surfsession;"'
-```
-
-## 3. Stop Compose and remove only PostgreSQL's volume
-
-Read the volume **Name** mounted at `/var/lib/postgresql/data` from the inspection
-output and substitute it below. Keep the backup. **Never use `down -v` or pruning.**
+Use the existing [backup script](../../scripts/BACKUP.md). Note the exact filename
+it reports and use that file for the gzip check. This checks archive integrity,
+not database contents.
 
 ```bash
-docker inspect surfhub_db_prod --format '{{json .Mounts}}'
+./scripts/backup-database.sh
+gzip -t /absolute/path/to/the/new-backup.sql.gz
 docker compose -f docker-compose.prod.yml down
-sha256sum -c "$BACKUP.sha256"
+```
+
+## 3. Select and remove only PostgreSQL's volume
+
+List the volumes, or use your Docker UI. Identify this project's PostgreSQL
+volume and substitute its actual name below. If unsure, ask before deleting.
+Keep the backup and Redis volume. **Never use `down -v` or pruning.**
+
+```bash
+docker volume ls
 docker volume rm ACTUAL_POSTGRES_VOLUME_NAME
 ```
 
 ## 4. Check out the reviewed commit and start only PG18
 
-Use the CI-passing commit shown in the PR. The same Compose volume name is reused;
-expect PostgreSQL 18.6. Keep all other services stopped.
+Use the CI-passing release commit. The same Compose volume name is reused for
+an empty PostgreSQL 18 volume. Keep all other services stopped: the normal tag
+workflow starts the whole stack and has no pause for restoration.
 
 ```bash
 sudo -u github-actions git checkout --detach REVIEWED_COMMIT_SHA
-docker compose -f docker-compose.prod.yml up -d --no-deps --wait --wait-timeout 120 db-postgres
-docker exec surfhub_db_prod postgres --version
+docker compose -f docker-compose.prod.yml up -d --wait db-postgres
 ```
 
-## 5. Restore and compare the session count
+## 5. Restore with the same script
 
-This restore stops on SQL errors, unlike the backup script's current restore mode.
-Require a successful restore and the original count before continuing.
+Replace `BACKUP_TIMESTAMP` with the full timestamp from step 2's filename
+(`db_2026-09-09_140000.sql.gz` means `2026-09-09_140000`). Confirm that the script
+shows the intended backup and target, then type `yes`.
 
 ```bash
-gzip -dc "$BACKUP" | docker compose -f docker-compose.prod.yml exec -T db-postgres \
-  sh -c 'psql -X -v ON_ERROR_STOP=1 --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f -' \
-  > "$BACKUP.restore.log" 2>&1
-docker exec surfhub_db_prod sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT count(*) FROM surf_surfsession;"'
+./scripts/backup-database.sh --restore BACKUP_TIMESTAMP
 ```
 
-On failure, stop and inspect the private log; do not deploy or publish raw logs.
+The updated script stops on SQL errors. Review its output; on failure, stop and
+discuss recovery rather than deploying or blindly repeating the restore.
 
 ## 6. Trigger deployment from your local repository
 
@@ -91,8 +87,9 @@ Flower health. Deployment runs migrations and preserves volumes. Keep the backup
 ## Recovery boundary
 
 Before the tag: stop PG18, recreate only its volume, check out the recorded old
-commit, start only PG15 and strictly restore the original dump. Never start PG15
-against PG18 data. Restoring the backup loses subsequent writes.
+commit, start only PG15 and restore the original dump with the backup script,
+reviewing its output. Never start PG15 against PG18 data. Restoring the backup
+loses subsequent writes.
 
 Redis is neither deleted nor backed up by this PostgreSQL procedure. After Redis8
 has run, do not blindly downgrade it to Redis7: the PostgreSQL backup does not
