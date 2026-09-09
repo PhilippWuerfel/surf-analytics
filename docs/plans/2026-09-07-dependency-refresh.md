@@ -170,8 +170,9 @@ manual VPS preparation before tag deployment. Branch
 `chore/runtime-python314-postgres18-redis8` aligns Compose/workflow pins to the
 verified versions, preserving volume names and changing the PG18 mount path.
 The [rollout plan](2026-09-09-runtime-rollout.md) holds the SSH preparation commands
-and recovery boundaries. SSH target and actual VPS state are not yet established;
-no production migration or deployment is claimed. Security review limits remain.
+and recovery boundaries. The operator supplies connection details privately and
+executes each step; the worker only guides. No production migration or deployment
+is claimed. Security review limits remain.
 
 ## Remaining Update Groups
 

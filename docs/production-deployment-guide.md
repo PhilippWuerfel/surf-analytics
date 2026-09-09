@@ -367,9 +367,10 @@ the inspected PostgreSQL volume. Check out the reviewed new commit, start only
 PG18, strictly restore and verify the dump, then trigger the normal tag deployment.
 Do not use `down -v` or deploy the full stack before restoration.
 
-The [active rollout plan](plans/2026-09-09-runtime-rollout.md) contains the exact
-preparation, restore, tag and recovery instructions. It also preserves stopped
-Redis persistence because a return from Redis8 to Redis7 is not assumed safe.
+The [active rollout plan](plans/2026-09-09-runtime-rollout.md) contains short,
+individual commands for the operator; the worker only explains and checks
+feedback. Redis's volume is left intact, but the PostgreSQL backup does not cover
+Redis recovery: do not blindly downgrade Redis8 persistence to Redis7.
 This is a manual one-time operation, not a new deployment service or CI bypass.
 The plan must be closed after verified rollout and durable guidance retained here.
 
