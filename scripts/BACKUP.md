@@ -48,6 +48,10 @@ crontab -e
 
 Verify: `crontab -l`
 
+Cron reads the script at this path on every run. Updating that file on the VPS
+requires no cron change or restart. The restore-only SQL error handling does not
+change this backup job.
+
 Optional logrotate (`/etc/logrotate.d/db-backup`):
 ```
 /var/log/db-backup.log {
@@ -119,9 +123,10 @@ Restoration is destructive and requires an explicit `yes` confirmation. Select
 the intended Compose file, database and backup before proceeding; stop writers
 and review migration compatibility under a separately approved recovery plan.
 
-The script pipes SQL into `psql` without `ON_ERROR_STOP`, so SQL errors can appear
-without a failing script exit. Inspect restore output and validate the restored
-data; the `Restore complete` message alone is not proof of a successful restore.
+The script uses `psql -v ON_ERROR_STOP=1`: the first SQL error stops restoration
+with a failing exit status and no `Restore complete` message. Previously executed
+statements are not rolled back. Inspect restore output and validate the restored
+data; the completion message alone is not proof of a successful restore.
 
 ### Local development
 

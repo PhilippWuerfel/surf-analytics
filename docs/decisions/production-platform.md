@@ -1,6 +1,6 @@
 # Production Platform
 
-**Last reviewed:** 2026-09-08
+**Last reviewed:** 2026-09-09
 **Status:** Accepted
 
 ## Context
@@ -10,9 +10,17 @@ operate without a separate platform team or a large observability stack.
 
 ## Decision
 
-Run Django, PostgreSQL 15, Redis, Celery workers, Beat, Flower, and nginx with
-Docker Compose on one VPS. Store periodic schedules in PostgreSQL through
-`django-celery-beat`.
+Run Django on Python 3.14, PostgreSQL 18, Redis 8, Celery workers, Beat, Flower,
+and nginx with Docker Compose on one VPS. Store periodic schedules in PostgreSQL
+through `django-celery-beat`.
+
+The owner approved these current-stable runtime targets after isolated combined
+verification. Existing PostgreSQL 15 installations require a one-time logical
+backup/restore into an empty volume; changing the image alone is not an upgrade.
+Keep the Compose volume name and use PostgreSQL 18's `/var/lib/postgresql` mount.
+The [deployment runbook](../production-deployment-guide.md#postgresql-15-to-18-upgrade)
+covers the approved manual preparation before the normal tag-triggered deployment.
+This decision describes the intended configuration, not proof of VPS rollout.
 
 Production refuses to start without required secrets. nginx is the only public
 ingress, terminates TLS, and owns the externally visible HSTS and nosniff

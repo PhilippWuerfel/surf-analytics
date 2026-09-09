@@ -183,7 +183,7 @@ do_restore() {
 
     log "Restoring $backup_file..."
     gunzip -c "$backup_file" | docker compose -f "$COMPOSE_FILE" exec -T "$DB_SERVICE" \
-        psql -U "$DB_USER" -d "$DB_NAME"
+        psql -v ON_ERROR_STOP=1 -U "$DB_USER" -d "$DB_NAME"
     log "Restore complete."
 }
 

@@ -24,7 +24,7 @@ COPY theme/templates ./theme/templates
 RUN cd theme/static_src && npm run build
 
 # ----- BASE BUILD STAGE -----
-FROM python:3.12.14-slim-bookworm@sha256:782412e85d0f0984994c290652577d4018aff08145c85b262bb63dc0c7522254 AS builder
+FROM python:3.14.7-slim-trixie@sha256:cad9a2c871761c413caa6fdd6441c783451e740a48aaeba60ae62a8b53525ef6 AS builder
 
 # set work directory
 WORKDIR /app

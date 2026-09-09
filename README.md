@@ -16,10 +16,10 @@ Personal surf analytics platform for tracking sessions, analyzing conditions, an
 
 | Layer | Technology |
 |-------|-----------|
-| Backend | Django 5.2 + Python 3.12+ |
-| Database | PostgreSQL 15 |
+| Backend | Django 5.2 + Python 3.14 runtime |
+| Database | PostgreSQL 18 |
 | Frontend | HTMX + Alpine.js + Tailwind CSS v4 |
-| Background Tasks | Celery + Redis |
+| Background Tasks | Celery + Redis 8 |
 | Surf Data | Open-Meteo (forecast) + StormGlass (historical) + pyTMD/FES2022b (tides) |
 | Scheduler | Django Celery Beat (database-backed) |
 | Maps | Leaflet.js + OpenStreetMap |
@@ -28,6 +28,12 @@ Personal surf analytics platform for tracking sessions, analyzing conditions, an
 | Deployment | Docker Compose + GitHub Actions CI/CD |
 
 ## Quick Start
+
+**Existing PostgreSQL 15 volumes:** do not run `make up` against them with the
+new image. Back up first, stop the stack, and restore into an empty PG18 volume;
+keep unrelated volumes intact. See the
+[major-upgrade guidance](docs/production-deployment-guide.md#postgresql-15-to-18-upgrade).
+The commands below assume a fresh or already migrated database.
 
 ```bash
 make setup
@@ -101,11 +107,11 @@ database role needs permission to create it. This does not validate Redis delive
 or live workers.
 
 The `Validate application` GitHub workflow runs on PRs, main pushes and manual
-dispatch. It checks the fast suite, PostgreSQL 15 migrations/tests and production
+dispatch. It checks the fast suite, PostgreSQL 18 migrations/tests and production
 image build in separate jobs, with read-only repository permission and no deploy
 steps or production secrets. The existing tag/manual production workflow is
-separate and still uses development settings, PostgreSQL 16 and Redis for its
-test job rather than the isolated PostgreSQL 15 suite. `make ci` is only an alias
+separate and still uses development settings, PostgreSQL 18 and Redis 8 for its
+test job rather than the isolated PostgreSQL 18 suite. `make ci` is only an alias
 for `make check`, not a reproduction of either complete GitHub workflow.
 Deployment changes and production rollout require separate approval.
 

@@ -2,7 +2,7 @@
 
 **Date:** 2026-09-07
 **Last reviewed:** 2026-09-09
-**Status:** Tested checkpoint approved for PR; latest-stable runtime trial next on a separate branch
+**Status:** PR #43 merged; production runtime rollout completed; remaining update groups open
 **Priority:** Dependency refresh before PR 35, then PR 36
 
 ## Goal And Working Agreement
@@ -30,20 +30,22 @@ refactoring, product changes or architecture changes require discussion first.
 `prototypes/` is excluded. Do not update global workstation tooling incidentally.
 Database/server major migrations, a new runtime-image architecture, deployment
 redesign and recurring scanner/reporting infrastructure are not automatic
-prerequisites. PostgreSQL 15 remains the accepted [platform boundary](../decisions/production-platform.md).
-Propose a change only when support, security or a concrete benefit justifies it.
+prerequisites. The owner has now approved the tested Python 3.14/PostgreSQL 18/
+Redis 8 [platform targets](../decisions/production-platform.md) and their bounded
+manual rollout. Do not confuse the repository target with verified VPS state.
 
 ## Current Checkpoint
 
 - Planning/preparation PRs #38/#39 and the narrow deployment fixes #40/#41 are
-  merged. Main at the latest inspection is `d46b1ac`; its application CI passed.
+  merged. Main before the refresh was `d46b1ac`; its application CI passed.
   Production workflow run `34245291710` succeeded for `v0.5.3-security02` at that
   commit. Neither the tag nor that run contains the package updates below.
 - The owner approved publishing `chore/dependency-refresh-review` as one PR on
-  2026-09-09. It includes documentation commits `ae8c002`/`36f7349` (also in open
+  2026-09-09. It includes documentation commits `ae8c002`/`36f7349` (also included in
   PR #42), later plan edits and all nine tested implementation files. The
   transferred implementation is byte-identical to the tested security worktree.
-  This is a review checkpoint, not approval to merge or deploy.
+  PRs #42/#43 are now merged; inspected main is `c4238e2`. Subsequent owner
+  approval covers the runtime rollout below, not unrelated changes.
 - `chore/deployment-script-installer` and the unchanged
   `chore/dependency-refresh-2-security` worktree under
   `data/dependency-refresh-2026-09-07/worktrees/security/` remain preserved.
@@ -139,23 +141,40 @@ proof of VPS exposure. Continue local verification without a source fork; before
 release, check for an index-published fix and confirm the real proxy-only boundary.
 Scientific wheels' bundled native libraries remain a separate review limit.
 
-## Next: Latest-Stable Runtime Trial
+## Latest-Stable Runtime Trial
 
-After the checkpoint PR, use a separate branch to try current stable PostgreSQL,
-Python and Redis releases first (expected major lines 18, 3.14 and 8; verify exact
-published versions). Previous conservative pins are the tested baseline, not the
-final target. This exploration was explicitly approved on 2026-09-09.
+The owner-approved trial on `chore/runtime-current-stable`, based on PR #43 at
+`d78bfb3`, passed on Linux/amd64: conventional Python 3.14.7 / Debian 13 Trixie,
+PostgreSQL 18.6 and Redis 8.10.1. Earlier pins are a comparison baseline, not proof
+that newer runtimes need adaptation.
 
-Start with focused probes: Python locked install/native imports, PostgreSQL restore
-and migrations into a fresh volume with the correct data path, and Redis broker/
-result behavior. Do not mutate existing data or assume major-version downgrade is
-safe. If a failure needs additional implementation, dependency adaptation or custom
-build/migration work, stop and discuss the concrete effort before making it.
+- Trial implementation changes: the candidate Docker Python image pin and
+  root-lock PyYAML 6.0.2 to 6.0.3 for its Python 3.14 wheel. Service dependencies,
+  application/test code and Python minimum-version declarations remain unchanged.
+- Root tooling and service wheel installs/native imports, 128 focused tests and
+  dev/test/prod image builds passed. No source-build workaround was needed.
+- One full application run on Python 3.14 with real PostgreSQL 18 migrations:
+  527 tests passed, including six live-provider tests; coverage 71%. Lint/format
+  and 11 deployment regressions passed. Only fixture-affected checks were rerun.
+- A fresh PG18 volume restore retained the expected 128/373/89 aggregate counts;
+  migrations/no drift, real Redis/Celery retry/countdown/expiry, Beat, Flower HTTP
+  authentication, and non-root Gunicorn health/WhiteNoise CSS checks passed.
+- Copied credentials/schedules were disabled; task resources removed; backup and
+  existing container identities unchanged. PR #43 remains untouched. Private
+  evidence and fixture corrections live under `runtime-trial/` in the evidence root.
 
-Only if the individual probes succeed, run one combined candidate build and the
-relevant full test/runtime checks. Reuse baseline evidence; do not run the whole
-suite or browser matrix once per component. Existing required CI remains intact.
-PostgreSQL 15 remains the deployed architecture until a migration is accepted.
+Necessary targeted package-version updates are allowed; application-code changes,
+custom build paths or extra migration implementation still require discussion.
+The owner subsequently approved a separate PR, independent pre-land review and
+manual VPS preparation before tag deployment. Branch
+`chore/runtime-python314-postgres18-redis8` aligns Compose/workflow pins to the
+verified versions, preserving volume names and changing the PG18 mount path.
+The operator confirmed successful production rollout on 2026-09-09: release
+`v0.5.4-updatepg18redis8` deployed `cc8de34`, with
+[CI and deployment passing](https://github.com/PhilippWuerfel/surf-analytics/actions/runs/34354168302).
+The [completed rollout record](2026-09-09-runtime-rollout.md) retains the agreed
+procedure using the existing backup script and ordinary Docker/Git commands.
+The script now stops restoration on SQL errors. Security review limits remain.
 
 ## Remaining Update Groups
 
