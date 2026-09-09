@@ -171,5 +171,5 @@ class DeploymentSecurityTests(unittest.TestCase):
         self.assertIn("permissions:\n  contents: read\n", WORKFLOW)
         self.assertEqual(WORKFLOW.count("persist-credentials: false"), 2)
         self.assertEqual(
-            len(re.findall(r"uses: [\w/-]+@[0-9a-f]{40} # v5\.", WORKFLOW)), 4
+            len(re.findall(r"uses: [\w/-]+@[0-9a-f]{40} # v\d+\.", WORKFLOW)), 4
         )
