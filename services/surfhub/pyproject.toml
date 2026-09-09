@@ -5,19 +5,19 @@ build-backend = "hatchling.build"
 [project]
 name = "surfhub"
 version = "0.1.0"
-requires-python = ">=3.12.3"
+requires-python = ">=3.12.14"
 dependencies = [
-    "django~=5.2",
+    "django~=5.2.17",
     "sentry-sdk[django]>=2.0",
-    "python-json-logger~=3.3.0",
+    "python-json-logger~=4.2.0",
     "django-tailwind",
     "requests", # For Open-Meteo Marine API integration
     "psycopg2-binary", # PostgreSQL adapter
-    "celery[redis]~=5.4.0", # Background task processing with Redis broker
-    "redis~=5.2.0", # Redis client
-    "flower~=2.0.1", # Celery task monitoring web UI
-    "django-celery-beat~=2.8.1", # Database-backed periodic task scheduling
-    "whitenoise~=6.9.0", # Static file serving for production
+    "celery[redis]~=5.6.3", # Background task processing with Redis broker
+    "redis~=6.4.0", # Redis client
+    "flower~=2.1.0", # Celery task monitoring web UI
+    "django-celery-beat~=2.9.0", # Database-backed periodic task scheduling
+    "whitenoise~=6.12.0", # Static file serving for production
     "django-countries>=7.6.1",
     "astral>=3.2",  # Sunrise/sunset calculation from coordinates
     "timezonefinder>=6.5",  # Derive timezone from coordinates (lat/lng)
