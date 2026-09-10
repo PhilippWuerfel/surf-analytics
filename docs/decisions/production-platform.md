@@ -1,6 +1,6 @@
 # Production Platform
 
-**Last reviewed:** 2026-09-09
+**Last reviewed:** 2026-09-10
 **Status:** Accepted
 
 ## Context
@@ -36,6 +36,25 @@ replacement. The narrow SSH and health-gate fixes do not add build-before-stop
 orchestration or rollback.
 See the [deployment runbook](../production-deployment-guide.md) for installation,
 verification and recovery limits.
+
+### Handled Celery event minimization
+
+The DSN-gated `before_send` hook in
+[`error_reporting.py`](../../services/surfhub/surfhub/error_reporting.py) minimizes
+only events with `extra["celery-job"]` and a last exception mechanism marked
+`handled=True`. Automatic unhandled Celery and non-task events pass through.
+This is additional policy, not a prerequisite for Sentry integration: SDK 2.69.1
+already masks Celery arguments with PII off and scrubs named sensitive fields,
+but not arbitrary exception text. Removing already-masked arguments is redundant.
+
+The filter deliberately replaces exception messages and removes request, user,
+breadcrumbs, `contexts.celery_job`, and extras other than the task name. This
+reduces possible data exposure at the cost of error-specific detail, operation
+history, and correlation/debugging context where present; it does not establish
+that these fields contain sensitive data in this app. Exception types,
+stacktraces (without locals), task name/ID, tags, and other contexts remain.
+This is not comprehensive anonymization. Existing SDK privacy settings, task
+results, and Docker logs are unchanged.
 
 ## Consequences
 
