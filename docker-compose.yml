@@ -44,7 +44,6 @@ services:
       - DJANGO_SETTINGS_MODULE=surfhub.settings.development
     ports:
       - "8000:8000"
-      - "5678:5678"  # debugpy remote debugging
     env_file:
     - ./.envs/.app.dev
     - ./.envs/.secrets.dev
