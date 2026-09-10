@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-import json
 import socket
 from collections.abc import Iterator
-from copy import deepcopy
 from unittest.mock import Mock, patch
 
 import pytest
@@ -20,7 +18,7 @@ from surf.tasks import (
     derive_all_weights,
     update_spot_session_stats,
 )
-from surfhub.error_reporting import _minimize_task_event, configure_sentry
+from surfhub.error_reporting import configure_sentry
 from users.models import CustomUser
 from users.tasks import process_user_analytics, send_user_notification
 from weather.tasks import fetch_forecast_for_spot, update_spot_forecasts
@@ -84,11 +82,7 @@ def events(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[dict]]:
         (derive_all_weights, (), "surf.models.UserSurfSpotPreferences.objects.filter"),
         (
             send_user_notification,
-            (
-                1,
-                "system",
-                {"message": "synthetic-private-payload-must-not-be-exported"},
-            ),
+            (1, "system", {"message": "synthetic notification"}),
             "users.models.CustomUser.objects.get",
         ),
         (update_spot_forecasts, (), "surf.models.SurfSpot.objects.all"),
@@ -97,28 +91,20 @@ def events(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[dict]]:
 def test_swallowed_failure_reports_without_changing_result(
     events: list[dict], task: Task, args: tuple, boundary: str
 ) -> None:
-    marker = "synthetic-private-payload-must-not-be-exported"
-    sentry_sdk.add_breadcrumb(category="http", data={"url": marker})
-    sentry_sdk.set_user({"email": marker})
-    sentry_sdk.set_extra("notification", marker)
-    sentry_sdk.set_context("celery_job", {"kwargs": {"body": marker}})
-    with patch(boundary, side_effect=OperationalError(marker)):
+    message = "synthetic database failure"
+    with patch(boundary, side_effect=OperationalError(message)):
         result = task.apply(args=args, throw=False)
 
     assert result.state == "SUCCESS"
-    assert result.result == {"status": "error", "message": marker}
+    assert result.result == {"status": "error", "message": message}
     assert len(events) == 1
     event = events[0]
-    assert event["extra"] == {"celery-job": {"task_name": task.name}}
+    assert event["extra"]["celery-job"]["task_name"] == task.name
     assert event["tags"]["celery_task_id"] == result.id
     exception = event["exception"]["values"][-1]
     assert exception["type"] == "OperationalError"
     assert exception["mechanism"]["handled"] is True
     assert exception["stacktrace"]["frames"]
-    assert all("vars" not in frame for frame in exception["stacktrace"]["frames"])
-    assert marker not in json.dumps(event)
-    assert not any(event.get(key) for key in ("request", "user", "breadcrumbs"))
-    assert "celery_job" not in event.get("contexts", {})
 
 
 @pytest.mark.parametrize("notification_type", ["system", "surf_alert"])
@@ -213,24 +199,3 @@ def test_retry_handler_does_not_manually_capture() -> None:
         fetch_forecast_for_spot.run(1)
     retry.assert_called_once_with(exc=failure)
     capture.assert_not_called()
-
-
-@pytest.mark.parametrize("task_event", [False, True])
-def test_privacy_callback_preserves_existing_events(task_event: bool) -> None:
-    event = {
-        "extra": {"original": "synthetic"},
-        "exception": {
-            "values": [
-                {
-                    "value": "original message",
-                    "mechanism": {"handled": not task_event},
-                }
-            ]
-        },
-        "breadcrumbs": {"values": [{"message": "original breadcrumb"}]},
-    }
-    if task_event:
-        event["extra"]["celery-job"] = {"task_name": "tests.failure", "args": [1]}
-    original = deepcopy(event)
-    assert _minimize_task_event(event, {}) is event
-    assert event == original

@@ -34,13 +34,6 @@ changing existing logging, returns, batch continuation, or retry behavior.
 Handlers that raise or retry receive no manual capture. Existing specific
 missing-record handlers and no-data returns remain quiet.
 
-Manually captured task events retain exception types, tracebacks, and task
-identity, but omit task arguments, payload contexts, extra data, breadcrumbs, and
-exception message text. Provider errors and notifications can embed private data
-in those fields even with the SDK's default PII capture disabled. This privacy
-filter leaves automatically captured and non-task events unchanged. Existing
-Docker logs remain a separate operational surface.
-
 Protected deployment scripts are installed manually from the reviewed release.
 Required post-deploy setup failures stop the workflow; recovery remains a manual
 operator action. The current script stops the stack before building its
