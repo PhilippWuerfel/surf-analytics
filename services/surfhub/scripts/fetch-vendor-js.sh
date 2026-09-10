@@ -9,11 +9,11 @@ CURL_ARGS=(--fail --location --retry 3 --retry-all-errors --silent --show-error)
 
 mkdir -p "$VENDOR_DIR"/{alpine,htmx,leaflet/images,plotly}
 
-echo "Downloading Alpine.js 3.14.9..."
-curl "${CURL_ARGS[@]}" "https://unpkg.com/alpinejs@3.14.9/dist/cdn.min.js" -o "$VENDOR_DIR/alpine/alpine.min.js"
+echo "Downloading Alpine.js 3.17.2..."
+curl "${CURL_ARGS[@]}" "https://unpkg.com/alpinejs@3.17.2/dist/cdn.min.js" -o "$VENDOR_DIR/alpine/alpine.min.js"
 
-echo "Downloading HTMX 1.9.10..."
-curl "${CURL_ARGS[@]}" "https://unpkg.com/htmx.org@1.9.10/dist/htmx.min.js" -o "$VENDOR_DIR/htmx/htmx.min.js"
+echo "Downloading HTMX 1.9.12..."
+curl "${CURL_ARGS[@]}" "https://unpkg.com/htmx.org@1.9.12/dist/htmx.min.js" -o "$VENDOR_DIR/htmx/htmx.min.js"
 
 echo "Downloading Leaflet 1.9.4..."
 curl "${CURL_ARGS[@]}" "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" -o "$VENDOR_DIR/leaflet/leaflet.js"
@@ -22,8 +22,8 @@ for img in marker-icon.png marker-icon-2x.png marker-shadow.png layers.png layer
   curl "${CURL_ARGS[@]}" "https://unpkg.com/leaflet@1.9.4/dist/images/$img" -o "$VENDOR_DIR/leaflet/images/$img"
 done
 
-echo "Downloading Plotly 2.35.2..."
-curl "${CURL_ARGS[@]}" "https://cdn.plot.ly/plotly-2.35.2.min.js" -o "$VENDOR_DIR/plotly/plotly.min.js"
+echo "Downloading Plotly 4.1.0..."
+curl "${CURL_ARGS[@]}" "https://cdn.plot.ly/plotly-4.1.0.min.js" -o "$VENDOR_DIR/plotly/plotly.min.js"
 
 if command -v sha256sum >/dev/null; then
   (cd "$VENDOR_DIR" && sha256sum --check "$SCRIPT_DIR/vendor.sha256")
