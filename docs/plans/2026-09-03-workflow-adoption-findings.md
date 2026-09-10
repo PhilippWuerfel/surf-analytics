@@ -31,8 +31,8 @@ These original findings no longer describe the checkout:
   The script still stops before building; broader deployment-order proposals
   remain in the dependency plan's separate safety review, not a prerequisite
   added retrospectively to the accepted narrow rollout.
-- Non-deploying PR/main CI and isolated SQLite/PostgreSQL validation are
-  implemented in [merged PR 39](https://github.com/PhilippWuerfel/surf-analytics/pull/39).
+- Non-deploying PR CI and isolated SQLite/PostgreSQL validation are implemented
+  in [merged PR 39](https://github.com/PhilippWuerfel/surf-analytics/pull/39).
   [README validation guidance](../../README.md#validation) describes their scope.
 - Strict SSH host verification, literal shell inputs and read-only workflow
   permissions are implemented in
