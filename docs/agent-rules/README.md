@@ -13,7 +13,7 @@ index. Do not assume clients discover this directory automatically.
 - [`security.md`](security.md): trust boundaries, sensitive data, and external systems.
 - [`testing.md`](testing.md): test boundaries and verification evidence.
 - [`documentation.md`](documentation.md): knowledge ownership and maintenance.
-- [`git-workflow.md`](git-workflow.md): repository state and landing discipline.
+- [`git-workflow.md`](git-workflow.md): repository state, worktree isolation, and landing discipline.
 
 ## Project Rules
 
