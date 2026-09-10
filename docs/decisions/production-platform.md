@@ -32,10 +32,10 @@ settings initialize the SDK for both Django and the worker's Django loader;
 SDK auto-integrations provide capture without duplicate task-failure handlers.
 
 Technical task failures must propagate rather than return an error dictionary.
-Batches that continue independent items raise the first technical failure after
-finishing the batch, producing one event. Normal missing-record and no-data
-returns remain quiet. Retry attempts are not reported; exhausted retries and
-terminal provider quota/rate-limit failures are. Provider limits do not retry on
+Batch tasks stop immediately on technical exceptions; later items are not
+processed. Existing missing-record and no-data returns remain quiet. Retry
+attempts are not reported; exhausted retries and terminal provider quota/rate-limit
+failures are. Provider limits do not retry on
 an interval that cannot resolve them.
 
 Task events retain exception types, tracebacks, and task identity, but omit task

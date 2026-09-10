@@ -139,7 +139,7 @@ def test_expected_user_business_returns_remain_non_failures() -> None:
         assert send_user_notification(1, "unknown")["status"] == "error"
 
 
-def test_stats_batch_continues_after_failure_then_fails() -> None:
+def test_stats_batch_stops_at_first_failure() -> None:
     with (
         patch("surf.models.SurfSession.objects.values_list") as pairs,
         patch("surf.models.SurfSpot.objects.get", return_value=Mock()),
@@ -155,31 +155,45 @@ def test_stats_batch_continues_after_failure_then_fails() -> None:
         result = update_spot_session_stats.apply(throw=False)
     assert result.state == "FAILURE"
     assert isinstance(result.result, RuntimeError)
-    assert collect.call_count == 2
-    assert save.call_count == 1
+    assert collect.call_count == 1
+    save.assert_not_called()
 
 
-def test_stats_batch_skips_deleted_pairs_and_missing_weather() -> None:
+def test_stats_batch_skips_missing_weather() -> None:
     with (
         patch("surf.models.SurfSession.objects.values_list") as pairs,
-        patch(
-            "surf.models.SurfSpot.objects.get",
-            side_effect=[SurfSpot.DoesNotExist, Mock(), Mock()],
-        ),
-        patch(
-            "users.models.CustomUser.objects.get",
-            side_effect=[CustomUser.DoesNotExist, Mock()],
-        ),
+        patch("surf.models.SurfSpot.objects.get", return_value=Mock()),
+        patch("users.models.CustomUser.objects.get", return_value=Mock()),
         patch("surf.tasks._collect_session_weather_stats", return_value=None),
     ):
-        pairs.return_value.distinct.return_value = [(1, 1), (2, 1), (3, 1)]
+        pairs.return_value.distinct.return_value = [(1, 1)]
         result = update_spot_session_stats.apply(throw=False)
     assert result.state == "SUCCESS"
-    assert result.result["skipped_count"] == 3
-    assert result.result["error_count"] == 0
+    assert result.result["skipped_count"] == 1
 
 
-def test_single_spot_skips_user_deleted_after_selection() -> None:
+@pytest.mark.parametrize(
+    ("boundary", "missing"),
+    [
+        ("surf.models.SurfSpot.objects.get", SurfSpot.DoesNotExist),
+        ("users.models.CustomUser.objects.get", CustomUser.DoesNotExist),
+    ],
+)
+def test_stats_batch_does_not_hide_missing_selected_records(
+    boundary: str, missing: type[Exception]
+) -> None:
+    with (
+        patch("surf.models.SurfSession.objects.values_list") as pairs,
+        patch("surf.models.SurfSpot.objects.get", return_value=Mock()),
+        patch(boundary, side_effect=missing),
+    ):
+        pairs.return_value.distinct.return_value = [(1, 1)]
+        result = update_spot_session_stats.apply(throw=False)
+    assert result.state == "FAILURE"
+    assert isinstance(result.result, missing)
+
+
+def test_single_spot_does_not_hide_missing_selected_user() -> None:
     with (
         patch("surf.models.SurfSpot.objects.get", return_value=Mock()),
         patch("surf.models.SurfSession.objects.filter") as sessions,
@@ -189,11 +203,11 @@ def test_single_spot_skips_user_deleted_after_selection() -> None:
     ):
         sessions.return_value.values_list.return_value.distinct.return_value = [1]
         result = update_spot_session_stats_single.apply(args=(1,), throw=False)
-    assert result.state == "SUCCESS"
-    assert result.result["users_updated"] == 0
+    assert result.state == "FAILURE"
+    assert isinstance(result.result, CustomUser.DoesNotExist)
 
 
-def test_preference_batch_continues_after_failure_then_fails() -> None:
+def test_preference_batch_stops_at_first_failure() -> None:
     failed, successful = Mock(), Mock()
     with (
         patch("surf.models.UserSurfSpotPreferences.objects.filter") as prefs,
@@ -209,6 +223,5 @@ def test_preference_batch_continues_after_failure_then_fails() -> None:
         result = derive_all_preferences.apply(throw=False)
     assert result.state == "FAILURE"
     assert isinstance(result.result, RuntimeError)
-    assert derive.call_count == 2
-    assert successful.best_swell_size_min == 1.0
-    successful.save.assert_called_once()
+    assert derive.call_count == 1
+    successful.save.assert_not_called()

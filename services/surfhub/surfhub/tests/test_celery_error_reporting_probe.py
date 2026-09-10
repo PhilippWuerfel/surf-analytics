@@ -222,7 +222,7 @@ def run() -> None:
             ):
                 query.return_value.select_related.return_value = prefs
                 failure(derive_all_preferences)
-                assert derive.call_count == 2  # continue batch, capture only once
+                assert derive.call_count == 1  # stop immediately, capture once
 
             with (
                 patch(

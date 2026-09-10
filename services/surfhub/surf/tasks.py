@@ -122,49 +122,31 @@ def update_spot_session_stats() -> dict:
 
         updated_count = 0
         skipped_count = 0
-        error_count = 0
-        first_error = None
 
         for spot_id, user_id in spot_user_pairs:
-            try:
-                spot = SurfSpot.objects.get(id=spot_id)
-                user = user_model.objects.get(id=user_id)
+            spot = SurfSpot.objects.get(id=spot_id)
+            user = user_model.objects.get(id=user_id)
 
-                stats = _collect_session_weather_stats(spot, user)
-                if stats is None:
-                    skipped_count += 1
-                    continue
-
-                defaults = _compute_stats_defaults(stats)
-                SurfSpotSessionStats.objects.update_or_create(
-                    spot=spot, user=user, defaults=defaults
-                )
-                updated_count += 1
-
-            except (SurfSpot.DoesNotExist, user_model.DoesNotExist):
-                # A record may be deleted after the batch was selected.
+            stats = _collect_session_weather_stats(spot, user)
+            if stats is None:
                 skipped_count += 1
-            except Exception as e:
-                first_error = first_error or e
-                error_count += 1
-                logger.error(
-                    f"Error updating metrics for spot={spot_id} user={user_id}: {e}"
-                )
+                continue
+
+            defaults = _compute_stats_defaults(stats)
+            SurfSpotSessionStats.objects.update_or_create(
+                spot=spot, user=user, defaults=defaults
+            )
+            updated_count += 1
 
         logger.info(
             f"Session metrics update completed: {updated_count} updated, "
-            f"{skipped_count} skipped, {error_count} errors"
+            f"{skipped_count} skipped"
         )
-
-        if first_error is not None:
-            # Finish independent pairs, but expose one task failure to Celery/Sentry.
-            raise first_error
 
         return {
             "status": "completed",
             "updated_count": updated_count,
             "skipped_count": skipped_count,
-            "error_count": error_count,
             "total_pairs": len(spot_user_pairs),
         }
 
@@ -195,10 +177,7 @@ def update_spot_session_stats_single(spot_id: int) -> dict:
 
         updated_count = 0
         for user_id in user_ids:
-            try:
-                user = user_model.objects.get(id=user_id)
-            except user_model.DoesNotExist:
-                continue
+            user = user_model.objects.get(id=user_id)
             stats = _collect_session_weather_stats(spot, user)
             if stats is None:
                 continue
@@ -236,38 +215,26 @@ def derive_all_preferences() -> dict:
             auto_derive_preferences=True
         ).select_related("spot", "user")
 
-        updated = skipped = errors = 0
-        first_error = None
+        updated = skipped = 0
         for pref in prefs_qs:
-            try:
-                suggestions = derive_spot_preferences(pref.spot, pref.user)
-                if suggestions is None:
-                    skipped += 1
-                    continue
-                for field, value in suggestions.items():
-                    setattr(pref, field, value)
-                pref.save(update_fields=list(suggestions.keys()))
-                updated += 1
-            except Exception as e:
-                first_error = first_error or e
-                errors += 1
-                logger.error(
-                    f"Error deriving prefs for user={pref.user_id} "
-                    f"spot={pref.spot_id}: {e}"
-                )
+            suggestions = derive_spot_preferences(pref.spot, pref.user)
+            if suggestions is None:
+                skipped += 1
+                continue
+            for field, value in suggestions.items():
+                setattr(pref, field, value)
+            pref.save(update_fields=list(suggestions.keys()))
+            updated += 1
 
         logger.info(
             f"Preference derivation: {updated} updated, "
-            f"{skipped} skipped (insufficient data), {errors} errors"
+            f"{skipped} skipped (insufficient data)"
         )
-        if first_error is not None:
-            raise first_error
 
         return {
             "status": "completed",
             "updated": updated,
             "skipped": skipped,
-            "errors": errors,
         }
 
     except Exception as e:
