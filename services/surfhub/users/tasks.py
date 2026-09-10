@@ -2,6 +2,7 @@
 
 import logging
 
+import sentry_sdk
 from celery import shared_task
 
 logger = logging.getLogger(__name__)
@@ -41,6 +42,7 @@ def send_user_notification(user_id, notification_type, data=None):
         logger.error(f"User {user_id} does not exist")
         return {"status": "error", "message": "User not found"}
     except Exception as e:
+        sentry_sdk.capture_exception(e)
         logger.error(f"Error sending notification to user {user_id}: {str(e)}")
         return {"status": "error", "message": str(e)}
 
@@ -95,6 +97,7 @@ def process_user_analytics(user_id):
         logger.error(f"User {user_id} does not exist")
         return {"status": "error", "message": "User not found"}
     except Exception as e:
+        sentry_sdk.capture_exception(e)
         logger.error(f"Error processing analytics for user {user_id}: {str(e)}")
         return {"status": "error", "message": str(e)}
 
@@ -137,6 +140,7 @@ def cleanup_inactive_users():
         }
 
     except Exception as e:
+        sentry_sdk.capture_exception(e)
         logger.error(f"Error in user cleanup: {str(e)}")
         return {"status": "error", "message": str(e)}
 
@@ -163,6 +167,7 @@ def _send_surf_alert(user, data):
         }
 
     except Exception as e:
+        sentry_sdk.capture_exception(e)
         logger.error(f"Error sending surf alert: {str(e)}")
         return {"status": "error", "message": str(e)}
 
@@ -183,6 +188,7 @@ def _send_system_notification(user, data):
         }
 
     except Exception as e:
+        sentry_sdk.capture_exception(e)
         logger.error(f"Error sending system notification: {str(e)}")
         return {"status": "error", "message": str(e)}
 

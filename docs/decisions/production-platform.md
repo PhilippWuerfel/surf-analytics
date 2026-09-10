@@ -1,6 +1,6 @@
 # Production Platform
 
-**Last reviewed:** 2026-09-09
+**Last reviewed:** 2026-09-10
 **Status:** Accepted
 
 ## Context
@@ -26,8 +26,13 @@ Production refuses to start without required secrets. nginx is the only public
 ingress, terminates TLS, and owns the externally visible HSTS and nosniff
 headers. Django trusts its forwarded HTTPS signal, applies secure-cookie and
 aligned HSTS settings, and runs deploy checks with warnings treated as failures.
-Use optional DSN-gated Sentry for unhandled server errors with PII, request
-bodies, local variables, and log capture off.
+Use optional DSN-gated Sentry for unhandled Django errors and Celery exceptions
+with PII, request bodies, local variables, and log capture off. Production settings
+initialize the SDK; its Celery auto-integration handles propagated exceptions.
+Task handlers that swallow technical exceptions explicitly capture them without
+changing existing logging, returns, batch continuation, or retry behavior.
+Handlers that raise or retry receive no manual capture. Existing specific
+missing-record handlers and no-data returns remain quiet.
 
 Protected deployment scripts are installed manually from the reviewed release.
 Required post-deploy setup failures stop the workflow; recovery remains a manual

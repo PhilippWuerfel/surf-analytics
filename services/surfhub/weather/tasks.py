@@ -3,6 +3,7 @@
 import logging
 from datetime import timedelta
 
+import sentry_sdk
 from celery import shared_task
 from django.conf import settings
 from django.utils import timezone
@@ -97,6 +98,7 @@ def update_spot_forecasts():
         }
 
     except Exception as e:
+        sentry_sdk.capture_exception(e)
         logger.error(f"Error dispatching forecast updates: {e}")
         return {"status": "error", "message": str(e)}
 

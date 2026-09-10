@@ -3,6 +3,7 @@
 import logging
 from datetime import timedelta
 
+import sentry_sdk
 from celery import shared_task
 
 logger = logging.getLogger(__name__)
@@ -141,6 +142,7 @@ def update_spot_session_stats():
                 updated_count += 1
 
             except Exception as e:
+                sentry_sdk.capture_exception(e)
                 error_count += 1
                 logger.error(
                     f"Error updating metrics for spot={spot_id} user={user_id}: {e}"
@@ -160,6 +162,7 @@ def update_spot_session_stats():
         }
 
     except Exception as e:
+        sentry_sdk.capture_exception(e)
         logger.error(f"Error in session metrics update: {str(e)}")
         return {"status": "error", "message": str(e)}
 
@@ -209,6 +212,7 @@ def update_spot_session_stats_single(spot_id):
         logger.error(f"Spot {spot_id} does not exist")
         return {"status": "error", "spot_id": spot_id, "message": "Spot not found"}
     except Exception as e:
+        sentry_sdk.capture_exception(e)
         logger.error(f"Error updating metrics for spot {spot_id}: {str(e)}")
         return {"status": "error", "spot_id": spot_id, "message": str(e)}
 
@@ -236,6 +240,7 @@ def derive_all_preferences():
                 pref.save(update_fields=list(suggestions.keys()))
                 updated += 1
             except Exception as e:
+                sentry_sdk.capture_exception(e)
                 errors += 1
                 logger.error(
                     f"Error deriving prefs for user={pref.user_id} "
@@ -254,6 +259,7 @@ def derive_all_preferences():
         }
 
     except Exception as e:
+        sentry_sdk.capture_exception(e)
         logger.error(f"Error in preference derivation: {e}")
         return {"status": "error", "message": str(e)}
 
@@ -280,5 +286,6 @@ def derive_all_weights():
         return {"status": "completed", "updated": updated}
 
     except Exception as e:
+        sentry_sdk.capture_exception(e)
         logger.error(f"Error in weight derivation: {e}")
         return {"status": "error", "message": str(e)}
