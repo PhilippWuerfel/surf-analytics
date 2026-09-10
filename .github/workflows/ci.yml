@@ -2,8 +2,7 @@ name: Validate application
 
 on:
   pull_request:
-  push:
-    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions:
@@ -21,6 +20,7 @@ env:
 jobs:
   fast:
     name: Lint and fast tests
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -48,6 +48,7 @@ jobs:
 
   postgres:
     name: PostgreSQL migrations and tests
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
@@ -97,6 +98,7 @@ jobs:
 
   image:
     name: Production image build
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

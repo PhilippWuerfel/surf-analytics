@@ -106,9 +106,10 @@ cache and eager task settings. pytest creates a separate test database; the
 database role needs permission to create it. This does not validate Redis delivery
 or live workers.
 
-The `Validate application` GitHub workflow runs on PRs, main pushes and manual
-dispatch. It checks the fast suite, PostgreSQL 18 migrations/tests and production
-image build in separate jobs, with read-only repository permission and no deploy
+The `Validate application` GitHub workflow runs on non-draft PRs and manual
+dispatch. Draft PRs are skipped until they are marked ready for review. It
+checks the fast suite, PostgreSQL 18 migrations/tests and production image
+build in separate jobs, with read-only repository permission and no deploy
 steps or production secrets. The existing tag/manual production workflow is
 separate and still uses development settings, PostgreSQL 18 and Redis 8 for its
 test job rather than the isolated PostgreSQL 18 suite. `make ci` is only an alias

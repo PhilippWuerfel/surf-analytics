@@ -58,7 +58,7 @@ github-actions ALL=(root) NOPASSWD: /opt/deployment-scripts/deploy-production.sh
 Version-tag pushes and manual dispatch run the test job before deployment.
 Use an existing release tag for manual dispatch; refs must match
 `vMAJOR.MINOR.PATCH` with an optional alphanumeric suffix such as `-rc1`.
-Ordinary PR/main verification is separate in [`ci.yml`](../.github/workflows/ci.yml)
+Ordinary PR verification is separate in [`ci.yml`](../.github/workflows/ci.yml)
 and cannot deploy.
 
 1. **Pre-Deploy Stage** - Runs as `github-actions` user
