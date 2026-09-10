@@ -188,9 +188,11 @@ starting each remaining group, not from an old inventory.
 2. **Scientific/tide packages:** web/validation/logging and the coupled async
    group are now tested locally. Update scientific/tide packages separately so
    numerical changes and bundled native-library updates are visible.
-3. **Developer tools:** align root/service Ruff and hooks; match Django stubs to
-   Django before assessing mypy changes. Do not turn this into an unrelated
-   whole-repository typing cleanup.
+3. **Developer tools:** Ruff is aligned at 0.16.6 (PR #46 merged). The Mypy 2.3.1 /
+   Django-stubs 6.1.0 candidate has partial upstream support for Django 5.2.
+   Typecheck remains failing: 274 → 275 errors (two new User-model diagnostics,
+   one resolved). The owner accepts this in the tool-only update; application
+   code and checker settings stay unchanged. Typing cleanup is separate work.
 4. **Frontend:** align a supported Node toolchain, then npm build dependencies.
    Update downloaded libraries separately where major compatibility changes
    deserve focused checks. Keep URLs and reviewed checksums together.
