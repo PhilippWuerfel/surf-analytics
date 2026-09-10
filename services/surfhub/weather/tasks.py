@@ -375,13 +375,13 @@ TIDE_EXTRACTION_DELAY_SECONDS = 30  # Stagger between per-spot extraction tasks 
 
 
 @shared_task(bind=True, max_retries=2, default_retry_delay=60)
-def extract_tide_for_spot(self, spot_id):
+def extract_tide_for_spot(self, spot_id: int) -> dict:
     """Extract FES2022b harmonic constants for a spot and store in TideConstituent."""
     try:
         from surf.models import SurfSpot
 
         from .models import TideConstituent
-        from .tide import extract_constituents
+        from .tide import TideModelError, TideNoCoverageError, extract_constituents
 
         spot = SurfSpot.objects.get(id=spot_id)
         model_dir = getattr(settings, "TIDE_MODEL_DIR", "/data/fes2022b")
@@ -407,16 +407,18 @@ def extract_tide_for_spot(self, spot_id):
     except SurfSpot.DoesNotExist:
         logger.error("Spot %d not found for tide extraction", spot_id)
         return {"status": "error", "spot_id": spot_id, "message": "Spot not found"}
-    except FileNotFoundError:
-        logger.warning(
-            "FES model files not available, skipping tide extraction for spot %d",
-            spot_id,
-        )
+    except TideNoCoverageError as exc:
+        logger.warning("Skipping tide extraction for spot %d: %s", spot_id, exc)
         return {
             "status": "skipped",
             "spot_id": spot_id,
-            "message": "Model files not found",
+            "reason": "no_coverage",
+            "message": str(exc),
         }
+    except TideModelError:
+        # Invalid local files need operator attention, not an automatic retry.
+        # Extraction validates everything before the existing data is replaced.
+        raise
     except Exception as e:
         logger.error("Error extracting tide for spot %d: %s", spot_id, e)
         raise self.retry(exc=e) from e
