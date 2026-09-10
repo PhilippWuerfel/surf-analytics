@@ -49,8 +49,8 @@ RUN uv pip install --python /usr/local/bin/python --no-cache pip==26.2.1
 COPY pyproject.toml uv.lock ./
 
 # Install dependencies from lock file to Docker-specific venv.
-# --no-default-groups excludes the dev dependency group (ruff/mypy/browser-reload/
-# debugpy) so it never reaches the prod image; dev/test stages re-sync to add it.
+# --no-default-groups excludes the dev dependency group (ruff/mypy/django-stubs)
+# so it never reaches the prod image; dev/test stages re-sync to add it.
 ENV UV_PROJECT_ENVIRONMENT=/app/.venv-docker
 RUN uv sync --locked --no-default-groups
 

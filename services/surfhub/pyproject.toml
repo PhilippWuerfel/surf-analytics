@@ -71,8 +71,6 @@ dev = [
     "ruff>=0.16.6",
     "mypy>=1.10",
     "django-stubs>=5.0",
-    "django-browser-reload>=1.18",  # dev-only live reload (not wired into prod)
-    "debugpy>=1.8",  # VS Code remote debugging support
 ]
 
 [tool.mypy]
