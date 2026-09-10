@@ -100,7 +100,7 @@ def _compute_stats_defaults(stats):
 
 
 @shared_task
-def update_spot_session_stats():
+def update_spot_session_stats() -> dict:
     """Update session-based stats for all spot+user combinations.
 
     Calculates avg min/max and true min/max for swell and wind conditions
@@ -123,6 +123,7 @@ def update_spot_session_stats():
         updated_count = 0
         skipped_count = 0
         error_count = 0
+        first_error = None
 
         for spot_id, user_id in spot_user_pairs:
             try:
@@ -140,7 +141,11 @@ def update_spot_session_stats():
                 )
                 updated_count += 1
 
+            except (SurfSpot.DoesNotExist, user_model.DoesNotExist):
+                # A record may be deleted after the batch was selected.
+                skipped_count += 1
             except Exception as e:
+                first_error = first_error or e
                 error_count += 1
                 logger.error(
                     f"Error updating metrics for spot={spot_id} user={user_id}: {e}"
@@ -150,6 +155,10 @@ def update_spot_session_stats():
             f"Session metrics update completed: {updated_count} updated, "
             f"{skipped_count} skipped, {error_count} errors"
         )
+
+        if first_error is not None:
+            # Finish independent pairs, but expose one task failure to Celery/Sentry.
+            raise first_error
 
         return {
             "status": "completed",
@@ -161,11 +170,11 @@ def update_spot_session_stats():
 
     except Exception as e:
         logger.error(f"Error in session metrics update: {str(e)}")
-        return {"status": "error", "message": str(e)}
+        raise
 
 
 @shared_task
-def update_spot_session_stats_single(spot_id):
+def update_spot_session_stats_single(spot_id: int) -> dict:
     """Update session-based stats for a single surf spot (all users)."""
     try:
         from django.contrib.auth import get_user_model
@@ -186,7 +195,10 @@ def update_spot_session_stats_single(spot_id):
 
         updated_count = 0
         for user_id in user_ids:
-            user = user_model.objects.get(id=user_id)
+            try:
+                user = user_model.objects.get(id=user_id)
+            except user_model.DoesNotExist:
+                continue
             stats = _collect_session_weather_stats(spot, user)
             if stats is None:
                 continue
@@ -210,11 +222,11 @@ def update_spot_session_stats_single(spot_id):
         return {"status": "error", "spot_id": spot_id, "message": "Spot not found"}
     except Exception as e:
         logger.error(f"Error updating metrics for spot {spot_id}: {str(e)}")
-        return {"status": "error", "spot_id": spot_id, "message": str(e)}
+        raise
 
 
 @shared_task
-def derive_all_preferences():
+def derive_all_preferences() -> dict:
     """Re-derive P25-P75 preference ranges for all opted-in user+spot pairs."""
     try:
         from surf.models import UserSurfSpotPreferences
@@ -225,6 +237,7 @@ def derive_all_preferences():
         ).select_related("spot", "user")
 
         updated = skipped = errors = 0
+        first_error = None
         for pref in prefs_qs:
             try:
                 suggestions = derive_spot_preferences(pref.spot, pref.user)
@@ -236,6 +249,7 @@ def derive_all_preferences():
                 pref.save(update_fields=list(suggestions.keys()))
                 updated += 1
             except Exception as e:
+                first_error = first_error or e
                 errors += 1
                 logger.error(
                     f"Error deriving prefs for user={pref.user_id} "
@@ -246,6 +260,9 @@ def derive_all_preferences():
             f"Preference derivation: {updated} updated, "
             f"{skipped} skipped (insufficient data), {errors} errors"
         )
+        if first_error is not None:
+            raise first_error
+
         return {
             "status": "completed",
             "updated": updated,
@@ -255,11 +272,11 @@ def derive_all_preferences():
 
     except Exception as e:
         logger.error(f"Error in preference derivation: {e}")
-        return {"status": "error", "message": str(e)}
+        raise
 
 
 @shared_task
-def derive_all_weights():
+def derive_all_weights() -> dict:
     """Write default scoring weights for all opted-in user+spot pairs.
 
     Today: writes DEFAULT_WEIGHTS. Future: replace body with data-driven computation.
@@ -281,4 +298,4 @@ def derive_all_weights():
 
     except Exception as e:
         logger.error(f"Error in weight derivation: {e}")
-        return {"status": "error", "message": str(e)}
+        raise

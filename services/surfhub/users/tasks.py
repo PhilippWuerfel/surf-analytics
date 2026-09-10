@@ -1,6 +1,10 @@
 """Background tasks for user management and notifications."""
 
 import logging
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .models import CustomUser
 
 from celery import shared_task
 
@@ -8,7 +12,9 @@ logger = logging.getLogger(__name__)
 
 
 @shared_task
-def send_user_notification(user_id, notification_type, data=None):
+def send_user_notification(
+    user_id: int, notification_type: str, data: dict | None = None
+) -> dict:
     """Send notifications to users about surf conditions or system updates.
 
     Args:
@@ -27,9 +33,9 @@ def send_user_notification(user_id, notification_type, data=None):
         logger.info(f"Sending {notification_type} notification to user {user_id}")
 
         if notification_type == "surf_alert":
-            return _send_surf_alert(user, data)
+            return _send_surf_alert(user, {} if data is None else data)
         elif notification_type == "system":
-            return _send_system_notification(user, data)
+            return _send_system_notification(user, {} if data is None else data)
         else:
             logger.warning(f"Unknown notification type: {notification_type}")
             return {
@@ -42,11 +48,11 @@ def send_user_notification(user_id, notification_type, data=None):
         return {"status": "error", "message": "User not found"}
     except Exception as e:
         logger.error(f"Error sending notification to user {user_id}: {str(e)}")
-        return {"status": "error", "message": str(e)}
+        raise
 
 
 @shared_task
-def process_user_analytics(user_id):
+def process_user_analytics(user_id: int) -> dict:
     """Process analytics for a specific user's surf sessions.
 
     This task analyzes user's surfing patterns, preferences,
@@ -96,11 +102,11 @@ def process_user_analytics(user_id):
         return {"status": "error", "message": "User not found"}
     except Exception as e:
         logger.error(f"Error processing analytics for user {user_id}: {str(e)}")
-        return {"status": "error", "message": str(e)}
+        raise
 
 
 @shared_task
-def cleanup_inactive_users():
+def cleanup_inactive_users() -> dict:
     """Clean up data for inactive users to maintain system performance.
 
     This task identifies users who haven't been active for a long time
@@ -138,10 +144,10 @@ def cleanup_inactive_users():
 
     except Exception as e:
         logger.error(f"Error in user cleanup: {str(e)}")
-        return {"status": "error", "message": str(e)}
+        raise
 
 
-def _send_surf_alert(user, data):
+def _send_surf_alert(user: "CustomUser", data: dict) -> dict:
     """Send surf condition alert to user."""
     try:
         spot_name = data.get("spot_name", "Unknown Spot")
@@ -164,10 +170,10 @@ def _send_surf_alert(user, data):
 
     except Exception as e:
         logger.error(f"Error sending surf alert: {str(e)}")
-        return {"status": "error", "message": str(e)}
+        raise
 
 
-def _send_system_notification(user, data):
+def _send_system_notification(user: "CustomUser", data: dict) -> dict:
     """Send system notification to user."""
     try:
         subject = data.get("subject", "SurfHub Notification")
@@ -184,7 +190,7 @@ def _send_system_notification(user, data):
 
     except Exception as e:
         logger.error(f"Error sending system notification: {str(e)}")
-        return {"status": "error", "message": str(e)}
+        raise
 
 
 def _get_favorite_spots(sessions):

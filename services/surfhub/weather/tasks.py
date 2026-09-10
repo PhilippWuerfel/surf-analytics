@@ -3,11 +3,15 @@
 import logging
 from datetime import timedelta
 
-from celery import shared_task
+from celery import Task, shared_task
 from django.conf import settings
 from django.utils import timezone
 
-from .services import WeatherServiceManager
+from .services import (
+    QuotaExceededError,
+    RateLimitExceededError,
+    WeatherServiceManager,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +67,7 @@ FORECAST_DELAY_SECONDS = (
 
 
 @shared_task
-def update_spot_forecasts():
+def update_spot_forecasts() -> dict:
     """Dispatch forecast fetch tasks for all surf spots with staggered delays.
 
     Orchestrator task run periodically (e.g., every hour). Dispatches individual
@@ -98,7 +102,7 @@ def update_spot_forecasts():
 
     except Exception as e:
         logger.error(f"Error dispatching forecast updates: {e}")
-        return {"status": "error", "message": str(e)}
+        raise
 
 
 @shared_task(bind=True, max_retries=2, default_retry_delay=300)
@@ -237,7 +241,9 @@ def analyze_historical_data_gaps(self):
 
 
 @shared_task(bind=True, max_retries=3, default_retry_delay=900)  # 15 min retry delay
-def fetch_historical_conditions_date_range(self, spot_id, start_date_str, end_date_str):
+def fetch_historical_conditions_date_range(
+    self: Task, spot_id: int, start_date_str: str, end_date_str: str
+) -> dict:
     """Fetch 24-hour historical surf conditions for a date range at a specific spot.
 
     Uses StormGlass Historical API to retrieve complete daily surf conditions.
@@ -298,68 +304,33 @@ def fetch_historical_conditions_date_range(self, spot_id, start_date_str, end_da
         # Fetch historical data using WeatherServiceManager
         weather_service = WeatherServiceManager()
 
-        # Get historical weather data for the date range (let it fail where it actually fails)
-        try:
-            raw_data = weather_service.historical_service.get_raw_data(
-                float(spot.latitude),
-                float(spot.longitude),
-                start_date=start_date,
-                end_date=end_date,
-            )
-            from weather.models import WeatherData
+        raw_data = weather_service.historical_service.get_raw_data(
+            float(spot.latitude),
+            float(spot.longitude),
+            start_date=start_date,
+            end_date=end_date,
+        )
+        WeatherData.create_from_stormglass(spot, raw_data)
 
-            # Save raw StormGlass data to database
-            WeatherData.create_from_stormglass(spot, raw_data)
-
-            logger.info(
-                f"Successfully fetched and saved {len(raw_data)} hours of historical data for {spot.name} ({date_range_str})"
-            )
-            return {
-                "status": "success",
-                "spot_id": spot_id,
-                "spot_name": spot.name,
-                "date_range": f"{start_date_str} to {end_date_str}",
-                "hours_fetched": len(raw_data),
-            }
-        except Exception as e:
-            # Import here to avoid circular imports
-            from weather.services import (
-                APIRequestFailedError,
-                QuotaExceededError,
-                RateLimitExceededError,
-            )
-
-            if isinstance(e, RateLimitExceededError):
-                logger.warning(
-                    f"Rate limit exceeded for {spot.name} ({date_range_str}) - not retrying"
-                )
-                # Don't retry rate limit errors - fail immediately with clear message
-                raise RateLimitExceededError(
-                    f"StormGlass daily rate limit exceeded for {spot.name} ({date_range_str}). "
-                    f"Try again tomorrow."
-                ) from e
-            elif isinstance(e, QuotaExceededError):
-                logger.warning(
-                    f"API quota exceeded for {spot.name} ({date_range_str}) - not retrying"
-                )
-                # Don't retry quota errors - fail immediately with clear message
-                raise QuotaExceededError(
-                    f"StormGlass API quota exceeded for {spot.name} ({date_range_str}). "
-                    f"Upgrade plan or wait for billing cycle reset."
-                ) from e
-            elif isinstance(e, APIRequestFailedError):
-                logger.error(
-                    f"API request failed for {spot.name} ({date_range_str}): {str(e)}"
-                )
-                # Let Celery retry with exponential backoff for network/API issues
-                raise self.retry(exc=e) from e
-            else:
-                # Unknown error, let it bubble up
-                raise
+        logger.info(
+            f"Successfully fetched and saved {len(raw_data)} hours of historical data for {spot.name} ({date_range_str})"
+        )
+        return {
+            "status": "success",
+            "spot_id": spot_id,
+            "spot_name": spot.name,
+            "date_range": f"{start_date_str} to {end_date_str}",
+            "hours_fetched": len(raw_data),
+        }
 
     except SurfSpot.DoesNotExist:
         logger.error(f"SurfSpot {spot_id} not found for historical data fetch")
         return {"status": "error", "reason": "spot_not_found"}
+
+    except (RateLimitExceededError, QuotaExceededError):
+        # Provider limits cannot recover on this retry schedule. Keep the final
+        # failure visible in Celery/Sentry without futile retries.
+        raise
 
     except Exception as e:
         logger.error(
