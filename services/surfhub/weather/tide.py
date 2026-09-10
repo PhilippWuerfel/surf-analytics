@@ -1,8 +1,7 @@
 import cmath
-import glob
 import logging
-import os
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import numpy as np
 import pyTMD.predict
@@ -15,52 +14,106 @@ _EPOCH_1992 = datetime(1992, 1, 1, 0, 0, 0, tzinfo=UTC)
 _CROP_BUFFER = 1.0  # degrees around spot for geographic subsetting
 
 
-def extract_constituents(lat, lon, model_dir):
+FES_CONSTITUENTS = frozenset(
+    "2n2 eps2 j1 k1 k2 l2 lambda2 m2 m3 m4 m6 m8 mf mks2 mm mn4 ms4 msf "
+    "msqm mtm mu2 n2 n4 nu2 o1 p1 q1 r2 s1 s2 s4 sa ssa t2".split()
+)
+
+
+class TideModelError(ValueError):
+    """The configured FES dataset is incomplete, unreadable or invalid."""
+
+
+class TideNoCoverageError(ValueError):
+    """All constituents lack coverage at this location; not a dataset failure."""
+
+
+def extract_constituents(
+    lat: float, lon: float, model_dir: str | Path
+) -> dict[str, list[float]]:
     """Extract FES2022b harmonic constants for a single lat/lon.
 
     Loads each constituent file individually with geographic subsetting
     to keep memory under 5 MB. Returns dict for JSON serialization.
 
-    Returns: {constituent_name: [real_part, imag_part], ...}
+    Returns all 34 constants: {constituent_name: [real_part, imag_part], ...}.
+    Raises TideModelError rather than returning a partial/invalid result.
+    Fully masked locations raise TideNoCoverageError for per-spot handling.
     """
     lon_360 = lon % 360
-
-    files = sorted(glob.glob(os.path.join(model_dir, "*_fes2022.nc")))
-    if not files:
-        raise FileNotFoundError(f"No FES2022b files found in {model_dir}")
+    directory = Path(model_dir)
+    expected = {f"{name}_fes2022.nc" for name in FES_CONSTITUENTS}
+    if not directory.is_dir():
+        raise TideModelError(
+            f"FES2022b directory unavailable: {directory}. Check TIDE_MODEL_DIR and the read-only mount."
+        )
+    actual = {path.name for path in directory.glob("*_fes2022.nc")}
+    if actual != expected:
+        raise TideModelError(
+            f"FES2022b file inventory invalid in {directory}: "
+            f"missing={sorted(expected - actual)}, unexpected={sorted(actual - expected)}. "
+            "Install all 34 ocean_tide_extrapolated constituent files."
+        )
 
     constants = {}
-    for f in files:
-        cons_name = os.path.basename(f).replace("_fes2022.nc", "")
+    for cons_name in sorted(FES_CONSTITUENTS):
+        path = directory / f"{cons_name}_fes2022.nc"
+        try:
+            with xr.open_dataset(path) as ds:
+                if (
+                    ds["amplitude"].attrs.get("units") != "cm"
+                    or ds["phase"].attrs.get("units") != "degrees"
+                ):
+                    raise ValueError("expected amplitude in cm and phase in degrees")
+                subset = ds.sel(
+                    lat=slice(lat - _CROP_BUFFER, lat + _CROP_BUFFER),
+                    lon=slice(lon_360 - _CROP_BUFFER, lon_360 + _CROP_BUFFER),
+                ).load()
 
-        ds = xr.open_dataset(f)
-        subset = ds.sel(
-            lat=slice(lat - _CROP_BUFFER, lat + _CROP_BUFFER),
-            lon=slice(lon_360 - _CROP_BUFFER, lon_360 + _CROP_BUFFER),
-        ).load()
-        ds.close()
+            if not subset.lat.size or not subset.lon.size:
+                continue
+            amp_interp = RegularGridInterpolator(
+                (subset.lat.values, subset.lon.values),
+                subset["amplitude"].values,
+                bounds_error=False,
+                fill_value=np.nan,
+            )
+            phase_interp = RegularGridInterpolator(
+                (subset.lat.values, subset.lon.values),
+                subset["phase"].values,
+                bounds_error=False,
+                fill_value=np.nan,
+            )
 
-        amp_interp = RegularGridInterpolator(
-            (subset.lat.values, subset.lon.values),
-            subset["amplitude"].values,
-            bounds_error=False,
-            fill_value=np.nan,
+            a = float(amp_interp(np.array([[lat, lon_360]]))[0])
+            p = float(phase_interp(np.array([[lat, lon_360]]))[0])
+
+            if np.isnan(a) and np.isnan(p):
+                continue
+            # FES includes signed phase angles; only finiteness is required.
+            if not np.isfinite(a) or not np.isfinite(p) or a < 0:
+                raise ValueError(
+                    "expected finite phase and finite nonnegative amplitude"
+                )
+
+            c = a * cmath.exp(-1j * p * cmath.pi / 180)
+            if not np.isfinite(c.real) or not np.isfinite(c.imag):
+                raise ValueError("derived harmonic constant is not finite")
+            constants[cons_name] = [c.real, c.imag]
+        except (OSError, ValueError, KeyError) as exc:
+            raise TideModelError(
+                f"FES2022b constituent {path.name} could not be extracted: {exc}. "
+                "Check file readability and dataset contents."
+            ) from exc
+
+    if not constants:
+        raise TideNoCoverageError(f"No FES2022b coverage at ({lat:.4f}, {lon:.4f})")
+    if constants.keys() != FES_CONSTITUENTS:
+        raise TideModelError(
+            "FES2022b extraction has partial coverage; missing valid values for "
+            f"{sorted(FES_CONSTITUENTS - constants.keys())} at ({lat:.4f}, {lon:.4f}). "
+            "Check dataset coverage; no constants were stored."
         )
-        phase_interp = RegularGridInterpolator(
-            (subset.lat.values, subset.lon.values),
-            subset["phase"].values,
-            bounds_error=False,
-            fill_value=np.nan,
-        )
-
-        a = float(amp_interp(np.array([[lat, lon_360]]))[0])
-        p = float(phase_interp(np.array([[lat, lon_360]]))[0])
-
-        if np.isnan(a) or np.isnan(p):
-            continue
-
-        c = a * cmath.exp(-1j * p * cmath.pi / 180)
-        constants[cons_name] = [c.real, c.imag]
 
     logger.info("Extracted %d constituents for (%.4f, %.4f)", len(constants), lat, lon)
     return constants
