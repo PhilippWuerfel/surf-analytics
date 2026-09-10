@@ -3,6 +3,7 @@
 import logging
 from datetime import timedelta
 
+import sentry_sdk
 from celery import shared_task
 
 logger = logging.getLogger(__name__)
@@ -100,7 +101,7 @@ def _compute_stats_defaults(stats):
 
 
 @shared_task
-def update_spot_session_stats() -> dict:
+def update_spot_session_stats():
     """Update session-based stats for all spot+user combinations.
 
     Calculates avg min/max and true min/max for swell and wind conditions
@@ -122,41 +123,52 @@ def update_spot_session_stats() -> dict:
 
         updated_count = 0
         skipped_count = 0
+        error_count = 0
 
         for spot_id, user_id in spot_user_pairs:
-            spot = SurfSpot.objects.get(id=spot_id)
-            user = user_model.objects.get(id=user_id)
+            try:
+                spot = SurfSpot.objects.get(id=spot_id)
+                user = user_model.objects.get(id=user_id)
 
-            stats = _collect_session_weather_stats(spot, user)
-            if stats is None:
-                skipped_count += 1
-                continue
+                stats = _collect_session_weather_stats(spot, user)
+                if stats is None:
+                    skipped_count += 1
+                    continue
 
-            defaults = _compute_stats_defaults(stats)
-            SurfSpotSessionStats.objects.update_or_create(
-                spot=spot, user=user, defaults=defaults
-            )
-            updated_count += 1
+                defaults = _compute_stats_defaults(stats)
+                SurfSpotSessionStats.objects.update_or_create(
+                    spot=spot, user=user, defaults=defaults
+                )
+                updated_count += 1
+
+            except Exception as e:
+                sentry_sdk.capture_exception(e)
+                error_count += 1
+                logger.error(
+                    f"Error updating metrics for spot={spot_id} user={user_id}: {e}"
+                )
 
         logger.info(
             f"Session metrics update completed: {updated_count} updated, "
-            f"{skipped_count} skipped"
+            f"{skipped_count} skipped, {error_count} errors"
         )
 
         return {
             "status": "completed",
             "updated_count": updated_count,
             "skipped_count": skipped_count,
+            "error_count": error_count,
             "total_pairs": len(spot_user_pairs),
         }
 
     except Exception as e:
+        sentry_sdk.capture_exception(e)
         logger.error(f"Error in session metrics update: {str(e)}")
-        raise
+        return {"status": "error", "message": str(e)}
 
 
 @shared_task
-def update_spot_session_stats_single(spot_id: int) -> dict:
+def update_spot_session_stats_single(spot_id):
     """Update session-based stats for a single surf spot (all users)."""
     try:
         from django.contrib.auth import get_user_model
@@ -200,12 +212,13 @@ def update_spot_session_stats_single(spot_id: int) -> dict:
         logger.error(f"Spot {spot_id} does not exist")
         return {"status": "error", "spot_id": spot_id, "message": "Spot not found"}
     except Exception as e:
+        sentry_sdk.capture_exception(e)
         logger.error(f"Error updating metrics for spot {spot_id}: {str(e)}")
-        raise
+        return {"status": "error", "spot_id": spot_id, "message": str(e)}
 
 
 @shared_task
-def derive_all_preferences() -> dict:
+def derive_all_preferences():
     """Re-derive P25-P75 preference ranges for all opted-in user+spot pairs."""
     try:
         from surf.models import UserSurfSpotPreferences
@@ -215,35 +228,44 @@ def derive_all_preferences() -> dict:
             auto_derive_preferences=True
         ).select_related("spot", "user")
 
-        updated = skipped = 0
+        updated = skipped = errors = 0
         for pref in prefs_qs:
-            suggestions = derive_spot_preferences(pref.spot, pref.user)
-            if suggestions is None:
-                skipped += 1
-                continue
-            for field, value in suggestions.items():
-                setattr(pref, field, value)
-            pref.save(update_fields=list(suggestions.keys()))
-            updated += 1
+            try:
+                suggestions = derive_spot_preferences(pref.spot, pref.user)
+                if suggestions is None:
+                    skipped += 1
+                    continue
+                for field, value in suggestions.items():
+                    setattr(pref, field, value)
+                pref.save(update_fields=list(suggestions.keys()))
+                updated += 1
+            except Exception as e:
+                sentry_sdk.capture_exception(e)
+                errors += 1
+                logger.error(
+                    f"Error deriving prefs for user={pref.user_id} "
+                    f"spot={pref.spot_id}: {e}"
+                )
 
         logger.info(
             f"Preference derivation: {updated} updated, "
-            f"{skipped} skipped (insufficient data)"
+            f"{skipped} skipped (insufficient data), {errors} errors"
         )
-
         return {
             "status": "completed",
             "updated": updated,
             "skipped": skipped,
+            "errors": errors,
         }
 
     except Exception as e:
+        sentry_sdk.capture_exception(e)
         logger.error(f"Error in preference derivation: {e}")
-        raise
+        return {"status": "error", "message": str(e)}
 
 
 @shared_task
-def derive_all_weights() -> dict:
+def derive_all_weights():
     """Write default scoring weights for all opted-in user+spot pairs.
 
     Today: writes DEFAULT_WEIGHTS. Future: replace body with data-driven computation.
@@ -264,5 +286,6 @@ def derive_all_weights() -> dict:
         return {"status": "completed", "updated": updated}
 
     except Exception as e:
+        sentry_sdk.capture_exception(e)
         logger.error(f"Error in weight derivation: {e}")
-        raise
+        return {"status": "error", "message": str(e)}

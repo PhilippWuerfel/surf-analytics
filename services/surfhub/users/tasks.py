@@ -1,20 +1,15 @@
 """Background tasks for user management and notifications."""
 
 import logging
-from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:
-    from .models import CustomUser
-
+import sentry_sdk
 from celery import shared_task
 
 logger = logging.getLogger(__name__)
 
 
 @shared_task
-def send_user_notification(
-    user_id: int, notification_type: str, data: dict | None = None
-) -> dict:
+def send_user_notification(user_id, notification_type, data=None):
     """Send notifications to users about surf conditions or system updates.
 
     Args:
@@ -33,9 +28,9 @@ def send_user_notification(
         logger.info(f"Sending {notification_type} notification to user {user_id}")
 
         if notification_type == "surf_alert":
-            return _send_surf_alert(user, {} if data is None else data)
+            return _send_surf_alert(user, data)
         elif notification_type == "system":
-            return _send_system_notification(user, {} if data is None else data)
+            return _send_system_notification(user, data)
         else:
             logger.warning(f"Unknown notification type: {notification_type}")
             return {
@@ -47,12 +42,13 @@ def send_user_notification(
         logger.error(f"User {user_id} does not exist")
         return {"status": "error", "message": "User not found"}
     except Exception as e:
+        sentry_sdk.capture_exception(e)
         logger.error(f"Error sending notification to user {user_id}: {str(e)}")
-        raise
+        return {"status": "error", "message": str(e)}
 
 
 @shared_task
-def process_user_analytics(user_id: int) -> dict:
+def process_user_analytics(user_id):
     """Process analytics for a specific user's surf sessions.
 
     This task analyzes user's surfing patterns, preferences,
@@ -101,12 +97,13 @@ def process_user_analytics(user_id: int) -> dict:
         logger.error(f"User {user_id} does not exist")
         return {"status": "error", "message": "User not found"}
     except Exception as e:
+        sentry_sdk.capture_exception(e)
         logger.error(f"Error processing analytics for user {user_id}: {str(e)}")
-        raise
+        return {"status": "error", "message": str(e)}
 
 
 @shared_task
-def cleanup_inactive_users() -> dict:
+def cleanup_inactive_users():
     """Clean up data for inactive users to maintain system performance.
 
     This task identifies users who haven't been active for a long time
@@ -143,11 +140,12 @@ def cleanup_inactive_users() -> dict:
         }
 
     except Exception as e:
+        sentry_sdk.capture_exception(e)
         logger.error(f"Error in user cleanup: {str(e)}")
-        raise
+        return {"status": "error", "message": str(e)}
 
 
-def _send_surf_alert(user: "CustomUser", data: dict) -> dict:
+def _send_surf_alert(user, data):
     """Send surf condition alert to user."""
     try:
         spot_name = data.get("spot_name", "Unknown Spot")
@@ -169,11 +167,12 @@ def _send_surf_alert(user: "CustomUser", data: dict) -> dict:
         }
 
     except Exception as e:
+        sentry_sdk.capture_exception(e)
         logger.error(f"Error sending surf alert: {str(e)}")
-        raise
+        return {"status": "error", "message": str(e)}
 
 
-def _send_system_notification(user: "CustomUser", data: dict) -> dict:
+def _send_system_notification(user, data):
     """Send system notification to user."""
     try:
         subject = data.get("subject", "SurfHub Notification")
@@ -189,8 +188,9 @@ def _send_system_notification(user: "CustomUser", data: dict) -> dict:
         }
 
     except Exception as e:
+        sentry_sdk.capture_exception(e)
         logger.error(f"Error sending system notification: {str(e)}")
-        raise
+        return {"status": "error", "message": str(e)}
 
 
 def _get_favorite_spots(sessions):

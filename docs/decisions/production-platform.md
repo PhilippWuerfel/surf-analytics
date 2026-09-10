@@ -26,23 +26,20 @@ Production refuses to start without required secrets. nginx is the only public
 ingress, terminates TLS, and owns the externally visible HSTS and nosniff
 headers. Django trusts its forwarded HTTPS signal, applies secure-cookie and
 aligned HSTS settings, and runs deploy checks with warnings treated as failures.
-Use optional DSN-gated Sentry for unhandled Django errors and failed Celery
-tasks with PII, request bodies, local variables, and log capture off. Production
-settings initialize the SDK for both Django and the worker's Django loader;
-SDK auto-integrations provide capture without duplicate task-failure handlers.
+Use optional DSN-gated Sentry for unhandled Django errors and Celery exceptions
+with PII, request bodies, local variables, and log capture off. Production settings
+initialize the SDK; its Celery auto-integration handles propagated exceptions.
+Task handlers that swallow technical exceptions explicitly capture them without
+changing existing logging, returns, batch continuation, or retry behavior.
+Handlers that raise or retry receive no manual capture. Existing specific
+missing-record handlers and no-data returns remain quiet.
 
-Technical task failures must propagate rather than return an error dictionary.
-Batch tasks stop immediately on technical exceptions; later items are not
-processed. Existing missing-record and no-data returns remain quiet. Retry
-attempts are not reported; exhausted retries and terminal provider quota/rate-limit
-failures are. Provider limits do not retry on
-an interval that cannot resolve them.
-
-Task events retain exception types, tracebacks, and task identity, but omit task
-arguments, payload contexts, extra data, breadcrumbs, and exception message text.
-Provider errors and notifications can embed private data in those fields even
-with the SDK's default PII capture disabled. This deliberately trades message
-detail for privacy; existing Docker logs remain a separate operational surface.
+Manually captured task events retain exception types, tracebacks, and task
+identity, but omit task arguments, payload contexts, extra data, breadcrumbs, and
+exception message text. Provider errors and notifications can embed private data
+in those fields even with the SDK's default PII capture disabled. This privacy
+filter leaves automatically captured and non-task events unchanged. Existing
+Docker logs remain a separate operational surface.
 
 Protected deployment scripts are installed manually from the reviewed release.
 Required post-deploy setup failures stop the workflow; recovery remains a manual
