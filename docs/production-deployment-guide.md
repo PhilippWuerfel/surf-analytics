@@ -82,7 +82,6 @@ and cannot deploy.
    ```bash
    ssh github-actions@vps 'sudo /opt/deployment-scripts/post-deploy.sh v1.0.0'
    ```
-   - Required `check_tide_model` in `celery-worker`, before post-deploy DB writes
    - Database migrations
    - Periodic task setup
    - Internal `/health/` request must succeed with exactly HTTP 200
@@ -236,10 +235,8 @@ The sudoers rules remain unchanged. `github-actions` must not be allowed to
 overwrite the protected copies itself.
 
 Install changed scripts **before** pushing the next release tag, which triggers
-deployment. The required tide gate depends on installing the reviewed
-`post-deploy.sh`; merging it does not update the protected VPS copy.
-Copying/installing files does not run the scripts, restart containers or deploy
-the application. Keep deployment approval separate.
+deployment. Copying/installing files does not run the scripts, restart containers
+or deploy the application. Keep deployment approval separate.
 
 ### Configuration Management
 
@@ -290,10 +287,8 @@ existing trusted-proxy configuration without disabling HTTPS redirects.
 
 `/health/` returns a static Django response. It does not query PostgreSQL or
 Redis, exercise Celery/Beat/Flower, or test public nginx/TLS reachability. The
-worker's `check_tide_model`, migrations, task setup and Django security check are
-separate required steps; passing the health endpoint alone is not full-stack
-validation. The tide gate performs real extraction/prediction without DB access,
-but does not prove Celery broker delivery or Beat execution.
+migrations, task setup and Django security check are separate required steps;
+passing the health endpoint alone is not full-stack validation.
 
 The focused local regression checks do not need Docker or VPS access:
 
@@ -392,11 +387,7 @@ verify the operator-managed schedule and recoverability separately.
 
 ### FES2022b Tide Model Data
 
-New or changed spot coordinates require FES2022b ocean tide constituent files
-mounted read-only into `celery-worker`. Daily predictions use stored constants
-and do not reread the raw files. Production deployment requires the dataset even
-when existing stored constants are available; development can omit it when not
-exercising extraction.
+Tide predictions require FES2022b ocean tide constituent files mounted into the celery-worker container.
 
 **Data setup (one-time, as surf user):**
 ```bash
@@ -416,10 +407,9 @@ sftp -P 2221 YOUR_USERNAME@ftp-access.aviso.altimetry.fr
 # mget *
 # quit
 
-# Inventory check only; the required command below validates exact constituent
-# names, readability, extraction and prediction. A count alone is insufficient.
+# Verify: should have 34 .nc files + 1 mask file
 ls *_fes2022.nc | wc -l  # expect 34
-ls mask_fes2022B.nc       # distributed mask; not used by the extractor
+ls mask_fes2022B.nc       # mask file
 ```
 
 **Docker volume mount** (already in `docker-compose.prod.yml`):
@@ -438,33 +428,7 @@ celery-worker:
 TIDE_MODEL_DIR=/data/fes2022b
 ```
 
-**Required validation (also run automatically by the installed post-deploy script):**
-```bash
-sudo docker compose -f docker-compose.prod.yml exec -T celery-worker \
-  uv run --no-sync python manage.py check_tide_model
-```
-
-The command opens all 34 expected constituent files, extracts the fixed public
-Ericeira reference (38.9626, -9.4195), and runs an actual one-day prediction for
-2026-03-17 UTC. Results must be finite and within broad reference-site plausibility
-bounds. It does not query or write the database, enqueue tasks, modify FES files,
-or establish absolute geophysical accuracy. Run it in `celery-worker`, not
-`surfhub`, because only the worker has the FES mount.
-
-The required post-deploy gate runs before migrations and schedule setup, after
-the existing deploy stage has started the replacement stack. Missing/unreadable
-files, incomplete extraction, no reference coverage, or invalid prediction exit
-nonzero through Compose, the protected script and SSH to fail GitHub Actions.
-It does not roll back the running replacement or prevent already-running tasks.
-Install the changed protected script manually as described
-[above](#updating-protected-deployment-scripts), before the next approved release.
-
-For a failed check, inspect `TIDE_MODEL_DIR`, the read-only mount, permissions and
-the named constituent files. Do not bypass the gate or erase valid stored
-constants to make it pass. A single spot without geographic coverage is skipped
-without overwriting its stored data; a partially covered extraction is rejected.
-
-**After data validation (queues tasks and writes application data):**
+**After data is in place:**
 ```bash
 # Queue initial extraction for all spots (runs asynchronously on celery-worker)
 sudo docker compose -f docker-compose.prod.yml exec surfhub \

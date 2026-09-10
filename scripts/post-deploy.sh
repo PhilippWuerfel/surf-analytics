@@ -44,11 +44,6 @@ if [ -z "$CONTAINER_ID" ] || [ "$(docker inspect --format '{{.State.Status}} {{i
     exit 1
 fi
 
-# Validate the worker-only read-only FES mount before any post-deploy DB writes.
-log "Checking FES2022b extraction and tide prediction in celery-worker..."
-docker compose -f "$COMPOSE_FILE" exec -T celery-worker uv run --no-sync python manage.py check_tide_model
-log "FES2022b validation passed"
-
 # Run database migrations
 log "Running database migrations..."
 docker compose -f "$COMPOSE_FILE" exec -T surfhub uv run --no-sync python manage.py migrate

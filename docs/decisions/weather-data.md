@@ -1,6 +1,6 @@
 # Weather Data
 
-**Last reviewed:** 2026-09-10
+**Last reviewed:** 2026-09-03
 **Status:** Accepted
 
 ## Context
@@ -23,16 +23,8 @@ harmonic constituents through pyTMD and store ten-minute predictions.
 
 - Pages trade immediate provider freshness for stable database-backed reads.
 - Provider failures and retries are isolated to tasks.
-- Tide extraction needs complete, read-only FES2022b files; daily prediction
-  uses stored constants without the raw files or an external tide API.
-- The dataset is optional for development that does not exercise extraction.
-  Missing or invalid files fail extraction tasks, rather than reporting success
-  or replacing valid constants. Unit tests isolate automatic dispatch and test
-  extraction with small NetCDF fixtures.
-- Production requires a DB-free extraction/prediction check in the worker during
-  the existing post-deploy stage. This catches a broken mount or incomplete
-  dataset without introducing a service or rollout redesign. See the
-  [deployment runbook](../production-deployment-guide.md#fes2022b-tide-model-data).
+- Tide extraction needs optional, read-only FES2022b files; daily prediction
+  then runs without an external tide API.
 - PostgreSQL contains both application data and the environmental cache.
 
 ## Alternatives

@@ -1,6 +1,6 @@
 # Conditions And Recommendations
 
-**Last reviewed:** 2026-09-10
+**Last reviewed:** 2026-09-04
 
 ## Scope
 
@@ -18,13 +18,6 @@ and the recommendation behavior currently exposed by the product.
   data remains available to the request.
 - Weather records are unique per spot, provider source, and timestamp. Tide
   predictions are unique per spot and timestamp.
-- Tide extraction requires all 34 named FES2022b ocean constituents with valid
-  values before replacing stored constants. Missing, unreadable, malformed or
-  partially covered data fails extraction and preserves existing constants and
-  predictions; it does not dispatch a new prediction from invalid constants.
-- Fully uncovered locations are a per-spot skip, not a dataset-wide failure, and
-  also preserve stored data. Already stored constants remain usable without the
-  raw dataset.
 
 ## Scoring And Recommendations
 
