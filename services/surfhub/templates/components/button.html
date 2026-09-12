@@ -1,11 +1,15 @@
 {% comment %}
 Button component — standardized button styling across the app.
 
-Usage:
-  {% include "components/button.html" with variant="primary" label="Save" %}
-  {% include "components/button.html" with variant="danger" label="Delete" icon="trash" size="sm" %}
-  {% include "components/button.html" with variant="ghost" icon="pencil" title="Edit" %}
-  {% include "components/button.html" with variant="secondary" label="Cancel" tag="a" href="/back/" %}
+Usage (always use only and pass every intended value explicitly):
+  {% include "components/button.html" with variant="primary" label="Save" only %}
+  {% include "components/button.html" with variant="danger" label="Delete" icon="trash" size="sm" only %}
+  {% include "components/button.html" with variant="ghost" icon="pencil" title="Edit" only %}
+  {% include "components/button.html" with variant="secondary" label="Cancel" tag="a" href="/back/" only %}
+  {% include "components/button.html" with variant="primary" label="Save" type="submit" only %}
+
+The only boundary prevents parent context from supplying omitted parameters.
+Optional parameters may be omitted; default filters do not isolate context.
 
 Parameters:
   variant  — primary | secondary | danger | accent | ghost (default: primary)

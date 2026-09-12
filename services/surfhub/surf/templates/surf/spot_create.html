@@ -24,7 +24,7 @@
     <!-- Back Button -->
     <div class="mb-6">
         {% url 'surf:spot_list' as back_url %}
-        {% include "components/button.html" with variant="ghost" tag="a" href=back_url icon="arrow-left" label="Back to My Spots" size="sm" %}
+        {% include "components/button.html" with variant="ghost" tag="a" href=back_url icon="arrow-left" label="Back to My Spots" size="sm" only %}
     </div>
 
     <!-- Form -->
@@ -127,8 +127,8 @@
             <!-- Submit Button -->
             {% url 'surf:spot_list' as spot_list_url %}
             <div class="flex justify-end gap-3">
-                {% include "components/button.html" with variant="secondary" tag="a" href=spot_list_url label="Cancel" %}
-                {% include "components/button.html" with variant="primary" type="submit" label="Create Surf Spot" %}
+                {% include "components/button.html" with variant="secondary" tag="a" href=spot_list_url label="Cancel" only %}
+                {% include "components/button.html" with variant="primary" type="submit" label="Create Surf Spot" only %}
             </div>
         </form>
     </div>

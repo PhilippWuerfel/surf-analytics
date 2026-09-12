@@ -4,7 +4,7 @@
         <div class="flex justify-between items-center mb-4">
             <h2 class="text-xl font-semibold">Your Sessions at {{ spot.name }}</h2>
             {% url 'surf:session_create' spot.id as session_create_url %}
-            {% include "components/button.html" with variant="secondary" tag="a" href=session_create_url icon="plus" label="Session Log" size="sm" %}
+            {% include "components/button.html" with variant="secondary" tag="a" href=session_create_url icon="plus" label="Session Log" size="sm" only %}
         </div>
 
         <div id="log-sessions" class="space-y-3 max-h-[30vh] overflow-y-auto"
@@ -20,7 +20,7 @@
         <div class="flex justify-between items-center mb-4">
             <h2 class="text-xl font-semibold">Spot Checks at {{ spot.name }}</h2>
             {% url 'surf:spot_check_create' spot.id as spot_check_url %}
-            {% include "components/button.html" with variant="accent" tag="a" href=spot_check_url icon="plus" label="Spot Check" size="sm" %}
+            {% include "components/button.html" with variant="accent" tag="a" href=spot_check_url icon="plus" label="Spot Check" size="sm" only %}
         </div>
 
         <div id="log-spot-checks" class="space-y-3 max-h-[25vh] overflow-y-auto"
@@ -42,7 +42,7 @@
         </div>
         <div class="text-center py-6">
             {% url 'surf:spot_csv_upload' spot.id as csv_url %}
-            {% include "components/button.html" with variant="primary" tag="a" href=csv_url icon="upload" label="Upload CSV for "|add:spot.name %}
+            {% include "components/button.html" with variant="primary" tag="a" href=csv_url icon="upload" label="Upload CSV for "|add:spot.name only %}
         </div>
         <div class="text-center">
             <p class="text-sm text-gray-600">

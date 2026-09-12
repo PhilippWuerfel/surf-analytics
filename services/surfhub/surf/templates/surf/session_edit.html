@@ -10,7 +10,7 @@
         <div class="flex justify-between items-center mb-6">
             <h1 class="text-2xl font-bold text-gray-900">Edit Session</h1>
             {% url 'surf:session_detail' session.id as back_url %}
-            {% include "components/button.html" with variant="ghost" tag="a" href=back_url icon="arrow-left" label="Back to session" size="sm" %}
+            {% include "components/button.html" with variant="ghost" tag="a" href=back_url icon="arrow-left" label="Back to session" size="sm" only %}
         </div>
 
         <!-- Session Info -->
@@ -51,8 +51,8 @@
                 <!-- Submit Buttons -->
                 {% url 'surf:session_detail' session.id as session_detail_url %}
                 <div class="flex justify-end gap-3">
-                    {% include "components/button.html" with variant="secondary" tag="a" href=session_detail_url label="Cancel" %}
-                    {% include "components/button.html" with variant="primary" type="submit" label="Save Changes" %}
+                    {% include "components/button.html" with variant="secondary" tag="a" href=session_detail_url label="Cancel" only %}
+                    {% include "components/button.html" with variant="primary" type="submit" label="Save Changes" only %}
                 </div>
             </form>
         </div>

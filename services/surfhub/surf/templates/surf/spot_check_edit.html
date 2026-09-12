@@ -10,7 +10,7 @@
         <div class="flex justify-between items-center mb-6">
             <h1 class="text-2xl font-bold text-gray-900">Edit Spot Check</h1>
             {% url 'surf:spot_check_detail' spot_check.id as back_url %}
-            {% include "components/button.html" with variant="ghost" tag="a" href=back_url icon="arrow-left" label="Back" size="sm" %}
+            {% include "components/button.html" with variant="ghost" tag="a" href=back_url icon="arrow-left" label="Back" size="sm" only %}
         </div>
 
         {% include "components/spot_info_box.html" with spot=spot %}
@@ -31,8 +31,8 @@
 
                 {% url 'surf:spot_check_detail' spot_check.id as spot_check_detail_url %}
                 <div class="flex justify-end gap-3 pt-2">
-                    {% include "components/button.html" with variant="secondary" tag="a" href=spot_check_detail_url label="Cancel" %}
-                    {% include "components/button.html" with variant="primary" type="submit" label="Save Changes" %}
+                    {% include "components/button.html" with variant="secondary" tag="a" href=spot_check_detail_url label="Cancel" only %}
+                    {% include "components/button.html" with variant="primary" type="submit" label="Save Changes" only %}
                 </div>
             </form>
         </div>

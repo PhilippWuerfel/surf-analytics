@@ -15,9 +15,9 @@
         <div class="flex flex-wrap items-center gap-2" x-data="{ showDelete: false }">
             {% url 'surf:spot_detail' session.surfspot.id as spot_url %}
             {% url 'surf:session_edit' session.id as edit_url %}
-            {% include "components/button.html" with variant="ghost" tag="a" href=spot_url icon="arrow-left" label=session.surfspot.name size="sm" %}
-            {% include "components/button.html" with variant="ghost" tag="a" href=edit_url icon="pencil" title="Edit session" size="sm" %}
-            {% include "components/button.html" with variant="ghost" icon="trash" title="Delete session" size="sm" alpine_click="showDelete = true" %}
+            {% include "components/button.html" with variant="ghost" tag="a" href=spot_url icon="arrow-left" label=session.surfspot.name size="sm" only %}
+            {% include "components/button.html" with variant="ghost" tag="a" href=edit_url icon="pencil" title="Edit session" size="sm" only %}
+            {% include "components/button.html" with variant="ghost" icon="trash" title="Delete session" size="sm" alpine_click="showDelete = true" only %}
             {% url 'surf:session_delete' session.id as delete_url %}
             {% include "components/delete_modal.html" with title="Delete this session?" delete_url=delete_url %}
         </div>

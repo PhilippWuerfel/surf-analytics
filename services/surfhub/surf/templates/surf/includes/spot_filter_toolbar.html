@@ -53,6 +53,6 @@
 
         <!-- Add Spot -->
         {% url 'surf:spot_create' as spot_create_url %}
-        {% include "components/button.html" with variant="primary" tag="a" href=spot_create_url icon="plus" title="Add spot" size="sm" class="shrink-0" %}
+        {% include "components/button.html" with variant="primary" tag="a" href=spot_create_url icon="plus" title="Add spot" size="sm" class="shrink-0" only %}
     </div>
 </div>

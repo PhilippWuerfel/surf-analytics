@@ -20,9 +20,9 @@
                 {% endif %}
                 {% include "surf/includes/spot_favorite_star.html" with is_favorite=prefs.is_favorite %}
                 {% url 'surf:spot_check_create' spot.id as spot_check_url %}
-                {% include "components/button.html" with variant="accent" tag="a" href=spot_check_url icon="plus" label="Spot Check" size="sm" %}
+                {% include "components/button.html" with variant="accent" tag="a" href=spot_check_url icon="plus" label="Spot Check" size="sm" only %}
                 {% url 'surf:session_create' spot.id as session_url %}
-                {% include "components/button.html" with variant="secondary" tag="a" href=session_url icon="plus" label="Session Log" size="sm" %}
+                {% include "components/button.html" with variant="secondary" tag="a" href=session_url icon="plus" label="Session Log" size="sm" only %}
             </div>
             <p class="text-gray-600 mt-1">
                 {% if spot.country.name %}{{ spot.country.name }}, {% endif %}{% if spot.region %}{{ spot.region }}{% endif %}{% if spot.break_type %} &middot; {{ spot.get_break_type_display }}{% endif %}
@@ -31,9 +31,9 @@
         <div class="flex items-center gap-1">
             {% if spot.created_by == request.user or request.user.is_staff %}
             {% url 'surf:spot_edit' spot.id as spot_edit_url %}
-            {% include "components/button.html" with variant="ghost" tag="a" href=spot_edit_url icon="pencil" title="Edit spot" size="sm" %}
+            {% include "components/button.html" with variant="ghost" tag="a" href=spot_edit_url icon="pencil" title="Edit spot" size="sm" only %}
             <div x-data="{ showDelete: false }">
-                {% include "components/button.html" with variant="ghost" icon="trash" title="Delete spot" size="sm" alpine_click="showDelete = true" %}
+                {% include "components/button.html" with variant="ghost" icon="trash" title="Delete spot" size="sm" alpine_click="showDelete = true" only %}
                 {% url 'surf:spot_delete' spot.id as delete_url %}
                 {% include "components/delete_modal.html" with title="Delete "|add:spot.name|add:"?" description="This will permanently remove all weather data and sessions. This action cannot be undone." delete_url=delete_url %}
             </div>
