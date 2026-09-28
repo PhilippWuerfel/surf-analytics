@@ -1,6 +1,6 @@
 # ----- CSS BUILD STAGE -----
 # Node 26 + slim (glibc) for Tailwind v4.2 native bindings
-FROM node:26.8.1-slim@sha256:c0753125a3789977aefe869cbebccf70e3cfd7ea84ca48547458f02e4f1d7146 AS css-builder
+FROM node:26.10.0-slim@sha256:ec7758ee051e457b468b32bde57b0879010b325bb9862718e9615225ce4aaae1 AS css-builder
 
 WORKDIR /app
 
