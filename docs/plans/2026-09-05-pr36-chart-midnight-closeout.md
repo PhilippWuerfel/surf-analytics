@@ -1,7 +1,11 @@
 # PR 36 Chart Midnight Closeout
 
 **Date:** 2026-09-05
-**Status:** Paused; resume after the [dependency refresh](2026-09-07-dependency-refresh.md) and PR 35
+**Status:** Published PR conflicts; local implementation exists, integration pending after [dependency closeout](2026-10-02-dependency-closeout.md) and PR 35
+
+Local `.worktrees/pr36-charts/` contains uncommitted implementation and a dated
+verification record. Inspect and preserve that work before following the steps
+below; the published PR does not yet contain that candidate.
 
 ## Outcome
 

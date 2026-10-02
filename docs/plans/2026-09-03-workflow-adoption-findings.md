@@ -12,8 +12,8 @@ scope.
 
 The [hardening plan](2026-06-13-hardening.md) owns authentication, authorization,
 external timeouts, correctness, dead code and query efficiency. The
-[dependency refresh](2026-09-07-dependency-refresh.md) owns phased dependency and
-runtime alignment. Do not duplicate their implementation work here.
+[dependency closeout](2026-10-02-dependency-closeout.md) owns remaining pin
+alignment and bounded dependency verification. Do not duplicate that work here.
 
 ## Current Baseline
 
@@ -29,8 +29,8 @@ These original findings no longer describe the checkout:
   [deployment runbook](../production-deployment-guide.md) owns commands and limits.
   PR 41 records operator acceptance of maintenance interruption for that rollout.
   The script still stops before building; broader deployment-order proposals
-  remain in the dependency plan's separate safety review, not a prerequisite
-  added retrospectively to the accepted narrow rollout.
+  require separate scope and approval, not a prerequisite added retrospectively
+  to the accepted narrow rollout or dependency closeout.
 - Non-deploying PR CI and isolated SQLite/PostgreSQL validation are implemented
   in [merged PR 39](https://github.com/PhilippWuerfel/surf-analytics/pull/39).
   [README validation guidance](../../README.md#validation) describes their scope.
@@ -60,8 +60,9 @@ service health. Keep those observations separate from repository verification.
 ### 1. Release verification and approval boundary
 
 The production workflow remains tag/manual-triggered. Its test job uses
-development settings, PostgreSQL 16, Redis and real migrations, while the new
-`ci.yml` uses isolated tests and PostgreSQL 15. `make ci` remains the local fast
+development settings, PostgreSQL 18, Redis and real migrations, while
+`ci.yml` uses isolated tests and PostgreSQL 18. Image-digest alignment with Compose
+is tracked in the dependency closeout. `make ci` remains the local fast
 check alias, not either complete remote workflow. The README now states these
 boundaries rather than implying equivalence.
 
