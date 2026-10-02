@@ -1,5 +1,17 @@
 # Security
 
+## Assessing Security Findings
+
+- Verify assumptions against code, configuration, and existing evidence.
+  Scanner severity and version numbers alone do not establish a need for action.
+- Distinguish concrete attack paths, relevant operational risks, and findings
+  with no identified application path. State uncertainty without automatically
+  turning it into additional work.
+- Propose proportionate measures. If essential information is missing, identify
+  the specific question and the smallest check needed to answer it.
+- Discuss additional investigations or changes before proceeding. Avoid broad
+  audits, precautionary redesigns, or repeated checks without a concrete reason.
+
 ## Trust Boundaries
 
 - Treat client input, files, network responses, webhooks, and model output as
