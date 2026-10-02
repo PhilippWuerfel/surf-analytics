@@ -1,7 +1,7 @@
 # Dependency Refresh Closeout
 
 **Date:** 2026-10-02
-**Status:** Paused at owner's request; provider timeout fixed locally, one live-provider failure and security disposition remain
+**Status:** Local dependency work and security assessment complete; final review, CI and integration pending
 **Implementation base:** `81724c483d67204d239cde8834194d77e01af491` on the planning branch
 **Baseline:** `main` at `502856bf8a03f4cd5501ef2f211bb71d762660a3`
 **Planning branch:** `docs/dependency-closeout-plan-2026-10-02`
@@ -48,8 +48,9 @@ Read-only inspection on 2026-10-02 established:
   `prototypes/analysis/uv.lock`, not the maintained application. This is neither
   an image scan nor a blanket security verdict.
 
-Versions and alert counts are dated evidence. Recheck relevant facts when
-resuming; do not restart a repository-wide latest-version chase.
+These are historical starting-point versions and alert counts. The execution
+checkpoints below record the updates and their verification; do not restart a
+repository-wide latest-version chase.
 
 ## Scope And Boundaries
 
@@ -67,22 +68,20 @@ and deployment require their own approval under [AGENTS.md](../../AGENTS.md).
 
 ## Resume Without Losing Existing Work
 
-1. Read the repository rules and inspect `git status --short --branch`,
-   `git worktree list`, and the current remote PR/main state before editing.
-   The planning changes may still be uncommitted: preserve them before switching
-   branches. Follow the [Git workflow](../agent-rules/git-workflow.md).
-2. Existing local `.worktrees/dependency-closeout/` contains **uncommitted**
-   September documentation changes. Read that diff for useful evidence and
-   durable documentation, but do not merge its obsolete status wholesale or
-   overwrite it. This October plan is the canonical execution checklist.
-3. `.worktrees/pr36-charts/` contains **uncommitted** chart/CI work; PR #35 has
-   already been updated remotely. Preserve both. When #36 later lands, its new
-   CI Node pin must match the then-current Docker CSS-builder version.
-4. Use this task branch, or a dedicated implementation branch/worktree after
-   preserving the plan, based on the merged dependency baseline above or a newer
-   reviewed `main`. Record the exact implementation base.
+1. Inspect branch/worktree state and current remote PR/main state before further
+   changes. Follow the [Git workflow](../agent-rules/git-workflow.md).
+2. Continue on the planning branch. Implementation is committed as `55bc2b8`,
+   testing follow-up as `1a9b2b7`, and security-assessment guidance as `33442c4`.
+3. Leave the September closeout and PR35/PR36 worktrees untouched. Their separate
+   work is not part of this closeout. When #36 lands, its CI Node pin must match
+   the then-current Docker CSS-builder version.
 
 ## Work
+
+The checklist below records the agreed work. Steps 1–4 have been carried out
+with the evidence and limits recorded below; they are not instructions to repeat
+completed checks for this documentation update. Final review and integration
+remain under step 5.
 
 ### 1. Synchronize the existing pins
 
@@ -163,8 +162,9 @@ Additional acceptance checks:
   `Europe/Lisbon`) using the merged timezonefinder/data packages in the final
   image. Add no permanent test that merely asserts a dependency version.
 - **Final provider checkpoint:** `UV_LOCKED=1 make test-all` before closing the
-  refresh, using the existing integration-test boundary. Record unavailable
-  provider prerequisites as missing evidence, not success.
+  refresh. This target explicitly opts into live-provider checks under the
+  [testing rules](../agent-rules/testing.md); it does not provision services.
+  This checkpoint passed on the content committed as `1a9b2b7`.
 
 Record exact commands, revision, image IDs/digests and outcomes. PR CI must pass
 on the eventual updated branch; do not trigger the deployment workflow as a test.
@@ -198,10 +198,10 @@ Use the existing September closeout draft as input for these remaining records:
 
 - Record HTMX 1.9.12 retention and its CSRF/event migration cost in the web
   architecture decision if still applicable. A major migration is separate work.
-- Keep the accepted failing mypy baseline and previously observed UI defects
-  separate from dependency regressions. Give retained work a concrete existing
-  plan/issue destination or record an owner decision; do not add all of it as
-  mandatory implementation work here.
+- Track the existing mypy diagnostics and seven retained UI observations in
+  the separate [known-issues follow-up](2026-10-02-known-issues-follow-up.md).
+  That plan preserves sources, reproduction steps and verification criteria;
+  implementing it is not part of this dependency refresh.
 - Keep prototype alerts outside this application's refresh. If repository-wide
   alert cleanup is desired, agree a separate maintenance/retirement task rather
   than dismissing alerts or removing prototype files as incidental cleanup.
@@ -219,9 +219,12 @@ Use Git and existing PRs for ordinary update history.
 
 ## Execution Checkpoint — 2026-10-02
 
-The implementation is uncommitted on the planning branch. Remote `main` still
-matches the baseline above; PRs #35, #36, #58 and #61 remain open. The September
-closeout and PR36 worktrees were inspected and left untouched.
+Implementation is committed as `55bc2b8`, followed by testing changes in
+`1a9b2b7` and the owner-approved security-assessment rule in `33442c4`. At this
+reconciliation, remote `main` still matches the baseline above, the remote task
+branch contains `33442c4`, and no open PR exists for that branch. The separate
+worktrees remain untouched. No production access or deployment was performed
+for this assessment.
 
 ### Implemented and checked locally
 
@@ -256,8 +259,9 @@ closeout and PR36 worktrees were inspected and left untouched.
   `UV_LOCKED=1 make test-all` passed **537 tests**, including six provider tests.
   Its final rerun after pyproj reached three completed integration tests but hit
   the attached command's 180-second timeout; no failure traceback established a
-  cause. This final provider checkpoint is missing evidence, not a passing run.
-  Both Compose files pass configuration validation without env-file resolution.
+  cause. That run did not pass; the later completed provider checkpoint is
+  recorded under **Final testing checkpoint** below. Both Compose files pass
+  configuration validation without env-file resolution.
 - The production build passed before the subsequent Python-minimum and
   annotation-only changes. Last runtime-tested local image ID/repository digest:
   `sha256:fe04990b97eaa1e7a20e35c3a48485df46791bfdb67d67341a66ccfaf6e5d74e`.
@@ -288,28 +292,41 @@ closeout and PR36 worktrees were inspected and left untouched.
   Workflow-adoption guidance records the merged runtime targets and updater's
   remaining manual gaps.
 
-### Security evidence and unresolved disposition
+### Security evidence
 
-Trivy 0.74.0, using its refreshed database and the saved final image without a
+Trivy 0.74.0, using its refreshed database and the saved image without a
 Docker-socket or credential mount, reports 1,686 Debian package/advisory matches
 (108 high, one critical; **none with a listed Debian fixed version**), six Python
 vendor-metadata matches, and no Node matches. These are not unique exploitable
 vulnerabilities or a clean-image verdict. Raw scans, commands, native inventory
 and logs remain ignored under `data/dependency-closeout-2026-10-02/`.
+`trivy-final-report.json` identifies config digest
+`sha256:8bc9ac940b17af3a11af0d732a1cfec4d48b968230a400d8972cbadae7f51cd1`;
+`build-prod-final.log` maps it to image index `fe04990…` above. This is not a
+scan of the later `94aa26…` build or any subsequent rebuild.
 
 - Application Tornado/urllib3 findings and the reported available Debian fixes
   are absent on rescan. Remaining Python matches are in system pip 26.2.1's
-  bundled metadata, not the application's updated urllib3. pip is still
-  PyPI-current: its vendored urllib3 2.7.0 remains a build/tooling exposure;
-  production starts installed dependencies with `--no-sync`. No vendor patch,
-  suppression or risk acceptance was applied.
+  bundled metadata, not the application's updated urllib3. pip was PyPI-current
+  at the package checkpoint; its vendored urllib3 2.7.0 remains a tooling
+  residual. Production starts installed dependencies with `--no-sync`, not pip.
+  No application path to this vendored copy was identified. No vendor patch or
+  scanner suppression was applied.
 - pip's msgpack uses the pure-Python fallback, not the affected native unpacker.
   Its setuptools subset has no PackageIndex or sdist implementation. Installed
   files were checked; metadata findings alone do not establish those code paths.
-- Remaining OS matches include kernel headers (not an image-provided running
-  kernel), build tools and utilities. `systemd-homed` is absent. Other curl,
-  util-linux, ncurses and Perl findings still need bounded applicability review
-  and owner disposition; absence of a listed fix is not a waiver.
+- The only critical match is for `linux-libc-dev` 6.12.111-1: kernel headers,
+  not an image-provided running kernel. This says nothing about VPS kernel
+  security. `systemd-homed` is absent. The inspected util-linux 2.41.5, libacl
+  2.3.2, ncurses 6.5 and Perl 5.40.1 findings involve privileged mount/ACL
+  operations, `infocmp`, or Perl parsing; no corresponding application path was
+  found. Build tools remain installed, so this is not an image-minimization claim.
+- Debian curl 8.14.1-2+deb13u5 is used for local HTTP healthchecks and fixed HTTPS
+  asset downloads during builds. The examined high findings require SSH,
+  STARTTLS, Negotiate authentication or cross-transfer proxy-auth reuse, not
+  these inspected calls. No relevant path was identified for those findings;
+  this is not an exhaustive dismissal of every curl advisory. No Debian fixed
+  version was listed in the saved scan.
 - Native libraries were inventoried and queried at runtime, separately from
   package metadata. pyproj 3.8.0 now bundles PROJ 9.8.1, curl 8.22.0, SQLite
   3.53.4 and TIFF 4.7.2 instead of PROJ 9.5.1, curl 8.6.0, SQLite 3.46.1 and
@@ -317,17 +334,23 @@ and logs remain ignored under `data/dependency-closeout-2026-10-02/`.
   by default in the tested image. The application has no user-supplied TIFF or
   PROJ grid ingestion path. These limits reduce reachable functionality, not
   prove every bundled library free of defects.
-- h5py 3.16.0 and netCDF4 1.7.4 remain PyPI-current and bundle HDF5 2.0.0 and
-  1.14.6 respectively. Upstream identifies HDF5 2.0.0's malformed-array issue
+- h5py 3.16.0 and netCDF4 1.7.4 were PyPI-current at the package checkpoint and
+  bundle HDF5 2.0.0 and 1.14.6 respectively. Upstream identifies HDF5 2.0.0's
+  malformed-array issue
   [CVE-2026-26197](https://github.com/HDFGroup/hdf5/security/advisories/GHSA-gh44-7wpq-622f)
   and the <=1.14.6 zero-size-name-buffer issue
   [CVE-2026-26199](https://github.com/HDFGroup/hdf5/security/advisories/GHSA-5c6x-jmgf-f5vc),
   fixed in HDF5 2.1.0. The application's extraction reads operator-provided
   local FES files, not uploaded HDF5; the zero-size call path was not established.
   netCDF4 additionally bundles curl 8.14.1 / OpenSSL 3.5.1. Its remote dataset
-  functionality is not used by the inspected extraction path. Accepting these
-  residuals requires an owner decision with a trusted-data boundary and a
-  wheel-update/release condition; no custom source build was introduced.
+  functionality is not used by the inspected extraction path. The owner
+  confirmed direct AVISO downloads through their account; Celery reads these
+  operator-provided files through the read-only mount. Users cannot upload FES
+  files through the application. No concrete external attack path was found.
+  Celery is not a security sandbox, and native faults remain possible; neither
+  fact establishes a need for a custom build or further investigation here.
+  PR #61 proposes validation of tide data and extraction behavior, not a fix to
+  HDF5; it remains separate work, not a security prerequisite for this refresh.
 - lxml 6.1.3 reports libxml2 2.14.6 / libxslt 1.1.43. Its
   [release notes](https://lxml.de/changes-6.1.3.html) explicitly describe patched
   Linux libxslt wheels for CVE-2025-7424 and CVE-2025-11731, despite the unchanged
@@ -340,70 +363,109 @@ and logs remain ignored under `data/dependency-closeout-2026-10-02/`.
   lines/trailers and handles malformed chunked bodies. Neither 26.2.1 nor 26.2.2
   has a PyPI artifact at this checkpoint. Compose exposes Gunicorn only to its
   container network; nginx does not disable request buffering. This intended
-  boundary is not verified VPS state or blanket DoS protection. Owner acceptance
-  and separately approved operator verification remain prerequisites for
-  production acceptance; no source fork was taken.
+  boundary is not verified VPS state or blanket DoS protection. The owner-agreed
+  disposition below retains the published package without a source fork;
+  operator verification of actual ingress remains a production acceptance check.
 
-### Pause checkpoint — resume only when the owner requests it
+### Final testing checkpoint
 
-- The verbose provider rerun located the hang in the TLS handshake for
-  `_get_weather_data`, which had no Requests timeout; the diagnostic run reached
-  its 240-second outer limit. Both Open-Meteo calls now use a five-second connect
-  timeout and a 30-second read timeout. Four regression cases failed before the
-  fix and pass afterward. `make check` passes **535 tests**. No retries, skipped
-  provider tests or disabled TLS verification were introduced.
-- The full post-fix run completed in 26.39 seconds: **540 passed, one failed**
-  (`test_real_api_get_forecast`, `APIRequestFailedError` from the weather API).
-  Basic curl probes returned HTTP 200; this does not make the failed test pass.
-  Next: diagnose that single failure, then establish the final provider result;
-  do not restart a general dependency refresh. Evidence:
-  `data/dependency-closeout-2026-10-02/provider-closeout*.log` and
-  `provider-timeout-check.log`.
-- Current production build passes, image
-  `sha256:94aa26ffff43760a65179348cb0e18dce34d24ad9ed2c83c062e1555e26c9c0c`.
-  A disposable WSGI probe using that image's Gunicorn behind unchanged nginx
-  verified valid client chunks become Content-Length with no Transfer-Encoding,
-  malformed chunks receive nginx 400, and incomplete bodies receive no early
-  application response. TLS identity verification remained enabled. This tests
-  the parser/proxy boundary, not the full Django application or actual VPS.
-  Test containers/network were removed; `framing-probe.log` records exit 0.
-- Gunicorn PyPI still provides 26.2.0 and no 26.2.1/26.2.2 artifacts. Native
-  applicability is bounded by the inspected code: operator-provided local FES
-  files, CSV-only user ingestion and no enabled PROJ network access. Next:
-  consolidate the existing evidence into a concise disposition and obtain only
-  necessary explicit retention/release conditions, then review the final diff.
-  Do not silently turn the proxy/trusted-data assumptions into production
-  verification or owner risk acceptance.
-- No commit, push or deployment. No new package upgrades are planned for this
-  resumption; the owner requested a pause, not background continuation.
+- Both Open-Meteo calls now use a five-second connect timeout and a 30-second
+  read timeout. Four regression cases failed before the fix and passed after it.
+  Earlier timeout/failure logs remain historical evidence, not the current result.
+- Commit `1a9b2b7` separates deterministic application tests from two explicit
+  Open-Meteo compatibility smoke checks. Ordinary pytest runs deselect live
+  providers; Requests HTTP requires both the live marker and explicit opt-in.
+  `make test-all` opts in and still runs the complete collected suite.
+- With Python 3.14.7, uv 0.12.10, `UV_LOCKED=1` and
+  `DJANGO_SETTINGS_MODULE=surfhub.settings.testing`, focused offline tests passed
+  **40 tests**; `make check` passed lint/format and **546 tests, two deselected**.
+  After explicit owner approval, **one** `make test-all` run passed **548 tests**
+  in 14.28 seconds, including both real Open-Meteo requests. No retry-until-green
+  or further live run was performed for documentation reconciliation.
+- This verifies application behavior in isolated Django settings (SQLite,
+  disabled migrations, eager/in-memory Celery) and the two provider contracts.
+  It is not a new PostgreSQL, real-worker, container, CI or deployment result.
+  The previously recorded service checks remain separate evidence.
 
-### Remaining decisions
+### Later image checkpoint and evidence reuse
 
-- Complete the native/remaining-image review and agree any unfixed exposure's
-  owner, destination and release condition; do not mark this checklist complete
-  from functional test success alone.
-- Agree destinations for the previously accepted failing mypy baseline and
-  earlier UI observations: imperial tide values/labels, manual-session duration,
-  favicon, mobile password/navigation overlap, chart resize and long-email menu
-  overflow. These were not reproduced here or silently promoted to dependency
-  regressions. PR35/PR36 retain their existing plans. Prototype alert cleanup
-  remains separate, with no alerts dismissed or prototype files removed. The
-  newly confirmed pre-existing country-error display defect also needs a
-  separate destination if the owner wants it addressed.
-- Obtain review/publication approval and eventual branch CI. No commit, push,
-  release, deployment or production access has occurred. Keep this active plan
-  and inbound references until verified integration and dispositions are done.
+The later production build passed with image
+`sha256:94aa26ffff43760a65179348cb0e18dce34d24ad9ed2c83c062e1555e26c9c0c`.
+A disposable WSGI probe using its Gunicorn behind unchanged nginx verified valid
+client chunks become Content-Length with no Transfer-Encoding, malformed chunks
+receive nginx 400, and incomplete bodies receive no early application response.
+TLS identity verification remained enabled. Containers/network were removed;
+`framing-probe.log` records exit 0.
+
+This is build/framing evidence, not a full Django/container rerun or proof of VPS
+state. The broader runtime checks and native inventory belong to `fe04990…`.
+Later testing/guidance changes in `1a9b2b7` and `33442c4` did not change production
+application code, locked packages, Dockerfile, Compose or nginx configuration.
+Existing boundary evidence is reused within those limits; no single image is
+claimed to have passed every check at the final revision. The release build and
+normal deployment gates remain required.
+
+### Agreed security disposition
+
+After discussing the concrete paths and the AVISO input source, the owner agreed
+to finish this assessment without further package changes or speculative audits.
+The owner remains responsible for release decisions and ordinary dependency
+maintenance. Retain the current published Gunicorn/native packages and remaining
+image components: no additional actionable external attack path was identified
+in the bounded review. Known library defects are not declared fixed or harmless.
+
+- Take suitable published Gunicorn fixes and corrected native wheels through
+  normal dependency maintenance, with checks appropriate to the changed path.
+  Do not fork/vendor Gunicorn, compile a custom HDF5 stack, or introduce an image
+  redesign merely to eliminate scanner matches.
+- Retain the inspected boundaries: nginx-only public ingress with request
+  buffering, direct AVISO FES files rather than user-supplied datasets, no remote
+  netCDF extraction and disabled PROJ networking. Reassess if these paths change
+  or a relevant advisory establishes a reachable defect.
+- Before production acceptance, the operator must confirm that effective VPS
+  ingress matches Compose/nginx: Gunicorn has no direct public route and nginx
+  buffering has not been disabled. Local tests do not establish this. No VPS
+  access was performed or authorized for this documentation step.
+
+The assessment follows the owner-approved
+[security rules](../agent-rules/security.md#assessing-security-findings).
+No scanner suppressions, blanket risk waiver or production acceptance are implied.
+
+### Remaining closeout and deployment steps
+
+- Review the final diff, obtain approval for publication/integration, and require
+  passing PR CI on the eventual updated branch. Keep this active plan and its
+  inbound references until integration; then move durable security rationale to
+  the production decision before removing the completed plan.
+- The owner handles release/deployment separately under the existing
+  [deployment runbook](../production-deployment-guide.md), including required
+  release tests, build, migrations and health/deploy checks. Confirm the ingress
+  boundary above rather than treating this local assessment as VPS verification.
+  No tag, workflow dispatch or deployment is authorized by this plan update.
+- HTMX 1.9.12 retention is recorded in the web decision; the owner-requested
+  [HTMX 2 plan](2026-10-02-htmx-2-upgrade.md) is committed but remains proposed.
+  PR35/PR36 keep their existing plans; PR61 tide validation remains separate.
+  The owner agreed not to expand this refresh into unrelated work.
+- At the owner's request, the mypy baseline and all seven retained UI
+  observations now have a separate
+  [implementation plan](2026-10-02-known-issues-follow-up.md), with sources and
+  explicit checks before fixing historical observations. Only the plan was
+  added; no typing/UI fix or GitHub issue was created here. Prototype alert
+  cleanup remains separate; no alerts were dismissed or prototype files removed.
 
 ## Completion Criteria
 
 - [x] Ruff root/service/hook versions agree; locks are consistent.
 - [x] PostgreSQL/Redis workflow images match Compose exactly.
 - [x] nginx target is selected, pinned and verified with configuration/TLS smoke.
-- [ ] Combined application, PostgreSQL, worker, timezone and image checks pass;
-  provider-check results and limitations are recorded.
-- [ ] Current image/native findings and Gunicorn concerns have concrete fixes or
-  an explicitly agreed disposition; outstanding production verification is named.
-- [ ] HTMX retention has canonical documentation; unrelated
-  follow-ups have agreed destinations rather than extending this refresh.
+- [x] Application, PostgreSQL, worker, timezone and image checks passed at the
+  recorded checkpoints; final provider results and image/revision limits are
+  explicit, with no claim of one full-suite-tested final image.
+- [x] Reviewed image/native findings and Gunicorn concerns have concrete fixes
+  or an owner-agreed disposition; actual VPS ingress verification remains named
+  as a production acceptance step.
+- [x] HTMX retention has canonical documentation and its separate proposed
+  upgrade plan; typing/UI observations have a separate follow-up plan rather
+  than extending this refresh.
 - [ ] Implementation is reviewed and, after approval, integrated; the active plan
   and obsolete references are removed. Future bot updates are normal maintenance.

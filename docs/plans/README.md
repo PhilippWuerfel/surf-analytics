@@ -9,8 +9,9 @@ in the [documentation ownership table](../agent-rules/documentation.md#ownership
 
 | Plan | Date | Status |
 |---|---|---|
+| [Known typing and UI issues](2026-10-02-known-issues-follow-up.md) | 2026-10-02 | Proposed; eight retained observations, implementation separate from dependency refresh |
 | [HTMX 1.9.12 to 2.0.11](2026-10-02-htmx-2-upgrade.md) | 2026-10-02 | Proposed; awaiting owner approval |
-| [Dependency refresh closeout](2026-10-02-dependency-closeout.md) | 2026-10-02 | In progress; local runtime checks passed, final provider rerun and security dispositions pending |
+| [Dependency refresh closeout](2026-10-02-dependency-closeout.md) | 2026-10-02 | Local checks and security assessment complete; final review, CI and integration pending |
 | [PR 35 button context closeout](2026-09-05-pr35-button-context-closeout.md) | 2026-09-05 | Updated PR and CI ready; merge/closeout pending after dependency closeout |
 | [PR 36 chart midnight closeout](2026-09-05-pr36-chart-midnight-closeout.md) | 2026-09-05 | Local candidate exists; integration pending after dependency closeout and PR 35 |
 | [Hardening](2026-06-13-hardening.md) | 2026-06-13 | Active; Phase 3 is next |
