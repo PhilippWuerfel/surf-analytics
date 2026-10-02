@@ -96,8 +96,19 @@ global setup script is required.
 
 `make check` runs lint, formatting and fast tests using SQLite, eager Celery
 tasks and disabled migrations. `make test-coverage` measures application Python
-code, excluding tests and migrations. `make test-all` also includes live-provider
-tests. `make typecheck` remains separate; its existing errors are not a CI gate.
+code, excluding tests and migrations. From `services/surfhub`, bare `uv run pytest`
+also excludes live providers by default. `make typecheck` remains separate; its
+existing errors are not a CI gate.
+
+`make test-all` explicitly runs **all tests, including live-provider HTTP calls**.
+`make test-live-providers` runs only the two Open-Meteo endpoint compatibility
+smoke tests. Run these deliberately for provider-adapter or relevant dependency
+changes, not as a routine edit/test loop. Selected live tests fail on provider
+errors; an unavailable provider is not a skipped success. Application parsing,
+normalization, errors and persistence use synthetic responses in the normal
+suite. See [testing guidance](docs/agent-rules/testing.md) for markers and direct
+pytest invocation. “All” means all tests in the configured Django environment,
+not provisioning services or running every CI job.
 
 For PostgreSQL coverage, point `POSTGRES_HOST`, `POSTGRES_DB`, `POSTGRES_USER`,
 `POSTGRES_PASSWORD` and `POSTGRES_PORT` at a disposable local database and run
@@ -112,8 +123,10 @@ checks the fast suite, PostgreSQL 18 migrations/tests and production image
 build in separate jobs, with read-only repository permission and no deploy
 steps or production secrets. The existing tag/manual production workflow is
 separate and still uses development settings, PostgreSQL 18 and Redis 8 for its
-test job rather than the isolated PostgreSQL 18 suite. `make ci` is only an alias
-for `make check`, not a reproduction of either complete GitHub workflow.
+test job rather than the isolated PostgreSQL 18 suite. Neither workflow runs
+live-provider smoke tests, and tag releases do not depend on provider availability.
+`make ci` is only an alias for `make check`, not a reproduction of either complete
+GitHub workflow.
 Deployment changes and production rollout require separate approval.
 
 ## Architecture

@@ -47,7 +47,8 @@ python_functions = ["test_*"]
 testpaths = ["surf", "users", "weather", "surfhub/tests"]
 addopts = "--tb=short --strict-markers"
 markers = [
-    "integration: marks tests as integration tests (may be slow, require network)",
+    "integration: tests requiring services outside the isolated test environment",
+    "live_provider: external-provider smoke tests; requires --run-live-providers",
 ]
 
 [tool.coverage.run]

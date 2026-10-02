@@ -1,4 +1,4 @@
-.PHONY: setup configure install assets vendor lint format format-fix test test-all test-postgres test-coverage check ci typecheck up down logs migrate smoke
+.PHONY: setup configure install assets vendor lint format format-fix test test-all test-live-providers test-postgres test-coverage check ci typecheck up down logs migrate smoke
 
 SVC := services/surfhub
 
@@ -32,16 +32,20 @@ format-fix:
 # --- Test ---
 
 test:
-	cd $(SVC) && uv run pytest -m "not integration"
+	cd $(SVC) && uv run pytest -m "not integration and not live_provider"
 
+# Explicitly includes real external-provider requests.
 test-all:
-	cd $(SVC) && uv run pytest
+	cd $(SVC) && uv run pytest --run-live-providers
+
+test-live-providers:
+	cd $(SVC) && uv run pytest --run-live-providers -m live_provider
 
 test-postgres:
-	cd $(SVC) && DJANGO_SETTINGS_MODULE=surfhub.settings.testing_postgres uv run pytest -m "not integration"
+	cd $(SVC) && DJANGO_SETTINGS_MODULE=surfhub.settings.testing_postgres uv run pytest -m "not integration and not live_provider"
 
 test-coverage:
-	cd $(SVC) && DJANGO_SETTINGS_MODULE=surfhub.settings.testing uv run pytest -m "not integration" --cov --cov-report=term --cov-report=xml
+	cd $(SVC) && DJANGO_SETTINGS_MODULE=surfhub.settings.testing uv run pytest -m "not integration and not live_provider" --cov --cov-report=term --cov-report=xml
 
 # --- Type Check ---
 

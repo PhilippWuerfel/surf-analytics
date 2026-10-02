@@ -86,7 +86,7 @@ jobs:
     - name: Run tests
       run: |
         cd services/surfhub
-        DJANGO_SETTINGS_MODULE=surfhub.settings.development uv run --no-sync pytest -m "not integration" --cov=. --cov-report=xml --cov-report=term
+        DJANGO_SETTINGS_MODULE=surfhub.settings.development uv run --no-sync pytest -m "not integration and not live_provider" --cov=. --cov-report=xml --cov-report=term
 
     - name: Run code quality checks
       run: |

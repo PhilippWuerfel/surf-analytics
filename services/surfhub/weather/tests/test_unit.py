@@ -1,11 +1,15 @@
 """Unit tests for OpenMeteoWeatherService with mocked API responses."""
 
+from __future__ import annotations
+
 import datetime as dt
+from copy import deepcopy
 from unittest.mock import MagicMock, patch
 
 import pytest
 from django.test import TestCase
 from django.utils import timezone
+from requests import Response
 from requests.exceptions import ConnectTimeout, ReadTimeout
 
 from surf.models import SurfSession, SurfSpot
@@ -25,6 +29,33 @@ def test_provider_timeouts_return_no_data(monkeypatch, method_name, timeout_erro
         raise timeout_error("Provider connection stalled")
 
     monkeypatch.setattr(service.session, "get", stalled_request)
+
+    assert getattr(service, method_name)(37.041425, -8.894398) is None
+
+
+@pytest.mark.parametrize("method_name", ["_get_marine_data", "_get_weather_data"])
+@pytest.mark.parametrize("status_code", [429, 503])
+def test_provider_http_errors_return_no_data(
+    monkeypatch: pytest.MonkeyPatch, method_name: str, status_code: int
+) -> None:
+    """Rate limits and provider failures must not be treated as forecast data."""
+    service = OpenMeteoWeatherService()
+    response = Response()
+    response.status_code = status_code
+    monkeypatch.setattr(service.session, "get", MagicMock(return_value=response))
+
+    assert getattr(service, method_name)(37.041425, -8.894398) is None
+
+
+@pytest.mark.parametrize("method_name", ["_get_marine_data", "_get_weather_data"])
+def test_provider_invalid_json_returns_no_data(
+    monkeypatch: pytest.MonkeyPatch, method_name: str
+) -> None:
+    service = OpenMeteoWeatherService()
+    response = Response()
+    response.status_code = 200
+    response._content = b"not JSON"
+    monkeypatch.setattr(service.session, "get", MagicMock(return_value=response))
 
     assert getattr(service, method_name)(37.041425, -8.894398) is None
 
@@ -190,6 +221,7 @@ class TestOpenMeteoWeatherServiceUnit(TestCase):
         params = call_args[1]["params"]
         assert params["latitude"] == self.test_spot.latitude
         assert params["longitude"] == self.test_spot.longitude
+        assert params["timezone"] == "UTC"
 
     @patch("weather.services.requests.Session.get")
     def test_get_marine_data_failure(self, mock_get):
@@ -318,13 +350,8 @@ class TestOpenMeteoWeatherServiceUnit(TestCase):
         mock_marine.assert_called_once()
         mock_weather.assert_called_once()
 
-    @patch.object(OpenMeteoWeatherService, "_get_marine_data")
-    @patch.object(OpenMeteoWeatherService, "_get_weather_data")
-    def test_normalize_forecast_data(self, mock_weather, mock_marine):
-        """Test forecast data normalization."""
-        mock_marine.return_value = self.mock_marine_response
-        mock_weather.return_value = self.mock_weather_response
-
+    def test_normalize_forecast_data(self) -> None:
+        """Test exact field values and UTC timestamps from synthetic provider data."""
         combined_data = self.service._combine_api_data(
             self.mock_marine_response, self.mock_weather_response
         )
@@ -335,8 +362,9 @@ class TestOpenMeteoWeatherServiceUnit(TestCase):
 
         # Check first normalized record
         first_record = normalized[0]
-        assert "datetime" in first_record
-        assert "timestamp" in first_record
+        assert first_record["datetime"] == dt.datetime(2025, 7, 16)
+        assert first_record["timestamp"] == dt.datetime(2025, 7, 16, tzinfo=dt.UTC)
+        assert first_record["timestamp"].utcoffset() == dt.timedelta(0)
 
         # Check marine fields
         assert first_record["wave_height"] == 1.5
@@ -349,12 +377,14 @@ class TestOpenMeteoWeatherServiceUnit(TestCase):
         assert first_record["air_temperature"] == 22.5
         assert first_record["pressure"] == 1013.2
 
-    @patch.object(OpenMeteoWeatherService, "_get_marine_data")
-    @patch.object(OpenMeteoWeatherService, "_get_weather_data")
-    def test_get_forecast(self, mock_weather, mock_marine):
-        """Test getting forecast."""
-        mock_marine.return_value = self.mock_marine_response
-        mock_weather.return_value = self.mock_weather_response
+    @patch("weather.services.requests.Session.get")
+    def test_get_forecast(self, mock_get: MagicMock) -> None:
+        """Exercise retrieval, merging and normalization with only HTTP mocked."""
+        marine_response = MagicMock()
+        marine_response.json.return_value = self.mock_marine_response
+        weather_response = MagicMock()
+        weather_response.json.return_value = self.mock_weather_response
+        mock_get.side_effect = [marine_response, weather_response]
 
         forecast = self.service.get_forecast(
             self.test_spot.latitude, self.test_spot.longitude, hours=24
@@ -363,14 +393,15 @@ class TestOpenMeteoWeatherServiceUnit(TestCase):
         assert isinstance(forecast, list)
         assert len(forecast) == 3
 
-        # Check forecast structure
-        for hour_data in forecast:
-            assert "datetime" in hour_data
-            assert "wind_speed" in hour_data
-            assert "wave_height" in hour_data
+        for hour, hour_data in enumerate(forecast):
+            assert hour_data["timestamp"] == dt.datetime(
+                2025, 7, 16, hour, tzinfo=dt.UTC
+            )
+        assert [hour["wave_height"] for hour in forecast] == [1.5, 1.6, 1.4]
+        assert [hour["wind_speed"] for hour in forecast] == [5.2, 5.8, 4.9]
 
-    def test_database_integration(self):
-        """Test integration with database models."""
+    def test_database_integration(self) -> None:
+        """Persist synthetic provider measurements unchanged in metric units and UTC."""
         # Create combined mock data
         combined_data = self.service._combine_api_data(
             self.mock_marine_response, self.mock_weather_response
@@ -387,14 +418,15 @@ class TestOpenMeteoWeatherServiceUnit(TestCase):
         db_records = WeatherData.objects.filter(surfspot=self.test_spot)
         assert db_records.count() == 3
 
-        # Check first record (order by datetime descending)
-        first_record = db_records.first()
-        assert first_record.wave_height is not None
-        assert first_record.wind_speed is not None
-        assert first_record.air_temperature is not None
+        first_record = db_records.order_by("datetime").first()
+        assert first_record.datetime == dt.datetime(2025, 7, 16, tzinfo=dt.UTC)
+        assert first_record.datetime.utcoffset() == dt.timedelta(0)
+        assert first_record.wave_height == 1.5  # metres
+        assert first_record.wind_speed == 5.2  # km/h
+        assert first_record.air_temperature == 22.5  # Celsius
         assert first_record.source.name == "open-meteo"
 
-    def test_data_update_on_duplicate(self):
+    def test_data_update_on_duplicate(self) -> None:
         """Test that duplicate data is updated, not ignored."""
         # Create combined mock data
         combined_data = self.service._combine_api_data(
@@ -406,7 +438,7 @@ class TestOpenMeteoWeatherServiceUnit(TestCase):
         initial_count = WeatherData.objects.count()
 
         # Modify the data
-        modified_data = combined_data.copy()
+        modified_data = deepcopy(combined_data)
         modified_data["hourly"]["wave_height"] = [2.0, 2.1, 2.2]
 
         # Second insert with modified data
@@ -414,7 +446,12 @@ class TestOpenMeteoWeatherServiceUnit(TestCase):
         final_count = WeatherData.objects.count()
 
         # Should have same count (updated, not duplicated)
-        assert initial_count == final_count
+        assert initial_count == final_count == 3
+        assert list(
+            WeatherData.objects.filter(surfspot=self.test_spot)
+            .order_by("datetime")
+            .values_list("wave_height", flat=True)
+        ) == [2.0, 2.1, 2.2]
 
         # Check that data was actually updated
         # Find the record with the specific datetime we modified

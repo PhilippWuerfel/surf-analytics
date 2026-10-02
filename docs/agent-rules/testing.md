@@ -12,8 +12,13 @@
 ## Choose The Right Boundary
 
 - Pure logic: focused unit tests.
-- Persistence, queues, adapters, or external protocols: integration or contract
-  tests against a supported implementation.
+- Persistence, queues, and external protocols: integration or contract tests
+  against supported, disposable implementations where practical. Real database
+  and broker tests are appropriate for CI; they are not live-provider tests.
+- Provider adapters: deterministic tests with synthetic responses for parsing,
+  mapping, units/time, errors/timeouts/rate limits, and downstream persistence.
+  Keep live-provider smoke tests small and focused on request/response
+  compatibility, not application behavior or current environmental values.
 - HTTP, API, and UI behavior: exercise critical user-visible paths.
 - Security behavior: cover applicable success, unauthenticated, unauthorized,
   malformed, and failure cases.
@@ -45,9 +50,17 @@
 
 - Use `surfhub.settings.testing` for the fast Django suite.
 - Keep migrations disabled and Celery tasks eager in that environment.
-- Mark live-provider and external-protocol tests with `integration`.
-- Non-integration tests reject real HTTP through Requests. Mock the external
-  boundary in view/unit tests; keep live-provider checks explicitly marked.
+- Use `integration` for tests requiring services outside the isolated test
+  environment. Mark live-provider smoke tests with both `integration` and
+  `live_provider`; database/broker tests do not need the latter.
+- Pytest deselects `live_provider` tests unless `--run-live-providers` is supplied.
+  Real HTTP through Requests requires both that option and the `live_provider`
+  marker. The `integration` marker alone never grants provider access. Mock the
+  HTTP boundary in application tests, not the parsing or persistence under test.
+- Run live smoke tests explicitly for provider-adapter or relevant dependency
+  changes. They are not automatic PR or tag-release checks. Once selected,
+  provider failures must fail the check; do not skip missing prerequisites or
+  retry until green. An unrun live check is missing evidence, not a pass.
 - Isolated tests use an in-memory Celery broker/result backend and eager tasks;
   they must not require an available Redis service.
 - Use `surfhub.settings.testing_postgres` for the separate PostgreSQL suite. It
@@ -61,11 +74,17 @@
 These commands are intentionally repeated here as a task-local quick reference:
 
 ```bash
-make test          # fast suite, excludes integration tests
-make test-all      # includes live/network integration tests
-make test-postgres # PostgreSQL suite with real migrations
-make test-coverage # application-only Python coverage
-make check         # lint, format check, and fast tests
-make typecheck     # separate mypy check
-make smoke         # build/start, migrate, and check health
+make test                # fast suite, no integration or live-provider tests
+make test-all            # ALL tests, explicitly including live-provider HTTP
+make test-live-providers # only live-provider request/response smoke tests
+make test-postgres       # PostgreSQL suite with real migrations, no live providers
+make test-coverage       # application-only Python coverage, no live providers
+make check               # lint, format check, and fast tests
+make typecheck           # separate mypy check
+make smoke               # build/start, migrate, and check health
 ```
+
+Bare `uv run pytest` does not opt into live providers. From `services/surfhub`,
+`uv run pytest --run-live-providers -m live_provider` runs only live smoke tests.
+`make test-all` supplies the opt-in and runs every test in the configured Django
+settings; it does not also provision PostgreSQL/Redis or run every CI job.

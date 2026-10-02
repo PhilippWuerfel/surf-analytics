@@ -36,8 +36,10 @@ make setup         # service dependencies, local config, and frontend assets
 make install       # uv sync service dependencies
 make assets        # vendored frontend assets and production CSS
 make check         # lint + format check + fast tests
-make test          # fast tests, excluding integration
-make test-all      # all tests, including integration
+make test          # fast tests, excluding integration and live providers
+make test-all      # ALL tests, explicitly including live-provider HTTP
+make test-live-providers # only live-provider compatibility smoke tests
+make test-postgres # real PostgreSQL migrations/tests, no live providers
 make typecheck     # mypy; separate from make check
 make up            # build and start the development stack
 make down          # stop the development stack
@@ -51,6 +53,10 @@ Single test:
 ```bash
 cd services/surfhub && uv run pytest path/to/test_file.py::TestClass::test_name
 ```
+
+Bare pytest deselects live-provider tests. See the
+[testing rules](docs/agent-rules/testing.md) for explicit live-test invocation;
+`make test-all` opts in, but does not provision database or broker services.
 
 ## Task Guidance
 
