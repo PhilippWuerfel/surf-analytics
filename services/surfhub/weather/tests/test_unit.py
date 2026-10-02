@@ -6,10 +6,27 @@ from unittest.mock import MagicMock, patch
 import pytest
 from django.test import TestCase
 from django.utils import timezone
+from requests.exceptions import ConnectTimeout, ReadTimeout
 
 from surf.models import SurfSession, SurfSpot
 from weather.models import Source, WeatherData
 from weather.services import OpenMeteoWeatherService
+
+
+@pytest.mark.parametrize("method_name", ["_get_marine_data", "_get_weather_data"])
+@pytest.mark.parametrize("timeout_error", [ConnectTimeout, ReadTimeout])
+def test_provider_timeouts_return_no_data(monkeypatch, method_name, timeout_error):
+    service = OpenMeteoWeatherService()
+
+    def stalled_request(url, *, params, timeout):
+        connect_timeout, read_timeout = timeout
+        assert 0 < connect_timeout <= 10
+        assert 0 < read_timeout <= 60
+        raise timeout_error("Provider connection stalled")
+
+    monkeypatch.setattr(service.session, "get", stalled_request)
+
+    assert getattr(service, method_name)(37.041425, -8.894398) is None
 
 
 class TestOpenMeteoWeatherServiceUnit(TestCase):

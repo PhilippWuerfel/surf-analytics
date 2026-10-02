@@ -1,6 +1,6 @@
 # Production Platform
 
-**Last reviewed:** 2026-09-10
+**Last reviewed:** 2026-10-02
 **Status:** Accepted
 
 ## Context
@@ -21,6 +21,14 @@ Keep the Compose volume name and use PostgreSQL 18's `/var/lib/postgresql` mount
 The [deployment runbook](../production-deployment-guide.md#postgresql-15-to-18-upgrade)
 covers the approved manual preparation before the normal tag-triggered deployment.
 This decision describes the intended configuration, not proof of VPS rollout.
+
+Keep nginx on the already selected 1.31 mainline and take reviewed patch updates
+with a verified official Alpine multi-platform digest. The closeout selects
+1.31.6 for the fixes since 1.31.0 without changing release lines; exact pins live
+in Compose. [Upstream release notes](https://nginx.org/en/CHANGES) and
+[advisories](https://nginx.org/en/security_advisories.html), image availability,
+and local configuration/TLS checks govern subsequent choices. A pin alone is
+not production acceptance.
 
 Production refuses to start without required secrets. nginx is the only public
 ingress, terminates TLS, and owns the externally visible HSTS and nosniff

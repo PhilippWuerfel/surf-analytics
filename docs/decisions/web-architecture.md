@@ -1,6 +1,6 @@
 # Web Architecture
 
-**Last reviewed:** 2026-09-03
+**Last reviewed:** 2026-10-02
 **Status:** Accepted
 
 ## Context
@@ -21,6 +21,11 @@ cross-platform consumer.
 
 - The browser layer shares the Django release and authorization boundary.
 - JavaScript stays focused on progressive interaction and visualization.
+- Retain HTMX 1.9.12: a newer major needs separate CSRF/event integration work,
+  not just a vendor version bump. This is a compatibility choice, not a claim
+  of indefinite upstream support. Reviewed URLs and hashes live in
+  [`fetch-vendor-js.sh`](../../services/surfhub/scripts/fetch-vendor-js.sh) and
+  [`vendor.sha256`](../../services/surfhub/scripts/vendor.sha256).
 - Design tokens and shared components are preferred over one-off styling.
 
 ## Alternatives

@@ -1,7 +1,7 @@
 # Workflow Adoption: Remaining Follow-Up Findings
 
 **Date:** 2026-09-03
-**Last reviewed:** 2026-09-08
+**Last reviewed:** 2026-10-02
 **Status:** Proposed remaining decisions; several original findings are resolved
 
 ## Outcome
@@ -61,9 +61,10 @@ service health. Keep those observations separate from repository verification.
 
 The production workflow remains tag/manual-triggered. Its test job uses
 development settings, PostgreSQL 18, Redis and real migrations, while
-`ci.yml` uses isolated tests and PostgreSQL 18. Image-digest alignment with Compose
-is tracked in the dependency closeout. `make ci` remains the local fast
-check alias, not either complete remote workflow. The README now states these
+`ci.yml` uses isolated tests and PostgreSQL 18. PostgreSQL/Redis workflow pins
+now match Compose; combined runtime verification and integration remain in the
+dependency closeout. `make ci` remains the local fast check alias, not either
+complete remote workflow. The README now states these
 boundaries rather than implying equivalence.
 
 **Decision needed:** determine whether the release workflow should reuse the
@@ -103,6 +104,21 @@ to manual create/edit/conversion flows.
 **Product decision needed:** explicitly retain the current scope or propose that
 extension separately. Correcting the description of current code is not evidence
 that the broader product question was decided.
+
+### 5. Ordinary dependency maintenance
+
+The September package groups and subsequent Dependabot updates are merged;
+Python 3.14, PostgreSQL 18 and Redis 8 are the accepted runtime targets, not
+pending migrations. The [runtime rollout record](2026-09-09-runtime-rollout.md)
+retains operator evidence. Dependabot update jobs recovered, including
+[run 36377575841](https://github.com/PhilippWuerfel/surf-analytics/actions/runs/36377575841).
+This does not establish current image security or production exposure.
+
+Dependabot covers uv, npm, Docker, Compose and Actions. Vendor URL/checksum pins,
+pre-commit revisions and cross-file tool/image consistency still require manual
+review. Grouping future updates is optional maintenance, not an automatic-merge
+policy. Prototype alert cleanup remains a separate maintenance/retirement
+decision; application closeout does not authorize dismissing those alerts.
 
 ## Non-Goals
 

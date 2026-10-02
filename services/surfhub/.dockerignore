@@ -9,6 +9,9 @@ __pycache__/
 venv/
 env/
 
+# Installed frontend dependencies belong only in the CSS builder stage.
+**/node_modules/
+
 # IDE files
 .vscode/
 .idea/

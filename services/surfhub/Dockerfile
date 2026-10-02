@@ -34,8 +34,11 @@ ENV PYTHONUNBUFFERED=1
 ENV PYTHONDONTWRITEBYTECODE=1
 
 RUN apt-get update \
-    # Build dependencies and the security-patched base-image PCRE2 library
-    && apt-get install -y --no-install-recommends build-essential curl libpcre2-8-0 \
+    # Build dependencies and available fixes for inherited Debian packages.
+    && apt-get install -y --no-install-recommends \
+        build-essential curl libpcre2-8-0 \
+        gzip libc6 libsqlite3-0 libssh2-1t64 libssl3t64 \
+        linux-libc-dev openssl openssl-provider-legacy perl \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
