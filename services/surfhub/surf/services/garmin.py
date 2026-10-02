@@ -382,7 +382,7 @@ def _build_warning_summary(count: int, details: list[str], template: str) -> str
 
 
 def process_garmin_csv_upload_for_spot(
-    user: User, csv_content: str, spot: "SurfSpot" = None, update_mode: bool = False
+    user: User, csv_content: str, spot: SurfSpot = None, update_mode: bool = False
 ) -> dict:
     """Process Garmin CSV upload for a specific spot.
 

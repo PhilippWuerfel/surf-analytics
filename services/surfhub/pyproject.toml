@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "surfhub"
 version = "0.1.0"
-requires-python = ">=3.12.14"
+requires-python = ">=3.14"
 dependencies = [
     "django~=5.2.17",
     "sentry-sdk[django]>=2.0",
@@ -47,7 +47,8 @@ python_functions = ["test_*"]
 testpaths = ["surf", "users", "weather", "surfhub/tests"]
 addopts = "--tb=short --strict-markers"
 markers = [
-    "integration: marks tests as integration tests (may be slow, require network)",
+    "integration: tests requiring services outside the isolated test environment",
+    "live_provider: external-provider smoke tests; requires --run-live-providers",
 ]
 
 [tool.coverage.run]
@@ -68,14 +69,14 @@ packages = ["surf", "users", "weather", "surfhub"]
 # Default group: installed by `uv sync` for dev/test images, excluded from the
 # prod image via `uv sync --no-default-groups` (see Dockerfile builder stage).
 dev = [
-    "ruff>=0.16.6",
+    "ruff>=0.16.9",
     "mypy>=1.10",
     "django-stubs>=5.0",
 ]
 
 [tool.mypy]
 plugins = ["pydantic.mypy"]
-python_version = "3.12"
+python_version = "3.14"
 warn_return_any = true
 warn_unused_configs = true
 ignore_missing_imports = true

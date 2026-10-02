@@ -156,7 +156,9 @@ class OpenMeteoWeatherService(BaseWeatherService):
         }
 
         try:
-            response = self.session.get(self.MARINE_URL, params=query_params)
+            response = self.session.get(
+                self.MARINE_URL, params=query_params, timeout=(5, 30)
+            )
             response.raise_for_status()
             return response.json()
         except requests.exceptions.RequestException as e:
@@ -179,7 +181,9 @@ class OpenMeteoWeatherService(BaseWeatherService):
         }
 
         try:
-            response = self.session.get(self.WEATHER_URL, params=query_params)
+            response = self.session.get(
+                self.WEATHER_URL, params=query_params, timeout=(5, 30)
+            )
             response.raise_for_status()
             return response.json()
         except requests.exceptions.RequestException as e:

@@ -32,7 +32,8 @@ Follow the boundaries in
 
 ## Tooling
 
-- Target Python 3.12 and Django 5.2 as declared by the project.
+- Require Python 3.14 or newer and target Django 5.2. Exact runtime patch
+  versions are pinned in Docker and CI.
 - Manage Python dependencies and lock files with uv; ask before adding or
   replacing dependencies.
 - Follow Ruff configuration in the root `pyproject.toml`.
