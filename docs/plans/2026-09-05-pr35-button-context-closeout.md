@@ -1,7 +1,7 @@
 # PR 35 Button Context Closeout
 
 **Date:** 2026-09-05
-**Status:** Published PR updated and CI passed on 2026-09-12; merge/closeout pending after [dependency closeout](2026-10-02-dependency-closeout.md)
+**Status:** Published PR updated and CI passed on 2026-09-12; review against current main and merge/closeout pending
 
 The execution record and updated implementation are in
 [PR #35](https://github.com/PhilippWuerfel/surf-analytics/pull/35) at `f50a3f3`.
