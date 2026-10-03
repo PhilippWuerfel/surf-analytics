@@ -5,6 +5,8 @@
 @import "./components.css";
 @import "./spots.css";
 @import "./logs.css";
+@import "./home-map-plan.css";
+@import "./shell-accounts.css";
 
 @source "../../../**/*.{html,py,js}";
 

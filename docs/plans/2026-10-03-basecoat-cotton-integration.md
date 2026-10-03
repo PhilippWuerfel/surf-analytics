@@ -1,7 +1,7 @@
 # Basecoat and Django Cotton Integration
 
 **Date:** 2026-10-03
-**Status:** Active — packages 1 and 2 independently reviewed; standalone preferences removed on owner request. The bounded cleanup and standalone/inline browser acceptance are complete. Package 3 (Sessions/spot checks) has automated verification; its browser acceptance is deferred to the owner-approved dedicated final acceptance. Packages 4–6 are assigned to bounded workers; the coordinator owns shared cleanup, documentation, builds and Git publication.
+**Status:** Active — implementation and bounded shared cleanup are complete through packages 3–6; the combined fast suite, lint/format and CSS build pass. Packages 1 and 2 were independently reviewed. Dedicated final browser interaction acceptance remains pending by owner approval; no merge or deployment is authorized.
 
 ## Goal
 
@@ -20,10 +20,10 @@ do not mix them into the component conversion.
 - Spot list, detail header/actions/tab and forecast-day controls, edit form and
   deletion dialog use the shared namespace and extend `templates/base.html`.
   The single `src/styles.css` entry imports `src/components.css` and the separate
-  domain layout sources `src/spots.css` and `src/logs.css`; development and production use the same
-  entry. Basecoat styling opts in at `.ui` components and excludes visualization
-  interiors; no Basecoat reset or separate stylesheet/base-template pipeline
-  remains.
+  composition sources `src/spots.css`, `src/logs.css`, `src/home-map-plan.css` and
+  `src/shell-accounts.css`; development and production use the same entry.
+  Basecoat styling opts in at `.ui` components and excludes visualization
+  interiors; no Basecoat reset or separate stylesheet/base-template pipeline remains.
 - Deletion dialogs accept caller-owned IDs, title/text, labels and POST target;
   native modal behavior, Cancel autofocus, explicit CSRF and compact triggers
   remain. Bound-field rendering now also covers checkbox-first layout and
@@ -48,12 +48,20 @@ do not mix them into the component conversion.
   imported tracking details remain. Log layout lives in `src/logs.css`, imported
   by the existing shared entry; blue wave-size and amber check badges remain.
   `alert` now accepts the concrete session-entry `success` variant.
-- The legacy badge, delete-modal and spinner includes have reached their last
-  callers and are deleted. Existing button/form-field/alert/hint includes remain
-  for still-unconverted page groups.
+- Home/Map/Plan standard cards, quick-check links, badges and map-filter controls
+  now use shared components. Existing placeholder content, map JavaScript and
+  favorite/visibility behavior remain; the map boundary is explicitly isolated.
+- Shared shell navigation/messages, settings and browser account controls now
+  use the shared namespace. Desktop/mobile placement, Alpine menus, logout POST,
+  CSRF, bound errors and authentication/confirmation flows remain. Email templates
+  and admin are unchanged. Informational pages are prose-only and deliberately
+  retain their existing markup/copy; six HTTP regressions protect both languages,
+  headings/lists and external-link attributes.
+- The legacy badge/delete-modal/spinner includes were removed in package 3.
+  Button/form-field/alert/hint includes reached their last callers in packages
+  4–5 and are now removed. Pagination and spot-info domain includes remain.
 
-Shared navigation, Home/Map/Plan, accounts and informational pages have not
-been converted. Map/chart interiors remain specialized by design. Template paths below are under
+Map/chart interiors remain specialized by design. Template paths below are under
 `services/surfhub/surf/templates/surf/` unless prefixed with `templates/`, which
 refers to `services/surfhub/templates/`.
 
@@ -63,19 +71,19 @@ The owner approved this bounded package after checkpoint `ac23183`: return delib
 
 The standalone preferences URL returns 404 in the actual app. Inline edit, save and cancel remain functional for the designated disposable spot at 1440×900 and 390×844; no horizontal overflow or browser console errors/warnings were observed. Detailed local evidence is under `.playwright-cli/ui-cleanup-*`. This closes the approved cleanup/removal acceptance only; the larger integrated spot-surface and remaining page acceptance stays pending.
 
-## Remaining Work
+## Package Status And Final Acceptance
 
-Each package deletes superseded shared primitives and styles when their last
-callers are converted, rather than deferring cleanup to the end. Keep legitimate
-page-specific HTMX partials and specialized visualization code; add no wrapper
-compatibility layer or parallel design system.
+The implementation packages below are technically complete. The remaining gate
+is dedicated actual-app desktop/mobile acceptance across the combined surfaces.
+Superseded shared primitives were removed after their final callers migrated;
+legitimate page-specific HTMX partials and specialized visualization code remain,
+without a compatibility wrapper or parallel design system.
 
 1. **Shared primitives and assets — independently accepted.** Application-wide namespace,
    shared asset entry/tokens, generic delete dialog and bound-widget field
    foundation are in place. Superseded namespace, stylesheet/build entry,
    intermediate base template and obsolete test naming are removed. Existing
-   includes remain only for still-unconverted consumers; migrate them with their
-   consuming page packages rather than adding unused Cotton counterparts.
+   generic includes have now reached their final callers and are removed.
 2. **Remaining spot surfaces — independently reviewed before standalone-page removal.** Converted `spot_create.html`,
    `spot_csv_upload.html` and the standard controls
    in `includes/insights_tab_partial.html`, `includes/log_tab_partial.html`,
@@ -88,22 +96,24 @@ compatibility layer or parallel design system.
    destructive controls. Verify filters, selection/bulk deletion, infinite
    scroll, check-to-session conversion, imported tracking data and existing
    condition visualizations.
-4. **Home, Map and Plan — worker implementation in progress.** Convert standard controls/cards in `home.html`,
+4. **Home, Map and Plan — implemented and coordinator-verified; browser acceptance pending.** Converted standard controls/cards in `home.html`,
    `spot_map.html`, `plan.html` and the map's `includes/spot_filter_toolbar.html`.
    Preserve current content, search/filter/favorite behavior, map markers/popups
    and recommendation/planner behavior; do not fill in unfinished features.
-5. **Shared shell and accounts — worker implementation in progress.** Convert controls and messages in
+5. **Shared shell and accounts — implemented and coordinator-verified; browser acceptance pending.** Converted controls and messages in
    `templates/base.html`, `templates/user_settings.html` and the browser pages under
    `templates/registration/`: login/signup, resend verification, password
    change/reset and their confirmation states. Preserve desktop navigation,
    mobile bottom tabs, account menus, footer and application-managed email
    authentication. Email templates and Django admin are not browser-component
    conversion targets.
-6. **Informational pages and cleanup — informational worker and read-only audit in progress.** Apply shared components where needed in
-   `templates/about.html`, `templates/imprint.html` and `templates/privacy.html`,
-   without changing copy. Run a final dead-code/reference check across full-page
-   and HTMX callers, shared primitives and styles. Update architecture and build
-   instructions to match the final shared component/asset structure.
+6. **Informational pages and cleanup — inspected and coordinator-verified.**
+   `templates/about.html`, `templates/imprint.html` and `templates/privacy.html`
+   need no standard-control conversion; preserve their prose markup/copy rather
+   than adding unnecessary wrappers. Six HTTP regressions protect that decision.
+   Final source-reference checks found no callers of retired generic includes;
+   shared primitives and domain styles retain consumers. Architecture and build
+   instructions describe the resulting single-entry structure.
 
 ## Handoff Notes For Page Packages
 
@@ -111,12 +121,8 @@ compatibility layer or parallel design system.
   add another asset entry, page-wide Basecoat scope or duplicate design tokens.
   Use `ui-icon-button` for existing compact actions. Domain layout selectors for
   the converted spot pages use `spot-page-*` in `src/spots.css`.
-- Shared Cotton `alert`, `hint` and `spinner` serve converted callers. Legacy
-  `templates/components/alert.html` still serves the shared shell; `hint.html`
-  still serves Home. `form_field.html` and the include button retain account/map
-  callers. Convert those callers with their page packages and delete each include
-  after its final caller moves. The badge, delete-modal and spinner includes have
-  no remaining callers and were removed in package 3.
+- Shared Cotton `alert`, `hint` and `spinner` serve converted callers. All retired
+  generic includes are removed; no new caller should use the old namespace.
 - `spot_info_box.html` is spot-domain presentation, not a generic card API.
   `infinite_scroll_trigger.html` may remain a plain HTMX partial: preserve query
   parameters, `intersect root:#<container>` and `outerHTML` replacement. Its
@@ -124,9 +130,7 @@ compatibility layer or parallel design system.
 - Remaining forms have radio groups (CSV type/spot visibility), upload feedback,
   preference angle controls and page-specific error summaries. Keep these
   specialized structures unless the consuming package needs a small shared-field
-  extension. Do not discard existing widget attributes/classes while migrating.
-  `form_field.html` and the old include button still have unconverted callers
-  and must not be removed prematurely.
+  extension. Do not discard existing widget attributes/classes.
 - Apart from the owner-approved standalone-page removal below, packages 1–2
   change templates and CSS (plus tests/docs/build wiring), not chart JavaScript,
   providers, permissions or schema. The existing coordinator-owned
@@ -295,12 +299,37 @@ is not approval to redesign those flows.
   the full fast check: **628 passed, 2 deselected**, lint and format passed.
   Automated rendering is not browser acceptance; the overall plan stays active.
 
+## Packages 4–6 Verification Checkpoint
+
+- Coordinator reviewed the worker changes and independently reran
+  `DJANGO_SETTINGS_MODULE=surfhub.settings.testing UV_LOCKED=1 UV_NO_SYNC=1
+  make check`: **681 passed, 2 deselected**, Ruff lint and format passed.
+  Added suites contain 28 Home/Map/Plan, 19 shell/account and six informational
+  HTTP/render tests. Login/logout CSRF, activation, password change/reset,
+  user-scoped activity, map filtering and hostile parent context are covered.
+- Existing `npm run build` passed after both composition sources were imported
+  into `src/styles.css`. No dependencies/vendor sources changed; no install or
+  live-provider request was required. Local and HTTP-served CSS bytes agree
+  (SHA-256 `705e7af01dbdd313feb303710446c19a43020c5bd51c4cf9779e018faa31805b`).
+  Login, password-reset and the three informational pages returned HTTP 200;
+  these are availability checks, not browser acceptance.
+- Final source checks found no HTML/Python/first-party JavaScript references to
+  the seven retired generic includes. The two retained domain/HTMX includes and
+  the searchable country widget keep real consumers. Cotton primitives and domain
+  class names retain source consumers; this is not computed-style evidence.
+- Next: perform actual-app acceptance at 1440×900 and 390×844 across spot,
+  session/check, Home/Map/Plan, shell/accounts and informational pages. Exercise
+  filters/favorites, HTMX/lazy pagination, form validation/save, conversion,
+  destructive-dialog Cancel/Escape/focus, menus/auth/password and visualization
+  isolation. Record any unavailable scenarios explicitly. Preserve original
+  records; use only designated disposable records for mutating tests.
+
 ## Completion
 
-- [ ] Remaining standard UI surfaces use shared Basecoat/Cotton components.
+- [x] Remaining standard UI surfaces use shared Basecoat/Cotton components.
 - [ ] Existing content, layout, auth/domain behavior and visualizations are retained.
 - [ ] Regression, asset and desktop/mobile interaction checks pass for all converted surfaces.
 - [ ] Live-app spot acceptance is complete, with evidence limits recorded accurately.
-- [ ] Each completed package removes superseded primitives/styles when their last
+- [x] Each completed package removes superseded primitives/styles when their last
       callers are converted, without compatibility wrappers or a parallel design system.
-- [ ] Final dead-code/reference checks pass; durable docs describe the resulting implementation.
+- [x] Final source-reference checks pass; durable docs describe the resulting implementation.

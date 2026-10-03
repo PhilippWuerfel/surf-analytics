@@ -20,37 +20,36 @@
             {% csrf_token %}
 
             <div class="space-y-4">
-                {% include "components/form_field.html" with field=form.username %}
-                {% include "components/form_field.html" with field=form.password %}
+                <c-ui.field :field="form.username" only />
+                <c-ui.field :field="form.password" only />
             </div>
 
             {% if form.non_field_errors %}
-                <div class="text-red-600 text-sm">
-                    {{ form.non_field_errors.0 }}
-                </div>
+                <c-ui.alert variant="danger" role="alert" only>{{ form.non_field_errors.0 }}</c-ui.alert>
             {% endif %}
 
             <div>
-                {% include "components/button.html" with variant="primary" type="submit" label="Sign In" class="w-full justify-center" %}
+                <c-ui.button type="submit" class="w-full justify-center" only>Sign In</c-ui.button>
             </div>
 
             <div class="text-center space-y-2">
                 <p class="text-sm text-gray-600">
-                    <a href="/accounts/password_reset/" class="text-primary hover:text-primary-hover">
+                    <c-ui.link href="/accounts/password_reset/" variant="ghost" class="ui-text-button text-primary hover:text-primary-hover" only>
                         Forgot your password?
-                    </a>
+                    </c-ui.link>
                 </p>
                 <p class="text-sm text-gray-600">
-                    <a href="{% url 'users:resend_verification' %}" class="text-primary hover:text-primary-hover">
+                    {% url 'users:resend_verification' as resend_url %}
+                    <c-ui.link :href="resend_url" variant="ghost" class="ui-text-button text-primary hover:text-primary-hover" only>
                         Resend verification email
-                    </a>
+                    </c-ui.link>
                 </p>
                 <!-- Registration -->
                 <p class="text-sm text-gray-600">
                     Don't have an account?
-                    <a href="/accounts/signup/" class="text-primary hover:text-primary-hover">
+                    <c-ui.link href="/accounts/signup/" variant="ghost" class="ui-text-button text-primary hover:text-primary-hover" only>
                         Sign up
-                    </a>
+                    </c-ui.link>
                 </p>
 
             </div>

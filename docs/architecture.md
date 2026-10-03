@@ -133,14 +133,19 @@ Insights/Log standard controls use these components. Personal spot preferences
 are edited inline in Insights; there is no standalone preferences page. The notes
 and preferences HTMX partials retain their swap roots and interaction state.
 Session and spot-check list/create/edit/detail surfaces and their log/list rows
-also use shared components, including native deletion dialogs. Shared navigation
-and other page groups still use existing includes: `components/button.html`,
-`form_field.html`, `alert.html` and `hint.html` remain for unconverted callers.
-The superseded badge, delete-modal and spinner includes are removed. The shared
-pagination trigger uses the Cotton spinner but remains an HTMX partial. Remove each superseded include
-when its final caller migrates. Leaflet maps, direction pickers, chart panels and
-surf/weather chart interiors remain specialized visualization components. Remaining conversion work is in the
-[Basecoat and Cotton integration plan](plans/2026-10-03-basecoat-cotton-integration.md).
+also use shared components, including native deletion dialogs. Home, Map and Plan
+standard controls/cards, shared navigation/messages, user settings and browser
+account flows use the same namespace. Informational pages remain prose documents;
+their copy and structure do not require component wrappers. Email templates and
+Django admin are outside this browser-component conversion.
+
+Superseded button, form-field, alert, hint, badge, delete-modal and spinner
+includes are removed. `components/infinite_scroll_trigger.html` remains a
+legitimate HTMX partial using the Cotton spinner; `components/spot_info_box.html`
+remains spot-domain presentation. Leaflet maps, direction pickers, chart panels
+and surf/weather chart interiors remain specialized visualization components.
+The [integration plan](plans/2026-10-03-basecoat-cotton-integration.md) retains the
+pending dedicated browser acceptance; automated checks are not UI acceptance.
 
 ## Main Data Flows
 
@@ -168,8 +173,8 @@ surf/weather chart interiors remain specialized visualization components. Remain
 ### Static assets
 
 1. npm builds Tailwind CSS from `theme/static_src/src/styles.css`, importing
-   `components.css` for shared Basecoat styles, plus `spots.css` and `logs.css`
-   for domain layout.
+   `components.css` for shared Basecoat styles, plus `spots.css`, `logs.css`,
+   `home-map-plan.css` and `shell-accounts.css` for domain/shell composition.
    Both `npm run dev` and `npm run build` use this entry and produce
    `theme/static/css/dist/styles.css`, loaded once by `templates/base.html`.
    Basecoat is an npm build dependency; its JavaScript runtime is not loaded.

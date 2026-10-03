@@ -82,10 +82,10 @@ cd services/surfhub/theme/static_src && npm run dev
 ```
 
 `npm run dev` watches the shared `src/styles.css` entry and its imports:
-`src/components.css` for Basecoat/Cotton controls, `src/spots.css` for spot-page
-layouts and `src/logs.css` for session/check layouts. `npm run build` compiles the
-same source for production into `theme/static/css/dist/styles.css`, loaded by
-`templates/base.html` on all pages.
+`src/components.css` for Basecoat/Cotton controls, plus `src/spots.css`,
+`src/logs.css`, `src/home-map-plan.css` and `src/shell-accounts.css` for page/shell
+composition. `npm run build` compiles the same source for production into
+`theme/static/css/dist/styles.css`, loaded by `templates/base.html` on all pages.
 `make assets` also installs the locked npm dependencies and verifies vendored
 browser libraries. Shared component contracts and visualization boundaries are
 summarized in [Web UI architecture](docs/architecture.md#web-ui).

@@ -67,9 +67,11 @@ whole-application browser audit for each issue.
 ### 2. U7 — Show country validation errors
 
 - Inspect `services/surfhub/surf/templates/surf/spot_create.html`, `surf/forms.py`
-  and `templates/components/form_field.html` (the latter paths are service-local).
-  Render the country field's errors using the existing form conventions while
-  preserving the searchable country widget and submitted values.
+  and the field renderer on the selected base (service-local paths). The
+  Basecoat/Cotton integration uses `templates/cotton/ui/field.html` and retires
+  `templates/components/form_field.html`; confirm whether U7 still reproduces
+  before changing either implementation. Render country errors using existing
+  form conventions while preserving the searchable country widget and values.
 - Add a regression case submitting an invalid country: validation must remain
   server-side, no spot may be created, and a visible field error must be returned.
   Keep a valid-country save/ownership case alongside it.
