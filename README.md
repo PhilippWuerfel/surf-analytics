@@ -77,15 +77,17 @@ make test
 # Format + lint
 make format-fix lint
 
-# Tailwind CSS watch mode (for new utility classes)
+# Tailwind/Basecoat CSS watch mode
 cd services/surfhub/theme/static_src && npm run dev
 ```
 
-Basecoat styles for spot pages are built separately from the shared stylesheet.
-After editing `services/surfhub/theme/static_src/src/spot-ui.css`, run
-`npm run build:spot-ui` from the frontend directory; `npm run dev` watches only
-the shared stylesheet.
-`make assets` builds both entries and verifies the vendored browser libraries.
+`npm run dev` watches the shared `src/styles.css` entry and its imports:
+`src/components.css` for Basecoat/Cotton controls and `src/spots.css` for spot-page
+layouts. `npm run build` compiles the same source for production into
+`theme/static/css/dist/styles.css`, loaded by `templates/base.html` on all pages.
+`make assets` also installs the locked npm dependencies and verifies vendored
+browser libraries. Shared component contracts and visualization boundaries are
+summarized in [Web UI architecture](docs/architecture.md#web-ui).
 
 Coding agents should start with [`AGENTS.md`](AGENTS.md). Claude Code loads the
 same guide through the one-line [`CLAUDE.md`](CLAUDE.md) compatibility import.

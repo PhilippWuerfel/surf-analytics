@@ -2,14 +2,12 @@
 {% timezone spot_tz %}
 <div class="grid lg:grid-cols-2 gap-8">
     <!-- Spot Information -->
-    <div class="bg-white rounded-lg shadow-sm border p-6">
+    <c-ui.card only class="spot-page-panel">
         <h2 class="text-xl font-semibold mb-4">Spot Information</h2>
 
         <div class="space-y-4">
             <!-- My Notes (inline editable) -->
-            <div id="spot-notes-section">
-                {% include "surf/includes/spot_notes_partial.html" %}
-            </div>
+            {% include "surf/includes/spot_notes_partial.html" %}
 
             {% if prefs and prefs.best_tide %}
                 <div>
@@ -20,18 +18,19 @@
 
             {% include "surf/includes/spot_preferences_partial.html" with edit_mode=False %}
         </div>
-    </div>
+    </c-ui.card>
 
     <!-- Spot Location Map -->
-    <div class="bg-white rounded-lg shadow-sm border p-6">
-        <div id="insightsMap" class="h-96 w-full rounded-lg bg-gray-100">
+    <c-ui.card only class="spot-page-panel">
+        <div data-ui-visualization>
+            <div id="insightsMap" class="h-96 w-full rounded-lg bg-gray-100"></div>
         </div>
-    </div>
+    </c-ui.card>
 </div>
 <!-- Session Condition Analysis -->
 {% if chart_data %}
 <div class="mt-6">
-    <h2 class="text-xl font-semibold mb-2">Condition Analysis {% include "components/hint.html" with text="Weather conditions during your sessions and spot checks at this spot. Helps you see which conditions you tend to surf in." %}</h2>
+    <h2 class="text-xl font-semibold mb-2">Condition Analysis <c-ui.hint only text="Weather conditions during your sessions and spot checks at this spot. Helps you see which conditions you tend to surf in." /></h2>
     <p class="text-sm text-gray-500 mb-4">
         Based on {{ chart_data.session_count }} session{{ chart_data.session_count|pluralize }}
         {% if chart_data.fav_count %}({{ chart_data.fav_count }} favorite{{ chart_data.fav_count|pluralize }}){% endif %}
@@ -104,7 +103,7 @@
 {% if chart_data.has_tracking_data %}
 <!-- Session Tracking -->
 <div class="mt-6">
-    <h2 class="text-xl font-semibold mb-2">Session Tracking {% include "components/hint.html" with text="How your tracked session metrics (from your smartwatch) relate to surf conditions. Bubble size shows the selected metric — larger bubbles mean higher values. Discover which conditions lead to more waves, faster rides, or longer sessions." %}</h2>
+    <h2 class="text-xl font-semibold mb-2">Session Tracking <c-ui.hint only text="How your tracked session metrics (from your smartwatch) relate to surf conditions. Bubble size shows the selected metric — larger bubbles mean higher values. Discover which conditions lead to more waves, faster rides, or longer sessions." /></h2>
     <p class="text-sm text-gray-500 mb-4">
         Sessions with smartwatch data &middot; bubble size = selected metric
     </p>
@@ -114,16 +113,16 @@
         <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-sm bg-rating-neutral"></span> Neutral (3)</span>
         <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-sm bg-rating-poor"></span> Poor (1-2)</span>
         <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded-sm bg-rating-unrated"></span> Unrated</span>
-        <span class="ml-auto">
+        <c-ui.control only class="ml-auto">
             <label for="tracking-metric-select" class="sr-only">Metric</label>
-            <select id="tracking-metric-select" class="text-sm border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500">
+            <select id="tracking-metric-select" class="select text-sm">
                 <option value="total_waves">Total Waves</option>
                 <option value="surf_distance">Surf Distance ({{ session_units.surf_distance }})</option>
                 <option value="max_speed">Max Speed ({{ session_units.max_speed }})</option>
                 <option value="longest_wave">Longest Wave ({{ session_units.longest_wave }})</option>
                 <option value="session_time">Session Time (min)</option>
             </select>
-        </span>
+        </c-ui.control>
     </div>
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {% if chart_data.tracking_swell_bubble %}
@@ -145,19 +144,19 @@
 {% endif %}
 {{ chart_data|json_script:"chart-data" }}
 {% else %}
-<div class="bg-white rounded-lg shadow-sm border p-6 mt-6">
+<c-ui.card only class="spot-page-panel mt-6">
     <div class="text-center py-8 text-gray-500">
         <p>No weather data available yet</p>
         <p class="text-sm mt-2">Log sessions or spot checks to see condition analysis charts</p>
     </div>
-</div>
+</c-ui.card>
 {% endif %}
 {% if session_stats or tracking_stats %}
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-6">
     {% if session_stats %}
     <!-- Session Condition Stats -->
-    <div class="bg-white rounded-lg shadow-sm border p-6">
-        <h2 class="text-xl font-semibold mb-4">Session Condition Stats {% include "components/hint.html" with text="Aggregated condition ranges across all your sessions — the actual conditions you've surfed in at this spot." %}</h2>
+    <c-ui.card only class="spot-page-panel">
+        <h2 class="text-xl font-semibold mb-4">Session Condition Stats <c-ui.hint only text="Aggregated condition ranges across all your sessions — the actual conditions you've surfed in at this spot." /></h2>
         {% with s=session_stats u=session_stats_units %}
         <p class="text-sm text-gray-500 mb-3">Based on {{ s.sessions_count }} session{{ s.sessions_count|pluralize }}</p>
         <div class="text-gray-600 space-y-1 text-sm">
@@ -188,12 +187,12 @@
             {% endif %}
         </div>
         {% endwith %}
-    </div>
+    </c-ui.card>
     {% endif %}
     {% if tracking_stats %}
     <!-- Session Tracking Stats -->
-    <div class="bg-white rounded-lg shadow-sm border p-6">
-        <h2 class="text-xl font-semibold mb-4">Session Tracking Stats {% include "components/hint.html" with text="Aggregated smartwatch metrics across all your sessions at this spot — min, max, and median values from your smartwatch data." %}</h2>
+    <c-ui.card only class="spot-page-panel">
+        <h2 class="text-xl font-semibold mb-4">Session Tracking Stats <c-ui.hint only text="Aggregated smartwatch metrics across all your sessions at this spot — min, max, and median values from your smartwatch data." /></h2>
         <p class="text-sm text-gray-500 mb-3">Based on sessions with smartwatch data</p>
         {% with g=tracking_stats u=session_units %}
         <div class="text-gray-600 space-y-1 text-sm">
@@ -214,7 +213,7 @@
             {% endif %}
         </div>
         {% endwith %}
-    </div>
+    </c-ui.card>
     {% endif %}
 </div>
 {% endif %}

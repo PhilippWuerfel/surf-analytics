@@ -1,9 +1,9 @@
-{% extends 'spot_ui/base.html' %}
+{% extends 'base.html' %}
 
 {% block title %}My Spots - {{ block.super }}{% endblock %}
 
-{% block spot_content %}
-<div x-data="{
+{% block content %}
+<div class="spot-page" x-data="{
     search: '',
     region: '',
     country: '',
@@ -36,46 +36,46 @@
         return this.search || this.region || this.country || this.visibility;
     }
 }">
-    <div class="spot-ui-toolbar">
-        {% include "surf/includes/spot_ui_filter_toolbar.html" with all_countries=all_countries all_regions=all_regions only %}
+    <div class="spot-page-toolbar">
+        {% include "surf/includes/spot_list_filter_toolbar.html" with all_countries=all_countries all_regions=all_regions only %}
     </div>
 
-    <c-spot-ui.card only class="spot-ui-list" aria-label="Surf spots">
+    <c-ui.card only class="spot-page-list" aria-label="Surf spots">
         {% if spots %}
-            <div id="spot-rows" class="spot-ui-rows">
+            <div id="spot-rows" class="spot-page-rows">
                 {% for spot in spots %}
                     <div data-spot data-spot-id="{{ spot.id }}"
                          x-show="matches(spots[{{ forloop.counter0 }}])"
                          :style="'order:' + (spots[{{ forloop.counter0 }}].f ? 0 : 1)"
-                         class="spot-ui-row">
-                        <c-spot-ui.favorite only :spot="spot" :is-favorite="spot.is_favorite" />
-                        <a href="{% url 'surf:spot_detail' spot.id %}" class="spot-ui-spot-link">
-                            <div class="spot-ui-spot-copy">
+                         class="spot-page-row">
+                        <c-ui.favorite only :spot="spot" :is-favorite="spot.is_favorite" />
+                        <a href="{% url 'surf:spot_detail' spot.id %}" class="ui spot-page-spot-link">
+                            <div class="spot-page-spot-copy">
                                 <h3>{{ spot.name }}</h3>
                                 {% if spot.country or spot.region %}
-                                    <p><c-spot-ui.icon only name="pin" /> <span>{% if spot.country %}{{ spot.country.name }}{% endif %}{% if spot.country and spot.region %}<span aria-hidden="true"> · </span>{% endif %}{% if spot.region %}{{ spot.region }}{% endif %}</span></p>
+                                    <p><c-ui.icon only name="pin" /> <span>{% if spot.country %}{{ spot.country.name }}{% endif %}{% if spot.country and spot.region %}<span aria-hidden="true"> · </span>{% endif %}{% if spot.region %}{{ spot.region }}{% endif %}</span></p>
                                 {% endif %}
                             </div>
                             {% if spot.visibility == "private" %}
-                                <c-spot-ui.badge only variant="outline"><c-spot-ui.icon only name="lock" /> Private</c-spot-ui.badge>
+                                <c-ui.badge only variant="outline"><c-ui.icon only name="lock" /> Private</c-ui.badge>
                             {% endif %}
-                            <c-spot-ui.icon only name="arrow-right" class="spot-ui-row-arrow" />
+                            <c-ui.icon only name="arrow-right" class="spot-page-row-arrow" />
                         </a>
                     </div>
                 {% endfor %}
             </div>
             <div x-show="visibleCount === 0 && hasFilters" x-cloak>
-                <c-spot-ui.empty only heading="No spots match your filters." description="Try another name, country, region or type.">
-                    <c-spot-ui.button only variant="outline" @click="resetFilters()">Clear filters</c-spot-ui.button>
-                </c-spot-ui.empty>
+                <c-ui.empty only heading="No spots match your filters." description="Try another name, country, region or type.">
+                    <c-ui.button only variant="outline" @click="resetFilters()">Clear filters</c-ui.button>
+                </c-ui.empty>
             </div>
-            <footer class="spot-ui-list-footer" x-show="visibleCount > 0">
+            <footer class="spot-page-list-footer" x-show="visibleCount > 0">
                 <p role="status" aria-live="polite">Showing <span x-text="visibleCount">{{ filtered_count }}</span> of <span x-text="spots.length">{{ total_spots }}</span> spots</p>
-                <c-spot-ui.button only variant="link" x-show="hasFilters" x-cloak @click="resetFilters()">Show all</c-spot-ui.button>
+                <c-ui.button only variant="link" x-show="hasFilters" x-cloak @click="resetFilters()">Show all</c-ui.button>
             </footer>
         {% else %}
-            <c-spot-ui.empty only heading="No surf spots yet." description="Add some spots to get started!" />
+            <c-ui.empty only heading="No surf spots yet." description="Add some spots to get started!" />
         {% endif %}
-    </c-spot-ui.card>
+    </c-ui.card>
 </div>
 {% endblock %}

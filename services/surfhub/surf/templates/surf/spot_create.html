@@ -24,41 +24,22 @@
     <!-- Back Button -->
     <div class="mb-6">
         {% url 'surf:spot_list' as back_url %}
-        {% include "components/button.html" with variant="ghost" tag="a" href=back_url icon="arrow-left" label="Back to My Spots" size="sm" %}
+        <c-ui.link only :href="back_url" variant="ghost" class="h-8"><c-ui.icon only name="arrow-left" />Back to My Spots</c-ui.link>
     </div>
 
     <!-- Form -->
-    <div class="bg-white rounded-lg shadow-sm border">
+    <c-ui.card only class="spot-page-edit-card">
         <form method="post" class="p-6">
             {% csrf_token %}
+            {% if form.non_field_errors %}<c-ui.alert only variant="danger" role="alert" class="mb-6">{{ form.non_field_errors }}</c-ui.alert>{% endif %}
 
             <!-- Basic Information -->
             <div class="mb-8">
                 <h2 class="text-xl font-semibold text-gray-900 mb-4">Basic Information</h2>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                        {{ form.name.label_tag }}
-                        {{ form.name }}
-                        {% if form.name.help_text %}
-                        <p class="mt-1 text-sm text-gray-500">{{ form.name.help_text }}</p>
-                        {% endif %}
-                        {% if form.name.errors %}
-                        <p class="mt-1 text-sm text-red-600">{{ form.name.errors.0 }}</p>
-                        {% endif %}
-                    </div>
-
-                    <div>
-                        {{ form.region.label_tag }}
-                        {{ form.region }}
-                        {% if form.region.help_text %}
-                        <p class="mt-1 text-sm text-gray-500">{{ form.region.help_text }}</p>
-                        {% endif %}
-                    </div>
-
-                    <div>
-                        {{ form.country.label_tag }}
-                        {{ form.country }}
-                    </div>
+                    <c-ui.field only :field="form.name" />
+                    <c-ui.field only :field="form.region" />
+                    <c-ui.field only :field="form.country" :country-search="True" />
                 </div>
             </div>
 
@@ -67,21 +48,13 @@
                 <h2 class="text-xl font-semibold text-gray-900 mb-4">Location</h2>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        {{ form.latitude.label_tag }}
-                        {{ form.latitude }}
+                        <c-ui.field only :field="form.latitude" />
                         <p class="mt-1 text-sm text-gray-500">Decimal degrees (e.g., 43.123456)</p>
-                        {% if form.latitude.errors %}
-                        <p class="mt-1 text-sm text-red-600">{{ form.latitude.errors.0 }}</p>
-                        {% endif %}
                     </div>
 
                     <div>
-                        {{ form.longitude.label_tag }}
-                        {{ form.longitude }}
+                        <c-ui.field only :field="form.longitude" />
                         <p class="mt-1 text-sm text-gray-500">Decimal degrees (e.g., -1.123456)</p>
-                        {% if form.longitude.errors %}
-                        <p class="mt-1 text-sm text-red-600">{{ form.longitude.errors.0 }}</p>
-                        {% endif %}
                     </div>
                 </div>
 
@@ -91,7 +64,7 @@
                     <p class="text-sm text-gray-600 mb-4">Click on the map to set coordinates, or enter them manually above</p>
 
                     <!-- Map Container -->
-                    <div class="bg-white rounded-lg border shadow-sm">
+                    <div class="bg-white rounded-lg border shadow-sm" data-ui-visualization>
                         <div id="locationMap"
                             class="h-96 w-full rounded-lg bg-gray-100 flex items-center justify-center"
                             style="min-height: 500px;">
@@ -104,34 +77,25 @@
                     </div>
                 </div>
 
-                <div class="mt-6">
-                    {{ form.description.label_tag }}
-                    {{ form.description }}
-                    {% if form.description.help_text %}
-                    <p class="mt-1 text-sm text-gray-500">{{ form.description.help_text }}</p>
-                    {% endif %}
-                </div>
+                <c-ui.field only :field="form.description" class="mt-6" />
             </div>
 
             <!-- Surf Characteristics -->
             <div class="mb-8">
                 <h2 class="text-xl font-semibold text-gray-900 mb-4">Surf Characteristics</h2>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                        {{ form.break_type.label_tag }}
-                        {{ form.break_type }}
-                    </div>
+                    <c-ui.field only :field="form.break_type" />
                 </div>
             </div>
 
             <!-- Submit Button -->
             {% url 'surf:spot_list' as spot_list_url %}
             <div class="flex justify-end gap-3">
-                {% include "components/button.html" with variant="secondary" tag="a" href=spot_list_url label="Cancel" %}
-                {% include "components/button.html" with variant="primary" type="submit" label="Create Surf Spot" %}
+                <c-ui.link only :href="spot_list_url" variant="secondary">Cancel</c-ui.link>
+                <c-ui.button only type="submit">Create Surf Spot</c-ui.button>
             </div>
         </form>
-    </div>
+    </c-ui.card>
 </div>
 
 <script>

@@ -1,0 +1,6 @@
+<c-vars text class="" />
+<span class="ui ui-hint {{ class }}" x-data="{ open: false, pinned: false, position: {}, show() { const r = this.$refs.trigger.getBoundingClientRect(); this.position = { left: Math.max(16, Math.min(r.left + r.width / 2 - 128, window.innerWidth - 272)) + 'px', bottom: (window.innerHeight - r.top + 8) + 'px' }; this.open = true; } }"
+      x-id="['hint']" @click.outside="open = pinned = false" @keydown.escape.stop="open = pinned = false" @scroll.window="open = pinned = false" {{ attrs }}>
+    <c-ui.button only variant="ghost" class="ui-hint-trigger" x-ref="trigger" @mouseenter="show()" @mouseleave="if (!pinned) open = false" @focus="show()" @blur="open = pinned = false" @click="pinned = !pinned; pinned ? show() : open = false" ::aria-expanded="open" ::aria-describedby="$id('hint')" aria-label="More info">?</c-ui.button>
+    <span x-show="open" x-cloak x-transition.opacity :id="$id('hint')" role="tooltip" class="ui-hint-content" :style="position">{{ text }}</span>
+</span>

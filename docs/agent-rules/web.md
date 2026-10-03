@@ -14,7 +14,10 @@
 - Treat `theme/static_src/vendor/` as downloaded output managed by
   `scripts/fetch-vendor-js.sh` and its checksum manifest.
 - Read `theme/static_src/src/styles.css` for design tokens. Prefer semantic
-  tokens and reuse templates under `services/surfhub/templates/components/`.
+  tokens and isolated Cotton components under `services/surfhub/templates/cotton/ui/`.
+  Existing includes under `templates/components/` remain for unconverted callers;
+  remove replaced primitives when their last callers migrate. See the shared
+  component and visualization boundaries in [`architecture.md`](../architecture.md#web-ui).
 - Use the `WC.*` globals from `chart-colors.js` for chart colors.
 - Rebuild frontend output with `make assets`; use the browser workflow for
   user-visible changes.

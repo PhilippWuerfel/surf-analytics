@@ -1,34 +1,34 @@
 {# Spot-list toolbar; the map uses spot_filter_toolbar.html. Requires the list's Alpine state. #}
-<div class="spot-ui-filters" role="search" aria-label="Filter spots">
-    <div class="spot-ui-search">
+<div class="spot-page-filters" role="search" aria-label="Filter spots">
+    <div class="spot-page-search">
         <label for="spot-search" class="sr-only">Search spots</label>
-        <c-spot-ui.icon only name="search" />
-        <input id="spot-search" type="search" class="input" x-model="search" placeholder="Search spots…" autocomplete="off">
+        <c-ui.icon only name="search" />
+        <input id="spot-search" type="search" class="ui input" x-model="search" placeholder="Search spots…" autocomplete="off">
     </div>
-    <div class="spot-ui-filter-selects">
+    <div class="spot-page-filter-selects">
         <label for="spot-country" class="sr-only">Country</label>
-        <select id="spot-country" class="select" x-model="country" :data-active="!!country">
+        <select id="spot-country" class="ui select" x-model="country" :data-active="!!country">
             <option value="">All countries</option>
             {% for country in all_countries %}{% if country %}<option value="{{ country }}">{{ country }}</option>{% endif %}{% endfor %}
         </select>
         <label for="spot-region" class="sr-only">Region</label>
-        <select id="spot-region" class="select" x-model="region" :data-active="!!region">
+        <select id="spot-region" class="ui select" x-model="region" :data-active="!!region">
             <option value="">All regions</option>
             {% for region in all_regions %}{% if region %}<option value="{{ region }}">{{ region }}</option>{% endif %}{% endfor %}
         </select>
         <label for="spot-visibility" class="sr-only">Spot type</label>
-        <select id="spot-visibility" class="select" x-model="visibility" :data-active="!!visibility">
+        <select id="spot-visibility" class="ui select" x-model="visibility" :data-active="!!visibility">
             <option value="">All types</option>
             <option value="favorite">Favorites</option>
             <option value="public">Public</option>
             <option value="private">Private</option>
         </select>
     </div>
-    <c-spot-ui.button only variant="ghost" class="spot-ui-icon-button" title="Clear filters" aria-label="Clear filters" x-show="hasFilters" x-cloak @click="resetFilters()">
-        <c-spot-ui.icon only name="x" />
-    </c-spot-ui.button>
+    <c-ui.button only variant="ghost" class="ui-icon-button" title="Clear filters" aria-label="Clear filters" x-show="hasFilters" x-cloak @click="resetFilters()">
+        <c-ui.icon only name="x" />
+    </c-ui.button>
     {% url 'surf:spot_create' as spot_create_url %}
-    <c-spot-ui.link only :href="spot_create_url" variant="primary" class="spot-ui-icon-button" title="Add spot" aria-label="Add spot">
-        <c-spot-ui.icon only name="plus" />
-    </c-spot-ui.link>
+    <c-ui.link only :href="spot_create_url" variant="primary" class="ui-icon-button" title="Add spot" aria-label="Add spot">
+        <c-ui.icon only name="plus" />
+    </c-ui.link>
 </div>

@@ -42,11 +42,6 @@ urlpatterns = [
     ),
     path("spots/<int:spot_id>/upload/", views.spot_csv_upload, name="spot_csv_upload"),
     path(
-        "spots/<int:spot_id>/preferences/",
-        views.spot_preferences_edit,
-        name="spot_preferences_edit",
-    ),
-    path(
         "spots/<int:spot_id>/preferences/partial/",
         views.spot_preferences_partial,
         name="spot_preferences_partial",

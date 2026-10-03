@@ -3,14 +3,14 @@
 {% if edit_mode %}
 <div id="preferences-section">
     <div class="flex items-center justify-between mb-4">
-        <h3 class="font-medium text-gray-900">My Optimal Conditions {% include "components/hint.html" with text="Your ideal swell, wind, and tide ranges for this spot. Used for forecast matching and future recommendations." %}</h3>
-        <button type="button"
+        <h3 class="font-medium text-gray-900">My Optimal Conditions <c-ui.hint only text="Your ideal swell, wind, and tide ranges for this spot. Used for forecast matching and future recommendations." /></h3>
+        <c-ui.button only variant="ghost"
                 hx-get="{% url 'surf:spot_preferences_partial' spot.id %}"
                 hx-target="#preferences-section"
                 hx-swap="outerHTML"
-                class="text-gray-500 hover:text-gray-700 text-sm">
+                class="ui-text-button text-gray-500 text-sm">
             Cancel
-        </button>
+        </c-ui.button>
     </div>
 
     <form hx-post="{% url 'surf:spot_preferences_save' spot.id %}"
@@ -24,7 +24,7 @@
         {% csrf_token %}
 
         <!-- ===== CONDITION RANGES ===== -->
-        <div class="mb-6">
+        <c-ui.control only class="spot-page-prefs-ranges mb-6">
             <div class="flex items-center gap-2 mb-3">
                 <h4 class="text-sm font-medium text-gray-700">Condition Ranges</h4>
                 <label class="flex items-center gap-1.5 text-xs text-gray-500 ml-auto">
@@ -37,16 +37,16 @@
 
             <!-- Direction ranges (synced with insightsMap AnglePicker) -->
             <div class="grid grid-cols-2 gap-3 mb-3">
-                <div>
-                    <label class="block text-xs text-gray-500 mb-1">Swell Dir Min</label>
+                <div class="field">
+                    <label for="id_edit_swell_dir_min" class="block text-xs text-gray-500 mb-1">Swell Dir Min</label>
                     <input type="number" step="1" min="0" max="360" name="best_swell_direction_min" id="id_edit_swell_dir_min"
                            value="{% if prefs.best_swell_direction_min != None %}{{ prefs.best_swell_direction_min|floatformat:0 }}{% endif %}"
                            :disabled="autoPrefs"
                            class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
                            placeholder="&deg;">
                 </div>
-                <div>
-                    <label class="block text-xs text-gray-500 mb-1">Swell Dir Max</label>
+                <div class="field">
+                    <label for="id_edit_swell_dir_max" class="block text-xs text-gray-500 mb-1">Swell Dir Max</label>
                     <input type="number" step="1" min="0" max="360" name="best_swell_direction_max" id="id_edit_swell_dir_max"
                            value="{% if prefs.best_swell_direction_max != None %}{{ prefs.best_swell_direction_max|floatformat:0 }}{% endif %}"
                            :disabled="autoPrefs"
@@ -55,16 +55,16 @@
                 </div>
             </div>
             <div class="grid grid-cols-2 gap-3 mb-3">
-                <div>
-                    <label class="block text-xs text-gray-500 mb-1">Wind Dir Min</label>
+                <div class="field">
+                    <label for="id_edit_wind_dir_min" class="block text-xs text-gray-500 mb-1">Wind Dir Min</label>
                     <input type="number" step="1" min="0" max="360" name="best_wind_direction_min" id="id_edit_wind_dir_min"
                            value="{% if prefs.best_wind_direction_min != None %}{{ prefs.best_wind_direction_min|floatformat:0 }}{% endif %}"
                            :disabled="autoPrefs"
                            class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
                            placeholder="&deg;">
                 </div>
-                <div>
-                    <label class="block text-xs text-gray-500 mb-1">Wind Dir Max</label>
+                <div class="field">
+                    <label for="id_edit_wind_dir_max" class="block text-xs text-gray-500 mb-1">Wind Dir Max</label>
                     <input type="number" step="1" min="0" max="360" name="best_wind_direction_max" id="id_edit_wind_dir_max"
                            value="{% if prefs.best_wind_direction_max != None %}{{ prefs.best_wind_direction_max|floatformat:0 }}{% endif %}"
                            :disabled="autoPrefs"
@@ -75,17 +75,17 @@
 
             <!-- Swell Size & Period -->
             <div class="grid grid-cols-2 gap-3 mb-3">
-                <div>
-                    <label class="block text-xs text-gray-500 mb-1">Swell Size Min</label>
-                    <input type="number" step="0.1" name="best_swell_size_min"
+                <div class="field">
+                    <label for="id_edit_swell_size_min" class="block text-xs text-gray-500 mb-1">Swell Size Min</label>
+                    <input id="id_edit_swell_size_min" type="number" step="0.1" name="best_swell_size_min"
                            value="{% if prefs.best_swell_size_min != None %}{{ prefs.best_swell_size_min }}{% endif %}"
                            :disabled="autoPrefs"
                            class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
                            placeholder="m">
                 </div>
-                <div>
-                    <label class="block text-xs text-gray-500 mb-1">Swell Size Max</label>
-                    <input type="number" step="0.1" name="best_swell_size_max"
+                <div class="field">
+                    <label for="id_edit_swell_size_max" class="block text-xs text-gray-500 mb-1">Swell Size Max</label>
+                    <input id="id_edit_swell_size_max" type="number" step="0.1" name="best_swell_size_max"
                            value="{% if prefs.best_swell_size_max != None %}{{ prefs.best_swell_size_max }}{% endif %}"
                            :disabled="autoPrefs"
                            class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
@@ -93,17 +93,17 @@
                 </div>
             </div>
             <div class="grid grid-cols-2 gap-3 mb-3">
-                <div>
-                    <label class="block text-xs text-gray-500 mb-1">Period Min</label>
-                    <input type="number" step="0.5" name="best_swell_wave_period_min"
+                <div class="field">
+                    <label for="id_edit_period_min" class="block text-xs text-gray-500 mb-1">Period Min</label>
+                    <input id="id_edit_period_min" type="number" step="0.5" name="best_swell_wave_period_min"
                            value="{% if prefs.best_swell_wave_period_min != None %}{{ prefs.best_swell_wave_period_min }}{% endif %}"
                            :disabled="autoPrefs"
                            class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
                            placeholder="s">
                 </div>
-                <div>
-                    <label class="block text-xs text-gray-500 mb-1">Period Max</label>
-                    <input type="number" step="0.5" name="best_swell_wave_period_max"
+                <div class="field">
+                    <label for="id_edit_period_max" class="block text-xs text-gray-500 mb-1">Period Max</label>
+                    <input id="id_edit_period_max" type="number" step="0.5" name="best_swell_wave_period_max"
                            value="{% if prefs.best_swell_wave_period_max != None %}{{ prefs.best_swell_wave_period_max }}{% endif %}"
                            :disabled="autoPrefs"
                            class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
@@ -113,17 +113,17 @@
 
             <!-- Wind Speed -->
             <div class="grid grid-cols-2 gap-3 mb-3">
-                <div>
-                    <label class="block text-xs text-gray-500 mb-1">Wind Speed Min</label>
-                    <input type="number" step="0.5" name="best_wind_speed_min"
+                <div class="field">
+                    <label for="id_edit_wind_speed_min" class="block text-xs text-gray-500 mb-1">Wind Speed Min</label>
+                    <input id="id_edit_wind_speed_min" type="number" step="0.5" name="best_wind_speed_min"
                            value="{% if prefs.best_wind_speed_min != None %}{{ prefs.best_wind_speed_min }}{% endif %}"
                            :disabled="autoPrefs"
                            class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
                            placeholder="{{ spot_pref_units.best_wind_speed_min }}">
                 </div>
-                <div>
-                    <label class="block text-xs text-gray-500 mb-1">Wind Speed Max</label>
-                    <input type="number" step="0.5" name="best_wind_speed_max"
+                <div class="field">
+                    <label for="id_edit_wind_speed_max" class="block text-xs text-gray-500 mb-1">Wind Speed Max</label>
+                    <input id="id_edit_wind_speed_max" type="number" step="0.5" name="best_wind_speed_max"
                            value="{% if prefs.best_wind_speed_max != None %}{{ prefs.best_wind_speed_max }}{% endif %}"
                            :disabled="autoPrefs"
                            class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
@@ -132,9 +132,9 @@
             </div>
 
             <!-- Tide -->
-            <div class="mb-3">
-                <label class="block text-xs text-gray-500 mb-1">Best Tide</label>
-                <select name="best_tide" :disabled="autoPrefs"
+            <div class="field mb-3">
+                <label for="id_edit_best_tide" class="block text-xs text-gray-500 mb-1">Best Tide</label>
+                <select id="id_edit_best_tide" name="best_tide" :disabled="autoPrefs"
                         class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary">
                     <option value="">--</option>
                     <option value="low" {% if prefs.best_tide == "low" %}selected{% endif %}>Low</option>
@@ -146,27 +146,27 @@
                 </select>
             </div>
             <div class="grid grid-cols-2 gap-3">
-                <div>
-                    <label class="block text-xs text-gray-500 mb-1">Sea Level Min</label>
-                    <input type="number" step="0.1" name="best_sea_level_min"
+                <div class="field">
+                    <label for="id_edit_sea_level_min" class="block text-xs text-gray-500 mb-1">Sea Level Min</label>
+                    <input id="id_edit_sea_level_min" type="number" step="0.1" name="best_sea_level_min"
                            value="{% if prefs.best_sea_level_min != None %}{{ prefs.best_sea_level_min }}{% endif %}"
                            :disabled="autoPrefs"
                            class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
                            placeholder="m">
                 </div>
-                <div>
-                    <label class="block text-xs text-gray-500 mb-1">Sea Level Max</label>
-                    <input type="number" step="0.1" name="best_sea_level_max"
+                <div class="field">
+                    <label for="id_edit_sea_level_max" class="block text-xs text-gray-500 mb-1">Sea Level Max</label>
+                    <input id="id_edit_sea_level_max" type="number" step="0.1" name="best_sea_level_max"
                            value="{% if prefs.best_sea_level_max != None %}{{ prefs.best_sea_level_max }}{% endif %}"
                            :disabled="autoPrefs"
                            class="w-full border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary-ring focus:border-primary"
                            placeholder="m">
                 </div>
             </div>
-        </div>
+        </c-ui.control>
 
         <!-- ===== DIMENSION WEIGHTS ===== -->
-        <div class="mb-4">
+        <c-ui.control only class="mb-4">
             <div class="flex items-center gap-2 mb-3">
                 <h4 class="text-sm font-medium text-gray-700">Dimension Weights</h4>
                 <label class="flex items-center gap-1.5 text-xs text-gray-500 ml-auto">
@@ -218,11 +218,11 @@
                 <div class="flex items-center justify-between pt-1 border-t border-gray-100">
                     <span class="text-xs font-medium" :class="weightTotal === 100 ? 'text-gray-500' : 'text-red-500'"
                           x-text="'Total: ' + weightTotal + '%'"></span>
-                    <button type="button"
+                    <c-ui.button only variant="ghost"
                             @click="wsd={{ default_weights.swell_direction }}; wss={{ default_weights.swell_size }}; wsp={{ default_weights.swell_period }}; wwd={{ default_weights.wind_direction }}; wws={{ default_weights.wind_speed }}; wtd={{ default_weights.tide }}"
-                            class="text-xs text-gray-400 hover:text-gray-600">
+                            class="ui-text-button text-xs text-gray-400">
                         Reset to defaults
-                    </button>
+                    </c-ui.button>
                 </div>
             </div>
 
@@ -238,12 +238,9 @@
                     <p class="text-xs text-gray-400">Weights auto-updated daily.</p>
                 </div>
             </template>
-        </div>
+        </c-ui.control>
 
-        <button type="submit"
-                class="w-full px-4 py-2 bg-primary text-white rounded-md hover:bg-primary-hover transition-colors text-sm font-medium">
-            Save Preferences
-        </button>
+        <c-ui.button only type="submit" class="w-full">Save Preferences</c-ui.button>
     </form>
 
     <!-- Switch insightsMap AnglePicker to editable mode -->
@@ -306,24 +303,24 @@
 <div id="preferences-section">
     {% if prefs.best_swell_direction_min != None or prefs.best_swell_size_min != None or prefs.best_wind_direction_min != None or prefs.best_wind_speed_min != None or prefs.best_tide or prefs.best_swell_wave_period_min != None %}
     <div class="flex items-center justify-between mb-2">
-        <h3 class="font-medium text-gray-900">My Optimal Conditions {% include "components/hint.html" with text="Your ideal swell, wind, and tide ranges for this spot. Used for forecast matching and future recommendations." %}</h3>
+        <h3 class="font-medium text-gray-900">My Optimal Conditions <c-ui.hint only text="Your ideal swell, wind, and tide ranges for this spot. Used for forecast matching and future recommendations." /></h3>
         <div class="flex items-center gap-3">
             {% if session_count >= min_sessions_for_suggest %}
-            <button type="button"
+            <c-ui.button only variant="ghost"
                     hx-get="{% url 'surf:spot_preferences_suggest' spot.id %}"
                     hx-target="#preferences-section"
                     hx-swap="outerHTML"
-                    class="text-green-600 hover:text-green-800 text-sm">
+                    class="ui-text-button text-green-600 text-sm">
                 Auto-suggest
-            </button>
+            </c-ui.button>
             {% endif %}
-            <button type="button"
+            <c-ui.button only variant="ghost"
                     hx-get="{% url 'surf:spot_preferences_partial' spot.id %}?edit=1"
                     hx-target="#preferences-section"
                     hx-swap="outerHTML"
-                    class="text-primary hover:text-primary-hover text-sm">
+                    class="ui-text-button text-primary text-sm">
                 Edit
-            </button>
+            </c-ui.button>
         </div>
     </div>
     <div class="text-gray-600 text-sm space-y-1">
@@ -359,24 +356,16 @@
         {% endif %}
     </div>
     {% else %}
-    <h3 class="font-medium text-gray-900 mb-2">My Optimal Conditions {% include "components/hint.html" with text="Your ideal swell, wind, and tide ranges for this spot. Used for forecast matching and future recommendations." %}</h3>
+    <h3 class="font-medium text-gray-900 mb-2">My Optimal Conditions <c-ui.hint only text="Your ideal swell, wind, and tide ranges for this spot. Used for forecast matching and future recommendations." /></h3>
     <p class="text-gray-400 text-sm mb-3">No preferences set yet.</p>
     {% if session_count >= min_sessions_for_suggest %}
-    <button type="button"
-            hx-get="{% url 'surf:spot_preferences_suggest' spot.id %}"
-            hx-target="#preferences-section"
-            hx-swap="outerHTML"
-            class="w-full px-3 py-2 bg-primary text-white rounded-md text-sm font-medium hover:bg-primary-hover transition-colors">
+    <c-ui.button only hx-get="{% url 'surf:spot_preferences_suggest' spot.id %}" hx-target="#preferences-section" hx-swap="outerHTML" class="w-full">
         Auto-suggest from {{ session_count }} Sessions
-    </button>
+    </c-ui.button>
     {% else %}
-    <button type="button"
-            hx-get="{% url 'surf:spot_preferences_partial' spot.id %}?edit=1"
-            hx-target="#preferences-section"
-            hx-swap="outerHTML"
-            class="w-full px-3 py-2 bg-primary text-white rounded-md text-sm font-medium hover:bg-primary-hover transition-colors">
+    <c-ui.button only hx-get="{% url 'surf:spot_preferences_partial' spot.id %}?edit=1" hx-target="#preferences-section" hx-swap="outerHTML" class="w-full">
         Set Your Optimal Conditions
-    </button>
+    </c-ui.button>
     {% if session_count > 0 %}
     <p class="text-xs text-gray-400 mt-2">Log {{ sessions_until_suggest }} more session{{ sessions_until_suggest|pluralize }} to unlock auto-suggested preferences.</p>
     {% endif %}

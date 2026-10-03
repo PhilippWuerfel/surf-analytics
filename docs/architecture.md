@@ -46,7 +46,7 @@ same Django image for Gunicorn, Celery workers, Beat, and Flower on one host.
 | `services/surfhub/weather/` | Provider clients, environmental data, sun calculations, tides, and related tasks |
 | `services/surfhub/users/` | Email-based identity, verification, settings, and user tasks |
 | `services/surfhub/surfhub/` | Settings, root URLs, Celery configuration, units, and error reporting |
-| `services/surfhub/templates/` | Shared templates, include components, and Django Cotton components under `cotton/spot_ui/` |
+| `services/surfhub/templates/` | Shared templates, include components, and Django Cotton components under `cotton/ui/` |
 | `services/surfhub/theme/static_src/` | Tailwind source, first-party JavaScript, and downloaded browser dependencies |
 | `prototypes/` | Disposable analysis and provider experiments; not production code |
 | `scripts/` | Backup and production deployment operations |
@@ -73,12 +73,72 @@ same Django image for Gunicorn, Celery workers, Beat, and Flower on one host.
 Cotton components use explicit inputs and `only` context isolation. Bound Django
 widgets retain validation and field values; forms pass CSRF tokens explicitly
 across isolated component boundaries. Basecoat supplies CSS, while Alpine.js,
-HTMX and native HTML controls handle interaction.
+HTMX and native HTML controls handle interaction. Components use the `c-ui.*`
+namespace; no additional base template or page-specific stylesheet is required.
 
-The spot list, detail header/actions/tab controls, edit form and deletion dialog
-use these components. Shared navigation, other pages and detail-tab contents
-retain their existing templates and styles. Leaflet maps and surf/weather charts
-remain specialized visualization components. Remaining conversion work is in the
+### Shared component contract
+
+Paths below are under `services/surfhub/templates/cotton/ui/`. Every caller uses
+`only`, including nested component calls. Presentation primitives accept `class`
+and forward unconsumed attributes to their root (including Alpine `@click`,
+escaped `::` bindings and HTMX attributes); slot content is evaluated in the
+caller's context. The spot `favorite` adapter has its own narrower contract below.
+
+- `button` takes `type` (default `button`) and `variant` (default `primary`).
+  `link` takes `href` and `variant` (default `outline`). `badge` defaults to
+  `secondary`; `card` wraps its slot in a section. Variants use Basecoat names.
+- `icon` takes `name`; `empty` takes `heading`, `description` and an optional
+  action slot. Icons are decorative; icon-only controls supply accessible labels.
+- `field` takes a Django BoundField. It renders the existing widget unchanged,
+  its label, help and errors; checkboxes use checkbox-first layout and hidden
+  fields render without a label. Wrapper attributes do not replace widget
+  attributes. Pass `:country-search="True"` for the existing searchable country
+  widget. Forms retain ownership of multipart encoding, non-field/hidden-field
+  error summaries and CSRF. Grouped radio/multi-widget layouts remain with their
+  page templates until their conversion requires an extension.
+- `control` opts a custom-widget slot into component styling without rendering
+  or replacing a widget. Callers own labels, IDs, values, help/errors and Alpine
+  state; use Basecoat's `field` child layout or explicit `input`/`select`/`textarea`
+  classes. Inline spot ranges and CSV radio/drop-zone compositions use it.
+- `alert` takes `variant` (`info`, `warning`, `danger`; default `info`) and optional
+  `border="left"`; content is a slot, with no implicit title/icon or live-region
+  role. Callers supply `role="alert"` for validation errors.
+- `hint` takes `text` and owns compact pointer/click/keyboard help, viewport-bounded
+  tooltip placement, Escape dismissal and accessible expanded/described-by state.
+  `spinner` takes optional `label` and `size` (`sm`, `md`, `lg`), preserving the
+  centered loading indicator with a status role and fallback accessible label.
+- `delete-dialog` takes a page-unique `dialog-id`, `title`, `description`,
+  `delete-url`, explicit `csrf-token`, and optional `trigger-label`/`confirm-label`
+  (both default to `Delete`). It owns a compact trash trigger, a native modal,
+  autofocus Cancel form and separate POST form. Escape/backdrop dismissal and
+  opener focus restoration are retained. Do not override its `x-data` state.
+- `favorite` is the spot-specific HTMX adapter, not a generic session favorite:
+  pass `spot` and `is-favorite`; the enclosing Alpine state supplies
+  `syncFavorite(wrapper)`. Its existing star partial and cookie-based CSRF
+  integration survive outerHTML swaps, retaining yellow/gray filled/outline stars.
+
+Basecoat styling opts in at explicit `.ui` components, not page/body wrappers.
+`components.css` starts each scope at the component's parent and excludes its
+non-`.ui` siblings: Basecoat's bare selectors must match component elements as
+descendants, not as scope roots. It also excludes `[data-ui-visualization]`,
+`.leaflet-container` and `.js-plotly-plot` interiors. Keep specialized visualization wrappers outside
+component roots or mark them `data-ui-visualization` when nesting in a card.
+The weather visualization already marks its boundary. Do not import Basecoat's
+base reset or replace the chart color/geometry implementations. Semantic tokens
+remain in `src/styles.css`; the existing action/accent colors and Tailwind radii
+remain authoritative outside components.
+
+The spot list, detail header/actions/tab controls, create/edit/upload forms and
+Insights/Log standard controls use these components. Personal spot preferences
+are edited inline in Insights; there is no standalone preferences page. The notes
+and preferences HTMX partials retain their swap roots and interaction state. Shared
+navigation and other page groups still use existing includes. In particular,
+`components/button.html`, `badge.html`, `form_field.html`, `delete_modal.html`,
+`alert.html`, `hint.html` and `spinner.html` still have callers outside the
+converted spot surfaces. The shared pagination trigger now uses the Cotton
+spinner but remains an HTMX partial. Remove each superseded include
+when its final caller migrates. Leaflet maps, direction pickers, chart panels and
+surf/weather chart interiors remain specialized visualization components. Remaining conversion work is in the
 [Basecoat and Cotton integration plan](plans/2026-10-03-basecoat-cotton-integration.md).
 
 ## Main Data Flows
@@ -106,9 +166,10 @@ remain specialized visualization components. Remaining conversion work is in the
 
 ### Static assets
 
-1. npm builds Tailwind CSS from `theme/static_src/src/`. `styles.css` is the
-   shared entry; `spot-ui.css` builds Basecoat styles scoped to `.spot-ui` and is
-   loaded by `templates/spot_ui/base.html` on spot list/detail/edit pages.
+1. npm builds Tailwind CSS from `theme/static_src/src/styles.css`, importing
+   `components.css` for shared Basecoat styles and `spots.css` for domain layout.
+   Both `npm run dev` and `npm run build` use this entry and produce
+   `theme/static/css/dist/styles.css`, loaded once by `templates/base.html`.
    Basecoat is an npm build dependency; its JavaScript runtime is not loaded.
 2. `fetch-vendor-js.sh` downloads pinned browser libraries and verifies hashes.
 3. Django `collectstatic` assembles production output served through the

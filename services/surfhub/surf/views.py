@@ -19,7 +19,6 @@ from .forms import (
     SurfSpotCheckForm,
     SurfSpotCreateForm,
     SurfSpotEditForm,
-    UserSurfSpotPreferencesForm,
 )
 from .models import SurfSession, SurfSpot, SurfSpotCheck, UserSurfSpotPreferences
 from .services import (
@@ -600,38 +599,6 @@ def spot_edit(request: HttpRequest, spot_id: int) -> HttpResponse:
         "nav_active": "spots",
     }
     return render(request, "surf/spot_edit.html", context)
-
-
-@login_required
-def spot_preferences_edit(request: HttpRequest, spot_id: int) -> HttpResponse:
-    """Edit user's condition preferences for a spot."""
-    spot = get_object_or_404(SurfSpot, id=spot_id)
-
-    if not can_view_spot(request.user, spot):
-        messages.error(
-            request, "You do not have permission to edit preferences for this spot."
-        )
-        return redirect("surf:spot_list")
-
-    prefs = UserSurfSpotPreferences.for_user_spot(request.user, spot)
-
-    if request.method == "POST":
-        form = UserSurfSpotPreferencesForm(request.POST, instance=prefs)
-        if form.is_valid():
-            form.save()
-            messages.success(request, "Preferences updated successfully.")
-            return redirect("surf:spot_detail", spot_id=spot.id)
-    else:
-        form = UserSurfSpotPreferencesForm(instance=prefs)
-
-    context = {
-        "form": form,
-        "spot": spot,
-        "prefs": prefs,
-        "title": f"Preferences for {spot.name}",
-        "nav_active": "spots",
-    }
-    return render(request, "surf/spot_preferences_edit.html", context)
 
 
 @login_required

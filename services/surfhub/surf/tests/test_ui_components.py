@@ -8,6 +8,8 @@ from typing import TYPE_CHECKING
 from unittest.mock import patch
 
 import pytest
+from django import forms
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.template import engines
 from django.template.loader import render_to_string
 from django.templatetags.static import static
@@ -17,8 +19,8 @@ from django.urls import reverse
 from django.utils.html import escape, strip_tags
 from django_cotton.compiler_regex import CottonCompiler
 
-from surf.forms import SurfSpotEditForm
-from surf.models import SurfSpot
+from surf.forms import CSVUploadForm, SurfSessionForm, SurfSpotEditForm
+from surf.models import SurfSpot, UserSurfSpotPreferences
 
 if TYPE_CHECKING:
     from users.models import CustomUser as User
@@ -58,7 +60,7 @@ class _Elements(HTMLParser):
 @pytest.fixture
 def edit_data() -> dict[str, str]:
     return {
-        "name": "Updated pilot beach",
+        "name": "Updated component beach",
         "region": "Updated region",
         "country": "FR",
         "description": "Updated access notes",
@@ -71,10 +73,10 @@ def test_list_renders_only_owned_private_and_public_spots(
     client: Client, user: User, spot: SurfSpot, visibility: str
 ) -> None:
     other = type(user).objects.create_user(
-        email="other-pilot@example.test", password=None
+        email="other-component@example.test", password=None
     )
     public = SurfSpot.objects.create(
-        name="Public pilot beach",
+        name="Public component beach",
         country="FR",
         region="Public region",
         latitude=44,
@@ -83,7 +85,7 @@ def test_list_renders_only_owned_private_and_public_spots(
         visibility="public",
     )
     hidden = SurfSpot.objects.create(
-        name="Secret pilot beach",
+        name="Secret component beach",
         country="ES",
         region="Secret region",
         latitude=43,
@@ -258,7 +260,7 @@ def test_edit_and_delete_enforce_permissions_with_valid_csrf(
         user
         if is_owner
         else type(user).objects.create_user(
-            email="actor-pilot@example.test", password=None, is_staff=is_staff
+            email="actor-component@example.test", password=None, is_staff=is_staff
         )
     )
     client = Client(enforce_csrf_checks=True)
@@ -328,18 +330,18 @@ def _render_cotton(source: str, context: dict[str, object]) -> str:
     ("source", "tag", "expected"),
     [
         (
-            "<c-spot-ui.button only>Clear filters</c-spot-ui.button>",
+            "<c-ui.button only>Clear filters</c-ui.button>",
             "button",
             {"type": "button", "data-variant": "primary"},
         ),
         (
-            '<c-spot-ui.button only type="submit" variant="destructive">'
-            "Clear filters</c-spot-ui.button>",
+            '<c-ui.button only type="submit" variant="destructive">'
+            "Clear filters</c-ui.button>",
             "button",
             {"type": "submit", "data-variant": "destructive"},
         ),
         (
-            '<c-spot-ui.link only :href="destination">Clear filters</c-spot-ui.link>',
+            '<c-ui.link only :href="destination">Clear filters</c-ui.link>',
             "a",
             {"href": "/spots/?country=PT&region=North", "data-variant": "outline"},
         ),
@@ -363,7 +365,7 @@ def test_cotton_controls_ignore_hostile_parent_context(
     assert strip_tags(html).strip() == "Clear filters"
     for key, value in expected.items():
         assert attrs[key] == value
-    assert attrs["class"].strip() == "btn"
+    assert attrs["class"].split() == ["ui", "btn"]
     for key in ("title", "disabled", "icon", "label", "@click", "alpine_click"):
         assert key not in attrs
     assert "href" not in attrs if tag == "button" else "type" not in attrs
@@ -374,17 +376,17 @@ def test_cotton_button_forwards_explicit_alpine_htmx_and_accessibility_attribute
     hostile_context: dict[str, object],
 ) -> None:
     html = _render_cotton(
-        '<c-spot-ui.button only class="explicit-class" title="Explicit title" '
+        '<c-ui.button only class="explicit-class" title="Explicit title" '
         'aria-label="Clear filters" ::aria-expanded="expanded" '
         'x-show="hasFilters" x-cloak @click="resetFilters()" '
         'hx-post="/spots/7/favorite/" hx-target="#result" hx-swap="outerHTML">'
-        "<span>Clear filters</span></c-spot-ui.button>",
+        "<span>Clear filters</span></c-ui.button>",
         hostile_context,
     )
 
     attrs = _Elements(html).tags[0][1]
     assert attrs["type"] == "button"
-    assert attrs["class"].split() == ["btn", "explicit-class"]
+    assert attrs["class"].split() == ["ui", "btn", "explicit-class"]
     assert attrs["title"] == "Explicit title"
     assert attrs["aria-label"] == "Clear filters"
     assert attrs[":aria-expanded"] == "expanded"
@@ -403,7 +405,7 @@ def test_cotton_button_keeps_explicit_disabled_attribute(
     hostile_context: dict[str, object],
 ) -> None:
     html = _render_cotton(
-        "<c-spot-ui.button only disabled>Saving</c-spot-ui.button>",
+        "<c-ui.button only disabled>Saving</c-ui.button>",
         hostile_context,
     )
     assert "disabled" in _Elements(html).tags[0][1]
@@ -414,10 +416,10 @@ def test_cotton_card_keeps_caller_slot_and_nested_link_context(
     hostile_context: dict[str, object],
 ) -> None:
     html = _render_cotton(
-        '<c-spot-ui.card only aria-label="Spot collection">'
-        '<h2>{{ heading }}</h2><c-spot-ui.link only :href="destination" '
-        'variant="primary" @click="visit()"><c-spot-ui.icon only name="plus" />'
-        "{{ visible_label }}</c-spot-ui.link></c-spot-ui.card>",
+        '<c-ui.card only aria-label="Spot collection">'
+        '<h2>{{ heading }}</h2><c-ui.link only :href="destination" '
+        'variant="primary" @click="visit()"><c-ui.icon only name="plus" />'
+        "{{ visible_label }}</c-ui.link></c-ui.card>",
         {
             **hostile_context,
             "heading": "My collection",
@@ -428,7 +430,7 @@ def test_cotton_card_keeps_caller_slot_and_nested_link_context(
 
     tags = _Elements(html).tags
     assert tags[0][0] == "section"
-    assert tags[0][1]["class"].split() == ["card"]
+    assert tags[0][1]["class"].split() == ["ui", "card"]
     assert tags[0][1]["aria-label"] == "Spot collection"
     links = [attrs for tag, attrs in tags if tag == "a"]
     assert len(links) == 1
@@ -448,7 +450,7 @@ def test_cotton_favorite_uses_explicit_spot_and_state(
     spot: SurfSpot, hostile_context: dict[str, object], is_favorite: bool
 ) -> None:
     html = _render_cotton(
-        '<c-spot-ui.favorite only :spot="chosen_spot" :is-favorite="chosen_state" />',
+        '<c-ui.favorite only :spot="chosen_spot" :is-favorite="chosen_state" />',
         {
             **hostile_context,
             "spot": SurfSpot(id=99999),
@@ -469,6 +471,10 @@ def test_cotton_favorite_uses_explicit_spot_and_state(
     )
     assert unescape(strip_tags(html)).strip() == ("★" if is_favorite else "☆")
     assert "disabled" not in buttons[0]
+    star = next(attrs for tag, attrs in _Elements(html).tags if tag == "span")
+    assert star["class"] == (
+        "text-yellow-500" if is_favorite else "text-gray-300 hover:text-yellow-400"
+    )
     assert "ambient" not in html
 
 
@@ -530,7 +536,7 @@ def test_list_keeps_compact_toolbar_without_added_headings(
         assert len(controls) == 1
         index, control = controls[0]
         assert toolbar < index < collection
-        assert "spot-ui-icon-button" in control["class"].split()
+        assert "ui-icon-button" in control["class"].split()
 
 
 def test_edit_has_no_added_page_intro(
@@ -544,11 +550,11 @@ def test_edit_has_no_added_page_intro(
     assert "Keep the details of this surf spot up to date" not in html
 
 
-def test_pilot_stylesheet_is_loaded_on_list_but_not_adjacent_map(
+def test_shared_stylesheet_is_loaded_once_on_list_and_map(
     client: Client, user: User
 ) -> None:
     client.force_login(user)
-    for route, expected in (("spot_list", True), ("spot_map", False)):
+    for route in ("spot_list", "spot_map"):
         response = client.get(reverse(f"surf:{route}"))
         assert response.status_code == 200
         stylesheets = [
@@ -556,7 +562,10 @@ def test_pilot_stylesheet_is_loaded_on_list_but_not_adjacent_map(
             for tag, attrs in _Elements(response.content.decode()).tags
             if tag == "link" and attrs.get("rel") == "stylesheet"
         ]
-        assert (static("css/dist/spot-ui.css") in stylesheets) is expected
+        assert stylesheets.count(static("css/dist/styles.css")) == 1
+        assert [url for url in stylesheets if "/css/dist/" in url] == [
+            static("css/dist/styles.css")
+        ]
 
 
 def test_delete_dialog_uses_explicit_context_and_separate_cancel_post_forms(
@@ -564,15 +573,21 @@ def test_delete_dialog_uses_explicit_context_and_separate_cancel_post_forms(
 ) -> None:
     token = "a" * 64  # Synthetic token for isolated component rendering only.
     html = _render_cotton(
-        '<c-spot-ui.delete-dialog only :spot-name="chosen_name" '
+        '<c-ui.delete-dialog only dialog-id="delete-session" :title="chosen_title" '
+        ':description="chosen_description" trigger-label="Delete session" '
+        'confirm-label="Delete session" '
         ':delete-url="chosen_url" :csrf-token="chosen_token" />',
         {
             **hostile_context,
-            "spot_name": "ambient-spot",
+            "description": "ambient-description",
+            "dialog_id": "ambient-id",
+            "trigger_label": "ambient-trigger",
+            "confirm_label": "ambient-confirm",
             "delete_url": "/ambient-delete/",
             "csrf_token": "ambient-token",
-            "chosen_name": '<script>alert("spot")</script>',
-            "chosen_url": "/spots/7/delete/",
+            "chosen_title": '<script>alert("session")</script>',
+            "chosen_description": "Remove only this session? <img src=x>",
+            "chosen_url": "/sessions/7/delete/",
             "chosen_token": token,
         },
     )
@@ -593,8 +608,12 @@ def test_delete_dialog_uses_explicit_context_and_separate_cancel_post_forms(
     assert len(triggers) == 1
     assert triggers[0]["type"] == "button"
     assert triggers[0]["aria-haspopup"] == "dialog"
-    assert triggers[0]["aria-label"] == "Delete spot"
-    assert triggers[0]["title"] == "Delete spot"
+    assert triggers[0]["aria-label"] == "Delete session"
+    assert triggers[0]["title"] == "Delete session"
+    assert dialog["id"] == "delete-session"
+    assert dialog["@click"] == "if ($event.target === $el) $el.close()"
+    assert dialog["@close"] == "if (opener) opener.focus()"
+    assert "showModal()" in triggers[0]["@click"]
     assert len(elements.forms) == 2
     cancel, delete = elements.forms
     assert cancel[0]["method"] == "dialog"
@@ -603,7 +622,7 @@ def test_delete_dialog_uses_explicit_context_and_separate_cancel_post_forms(
         tag == "button" and attrs.get("type") == "submit" and "autofocus" in attrs
         for tag, attrs in cancel[1]
     )
-    assert delete[0] == {"method": "post", "action": "/spots/7/delete/"}
+    assert delete[0] == {"method": "post", "action": "/sessions/7/delete/"}
     assert any(
         tag == "input"
         and attrs.get("name") == "csrfmiddlewaretoken"
@@ -613,8 +632,12 @@ def test_delete_dialog_uses_explicit_context_and_separate_cancel_post_forms(
     assert any(
         tag == "button" and attrs.get("type") == "submit" for tag, attrs in delete[1]
     )
-    assert escape('<script>alert("spot")</script>') in html
+    assert "Delete session" in strip_tags(html)
+    assert "Delete spot" not in html
+    assert escape('<script>alert("session")</script>') in html
+    assert escape("Remove only this session? <img src=x>") in html
     assert "script" not in [tag for tag, _ in elements.tags]
+    assert "img" not in [tag for tag, _ in elements.tags]
     assert "ambient" not in html
 
 
@@ -642,7 +665,7 @@ def test_detail_management_controls_match_server_permissions(
         user
         if is_owner
         else type(user).objects.create_user(
-            email="detail-pilot@example.test", password=None, is_staff=is_staff
+            email="detail-component@example.test", password=None, is_staff=is_staff
         )
     )
     client.force_login(actor)
@@ -652,13 +675,13 @@ def test_detail_management_controls_match_server_permissions(
 
     assert response.status_code == 200
     html = response.content.decode()
-    assert "spot-ui-eyebrow" not in html
+    assert "spot-page-eyebrow" not in html
     elements = _Elements(html)
     links = {attrs.get("href") for tag, attrs in elements.tags if tag == "a"}
     description = next(
         i
         for i, (_, attrs) in enumerate(elements.tags)
-        if attrs.get("class") == "spot-ui-description"
+        if attrs.get("class") == "spot-page-description"
     )
     for route in ("spot_check_create", "session_create"):
         action = next(
@@ -673,7 +696,7 @@ def test_detail_management_controls_match_server_permissions(
             for _, attrs in elements.tags
             if attrs.get("aria-label") == "Edit spot"
         )
-        assert "spot-ui-icon-button" in edit_link["class"].split()
+        assert "ui-icon-button" in edit_link["class"].split()
     assert (reverse("surf:spot_edit", args=[spot.pk]) in links) is editable
     assert bool([tag for tag, _ in elements.tags if tag == "dialog"]) is editable
     delete_forms = [
@@ -758,7 +781,7 @@ def test_edit_form_labels_errors_help_and_csrf_survive_isolated_card(
     edit_forms = [
         (attrs, children)
         for attrs, children in elements.forms
-        if "spot-ui-edit-form" in attrs.get("class", "").split()
+        if "spot-page-edit-form" in attrs.get("class", "").split()
     ]
     assert len(edit_forms) == 1
     assert edit_forms[0][0]["method"] == "post"
@@ -791,3 +814,494 @@ def test_edit_displays_non_field_errors_and_escapes_submitted_values(
     assert "Synthetic non-field validation error" in strip_tags(html)
     assert escape(data["name"]) in html
     assert _Elements(html).named("name")[0]["value"] == data["name"]
+
+
+@pytest.mark.parametrize(
+    "field_name",
+    ["title", "datetime", "total_waves", "wave_size", "comment", "favorite"],
+)
+def test_field_preserves_bound_session_widgets_and_explicit_wrapper_attributes(
+    hostile_context: dict[str, object], field_name: str
+) -> None:
+    form = SurfSessionForm(
+        {
+            "title": '<script>alert("title")</script>',
+            "datetime": "2026-10-03T10:15",
+            "total_waves": "12",
+            "wave_size": "invalid-choice",
+            "comment": "Session notes",
+            "favorite": "on",
+        }
+    )
+    form.fields[field_name].help_text = "Explicit help"
+    field = form[field_name]
+    html = _render_cotton(
+        '<c-ui.field only :field="chosen_field" class="explicit-field" '
+        'x-show="visible" hx-target="#errors" />',
+        {**hostile_context, "field": form["title"], "chosen_field": field},
+    )
+    elements = _Elements(html)
+    wrapper = elements.tags[0][1]
+    assert "explicit-field" in wrapper["class"].split()
+    assert wrapper["x-show"] == "visible"
+    assert wrapper["hx-target"] == "#errors"
+    # Compare to Django's actual widget, not a reconstructed approximation.
+    assert str(field) in html
+    assert any(
+        tag == "label" and attrs.get("for") == field.id_for_label
+        for tag, attrs in elements.tags
+    )
+    assert any(
+        attrs.get("id") == f"{field.auto_id}_helptext" for _, attrs in elements.tags
+    )
+    assert "Explicit help" in html
+    if field_name == "favorite":
+        assert "checked" in elements.named(field_name)[0]
+        assert html.index('name="favorite"') < html.index("<label")
+    for error in field.errors:
+        assert escape(error) in html
+        assert elements.named(field_name)[0]["aria-invalid"] == "true"
+        assert (
+            f"{field.auto_id}_error"
+            in elements.named(field_name)[0]["aria-describedby"]
+        )
+    assert "ambient" not in html
+
+
+def test_file_field_keeps_django_upload_attributes_and_errors(
+    hostile_context: dict[str, object],
+) -> None:
+    form = CSVUploadForm({"csv_type": "activities"})
+    html = _render_cotton(
+        '<c-ui.field only :field="chosen_field" />',
+        {**hostile_context, "chosen_field": form["csv_file"]},
+    )
+    field = _Elements(html).named("csv_file")[0]
+    assert field["type"] == "file"
+    assert field["accept"] == ".csv"
+    assert "required" in field
+    assert "value" not in field
+    assert field["aria-invalid"] == "true"
+    assert set(field["aria-describedby"].split()) == {
+        "id_csv_file_helptext",
+        "id_csv_file_error",
+    }
+    assert "Select your Garmin CSV file" in html
+    for error in form["csv_file"].errors:
+        assert escape(error) in html
+    assert "ambient" not in html
+
+
+def test_checkbox_field_shows_required_error_and_help(
+    hostile_context: dict[str, object],
+) -> None:
+    class ConfirmationForm(forms.Form):
+        confirmed = forms.BooleanField(help_text="Confirm the choice")
+
+    form = ConfirmationForm({})
+    html = _render_cotton(
+        '<c-ui.field only :field="chosen_field" />',
+        {**hostile_context, "chosen_field": form["confirmed"]},
+    )
+    checkbox = _Elements(html).named("confirmed")[0]
+    assert "checked" not in checkbox
+    assert checkbox["aria-invalid"] == "true"
+    assert set(checkbox["aria-describedby"].split()) == {
+        "id_confirmed_helptext",
+        "id_confirmed_error",
+    }
+    assert "Confirm the choice" in html
+    assert "This field is required." in html
+    assert "ambient" not in html
+
+
+def test_hidden_field_renders_only_django_widget(
+    hostile_context: dict[str, object],
+) -> None:
+    class HiddenForm(forms.Form):
+        target = forms.CharField(widget=forms.HiddenInput)
+
+    field = HiddenForm({"target": "chosen-target"})["target"]
+    html = _render_cotton(
+        '<c-ui.field only :field="chosen_field" />',
+        {**hostile_context, "chosen_field": field},
+    )
+    assert html.strip() == str(field)
+
+
+@pytest.mark.parametrize("component", ["badge", "empty", "icon"])
+def test_small_components_isolate_context_and_forward_attributes(
+    hostile_context: dict[str, object], component: str
+) -> None:
+    html = _render_cotton(
+        f'<c-ui.{component} only class="explicit-class" data-test="chosen" '
+        'x-show="visible" />',
+        hostile_context,
+    )
+    root = _Elements(html).tags[0][1]
+    assert "explicit-class" in root["class"].split()
+    assert root["data-test"] == "chosen"
+    assert root["x-show"] == "visible"
+    assert "ambient" not in html
+
+
+def test_multiple_delete_dialogs_keep_unique_labels_targets_and_tokens(
+    hostile_context: dict[str, object],
+) -> None:
+    html = _render_cotton(
+        "{% for item in items %}<c-ui.delete-dialog only "
+        'dialog-id="delete-{{ item }}" title="Delete {{ item }}?" '
+        'description="This cannot be undone." '
+        'delete-url="/{{ item }}/delete/" :csrf-token="token" />{% endfor %}',
+        {**hostile_context, "items": ["session", "check"], "token": "b" * 64},
+    )
+    elements = _Elements(html)
+    ids = [attrs["id"] for _, attrs in elements.tags if "id" in attrs]
+    assert len(ids) == len(set(ids)) == 6
+    for item in ("session", "check"):
+        assert f"Delete {item}?" in html
+        assert any(
+            tag == "button" and attrs.get("aria-controls") == f"delete-{item}"
+            for tag, attrs in elements.tags
+        )
+        assert any(
+            attrs.get("method") == "post" and attrs.get("action") == f"/{item}/delete/"
+            for attrs, _ in elements.forms
+        )
+    assert [attrs["value"] for attrs in elements.named("csrfmiddlewaretoken")] == [
+        "b" * 64,
+        "b" * 64,
+    ]
+    assert "ambient" not in html
+
+
+def test_country_field_keeps_bound_widget_in_hostile_context(
+    hostile_context: dict[str, object],
+) -> None:
+    form = SurfSpotEditForm({"country": "XX"})
+    html = _render_cotton(
+        '<c-ui.field only :field="chosen_field" :country-search="True" />',
+        {**hostile_context, "chosen_field": form["country"]},
+    )
+    elements = _Elements(html)
+    assert elements.named("country")[0]["type"] == "hidden"
+    assert elements.named("country")[0]["value"] == "XX"
+    assert any(
+        tag == "label" and attrs.get("for") == "search-country"
+        for tag, attrs in elements.tags
+    )
+    assert any(
+        attrs.get("id") == "search-country" and attrs.get("onkeyup")
+        for _, attrs in elements.tags
+    )
+    assert elements.tags[0][1]["aria-describedby"] == "id_country_error"
+    for error in form["country"].errors:
+        assert escape(error) in html
+    assert "ambient" not in html
+
+
+@pytest.mark.parametrize("component", ["alert", "control", "spinner", "hint"])
+def test_spot_support_components_isolate_context_and_attributes(
+    hostile_context: dict[str, object], component: str
+) -> None:
+    html = _render_cotton(
+        f'<c-ui.{component} only class="chosen" data-test="explicit" '
+        'text="Explicit help" label="Loading chosen data">Slot content</c-ui.'
+        f"{component}>",
+        hostile_context,
+    )
+    root = _Elements(html).tags[0][1]
+    assert "chosen" in root["class"].split()
+    assert root["data-test"] == "explicit"
+    assert "ambient" not in html
+    if component == "hint":
+        assert 'role="tooltip"' in html
+        assert ':aria-expanded="open"' in html
+        assert "Explicit help" in html
+    elif component == "spinner":
+        assert root["role"] == "status"
+        assert "Loading chosen data" in html
+    else:
+        assert "Slot content" in html
+
+
+@pytest.mark.parametrize(
+    "route",
+    [
+        "spot_create",
+        "spot_csv_upload",
+        "spot_tab_insights",
+        "spot_tab_log",
+        "spot_preferences_partial",
+        "spot_preferences_save",
+        "spot_notes_save",
+    ],
+)
+def test_remaining_spot_surfaces_require_authentication(
+    client: Client, spot: SurfSpot, route: str
+) -> None:
+    url = reverse(f"surf:{route}", args=[] if route == "spot_create" else [spot.pk])
+    with override_settings(LOGIN_URL="/accounts/login/"):
+        response = client.get(url)
+    assert response.status_code == 302
+    assert response.url == f"/accounts/login/?next={url}"
+
+
+@pytest.mark.parametrize("staff", [False, True])
+def test_upload_keeps_private_visibility_boundary(
+    client: Client, user: User, spot: SurfSpot, staff: bool
+) -> None:
+    other = type(user).objects.create_user(
+        email="other-surface@example.test", password=None, is_staff=staff
+    )
+    client.force_login(other)
+    response = client.get(reverse("surf:spot_csv_upload", args=[spot.pk]))
+    assert response.status_code == 302
+    assert response.url == reverse("surf:spot_list")
+    assert not UserSurfSpotPreferences.objects.filter(user=other, spot=spot).exists()
+
+
+def test_create_retains_field_order_widgets_bound_errors_and_csrf(
+    client: Client, user: User
+) -> None:
+    client.force_login(user)
+    response = client.post(
+        reverse("surf:spot_create"),
+        {
+            "name": " ",
+            "region": "Kept region",
+            "country": "FR",
+            "latitude": "not-a-latitude",
+            "longitude": "-1.25",
+            "break_type": "beach",
+        },
+    )
+    assert response.status_code == 200
+    html = response.content.decode()
+    elements = _Elements(html)
+    fields = [
+        attrs.get("name")
+        for _, attrs in elements.tags
+        if attrs.get("name") in response.context["form"].fields
+    ]
+    assert fields == [
+        "name",
+        "region",
+        "country",
+        "latitude",
+        "longitude",
+        "description",
+        "break_type",
+    ]
+    assert elements.named("latitude")[0]["aria-invalid"] == "true"
+    assert elements.named("longitude")[0]["value"] == "-1.25"
+    assert elements.named("country")[0]["value"] == "FR"
+    assert elements.named("csrfmiddlewaretoken")[0]["value"]
+    assert 'for="search-country"' in html
+    assert "data-ui-visualization" in html
+    assert "Decimal degrees (e.g., 43.123456)" in html
+
+
+def test_upload_keeps_multipart_radio_checkbox_file_and_validation_feedback(
+    client: Client, user: User, spot: SurfSpot
+) -> None:
+    client.force_login(user)
+    response = client.post(
+        reverse("surf:spot_csv_upload", args=[spot.pk]),
+        {
+            "csv_type": "activities",
+            "update_existing_sessions": "on",
+            "csv_file": SimpleUploadedFile("empty.csv", b"", content_type="text/csv"),
+        },
+    )
+    assert response.status_code == 200
+    html = response.content.decode()
+    elements = _Elements(html)
+    assert any(
+        attrs.get("enctype") == "multipart/form-data" for attrs, _ in elements.forms
+    )
+    assert elements.named("csv_type")[0]["type"] == "radio"
+    assert "checked" in elements.named("csv_type")[0]
+    assert "checked" in elements.named("update_existing_sessions")[0]
+    assert elements.named("csv_file")[0]["accept"] == ".csv"
+    assert elements.named("csv_file")[0]["aria-invalid"] == "true"
+    for error in response.context["form"]["csv_file"].errors:
+        assert escape(error) in html
+    assert elements.named("csrfmiddlewaretoken")[0]["value"]
+    assert '@drop.prevent="handleDrop($event)"' in html
+    for target in elements.named("csv_file")[0]["aria-describedby"].split():
+        assert sum(attrs.get("id") == target for _, attrs in elements.tags) == 1
+
+
+def test_insights_notes_have_one_swap_root_and_save_escaped_user_scoped_text(
+    user: User, spot: SurfSpot
+) -> None:
+    client = Client(enforce_csrf_checks=True)
+    client.force_login(user)
+    response = client.get(reverse("surf:spot_tab_insights", args=[spot.pk]))
+    elements = _Elements(response.content.decode())
+    assert (
+        sum(attrs.get("id") == "spot-notes-section" for _, attrs in elements.tags) == 1
+    )
+    note_form = next(
+        (attrs, children)
+        for attrs, children in elements.forms
+        if attrs.get("hx-target") == "#spot-notes-section"
+    )
+    token = next(
+        attrs["value"]
+        for _, attrs in note_form[1]
+        if attrs.get("name") == "csrfmiddlewaretoken"
+    )
+    url = reverse("surf:spot_notes_save", args=[spot.pk])
+    assert client.post(url, {"notes": "forged"}).status_code == 403
+    response = client.post(
+        url,
+        {
+            "csrfmiddlewaretoken": token,
+            "notes": "<script>bad()</script> https://example.test",
+        },
+    )
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert "<script>bad()</script>" not in html
+    assert "&lt;script&gt;bad()&lt;/script&gt;" in html
+    assert 'href="https://example.test"' in html
+    assert 'x-data="{ editing: false }"' in html
+    assert UserSurfSpotPreferences.objects.get(user=user, spot=spot).notes.startswith(
+        "<script>"
+    )
+    assert UserSurfSpotPreferences.objects.filter(spot=spot).count() == 1
+
+
+def test_inline_preferences_keep_alpine_ranges_cancel_and_csrf_save(
+    user: User, spot: SurfSpot
+) -> None:
+    client = Client(enforce_csrf_checks=True)
+    client.force_login(user)
+    response = client.get(
+        reverse("surf:spot_preferences_partial", args=[spot.pk]), {"edit": "1"}
+    )
+    html = response.content.decode()
+    elements = _Elements(html)
+    assert len(elements.named("best_swell_direction_min")) == 1
+    assert elements.named("best_swell_direction_min")[0][":disabled"] == "autoPrefs"
+    assert elements.named("auto_derive_preferences")[0]["x-model"] == "autoPrefs"
+    labels = {attrs.get("for") for tag, attrs in elements.tags if tag == "label"}
+    assert "id_edit_swell_dir_min" in labels
+    assert any(
+        tag == "button"
+        and attrs.get("hx-get")
+        == reverse("surf:spot_preferences_partial", args=[spot.pk])
+        for tag, attrs in elements.tags
+    )
+    token = elements.named("csrfmiddlewaretoken")[0]["value"]
+    url = reverse("surf:spot_preferences_save", args=[spot.pk])
+    assert client.post(url, {"best_swell_size_min": "1.5"}).status_code == 403
+    response = client.post(
+        url,
+        {
+            "csrfmiddlewaretoken": token,
+            "best_swell_size_min": "1.5",
+            "best_swell_size_max": "2.5",
+            "best_tide": "mid",
+            "auto_derive_weights": "on",
+        },
+    )
+    assert response.status_code == 200
+    assert "Swell Size: 1.5m - 2.5m" in response.content.decode()
+    prefs = UserSurfSpotPreferences.objects.get(user=user, spot=spot)
+    assert prefs.best_swell_size_min == 1.5
+    assert not prefs.auto_derive_preferences
+    assert prefs.auto_derive_weights
+
+
+@pytest.mark.parametrize("staff", [False, True])
+@pytest.mark.parametrize(
+    ("route", "method"),
+    [("spot_preferences_partial", "get"), ("spot_preferences_save", "post")],
+)
+def test_inline_preferences_keep_private_visibility_boundary(
+    client: Client, user: User, spot: SurfSpot, staff: bool, route: str, method: str
+) -> None:
+    prefs = UserSurfSpotPreferences.objects.create(
+        user=user, spot=spot, best_swell_size_min=1.7, notes="Private sentinel"
+    )
+    other = type(user).objects.create_user(
+        email="other-preferences@example.test", password=None, is_staff=staff
+    )
+    client.force_login(other)
+    response = getattr(client, method)(
+        reverse(f"surf:{route}", args=[spot.pk]),
+        {"edit": "1", "best_swell_size_min": "9"},
+    )
+    assert response.status_code == 200
+    assert "1.7" not in response.content.decode()
+    assert "Private sentinel" not in response.content.decode()
+    assert not _Elements(response.content.decode()).named("best_swell_size_min")
+    assert not UserSurfSpotPreferences.objects.filter(user=other, spot=spot).exists()
+    prefs.refresh_from_db()
+    assert prefs.best_swell_size_min == 1.7
+    assert prefs.notes == "Private sentinel"
+
+
+def test_shared_pagination_spinner_keeps_intersection_and_query_contract() -> None:
+    html = render_to_string(
+        "components/infinite_scroll_trigger.html",
+        {
+            "base_url": "/spots/123/log/sessions/",
+            "container_id": "log-sessions",
+            "query_string": "search=beach&favorite=1",
+            "has_next": True,
+            "next_page": 2,
+            "label": "ambient label",
+            "size": "ambient size",
+        },
+    )
+    elements = _Elements(html)
+    root = elements.tags[0][1]
+    assert root["hx-get"] == "/spots/123/log/sessions/?search=beach&favorite=1&page=2"
+    assert root["hx-trigger"] == "intersect root:#log-sessions"
+    assert root["hx-swap"] == "outerHTML"
+    assert any(attrs.get("role") == "status" for _, attrs in elements.tags)
+    assert "ambient" not in html
+
+
+def test_number_field_retains_invalid_bound_value_help_and_errors() -> None:
+    form = SurfSessionForm({"total_waves": "bad"})
+    form.fields["total_waves"].help_text = "Recorded wave count"
+    field = form["total_waves"]
+    html = _render_cotton('<c-ui.field only :field="chosen" />', {"chosen": field})
+    widget = _Elements(html).named("total_waves")[0]
+    assert widget["type"] == "number"
+    assert widget["value"] == "bad"
+    assert widget["aria-invalid"] == "true"
+    assert set(widget["aria-describedby"].split()) == {
+        "id_total_waves_helptext",
+        "id_total_waves_error",
+    }
+    assert "Recorded wave count" in html
+    assert field.errors
+    for error in field.errors:
+        assert escape(error) in html
+    assert str(field) in html
+
+
+def test_log_retains_nested_lazy_targets_and_action_destinations(
+    client: Client, user: User, spot: SurfSpot
+) -> None:
+    client.force_login(user)
+    response = client.get(reverse("surf:spot_tab_log", args=[spot.pk]))
+    assert response.status_code == 200
+    elements = _Elements(response.content.decode())
+    for target, route in [
+        ("log-sessions", "spot_log_sessions"),
+        ("log-spot-checks", "spot_log_spot_checks"),
+    ]:
+        attrs = next(attrs for _, attrs in elements.tags if attrs.get("id") == target)
+        assert attrs["hx-get"] == reverse(f"surf:{route}", args=[spot.pk])
+        assert attrs["hx-trigger"] == "load"
+        assert attrs["hx-swap"] == "innerHTML"
+    links = {attrs.get("href") for tag, attrs in elements.tags if tag == "a"}
+    for route in ["session_create", "spot_check_create", "spot_csv_upload"]:
+        assert reverse(f"surf:{route}", args=[spot.pk]) in links

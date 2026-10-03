@@ -1,0 +1,92 @@
+/* Spot layouts only. Standard controls live in components.css. */
+.spot-page { color: var(--color-text); font-size: 0.875rem; line-height: 1.5; }
+.spot-page h1 {
+  font-size: 1.875rem;
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+}
+.spot-page-description { margin-top: 0.25rem; color: var(--color-text-muted); }
+.spot-page-toolbar { position: sticky; top: 0; z-index: 10; background: var(--color-gray-50); }
+.spot-page-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.75rem; margin-bottom: 1rem; background: white; border: 1px solid var(--color-border); border-radius: 0.75rem; }
+.spot-page-search { position: relative; flex: 1; min-width: 8rem; }
+.spot-page-search > svg {
+  position: absolute;
+  top: 50%;
+  left: 0.875rem;
+  transform: translateY(-50%);
+  color: var(--color-text-placeholder);
+  pointer-events: none;
+  width: 1.125rem;
+}
+.spot-page-search .input { padding-left: 2.5rem; }
+.spot-page-filter-selects { display: contents; }
+.spot-page-filters .input { height: 2.25rem; background-color: white; font-size: 0.875rem; }
+.spot-page-filter-selects .select { width: auto; height: 2rem; background-color: white; font-size: 0.75rem; }
+.spot-page-filters .select[data-active="true"] { border-color: var(--color-blue-300); background-color: var(--color-primary-light); }
+.spot-page-list { gap: 0; padding: 0; overflow: hidden; border-color: var(--color-border); }
+.spot-page-rows { display: flex; flex-direction: column; max-height: calc(100dvh - 11rem); overflow-y: auto; overscroll-behavior-y: contain; }
+.spot-page-row { display: flex; align-items: center; gap: 0.75rem; padding-inline: 1.25rem; border-bottom: 1px solid var(--color-gray-100); }
+.spot-page-row:last-child { border-bottom: 0; }
+.spot-page-row:hover { background: var(--color-gray-50); }
+.spot-page-spot-link { display: flex; align-items: center; gap: 1rem; flex: 1; min-width: 0; padding-block: 1rem; }
+.spot-page-spot-copy { flex: 1; min-width: 0; }
+.spot-page-spot-copy h3 { font-size: 1rem; font-weight: 600; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.spot-page-spot-link:hover h3 { color: var(--color-primary); }
+.spot-page-spot-copy p { display: flex; align-items: flex-start; gap: 0.3rem; margin-top: 0; color: var(--color-text-muted); font-size: 0.8125rem; overflow-wrap: anywhere; }
+.spot-page-spot-copy p svg { width: 0.875rem; height: 1.125rem; }
+.spot-page-row-arrow { width: 1rem; color: var(--color-text-placeholder); }
+.spot-page-list > .spot-page-list-footer { justify-content: center; gap: 0.5rem; padding: 0.75rem 1.5rem; background: var(--color-gray-50); border-top: 1px solid var(--color-border); color: var(--color-text-muted); font-size: 0.875rem; }
+.spot-page-list-footer .btn { height: auto; padding: 0; }
+
+/* Detail navigation; chart geometry stays specialized. */
+.spot-page-detail-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; margin-bottom: 1.5rem; }
+.spot-page-detail-identity { min-width: 0; }
+.spot-page-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.spot-page-title-row h1 { overflow-wrap: anywhere; min-width: 0; }
+.spot-page-detail-actions, .spot-page-management-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.spot-page-detail-actions .btn { height: 2rem; }
+.spot-page-management-actions { flex-shrink: 0; gap: 0.25rem; }
+.spot-page-section-nav { border-bottom: 1px solid var(--color-border); }
+.spot-page-section-nav nav { display: inline-flex; max-width: 100%; gap: 0.25rem; padding: 0.25rem; background: var(--color-gray-100); border-radius: 0.875rem; }
+.spot-page-section-nav .btn { min-width: 6rem; color: var(--color-text-muted); }
+.spot-page-section-nav .btn[aria-pressed="true"] { color: var(--color-text); background: white; box-shadow: 0 1px 3px #0f172a12; }
+.spot-page-day-selector { display: flex; gap: 0.5rem; overflow-x: auto; padding-bottom: 0.75rem; margin-bottom: 1rem; }
+.spot-page-day-selector .btn { flex-shrink: 0; }
+.spot-page-day-selector .btn[aria-pressed="true"] { background: var(--color-primary-light); border-color: var(--color-blue-300); color: var(--color-blue-800); }
+
+.spot-page-edit { max-width: 56rem; margin-inline: auto; }
+.spot-page-edit-card { padding: 0; gap: 0; border-color: var(--color-border); }
+.spot-page-edit-form { padding: 1.5rem; }
+.spot-page-form-section { min-width: 0; margin: 0 0 2rem; padding: 0; }
+.spot-page-form-section legend { float: left; width: 100%; margin-bottom: 1rem; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; }
+.spot-page-form-section legend + * { clear: both; }
+.spot-page-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+.spot-page-section-description { color: var(--color-text-muted); margin: -0.5rem 0 1.25rem; font-size: 0.8125rem; }
+.spot-page-coordinates { margin-bottom: 1.5rem; }
+.spot-page-coordinates dt { margin-bottom: 0.5rem; font-size: 0.8125rem; font-weight: 500; color: var(--color-text-secondary); }
+.spot-page-coordinates dd { padding: 0.75rem; background: var(--color-gray-50); border: 1px solid var(--color-border); border-radius: 0.625rem; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.spot-page-form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.75rem; }
+.spot-page-form-errors { border: 1px solid var(--color-danger); border-radius: 0.625rem; padding: 1rem; margin-bottom: 2rem; color: var(--color-danger); }
+.spot-page-form-errors h2 { font-weight: 600; }
+.spot-page-form-errors :is(p, ul) { margin-top: 0.5rem; }
+
+/* Retain existing panel padding and compact inline preference controls. */
+.spot-page-panel.card { display: block; padding: 1.5rem; gap: 0; min-width: 0; }
+.spot-page-prefs-ranges .field { gap: 0; }
+.spot-page-prefs-ranges .field :is(input, select) { font-size: 0.875rem; }
+.spot-page-upload-help.ui-alert { padding: 1.5rem; }
+.spot-page-upload-info.card { background: var(--color-gray-50); }
+.spot-page-upload-link.btn { max-width: 100%; height: auto; min-height: 2.25rem; white-space: normal; }
+
+@media (min-width: 640px) {
+  .spot-page-rows { max-height: calc(100dvh - 16rem); }
+}
+@media (max-width: 639px) {
+  .spot-page-section-nav nav { display: flex; }
+  .spot-page-section-nav .btn { flex: 1; min-width: 0; }
+  .spot-page-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .spot-page-form-actions .btn { flex: 1; }
+  .spot-page-row { padding-inline: 0.75rem; gap: 0.75rem; }
+  .spot-page-list > .spot-page-list-footer { padding-inline: 1rem; }
+}

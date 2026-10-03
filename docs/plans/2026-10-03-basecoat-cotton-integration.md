@@ -1,7 +1,7 @@
 # Basecoat and Django Cotton Integration
 
 **Date:** 2026-10-03
-**Status:** Active — spot components integrated; full application-wide conversion approved, remaining work packages to schedule.
+**Status:** Active — packages 1 and 2 independently reviewed; standalone preferences removed on owner request. Cleanup checkpoint has four failing regression tests for the inherited inline denial response; repair and removal acceptance are pending.
 
 ## Goal
 
@@ -13,21 +13,52 @@ do not mix them into the component conversion.
 
 ## Implemented
 
-- Django Cotton 2.7.2 and Basecoat 1.0.2 are locked and included in the existing
-  Django/Tailwind build. Cotton components live in `templates/cotton/spot_ui/`;
-  callers use `only` isolation and explicit inputs, including CSRF tokens.
+- Django Cotton 2.7.2 and Basecoat 1.0.2 remain locked in the existing toolchain.
+  Shared components live in `templates/cotton/ui/` and use `c-ui.*` with `only`
+  isolation and explicit inputs, including CSRF tokens. See the durable
+  [shared API](../architecture.md#shared-component-contract).
 - Spot list, detail header/actions/tab and forecast-day controls, edit form and
-  deletion dialog use Cotton/Basecoat. `spot-ui.css` is scoped to `.spot-ui` and
-  loaded on list/detail/edit through `templates/spot_ui/base.html`.
+  deletion dialog use the shared namespace and extend `templates/base.html`.
+  The single `src/styles.css` entry imports `src/components.css` and the separate
+  domain layout source `src/spots.css`; development and production use the same
+  entry. Basecoat styling opts in at `.ui` components and excludes visualization
+  interiors; no Basecoat reset or separate stylesheet/base-template pipeline
+  remains.
+- Deletion dialogs accept caller-owned IDs, title/text, labels and POST target;
+  native modal behavior, Cancel autofocus, explicit CSRF and compact triggers
+  remain. Bound-field rendering now also covers checkbox-first layout and
+  ordinary number/date-time/select/file widgets, help and errors; widgets remain
+  authoritative and searchable country behavior is retained.
 - Field-error handling, accessible labels/focus, favorite synchronization and
   permission-correct controls are implemented. Existing toolbar add/reset
   positions, inline detail actions, compact management icons, list max-heights
   and yellow/gray filled/outline favorite stars are retained.
 
-Shared navigation, other pages, detail-tab contents, maps and chart interiors
+- Package 2 converts the remaining spot forms and Insights/Log standard controls,
+  including nested notes/preferences HTMX flows. Shared `control`, `alert`, `hint`
+  and `spinner` components serve concrete callers; existing field/button/link/card
+  components are reused. The redundant outer notes swap ID is removed. Map
+  containers nested in cards explicitly mark their visualization boundary.
+
+Shared navigation, other page groups, map controls and chart interiors
 have not been converted. Template paths below are under
 `services/surfhub/surf/templates/surf/` unless prefixed with `templates/`, which
 refers to `services/surfhub/templates/`.
+
+## Cleanup Checkpoint
+
+The owner requested a commit before the next cleanup package. Current `make check`
+passes lint/format and reports **627 passed, 4 failed, 2 deselected**. The four
+failures exercise private-spot denial in the retained inline preferences GET/POST
+endpoints: rendering an empty context raises `NoReverseMatch`. They remain active
+regressions, not skipped tests. This checkpoint is not ready to land.
+
+Next approved package: return a deliberate 404 for those denied requests, correct
+the overlap-conversion redirect name, and remove the audit's confirmed unused
+starter template and helper implementations. Keep dormant score-breakdown and
+registered Celery capabilities. Run final standalone-removal and inline browser
+acceptance alongside regression checks. Audit evidence is retained locally in
+`.playwright-cli/unused-ui-audit.md`.
 
 ## Remaining Work
 
@@ -36,16 +67,14 @@ callers are converted, rather than deferring cleanup to the end. Keep legitimate
 page-specific HTMX partials and specialized visualization code; add no wrapper
 compatibility layer or parallel design system.
 
-1. **Shared primitives and assets.** Reuse the existing Cotton button/link, badge,
-   card, field, icon and empty-state components across pages. Generalize the
-   spot-specific deletion dialog for session/check callers. Convert shared
-   alerts, hints, spinners and spot-info presentation from `templates/components/`;
-   retain infinite-scroll request/target behavior. Extend field presentation for
-   the existing checkbox, select, date/time, number and file widgets. Consolidate
-   common styling and asset loading as callers convert, preserving semantic
-   colors and keeping standard styles out of Leaflet and chart interiors.
-2. **Remaining spot surfaces.** Convert `spot_create.html`,
-   `spot_preferences_edit.html`, `spot_csv_upload.html` and the standard controls
+1. **Shared primitives and assets — independently accepted.** Application-wide namespace,
+   shared asset entry/tokens, generic delete dialog and bound-widget field
+   foundation are in place. Superseded namespace, stylesheet/build entry,
+   intermediate base template and obsolete test naming are removed. Existing
+   includes remain only for still-unconverted consumers; migrate them with their
+   consuming page packages rather than adding unused Cotton counterparts.
+2. **Remaining spot surfaces — independently reviewed before standalone-page removal.** Converted `spot_create.html`,
+   `spot_csv_upload.html` and the standard controls
    in `includes/insights_tab_partial.html`, `includes/log_tab_partial.html`,
    `includes/spot_notes_partial.html` and `includes/spot_preferences_partial.html`.
    Preserve country search, coordinate selection/read-only edit coordinates,
@@ -72,6 +101,82 @@ compatibility layer or parallel design system.
    without changing copy. Run a final dead-code/reference check across full-page
    and HTMX callers, shared primitives and styles. Update architecture and build
    instructions to match the final shared component/asset structure.
+
+## Handoff Notes For Page Packages
+
+- Reuse the [shared API](../architecture.md#shared-component-contract); do not
+  add another asset entry, page-wide Basecoat scope or duplicate design tokens.
+  Use `ui-icon-button` for existing compact actions. Domain layout selectors for
+  the converted spot pages use `spot-page-*` in `src/spots.css`.
+- Shared Cotton `alert`, `hint` and `spinner` now serve spot callers. Legacy
+  `templates/components/alert.html` still serves shell/session/check messages;
+  `hint.html` still serves Home; `spinner.html` still serves the session list.
+  The shared pagination trigger now uses the Cotton spinner. Convert those callers with their page packages and
+  delete each include after its final caller moves. These shared UI includes
+  still have callers; the standalone-only angle-picker wrapper was removed below.
+- `spot_info_box.html` is spot-domain presentation, not a generic card API.
+  `infinite_scroll_trigger.html` may remain a plain HTMX partial: preserve query
+  parameters, `intersect root:#<container>` and `outerHTML` replacement. Its
+  spinner has migrated with the spot full-page and pagination partial callers.
+- Remaining forms have radio groups (CSV type/spot visibility), upload feedback,
+  preference angle controls and page-specific error summaries. Keep these
+  specialized structures unless the consuming package needs a small shared-field
+  extension. Do not discard existing widget attributes/classes while migrating.
+  `form_field.html`, the old include button/badge and `delete_modal.html` still
+  have unconverted callers and must not be removed prematurely.
+- Apart from the owner-approved standalone-page removal below, packages 1–2
+  change templates and CSS (plus tests/docs/build wiring), not chart JavaScript,
+  providers, permissions or schema. The existing coordinator-owned
+  preview now autoreloads Django source; workers do not control its process.
+
+## Resolved Foundation Live-Browser Regression
+
+The first live review found unstyled component roots: `section.ui.card` had
+`display: block`, transparent background and zero radius; native selects were
+square/clipped and mobile search overlapped a filter. At 07:12 UTC the browser,
+local HTTP and generated stylesheet had identical bytes (SHA-256
+`65fa0a34519c8d3841ba9125a814b961ca8ffa0d1372cd5cd8dec5b0a27cca0b`). Django static
+discovery selected the expected file. This was not a stale-asset diagnosis.
+
+The original `@scope (.ui)` placed component elements at the scope root, while
+Basecoat's bare selectors matched descendants; CDP showed none of the scoped
+card rules matched. The CSS-only correction starts scopes at `:has(> .ui)` and
+excludes `:scope > :not(.ui)` siblings while preserving all visualization
+exclusions. No page/interaction redesign or additional markup is involved.
+
+The independent actual-app Playwright recheck at 1440×900 and 390×844 verified
+matched Basecoat rules, computed card/select/button styles, compact layouts and
+visualization isolation. The coordinator accepted that foundation report before
+package 2 began. Reviewed CSS SHA-256 was
+`830ca0bf7de14c38982870a23e933a7895a4d86da3ec4b6a33b0f4ffa872ba82`; later package
+builds necessarily change it. Evidence/limits are in ignored
+`.playwright-cli/ui-review-final-report.md`. This clears package 1 only; each
+new composition still requires actual-app browser verification.
+
+## Owner-Approved Standalone Preferences Removal
+
+The owner approved removing the unlinked standalone editor instead of fixing
+its inherited save defect. Its route, view, ModelForm, page and exclusively used
+angle-picker template wrapper are removed, with no compatibility route or
+redirect. Standalone-only tests and the now-unused compact-help field option
+are removed; shared field validation and inline ownership/CSRF coverage remain.
+
+Preferences continue through **Insights → My Optimal Conditions → Edit**, using
+the existing HTMX partial/save endpoints. Shared angle-picker JavaScript, maps,
+models, preference data and automatic derivation behavior remain unchanged.
+There is no pending standalone-form repair or auto-derivation redesign.
+
+## Deferred Observations — Not Implementation
+
+- The create-map placeholder text remains in its initialized Leaflet container,
+  and the CSV drop-zone's decorative “Click to upload” text is not itself a file
+  chooser trigger. The existing native file button and CSV drag/drop work.
+  These pre-existing behaviors are not broadened into this conversion.
+
+No new redesign is proposed or implemented in packages 1–2. Previously recorded
+country-create feedback, mobile account/password layout and chart-resize
+observations remain owned by the known-issues plan below. Component conversion
+is not approval to redesign those flows.
 
 ## Boundaries
 
@@ -107,24 +212,53 @@ compatibility layer or parallel design system.
   authentication and validation failures, not only its initial screenshot.
 - Final live-app acceptance of the integrated spot pages is still pending on the
   local app at `http://127.0.0.1:8031`, using the owner's 2026-10-03 PostgreSQL 18
-  backup. Local data is disposable and can be restored. Preserve original
-  accounts and passwords; UI testing may create clearly designated disposable
+  backup. Preserve original accounts and passwords; do not restore the database
+  as part of UI conversion. UI testing may create clearly designated disposable
   records in this database for save/delete checks. No extra isolated preview
   setup is required. Automated tests retain deterministic fixtures.
 - Review documentation, local links and `git diff --check` before completion.
 
 ## Evidence So Far
 
-- Latest implementation checks: 46 focused tests; `make check` passed with
-  593 passed and 2 deselected; `npm run build` passed for both CSS entries.
-  `make assets` also passed before the final compact-layout corrections.
-- Latest Chromium layout checks used isolated Django test-rendered HTML, not
+- Package 1: `DJANGO_SETTINGS_MODULE=surfhub.settings.testing UV_LOCKED=1
+  uv run pytest surf/tests/test_ui_components.py -q` passed with 60 focused tests
+  (run from `services/surfhub`). `DJANGO_SETTINGS_MODULE=surfhub.settings.testing
+  UV_LOCKED=1 make check` passed with 607 passed and 2 deselected, plus lint and
+  format checks. Production CSS compilation passed with `npm run build` from
+  `services/surfhub/theme/static_src`, using the single shared entry. A local
+  PostCSS inspection also verified development import/watch dependencies, emitted
+  semantic tokens, scoped Basecoat selectors, visualization exclusions and a
+  single production CSS output. These are source/build checks, not browser tests.
+- Pre-foundation Chromium layout checks used isolated Django test-rendered HTML, not
   new records in the restored database. List/detail/edit at both widths had no
   horizontal overflow or console errors/warnings; filter/reset and dialog
   Escape/focus checks passed. Screenshots are ignored under
   `.playwright-cli/compact-{list,detail,edit}-{desktop,mobile}.png`.
-- Those checks do not establish full end-to-end acceptance against the backup.
-  Shared navigation, map and chart interiors remain unchanged.
+- The independent foundation recheck subsequently passed on the actual backup
+  app: list filters/favorites, edit validation/save, lazy tabs, native dialog
+  Cancel/Escape/focus, computed component styling and map/chart isolation. It
+  independently reran 607 fast tests and lint/format checks. Foundation acceptance
+  does not establish acceptance of package 2 or later converted page groups.
+- Package 2: the focused component/spot suite passed **84 tests**; final
+  `DJANGO_SETTINGS_MODULE=surfhub.settings.testing UV_LOCKED=1 UV_NO_SYNC=1
+  make check` passed **631 tests, 2 deselected**, lint and format checks. Existing
+  `npm run build` passed. Compiled, HTTP-served and browser-fetched CSS SHA-256
+  agree: `161edd9ef648dd9365a6b4d81f745402dfeecbfe487d2dde9272c0828fc51ec0`.
+  Documentation links and `git diff --check` passed.
+- Package 2 worker verification uses the actual app with dedicated disposable
+  records at both required sizes, not substituted HTML. It covers create country
+  search/map click/marker drag/manual coordinates and validation/save; CSV native
+  chooser/drop/empty-file error/import/duplicate feedback; notes save/cancel;
+  inline ranges/weights/save/cancel/angle drag; lazy Insights/Log loads; and real
+  forecast/condition/tracking charts plus metric changes. New nested-card map
+  boundaries have zero scoped Basecoat matches in the sampled live nodes.
+  The subsequently approved standalone-page removal is verified separately.
+  No live pagination exhaustion or
+  auto-suggest threshold setup is claimed. Independent package 2 review remains
+  required; detailed worker evidence is retained in ignored
+  `.playwright-cli/spots-package2-report.md`. Final desktop/mobile full-page checks
+  also rechecked Home/Map: no overflow or browser console/page errors. OSM tile
+  aborts during map initialization/navigation were observed; final tiles loaded.
 - An earlier npm audit flagged existing `brace-expansion` 5.0.9 through the
   development build-tool chain. Basecoat adds no transitive dependencies; no
   unrelated dependency update or risk acceptance is part of this integration.

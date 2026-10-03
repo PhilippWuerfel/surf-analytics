@@ -1,0 +1,26 @@
+<c-vars dialog_id title description delete_url csrf_token trigger_label="Delete" confirm_label="Delete" class="" />
+<div class="ui {{ class }}" x-data="{ opener: null }" {{ attrs }}>
+    <c-ui.button only variant="ghost" class="ui-icon-button" :title="trigger_label" :aria-label="trigger_label" aria-haspopup="dialog" :aria-controls="dialog_id"
+                 @click="opener = $event.currentTarget; $refs.deleteDialog.showModal()"><c-ui.icon only name="trash" /></c-ui.button>
+    <dialog id="{{ dialog_id }}" class="dialog ui-delete-dialog" x-ref="deleteDialog"
+            aria-labelledby="{{ dialog_id }}-title" aria-describedby="{{ dialog_id }}-description"
+            @click="if ($event.target === $el) $el.close()"
+            @close="if (opener) opener.focus()">
+        <section>
+            <header>
+                <h2 id="{{ dialog_id }}-title">{{ title }}</h2>
+                <p id="{{ dialog_id }}-description">{{ description }}</p>
+            </header>
+            <footer>
+                <form method="dialog">
+                    <c-ui.button only type="submit" variant="outline" autofocus>Cancel</c-ui.button>
+                </form>
+                <form method="post" action="{{ delete_url }}">
+                    {# Passed explicitly by the caller because this component is isolated with only. #}
+                    {% csrf_token %}
+                    <c-ui.button only type="submit" variant="destructive">{{ confirm_label }}</c-ui.button>
+                </form>
+            </footer>
+        </section>
+    </dialog>
+</div>
