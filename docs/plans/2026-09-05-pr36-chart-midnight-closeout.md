@@ -1,7 +1,7 @@
 # PR 36 Chart Midnight Closeout
 
 **Date:** 2026-09-05
-**Status:** Published PR conflicts; local implementation exists, integration pending after [dependency closeout](2026-10-02-dependency-closeout.md) and PR 35
+**Status:** Published PR conflicts; local implementation exists, integration pending after [PR 35](2026-09-05-pr35-button-context-closeout.md)
 
 Local `.worktrees/pr36-charts/` contains uncommitted implementation and a dated
 verification record. Inspect and preserve that work before following the steps
@@ -52,7 +52,8 @@ that are not needed for the server-generated chart data contract.
    the `Makefile` conflict by retaining all current targets and adding one
    dependency-free JavaScript test target to `check`.
    Verification: setup, asset, Python, Docker, and smoke targets from current
-   `main` remain present.
+   `main` remain present. Any CI Node pin must match the current Docker
+   CSS-builder version.
 
 2. Keep a shared `dayHourToX` helper and replace every chart `/23` coordinate
    mapping with the 0-to-24 domain. Keep pointer selection limited to available

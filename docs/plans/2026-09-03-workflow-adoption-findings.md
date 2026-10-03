@@ -11,9 +11,10 @@ without reopening merged fixes or treating unapproved proposals as implementatio
 scope.
 
 The [hardening plan](2026-06-13-hardening.md) owns authentication, authorization,
-external timeouts, correctness, dead code and query efficiency. The
-[dependency closeout](2026-10-02-dependency-closeout.md) owns remaining pin
-alignment and bounded dependency verification. Do not duplicate that work here.
+external timeouts, correctness, dead code and query efficiency. Dependency
+maintenance is separate; the
+[production platform decision](../decisions/production-platform.md#dependency-security-disposition)
+owns the retained security rationale. Do not duplicate that work here.
 
 ## Current Baseline
 
@@ -30,7 +31,7 @@ These original findings no longer describe the checkout:
   PR 41 records operator acceptance of maintenance interruption for that rollout.
   The script still stops before building; broader deployment-order proposals
   require separate scope and approval, not a prerequisite added retrospectively
-  to the accepted narrow rollout or dependency closeout.
+  to the accepted narrow rollout.
 - Non-deploying PR CI and isolated SQLite/PostgreSQL validation are implemented
   in [merged PR 39](https://github.com/PhilippWuerfel/surf-analytics/pull/39).
   [README validation guidance](../../README.md#validation) describes their scope.
@@ -62,15 +63,15 @@ service health. Keep those observations separate from repository verification.
 The production workflow remains tag/manual-triggered. Its test job uses
 development settings, PostgreSQL 18, Redis and real migrations, while
 `ci.yml` uses isolated tests and PostgreSQL 18. PostgreSQL/Redis workflow pins
-now match Compose; combined runtime verification and integration remain in the
-dependency closeout. `make ci` remains the local fast check alias, not either
-complete remote workflow. The README now states these
-boundaries rather than implying equivalence.
+now match Compose. `make ci` remains the local fast check alias, not either
+complete remote workflow. Neither workflow runs live-provider smoke tests;
+[testing guidance](../agent-rules/testing.md) defines their explicit invocation.
+The README states these boundaries rather than implying equivalence.
 
 **Decision needed:** determine whether the release workflow should reuse the
 isolated validation path and whether manual production dispatch needs a GitHub
-environment approval. Neither is implemented by PRs 39–41. Coordinate runtime
-version changes with the dependency-refresh plan; do not upgrade databases or
+environment approval. Neither is implemented by PRs 39–41. Runtime version
+changes remain ordinary dependency maintenance; do not upgrade databases or
 expand deployment policy from this documentation task.
 
 ### 2. Verify onboarding from a clean checkout
@@ -107,7 +108,8 @@ that the broader product question was decided.
 
 ### 5. Ordinary dependency maintenance
 
-The September package groups and subsequent Dependabot updates are merged;
+The dependency refresh is integrated in
+[PR #76](https://github.com/PhilippWuerfel/surf-analytics/pull/76).
 Python 3.14, PostgreSQL 18 and Redis 8 are the accepted runtime targets, not
 pending migrations. The [runtime rollout record](2026-09-09-runtime-rollout.md)
 retains operator evidence. Dependabot update jobs recovered, including
@@ -123,7 +125,7 @@ decision; application closeout does not authorize dismissing those alerts.
 ## Non-Goals
 
 - Treat previously proposed work as approved implementation.
-- Repeat active hardening or dependency-refresh tasks.
+- Repeat active hardening work or reopen the completed dependency refresh.
 - Add dependencies, platforms or policy automation without discussion.
 - Perform an exhaustive application security audit or infer VPS state from CI.
 
