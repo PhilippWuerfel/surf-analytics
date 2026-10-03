@@ -69,6 +69,7 @@
 .ui-spinner { display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding-block: 2rem; color: var(--color-text-placeholder); font-size: 0.875rem; }
 .ui-alert.alert { padding: 1rem; border: 1px solid var(--color-blue-200); border-radius: 0.5rem; background: var(--color-primary-light); color: var(--color-blue-700); font-size: 0.875rem; }
 .ui-alert.alert[data-variant="warning"] { background: var(--color-yellow-50); border-color: var(--color-yellow-200); color: var(--color-yellow-800); }
+.ui-alert.alert[data-variant="success"] { background: var(--color-green-50); border-color: var(--color-green-200); color: var(--color-green-700); }
 .ui-alert.alert[data-variant="danger"] { background: var(--color-danger-light); border-color: var(--color-red-200); color: var(--color-danger); }
 .ui-alert.alert[data-border="left"] { border-width: 0 0 0 4px; border-color: var(--color-blue-400); border-radius: 0; }
 .ui-hint { display: inline-flex; vertical-align: middle; margin-left: 0.25rem; }

@@ -5,7 +5,8 @@
                 <!-- Selection Checkbox -->
                 <input type="checkbox"
                        value="{{ session.id }}"
-                       class="session-checkbox rounded border-gray-300 text-primary focus:ring-primary-ring"
+                       aria-label="Select session {{ session.surfspot.name }} {{ session.datetime|date:'M d, Y g:i A e' }}"
+                       class="ui checkbox session-checkbox"
                        @change="
                            if ($event.target.checked) {
                                selectedSessions.push({{ session.id }});
@@ -28,7 +29,7 @@
                                 </h3>
                                 <p class="text-sm text-gray-600">
                                     {% if session.title %}{{ session.title }} • {% endif %}{{ session.datetime|date:"g:i A e" }}
-                                    {% if session.wave_size %}<span class="inline-block ml-2 px-2 py-0.5 text-xs font-medium bg-blue-100 text-blue-700 rounded-full">{{ session.get_wave_size_display }}</span>{% endif %}
+                                    {% if session.wave_size %}<c-ui.badge only class="log-page-wave-badge ml-2">{{ session.get_wave_size_display }}</c-ui.badge>{% endif %}
                                 </p>
                             </div>
 

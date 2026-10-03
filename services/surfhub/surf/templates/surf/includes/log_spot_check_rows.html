@@ -6,11 +6,11 @@
         <div class="flex items-center justify-between">
             <div>
                 <div class="flex items-center gap-2">
-                    <span class="inline-block px-2 py-0.5 text-xs font-medium bg-amber-200 text-amber-800 rounded-full">Check</span>
+                    <c-ui.badge only class="log-page-check-badge">Check</c-ui.badge>
                     <p class="font-medium">{{ spot_check.datetime|date:"M d, Y g:i A" }}</p>
                 </div>
                 {% if spot_check.wave_size %}
-                    <span class="inline-block mt-1 px-2 py-0.5 text-xs font-medium bg-blue-100 text-blue-700 rounded-full">{{ spot_check.get_wave_size_display }}</span>
+                    <c-ui.badge only class="log-page-wave-badge mt-1">{{ spot_check.get_wave_size_display }}</c-ui.badge>
                 {% endif %}
             </div>
             <div class="flex items-center space-x-4">

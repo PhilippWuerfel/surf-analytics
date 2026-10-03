@@ -1,7 +1,7 @@
 # Basecoat and Django Cotton Integration
 
 **Date:** 2026-10-03
-**Status:** Active — packages 1 and 2 independently reviewed; standalone preferences removed on owner request. The bounded cleanup and standalone/inline browser acceptance are complete; broader page conversion remains.
+**Status:** Active — packages 1 and 2 independently reviewed; standalone preferences removed on owner request. The bounded cleanup and standalone/inline browser acceptance are complete. Package 3 (Sessions/spot checks) has automated verification; its browser acceptance is deferred to the owner-approved dedicated final acceptance. Packages 4–6 are assigned to bounded workers; the coordinator owns shared cleanup, documentation, builds and Git publication.
 
 ## Goal
 
@@ -20,7 +20,7 @@ do not mix them into the component conversion.
 - Spot list, detail header/actions/tab and forecast-day controls, edit form and
   deletion dialog use the shared namespace and extend `templates/base.html`.
   The single `src/styles.css` entry imports `src/components.css` and the separate
-  domain layout source `src/spots.css`; development and production use the same
+  domain layout sources `src/spots.css` and `src/logs.css`; development and production use the same
   entry. Basecoat styling opts in at `.ui` components and excludes visualization
   interiors; no Basecoat reset or separate stylesheet/base-template pipeline
   remains.
@@ -40,8 +40,20 @@ do not mix them into the component conversion.
   components are reused. The redundant outer notes swap ID is removed. Map
   containers nested in cards explicitly mark their visualization boundary.
 
-Shared navigation, other page groups, map controls and chart interiors
-have not been converted. Template paths below are under
+- Package 3 converts session list/create/edit/detail, check create/edit/detail,
+  the session form reused by check conversion, and the four list/log row partials.
+  Filters, selection/bulk-delete confirmation, scroll limits, pagination and lazy
+  check loading retain their existing behavior. Detail deletion uses the shared
+  native dialog with explicit CSRF. Bound values, field/non-field errors and
+  imported tracking details remain. Log layout lives in `src/logs.css`, imported
+  by the existing shared entry; blue wave-size and amber check badges remain.
+  `alert` now accepts the concrete session-entry `success` variant.
+- The legacy badge, delete-modal and spinner includes have reached their last
+  callers and are deleted. Existing button/form-field/alert/hint includes remain
+  for still-unconverted page groups.
+
+Shared navigation, Home/Map/Plan, accounts and informational pages have not
+been converted. Map/chart interiors remain specialized by design. Template paths below are under
 `services/surfhub/surf/templates/surf/` unless prefixed with `templates/`, which
 refers to `services/surfhub/templates/`.
 
@@ -71,23 +83,23 @@ compatibility layer or parallel design system.
    Preserve country search, coordinate selection/read-only edit coordinates,
    file upload feedback, per-user preferences, lazy tab loading and HTMX
    edit/save/cancel behavior.
-3. **Sessions and spot checks.** Convert session list/create/edit/detail and
+3. **Sessions and spot checks — automated verification complete; browser acceptance deferred.** Converted session list/create/edit/detail and
    spot-check create/edit/detail templates, their list/log row partials and
-   destructive controls. Preserve filters, selection/bulk deletion, infinite
+   destructive controls. Verify filters, selection/bulk deletion, infinite
    scroll, check-to-session conversion, imported tracking data and existing
    condition visualizations.
-4. **Home, Map and Plan.** Convert standard controls/cards in `home.html`,
+4. **Home, Map and Plan — worker implementation in progress.** Convert standard controls/cards in `home.html`,
    `spot_map.html`, `plan.html` and the map's `includes/spot_filter_toolbar.html`.
    Preserve current content, search/filter/favorite behavior, map markers/popups
    and recommendation/planner behavior; do not fill in unfinished features.
-5. **Shared shell and accounts.** Convert controls and messages in
+5. **Shared shell and accounts — worker implementation in progress.** Convert controls and messages in
    `templates/base.html`, `templates/user_settings.html` and the browser pages under
    `templates/registration/`: login/signup, resend verification, password
    change/reset and their confirmation states. Preserve desktop navigation,
    mobile bottom tabs, account menus, footer and application-managed email
    authentication. Email templates and Django admin are not browser-component
    conversion targets.
-6. **Informational pages and cleanup.** Apply shared components where needed in
+6. **Informational pages and cleanup — informational worker and read-only audit in progress.** Apply shared components where needed in
    `templates/about.html`, `templates/imprint.html` and `templates/privacy.html`,
    without changing copy. Run a final dead-code/reference check across full-page
    and HTMX callers, shared primitives and styles. Update architecture and build
@@ -99,12 +111,12 @@ compatibility layer or parallel design system.
   add another asset entry, page-wide Basecoat scope or duplicate design tokens.
   Use `ui-icon-button` for existing compact actions. Domain layout selectors for
   the converted spot pages use `spot-page-*` in `src/spots.css`.
-- Shared Cotton `alert`, `hint` and `spinner` now serve spot callers. Legacy
-  `templates/components/alert.html` still serves shell/session/check messages;
-  `hint.html` still serves Home; `spinner.html` still serves the session list.
-  The shared pagination trigger now uses the Cotton spinner. Convert those callers with their page packages and
-  delete each include after its final caller moves. These shared UI includes
-  still have callers; the standalone-only angle-picker wrapper was removed below.
+- Shared Cotton `alert`, `hint` and `spinner` serve converted callers. Legacy
+  `templates/components/alert.html` still serves the shared shell; `hint.html`
+  still serves Home. `form_field.html` and the include button retain account/map
+  callers. Convert those callers with their page packages and delete each include
+  after its final caller moves. The badge, delete-modal and spinner includes have
+  no remaining callers and were removed in package 3.
 - `spot_info_box.html` is spot-domain presentation, not a generic card API.
   `infinite_scroll_trigger.html` may remain a plain HTMX partial: preserve query
   parameters, `intersect root:#<container>` and `outerHTML` replacement. Its
@@ -113,8 +125,8 @@ compatibility layer or parallel design system.
   preference angle controls and page-specific error summaries. Keep these
   specialized structures unless the consuming package needs a small shared-field
   extension. Do not discard existing widget attributes/classes while migrating.
-  `form_field.html`, the old include button/badge and `delete_modal.html` still
-  have unconverted callers and must not be removed prematurely.
+  `form_field.html` and the old include button still have unconverted callers
+  and must not be removed prematurely.
 - Apart from the owner-approved standalone-page removal below, packages 1–2
   change templates and CSS (plus tests/docs/build wiring), not chart JavaScript,
   providers, permissions or schema. The existing coordinator-owned
@@ -252,14 +264,36 @@ is not approval to redesign those flows.
   boundaries have zero scoped Basecoat matches in the sampled live nodes.
   The subsequently approved standalone-page removal is verified separately.
   No live pagination exhaustion or
-  auto-suggest threshold setup is claimed. Independent package 2 review remains
-  required; detailed worker evidence is retained in ignored
-  `.playwright-cli/spots-package2-report.md`. Final desktop/mobile full-page checks
+  auto-suggest threshold setup is claimed. Independent package 2 review is
+  recorded in `.playwright-cli/spots-package2-review.md`; detailed worker evidence
+  is retained in ignored `.playwright-cli/spots-package2-report.md`. Final desktop/mobile full-page checks
   also rechecked Home/Map: no overflow or browser console/page errors. OSM tile
   aborts during map initialization/navigation were observed; final tiles loaded.
 - An earlier npm audit flagged existing `brace-expansion` 5.0.9 through the
   development build-tool chain. Basecoat adds no transitive dependencies; no
   unrelated dependency update or risk acceptance is part of this integration.
+
+## Package 3 Verification Checkpoint
+
+- Ten additional HTTP/render regressions cover the five create/edit/conversion
+  form paths, invalid bound values and accessible errors, explicit dialog CSRF
+  and deletion targets, other-user denial, filters, selection and lazy check
+  loading. The existing conversion-overlap and tracking suites remain.
+- `DJANGO_SETTINGS_MODULE=surfhub.settings.testing UV_LOCKED=1 UV_NO_SYNC=1
+  make check`: **628 passed, 2 deselected**, Ruff lint and format passed.
+- Existing `npm run build` passed using the shared entry. No dependency or vendor
+  source changed; no install/provider request was needed.
+- Actual-app acceptance at 1440×900 and 390×844 is **pending**. The previous
+  browser worker reported connection refusal and verified no package-3 flows;
+  its interrupted attempt is not acceptance evidence. The coordinator restarted
+  the local preview in a visible process pane on port 8031 and verified login
+  HTTP 200, without migrations or seeding.
+- The owner approved technical closeout/publication of package 3 and continued
+  conversion of packages 4–6, while deferring dedicated browser interaction
+  acceptance until the combined final review. Owner rough browser tests may run
+  meanwhile but are not yet recorded as passing evidence. The coordinator reran
+  the full fast check: **628 passed, 2 deselected**, lint and format passed.
+  Automated rendering is not browser acceptance; the overall plan stays active.
 
 ## Completion
 

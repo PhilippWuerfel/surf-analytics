@@ -5,12 +5,12 @@
             <div class="flex items-center justify-between">
                 <div>
                     <div class="flex items-center gap-2">
-                        <span class="inline-block px-2 py-0.5 text-xs font-medium bg-amber-200 text-amber-800 rounded-full">Check</span>
+                        <c-ui.badge only class="log-page-check-badge">Check</c-ui.badge>
                         <span class="font-medium text-gray-900">{{ spot_check.surfspot.name }} · {{ spot_check.datetime|date:"M d, Y" }}</span>
                     </div>
                     <p class="text-sm text-gray-600 mt-0.5">
                         {{ spot_check.datetime|date:"g:i A e" }}
-                        {% if spot_check.wave_size %}<span class="inline-block ml-2 px-2 py-0.5 text-xs font-medium bg-blue-100 text-blue-700 rounded-full">{{ spot_check.get_wave_size_display }}</span>{% endif %}
+                        {% if spot_check.wave_size %}<c-ui.badge only class="log-page-wave-badge ml-2">{{ spot_check.get_wave_size_display }}</c-ui.badge>{% endif %}
                     </p>
                 </div>
                 <div class="text-sm text-gray-600">

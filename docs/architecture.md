@@ -100,7 +100,7 @@ caller's context. The spot `favorite` adapter has its own narrower contract belo
   or replacing a widget. Callers own labels, IDs, values, help/errors and Alpine
   state; use Basecoat's `field` child layout or explicit `input`/`select`/`textarea`
   classes. Inline spot ranges and CSV radio/drop-zone compositions use it.
-- `alert` takes `variant` (`info`, `warning`, `danger`; default `info`) and optional
+- `alert` takes `variant` (`info`, `warning`, `success`, `danger`; default `info`) and optional
   `border="left"`; content is a slot, with no implicit title/icon or live-region
   role. Callers supply `role="alert"` for validation errors.
 - `hint` takes `text` and owns compact pointer/click/keyboard help, viewport-bounded
@@ -131,12 +131,13 @@ remain authoritative outside components.
 The spot list, detail header/actions/tab controls, create/edit/upload forms and
 Insights/Log standard controls use these components. Personal spot preferences
 are edited inline in Insights; there is no standalone preferences page. The notes
-and preferences HTMX partials retain their swap roots and interaction state. Shared
-navigation and other page groups still use existing includes. In particular,
-`components/button.html`, `badge.html`, `form_field.html`, `delete_modal.html`,
-`alert.html`, `hint.html` and `spinner.html` still have callers outside the
-converted spot surfaces. The shared pagination trigger now uses the Cotton
-spinner but remains an HTMX partial. Remove each superseded include
+and preferences HTMX partials retain their swap roots and interaction state.
+Session and spot-check list/create/edit/detail surfaces and their log/list rows
+also use shared components, including native deletion dialogs. Shared navigation
+and other page groups still use existing includes: `components/button.html`,
+`form_field.html`, `alert.html` and `hint.html` remain for unconverted callers.
+The superseded badge, delete-modal and spinner includes are removed. The shared
+pagination trigger uses the Cotton spinner but remains an HTMX partial. Remove each superseded include
 when its final caller migrates. Leaflet maps, direction pickers, chart panels and
 surf/weather chart interiors remain specialized visualization components. Remaining conversion work is in the
 [Basecoat and Cotton integration plan](plans/2026-10-03-basecoat-cotton-integration.md).
@@ -167,7 +168,8 @@ surf/weather chart interiors remain specialized visualization components. Remain
 ### Static assets
 
 1. npm builds Tailwind CSS from `theme/static_src/src/styles.css`, importing
-   `components.css` for shared Basecoat styles and `spots.css` for domain layout.
+   `components.css` for shared Basecoat styles, plus `spots.css` and `logs.css`
+   for domain layout.
    Both `npm run dev` and `npm run build` use this entry and produce
    `theme/static/css/dist/styles.css`, loaded once by `templates/base.html`.
    Basecoat is an npm build dependency; its JavaScript runtime is not loaded.

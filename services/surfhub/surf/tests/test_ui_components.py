@@ -1305,3 +1305,147 @@ def test_log_retains_nested_lazy_targets_and_action_destinations(
     links = {attrs.get("href") for tag, attrs in elements.tags if tag == "a"}
     for route in ["session_create", "spot_check_create", "spot_csv_upload"]:
         assert reverse(f"surf:{route}", args=[spot.pk]) in links
+
+
+@pytest.mark.parametrize("kind", ["session", "spot_check"])
+def test_log_detail_dialog_uses_explicit_csrf_and_owned_target(
+    user, make_session, make_spot_check, kind
+) -> None:
+    entry = make_session() if kind == "session" else make_spot_check()
+    client = Client(enforce_csrf_checks=True)
+    client.force_login(user)
+    response = client.get(reverse(f"surf:{kind}_detail", args=[entry.pk]))
+    assert response.status_code == 200
+    elements = _Elements(response.content.decode())
+    dialogs = [attrs for tag, attrs in elements.tags if tag == "dialog"]
+    assert len(dialogs) == 1
+    assert (
+        f"Delete this {'session' if kind == 'session' else 'spot check'}?"
+        in response.content.decode()
+    )
+    assert "showDelete" not in response.content.decode()
+    target = reverse(f"surf:{kind}_delete", args=[entry.pk])
+    delete_form, children = next(
+        (attrs, children)
+        for attrs, children in elements.forms
+        if attrs.get("action") == target
+    )
+    assert delete_form["method"] == "post"
+    token = next(
+        attrs["value"]
+        for tag, attrs in children
+        if attrs.get("name") == "csrfmiddlewaretoken"
+    )
+    assert client.post(target).status_code == 403
+    assert type(entry).objects.filter(pk=entry.pk).exists()
+    assert client.post(target, {"csrfmiddlewaretoken": token}).status_code == 302
+    assert not type(entry).objects.filter(pk=entry.pk).exists()
+
+
+@pytest.mark.parametrize(
+    "route",
+    [
+        "session_create",
+        "session_edit",
+        "spot_check_create",
+        "spot_check_edit",
+        "convert_spot_check_to_session",
+    ],
+)
+def test_log_forms_keep_bound_errors_values_and_actions(
+    client, user, spot, make_session, make_spot_check, route
+) -> None:
+    client.force_login(user)
+    if route == "session_edit":
+        pk = make_session().pk
+    elif route in ("spot_check_edit", "convert_spot_check_to_session"):
+        pk = make_spot_check(comment="Prefilled check").pk
+    else:
+        pk = spot.pk
+    url = reverse(f"surf:{route}", args=[pk])
+    page = client.get(url)
+    assert page.status_code == 200
+    elements = _Elements(page.content.decode())
+    datetime_input = elements.named("datetime")[0]
+    assert datetime_input["type"] == "datetime-local"
+    assert elements.named("csrfmiddlewaretoken")
+    assert len(elements.named("comment")) == 1
+    if route == "convert_spot_check_to_session":
+        assert "Prefilled check" in page.content.decode()
+        assert "Convert to Session" in page.content.decode()
+    response = client.post(
+        url,
+        {
+            "datetime": "bad timestamp",
+            "comment": "Bound comment sentinel",
+            "surf_condition_rating": "999",
+        },
+    )
+    assert response.status_code == 200
+    html = response.content.decode()
+    elements = _Elements(html)
+    assert elements.named("datetime")[0]["aria-invalid"] == "true"
+    assert any(
+        attrs.get("id") == "id_datetime_error" and attrs.get("role") == "alert"
+        for _, attrs in elements.tags
+    )
+    assert "Bound comment sentinel" in html
+    assert "<c-ui." not in html
+
+
+def test_log_list_keeps_filters_bulk_selection_and_lazy_checks(
+    client, user, spot, make_session, make_spot_check
+) -> None:
+    client.force_login(user)
+    session = make_session(favorite=True)
+    make_spot_check()
+    response = client.get(
+        reverse("surf:session_list"),
+        {"name": spot.name, "favorite": "true", "sort": "datetime"},
+    )
+    assert response.status_code == 200
+    html = response.content.decode()
+    elements = _Elements(html)
+    assert elements.named("name")[0]["value"] == spot.name
+    assert elements.named("favorite")[0]["onchange"] == "this.form.submit()"
+    assert elements.named("sort")[0]["aria-label"] == "Sort"
+    selection = next(
+        attrs
+        for tag, attrs in elements.tags
+        if tag == "input" and attrs.get("value") == str(session.pk)
+    )
+    assert "session-checkbox" in selection["class"].split()
+    assert "selectedSessions.push" in selection["@change"]
+    assert any(attrs.get("x-model") == "selectAll" for _, attrs in elements.tags)
+    assert any(
+        attrs.get("action") == reverse("surf:session_bulk_delete")
+        for attrs, _ in elements.forms
+    )
+    check_container = next(
+        attrs for _, attrs in elements.tags if attrs.get("id") == "spot-check-rows"
+    )
+    assert check_container["hx-trigger"] == "load"
+    assert check_container["hx-swap"] == "innerHTML"
+    assert check_container["hx-get"].startswith(reverse("surf:spot_check_list") + "?")
+    assert "max-h-[50vh]" in html
+    assert "max-h-[30vh]" in html
+
+
+@pytest.mark.parametrize("kind", ["session", "spot_check"])
+def test_log_dialog_controls_do_not_expose_other_users_records(
+    client, user, make_session, make_spot_check, kind
+) -> None:
+    entry = make_session() if kind == "session" else make_spot_check()
+    other = type(user).objects.create_user(
+        email="log-other@example.test", password=None
+    )
+    client.force_login(other)
+    for action in ("detail", "edit"):
+        assert (
+            client.get(reverse(f"surf:{kind}_{action}", args=[entry.pk])).status_code
+            == 404
+        )
+    assert (
+        client.post(reverse(f"surf:{kind}_delete", args=[entry.pk])).status_code == 404
+    )
+    assert type(entry).objects.filter(pk=entry.pk).exists()

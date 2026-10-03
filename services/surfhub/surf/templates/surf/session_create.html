@@ -7,47 +7,50 @@
 {% block content %}
 <div>
     <div class="max-w-2xl mx-auto">
-        <div class="flex justify-between items-center mb-6">
+        <div class="flex flex-wrap justify-between items-center gap-2 mb-6">
             <h1 class="text-2xl font-bold text-gray-900">{% if is_conversion %}Convert Check to Session{% else %}Add Session{% endif %}</h1>
             {% url 'surf:spot_detail' spot.id as back_url %}
-            {% include "components/button.html" with variant="ghost" tag="a" href=back_url icon="arrow-left" label=spot.name size="sm" %}
+            <c-ui.link only variant="ghost" :href="back_url" class="h-8 text-xs"><c-ui.icon only name="arrow-left" />{{ spot.name }}</c-ui.link>
         </div>
 
         {% include "components/spot_info_box.html" with spot=spot %}
 
-        <div class="bg-white rounded-lg shadow-sm border p-6">
+        <c-ui.card only class="log-page-card p-6">
             <form method="post" class="space-y-6">
                 {% csrf_token %}
+                {% if form.non_field_errors %}
+                    <c-ui.alert only variant="danger" role="alert">{{ form.non_field_errors }}</c-ui.alert>
+                {% endif %}
 
-                {% include "components/form_field.html" with field=form.title %}
-                {% include "components/form_field.html" with field=form.datetime %}
-                {% include "components/form_field.html" with field=form.elapsed_time %}
-                {% include "components/form_field.html" with field=form.total_waves %}
-                {% include "components/form_field.html" with field=form.wave_size %}
+                <c-ui.field only :field="form.title" />
+                <c-ui.field only :field="form.datetime" />
+                <c-ui.field only :field="form.elapsed_time" />
+                <c-ui.field only :field="form.total_waves" />
+                <c-ui.field only :field="form.wave_size" />
 
                 <div class="space-y-6">
-                    {% include "components/form_field.html" with field=form.surf_condition_rating %}
-                    {% include "components/form_field.html" with field=form.personal_rating %}
-                    {% include "components/form_field.html" with field=form.crowd_rating %}
+                    <c-ui.field only :field="form.surf_condition_rating" />
+                    <c-ui.field only :field="form.personal_rating" />
+                    <c-ui.field only :field="form.crowd_rating" />
                 </div>
 
-                {% include "components/form_field.html" with field=form.comment %}
-                {% include "components/form_field.html" with field=form.favorite checkbox=True %}
+                <c-ui.field only :field="form.comment" />
+                <c-ui.field only :field="form.favorite" />
 
                 <!-- Submit Buttons -->
                 {% url 'surf:spot_detail' spot.id as spot_detail_url %}
                 <div class="flex justify-end gap-3">
-                    {% include "components/button.html" with variant="secondary" tag="a" href=spot_detail_url label="Cancel" %}
+                    <c-ui.link only variant="outline" :href="spot_detail_url">Cancel</c-ui.link>
                     {% if is_conversion %}
-                        {% include "components/button.html" with variant="primary" type="submit" label="Convert to Session" %}
+                        <c-ui.button only variant="primary" type="submit">Convert to Session</c-ui.button>
                     {% else %}
-                        {% include "components/button.html" with variant="primary" type="submit" label="Add Session" %}
+                        <c-ui.button only variant="primary" type="submit">Add Session</c-ui.button>
                     {% endif %}
                 </div>
             </form>
-        </div>
+        </c-ui.card>
 
-        {% include "components/alert.html" with variant="success" title="Manual Session Entry" body='You can also upload multiple sessions from smartwatch CSV files (e.g. Garmin Connect) via the "Upload CSV" button on the spot detail page.' class="mt-6" %}
+        <c-ui.alert only variant="success" class="mt-6"><div class="flex gap-3"><c-ui.icon only name="info" /><div><h3 class="font-medium">Manual Session Entry</h3><p class="mt-1">You can also upload multiple sessions from smartwatch CSV files (e.g. Garmin Connect) via the "Upload CSV" button on the spot detail page.</p></div></div></c-ui.alert>
     </div>
 </div>
 {% endblock %}
