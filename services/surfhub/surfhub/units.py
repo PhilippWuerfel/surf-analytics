@@ -118,11 +118,6 @@ def get_unit_type(field_name: str) -> str | None:
     return None
 
 
-def _is_speed_field(field_name: str) -> bool:
-    """Check if a field name maps to the 'speed' unit type."""
-    return get_unit_type(field_name) == "speed"
-
-
 def convert_value(
     value: float | None,
     field_name: str,

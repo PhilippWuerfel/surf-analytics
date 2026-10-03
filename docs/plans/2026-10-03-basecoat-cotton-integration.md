@@ -1,7 +1,7 @@
 # Basecoat and Django Cotton Integration
 
 **Date:** 2026-10-03
-**Status:** Active — packages 1 and 2 independently reviewed; standalone preferences removed on owner request. Cleanup checkpoint has four failing regression tests for the inherited inline denial response; repair and removal acceptance are pending.
+**Status:** Active — packages 1 and 2 independently reviewed; standalone preferences removed on owner request. The bounded cleanup and standalone/inline browser acceptance are complete; broader page conversion remains.
 
 ## Goal
 
@@ -47,18 +47,9 @@ refers to `services/surfhub/templates/`.
 
 ## Cleanup Checkpoint
 
-The owner requested a commit before the next cleanup package. Current `make check`
-passes lint/format and reports **627 passed, 4 failed, 2 deselected**. The four
-failures exercise private-spot denial in the retained inline preferences GET/POST
-endpoints: rendering an empty context raises `NoReverseMatch`. They remain active
-regressions, not skipped tests. This checkpoint is not ready to land.
+The owner approved this bounded package after checkpoint `ac23183`: return deliberate 404s for denied inline preference partial/save requests, correct the overlapping check-conversion redirect, and remove only audit-confirmed A1–A5 dead code. The full check passes: **618 passed, 2 deselected**. The checkpoint had 627 passing plus four failing tests; this package fixes those four, removes 14 tests exclusive to retired helpers, and adds one overlap regression (13 fewer test cases net). Score-breakdown capability and registered Celery tasks remain. Audit evidence is retained locally in `.playwright-cli/unused-ui-audit.md`.
 
-Next approved package: return a deliberate 404 for those denied requests, correct
-the overlap-conversion redirect name, and remove the audit's confirmed unused
-starter template and helper implementations. Keep dormant score-breakdown and
-registered Celery capabilities. Run final standalone-removal and inline browser
-acceptance alongside regression checks. Audit evidence is retained locally in
-`.playwright-cli/unused-ui-audit.md`.
+The standalone preferences URL returns 404 in the actual app. Inline edit, save and cancel remain functional for the designated disposable spot at 1440×900 and 390×844; no horizontal overflow or browser console errors/warnings were observed. Detailed local evidence is under `.playwright-cli/ui-cleanup-*`. This closes the approved cleanup/removal acceptance only; the larger integrated spot-surface and remaining page acceptance stays pending.
 
 ## Remaining Work
 
@@ -172,6 +163,10 @@ There is no pending standalone-form repair or auto-derivation redesign.
   and the CSV drop-zone's decorative “Click to upload” text is not itself a file
   chooser trigger. The existing native file button and CSV drag/drop work.
   These pre-existing behaviors are not broadened into this conversion.
+- `spot_preferences_suggest` still renders the partial with an empty context for
+  denied visibility, unlike the partial/save endpoints fixed in this package.
+  It was outside the authorized fix; handle as a separate permission-response
+  follow-up rather than broadening this cleanup.
 
 No new redesign is proposed or implemented in packages 1–2. Previously recorded
 country-create feedback, mobile account/password layout and chart-resize
@@ -210,12 +205,13 @@ is not approval to redesign those flows.
 - Check forecast-day changes, Insights/Log loads and map/chart rendering after
   shared CSS changes. Verify each remaining page group's flows above, including
   authentication and validation failures, not only its initial screenshot.
-- Final live-app acceptance of the integrated spot pages is still pending on the
-  local app at `http://127.0.0.1:8031`, using the owner's 2026-10-03 PostgreSQL 18
-  backup. Preserve original accounts and passwords; do not restore the database
-  as part of UI conversion. UI testing may create clearly designated disposable
-  records in this database for save/delete checks. No extra isolated preview
-  setup is required. Automated tests retain deterministic fixtures.
+- The approved standalone-removal/inline-preferences slice was verified on the
+  local app at `http://127.0.0.1:8031`, using the designated disposable spot
+  (146): retired `/spots/146/preferences/` returned 404; inline edit/save/cancel
+  worked at desktop 1440×900 and mobile 390×844. Browser console was clean and
+  measured document width matched each viewport. No original records/accounts
+  were modified. Broader integrated spot-page acceptance remains pending; do not
+  treat this narrow cleanup verification as completion of all converted pages.
 - Review documentation, local links and `git diff --check` before completion.
 
 ## Evidence So Far
@@ -245,6 +241,8 @@ is not approval to redesign those flows.
   `npm run build` passed. Compiled, HTTP-served and browser-fetched CSS SHA-256
   agree: `161edd9ef648dd9365a6b4d81f745402dfeecbfe487d2dde9272c0828fc51ec0`.
   Documentation links and `git diff --check` passed.
+- Cleanup checkpoint: `DJANGO_SETTINGS_MODULE=surfhub.settings.testing UV_LOCKED=1 UV_NO_SYNC=1 make check` passed lint, format and **618 tests, 2 deselected**. Four visibility regressions now require HTTP 404 for denied inline preference partial/save GET/POST requests; no state mutation/leak assertions remain. A conversion-overlap regression confirms redirect to the valid conversion URL and byte-for-byte unchanged existing session/check fields. The 14 removed direct tests covered only the retired hourly-weather adapter and superseded `_mean_angle`/`_bin_linear` implementations; all useful session/check detail-context and rendering tests remain. Source-reference checks found no remaining A1–A5 helper/schema names; Django resolves `base.html` to the retained project template. No asset source changed, so no rebuild was needed.
+- Actual-app browser verification used the existing `p2-final` session and designated disposable spot 146: the removed `/spots/146/preferences/` returned 404; Insights inline preferences edit, save (unchanged values), and cancel returned to display state at 1440×900 and 390×844. Document width matched viewport width and console reported zero errors/warnings after the interactions. Artifacts: `.playwright-cli/ui-cleanup-old-url-desktop.png`, `.playwright-cli/ui-cleanup-inline-{detail,edit}-desktop.png`, `.playwright-cli/ui-cleanup-inline-{edit,saved}-mobile.png`, plus snapshots/logs with the `ui-cleanup-` prefix. The retired URL's expected 404 response was observed.
 - Package 2 worker verification uses the actual app with dedicated disposable
   records at both required sizes, not substituted HTML. It covers create country
   search/map click/marker drag/manual coordinates and validation/save; CSV native

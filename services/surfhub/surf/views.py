@@ -3,7 +3,7 @@ from __future__ import annotations
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.http import HttpRequest, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -606,7 +606,7 @@ def spot_preferences_partial(request: HttpRequest, spot_id: int) -> HttpResponse
     """HTMX partial: display or edit preferences inline on spot_detail."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
     if not can_view_spot(request.user, spot):
-        return render(request, "surf/includes/spot_preferences_partial.html", {})
+        raise Http404
 
     prefs = UserSurfSpotPreferences.for_user_spot(request.user, spot)
     session_count = spot.sessions.filter(user=request.user).count()
@@ -663,7 +663,7 @@ def spot_preferences_save(request: HttpRequest, spot_id: int) -> HttpResponse:
     """HTMX endpoint: save preferences and return display partial."""
     spot = get_object_or_404(SurfSpot, id=spot_id)
     if not can_view_spot(request.user, spot):
-        return render(request, "surf/includes/spot_preferences_partial.html", {})
+        raise Http404
 
     prefs = UserSurfSpotPreferences.for_user_spot(request.user, spot)
 
@@ -889,7 +889,9 @@ def convert_spot_check_to_session(
                 session.datetime,
                 duration=session.elapsed_time or session.session_time,
             ):
-                return redirect("surf:spot_check_convert", spot_check_id=spot_check.id)
+                return redirect(
+                    "surf:convert_spot_check_to_session", spot_check_id=spot_check.id
+                )
 
             session.save()
             spot_check.delete()

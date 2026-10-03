@@ -1235,7 +1235,7 @@ def test_inline_preferences_keep_private_visibility_boundary(
         reverse(f"surf:{route}", args=[spot.pk]),
         {"edit": "1", "best_swell_size_min": "9"},
     )
-    assert response.status_code == 200
+    assert response.status_code == 404
     assert "1.7" not in response.content.decode()
     assert "Private sentinel" not in response.content.decode()
     assert not _Elements(response.content.decode()).named("best_swell_size_min")
