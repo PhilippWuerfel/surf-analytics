@@ -92,6 +92,7 @@ DJANGO_APPS = [
 
 THIRD_PARTY_APPS = [
     "django_countries",  # Country selection with autocomplete
+    "django_cotton",  # Template components with explicit context isolation
     "tailwind",
     "theme",
     "django_celery_beat",  # Periodic task scheduling

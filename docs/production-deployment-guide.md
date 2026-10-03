@@ -357,27 +357,6 @@ gh workflow run deploy-production.yml --ref v0.0.0
 - VPS logs: `/tmp/surf-analytics-deploy-logs/`
 - Application health: `https://yourdomain.com/health/`
 
-### PostgreSQL 15 to 18 Upgrade
-
-Completed on 2026-09-09 with release `v0.5.4-updatepg18redis8`. The following is
-migration context, not a step to repeat during ordinary deployments.
-
-The runtime update keeps the `postgres_data` volume name but changes its mount
-from `/var/lib/postgresql/data` to `/var/lib/postgresql`. Existing PG15 data must
-not be reused as PG18's data directory. For the agreed rollout with no active
-users, create a fresh PG15 dump with the existing backup script, check the archive,
-then stop Compose. There is no separate writer-stop phase; background changes
-after the dump snapshot will not be retained. Identify the project's PostgreSQL
-volume using `docker volume ls` or a Docker UI, and recreate only that volume.
-Check out the reviewed new commit, start only PG18, restore with the same backup
-script and review its output, then trigger the normal tag deployment. Do not use
-`down -v` or deploy the full stack before restoration.
-
-The [completed rollout record](plans/2026-09-09-runtime-rollout.md) retains the
-agreed individual commands. Redis's volume was left intact; the PostgreSQL backup
-does not cover Redis recovery. Do not blindly downgrade Redis8 persistence to
-Redis7. No new deployment service or CI bypass was introduced.
-
 ### Database Backups
 
 Use the [PostgreSQL backup runbook](../scripts/BACKUP.md) for backup and restore

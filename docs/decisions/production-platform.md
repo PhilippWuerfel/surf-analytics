@@ -1,6 +1,6 @@
 # Production Platform
 
-**Last reviewed:** 2026-10-02
+**Last reviewed:** 2026-10-03
 **Status:** Accepted
 
 ## Context
@@ -14,13 +14,9 @@ Run Django on Python 3.14, PostgreSQL 18, Redis 8, Celery workers, Beat, Flower,
 and nginx with Docker Compose on one VPS. Store periodic schedules in PostgreSQL
 through `django-celery-beat`.
 
-The owner approved these current-stable runtime targets after isolated combined
-verification. Existing PostgreSQL 15 installations require a one-time logical
-backup/restore into an empty volume; changing the image alone is not an upgrade.
-Keep the Compose volume name and use PostgreSQL 18's `/var/lib/postgresql` mount.
-The [deployment runbook](../production-deployment-guide.md#postgresql-15-to-18-upgrade)
-covers the approved manual preparation before the normal tag-triggered deployment.
-This decision describes the intended configuration, not proof of VPS rollout.
+PostgreSQL 18 is live in production, as confirmed by the owner. Compose mounts
+its data volume at `/var/lib/postgresql`. Use the
+[backup runbook](../../scripts/BACKUP.md) for ordinary backup and restore operations.
 
 Keep nginx on the already selected 1.31 mainline and take reviewed patch updates
 with a verified official Alpine multi-platform digest. Exact pins live in

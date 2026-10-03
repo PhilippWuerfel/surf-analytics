@@ -4,9 +4,10 @@
   "description": "",
   "scripts": {
     "start": "npm run dev",
-    "build": "npm run build:clean && npm run build:tailwind",
+    "build": "npm run build:clean && npm run build:tailwind && npm run build:spot-ui",
     "build:clean": "rimraf ../static/css/dist",
     "build:tailwind": "cross-env NODE_ENV=production postcss ./src/styles.css -o ../static/css/dist/styles.css --minify",
+    "build:spot-ui": "cross-env NODE_ENV=production postcss ./src/spot-ui.css -o ../static/css/dist/spot-ui.css --minify",
     "dev": "cross-env NODE_ENV=development postcss ./src/styles.css -o ../static/css/dist/styles.css --watch"
   },
   "keywords": [],
@@ -15,6 +16,7 @@
   "devDependencies": {
     "@tailwindcss/forms": "^0.5.11",
     "@tailwindcss/postcss": "^4.3.3",
+    "basecoat-css": "1.0.2",
     "cross-env": "^10.1.0",
     "postcss": "^8.5.28",
     "postcss-cli": "^12.0.0",

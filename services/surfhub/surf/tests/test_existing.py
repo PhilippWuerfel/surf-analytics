@@ -2607,6 +2607,17 @@ class SurfSpotCheckViewsTest(TestCase):
         assert response.status_code == 302
         assert not SurfSpotCheck.objects.filter(id=self.check.id).exists()
 
+    @patch("surf.services.forecast.fetch_forecast_for_spot")
+    def test_check_delete_from_detail_redirects_to_spot(self, mock_fetch):
+        self._login()
+        detail_url = reverse("surf:spot_check_detail", args=[self.check.id])
+        response = self.client.post(
+            reverse("surf:spot_check_delete", args=[self.check.id]),
+            HTTP_REFERER=f"http://testserver{detail_url}",
+        )
+        self.assertRedirects(response, reverse("surf:spot_detail", args=[self.spot.id]))
+        assert not SurfSpotCheck.objects.filter(id=self.check.id).exists()
+
     def test_check_delete_get_not_allowed(self):
         self._login()
         url = reverse("surf:spot_check_delete", args=[self.check.id])

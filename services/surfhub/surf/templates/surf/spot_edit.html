@@ -1,95 +1,58 @@
-{% extends 'base.html' %}
-{% load static %}
+{% extends 'spot_ui/base.html' %}
 
 {% block title %}{{ title }} - {{ block.super }}{% endblock %}
 
 {% block main_class %}py-6{% endblock %}
 
-{% block content %}
-<div class="max-w-4xl mx-auto">
-    <!-- Form -->
-    <div class="bg-white rounded-lg shadow-sm border">
-        <form method="post" class="p-6">
+{% block spot_content %}
+<div class="spot-ui-edit">
+    <c-spot-ui.card only class="spot-ui-edit-card" aria-label="Edit surf spot">
+        <form method="post" class="spot-ui-edit-form">
+            {# The form lives in the caller's slot; do not rely on component context for CSRF. #}
             {% csrf_token %}
-
-            <!-- Basic Information -->
-            <div class="mb-8">
-                <h2 class="text-xl font-semibold text-gray-900 mb-4">Basic Information</h2>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                        {{ form.name.label_tag }}
-                        {{ form.name }}
-                        {% if form.name.help_text %}
-                        <p class="mt-1 text-sm text-gray-500">{{ form.name.help_text }}</p>
-                        {% endif %}
-                        {% if form.name.errors %}
-                        <p class="mt-1 text-sm text-red-600">{{ form.name.errors.0 }}</p>
-                        {% endif %}
-                    </div>
-
-                    <div>
-                        {{ form.region.label_tag }}
-                        {{ form.region }}
-                        {% if form.region.help_text %}
-                        <p class="mt-1 text-sm text-gray-500">{{ form.region.help_text }}</p>
-                        {% endif %}
-                    </div>
-
-                    <div>
-                        {{ form.country.label_tag }}
-                        {{ form.country }}
-                    </div>
-                </div>
-            </div>
-
-            <!-- Location (Read-only) -->
-            <div class="mb-8">
-                <h2 class="text-xl font-semibold text-gray-900 mb-4">Location</h2>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Latitude</label>
-                        <div class="block w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-md text-gray-600">
-                            {{ spot.latitude|default:"Not set" }}
-                        </div>
-                        <p class="mt-1 text-sm text-gray-500">Coordinates cannot be changed after creation</p>
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Longitude</label>
-                        <div class="block w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-md text-gray-600">
-                            {{ spot.longitude|default:"Not set" }}
-                        </div>
-                        <p class="mt-1 text-sm text-gray-500">Coordinates cannot be changed after creation</p>
-                    </div>
-                </div>
-
-                <div class="mt-6">
-                    {{ form.description.label_tag }}
-                    {{ form.description }}
-                    {% if form.description.help_text %}
-                    <p class="mt-1 text-sm text-gray-500">{{ form.description.help_text }}</p>
+            {% if form.errors %}
+                <div class="spot-ui-form-errors" role="alert" tabindex="-1">
+                    <h2>Please check the details below.</h2>
+                    {% if form.non_field_errors %}
+                        <ul>{% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}</ul>
+                    {% else %}
+                        <p>Correct the highlighted fields and try again.</p>
                     {% endif %}
                 </div>
-            </div>
+            {% endif %}
 
-            <!-- Surf Characteristics -->
-            <div class="mb-8">
-                <h2 class="text-xl font-semibold text-gray-900 mb-4">Surf Characteristics</h2>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                        {{ form.break_type.label_tag }}
-                        {{ form.break_type }}
-                    </div>
+            <fieldset class="spot-ui-form-section">
+                <legend>Basic information</legend>
+                <div class="spot-ui-form-grid">
+                    <c-spot-ui.field only :field="form.name" />
+                    <c-spot-ui.field only :field="form.region" />
+                    <c-spot-ui.field only :field="form.country" :country-search="True" />
                 </div>
-            </div>
+            </fieldset>
 
-            <!-- Submit Button -->
+            <fieldset class="spot-ui-form-section">
+                <legend>Location</legend>
+                <p class="spot-ui-section-description">Coordinates cannot be changed after creation.</p>
+                <dl class="spot-ui-form-grid spot-ui-coordinates">
+                    <div><dt>Latitude</dt><dd>{{ spot.latitude|default_if_none:"Not set" }}</dd></div>
+                    <div><dt>Longitude</dt><dd>{{ spot.longitude|default_if_none:"Not set" }}</dd></div>
+                </dl>
+                <c-spot-ui.field only :field="form.description" />
+            </fieldset>
+
+            <fieldset class="spot-ui-form-section">
+                <legend>Surf characteristics</legend>
+                <div class="spot-ui-form-grid">
+                    <c-spot-ui.field only :field="form.break_type" />
+                </div>
+            </fieldset>
+
             {% url 'surf:spot_detail' spot.id as spot_detail_url %}
-            <div class="flex justify-end gap-3">
-                {% include "components/button.html" with variant="secondary" tag="a" href=spot_detail_url label="Cancel" %}
-                {% include "components/button.html" with variant="primary" type="submit" label="Update Surf Spot" %}
+            <div class="spot-ui-form-actions">
+                <c-spot-ui.link only :href="spot_detail_url">Cancel</c-spot-ui.link>
+                <c-spot-ui.button only type="submit">Update Surf Spot</c-spot-ui.button>
             </div>
         </form>
-    </div>
+    </c-spot-ui.card>
 </div>
 {% endblock %}

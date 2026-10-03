@@ -18,7 +18,7 @@ Personal surf analytics platform for tracking sessions, analyzing conditions, an
 |-------|-----------|
 | Backend | Django 5.2 + Python 3.14 runtime |
 | Database | PostgreSQL 18 |
-| Frontend | HTMX + Alpine.js + Tailwind CSS v4 |
+| Frontend | HTMX + Alpine.js + Tailwind CSS v4 + Basecoat + Django Cotton |
 | Background Tasks | Celery + Redis 8 |
 | Surf Data | Open-Meteo (forecast) + StormGlass (historical) + pyTMD/FES2022b (tides) |
 | Scheduler | Django Celery Beat (database-backed) |
@@ -28,12 +28,6 @@ Personal surf analytics platform for tracking sessions, analyzing conditions, an
 | Deployment | Docker Compose + GitHub Actions CI/CD |
 
 ## Quick Start
-
-**Existing PostgreSQL 15 volumes:** do not run `make up` against them with the
-new image. Back up first, stop the stack, and restore into an empty PG18 volume;
-keep unrelated volumes intact. See the
-[major-upgrade guidance](docs/production-deployment-guide.md#postgresql-15-to-18-upgrade).
-The commands below assume a fresh or already migrated database.
 
 ```bash
 make setup
@@ -86,6 +80,12 @@ make format-fix lint
 # Tailwind CSS watch mode (for new utility classes)
 cd services/surfhub/theme/static_src && npm run dev
 ```
+
+Basecoat styles for spot pages are built separately from the shared stylesheet.
+After editing `services/surfhub/theme/static_src/src/spot-ui.css`, run
+`npm run build:spot-ui` from the frontend directory; `npm run dev` watches only
+the shared stylesheet.
+`make assets` builds both entries and verifies the vendored browser libraries.
 
 Coding agents should start with [`AGENTS.md`](AGENTS.md). Claude Code loads the
 same guide through the one-line [`CLAUDE.md`](CLAUDE.md) compatibility import.

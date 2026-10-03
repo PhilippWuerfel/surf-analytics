@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block extra_head %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/dist/spot-ui.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="spot-ui">
+    {% block spot_content %}{% endblock %}
+</div>
+{% endblock %}

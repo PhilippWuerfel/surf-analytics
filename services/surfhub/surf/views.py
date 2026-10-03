@@ -891,9 +891,6 @@ def spot_check_delete(request: HttpRequest, spot_check_id: int) -> HttpResponse:
     spot_check.delete()
     messages.success(request, "Spot check deleted.")
 
-    referer = request.META.get("HTTP_REFERER")
-    if referer:
-        return redirect(referer)
     return redirect("surf:spot_detail", spot_id=spot_id)
 
 

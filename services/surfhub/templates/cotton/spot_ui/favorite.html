@@ -1,0 +1,6 @@
+<c-vars spot is_favorite />
+{# Keep the existing HTMX response contract; the wrapper survives outerHTML swaps. #}
+{# CSRF uses base.html's existing htmx:configRequest cookie/header integration. #}
+<div class="spot-ui-favorite" x-init="syncFavorite($el)" @htmx:after-swap="syncFavorite($el)">
+    {% include "surf/includes/spot_favorite_star.html" with spot=spot is_favorite=is_favorite only %}
+</div>

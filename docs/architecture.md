@@ -46,7 +46,7 @@ same Django image for Gunicorn, Celery workers, Beat, and Flower on one host.
 | `services/surfhub/weather/` | Provider clients, environmental data, sun calculations, tides, and related tasks |
 | `services/surfhub/users/` | Email-based identity, verification, settings, and user tasks |
 | `services/surfhub/surfhub/` | Settings, root URLs, Celery configuration, units, and error reporting |
-| `services/surfhub/templates/` | Shared templates and reusable Django components |
+| `services/surfhub/templates/` | Shared templates, include components, and Django Cotton components under `cotton/spot_ui/` |
 | `services/surfhub/theme/static_src/` | Tailwind source, first-party JavaScript, and downloaded browser dependencies |
 | `prototypes/` | Disposable analysis and provider experiments; not production code |
 | `scripts/` | Backup and production deployment operations |
@@ -63,9 +63,23 @@ same Django image for Gunicorn, Celery workers, Beat, and Flower on one host.
 - `SurfSpot` contains shareable location data. Preferences, statistics,
   sessions, and checks remain scoped to a user where required.
 - Django templates own server-rendered markup. HTMX handles server interaction,
-  Alpine.js local browser state, and Tailwind CSS styling.
+  Alpine.js local browser state, and Tailwind CSS styling. Django Cotton composes
+  reusable components; Basecoat supplies standard component styles.
 - Generated static output and downloaded vendor assets are derived from
   `theme/static_src/` and its build/download scripts.
+
+## Web UI
+
+Cotton components use explicit inputs and `only` context isolation. Bound Django
+widgets retain validation and field values; forms pass CSRF tokens explicitly
+across isolated component boundaries. Basecoat supplies CSS, while Alpine.js,
+HTMX and native HTML controls handle interaction.
+
+The spot list, detail header/actions/tab controls, edit form and deletion dialog
+use these components. Shared navigation, other pages and detail-tab contents
+retain their existing templates and styles. Leaflet maps and surf/weather charts
+remain specialized visualization components. Remaining conversion work is in the
+[Basecoat and Cotton integration plan](plans/2026-10-03-basecoat-cotton-integration.md).
 
 ## Main Data Flows
 
@@ -92,7 +106,10 @@ same Django image for Gunicorn, Celery workers, Beat, and Flower on one host.
 
 ### Static assets
 
-1. npm builds Tailwind CSS from `theme/static_src/src/`.
+1. npm builds Tailwind CSS from `theme/static_src/src/`. `styles.css` is the
+   shared entry; `spot-ui.css` builds Basecoat styles scoped to `.spot-ui` and is
+   loaded by `templates/spot_ui/base.html` on spot list/detail/edit pages.
+   Basecoat is an npm build dependency; its JavaScript runtime is not loaded.
 2. `fetch-vendor-js.sh` downloads pinned browser libraries and verifies hashes.
 3. Django `collectstatic` assembles production output served through the
    production web stack.
