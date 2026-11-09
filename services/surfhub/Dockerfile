@@ -22,7 +22,7 @@ COPY surf/forms.py surf/widgets.py ./surf/
 RUN cd theme/static_src && npm run build
 
 # ----- BASE BUILD STAGE -----
-FROM python:3.14.7-slim-trixie@sha256:cad9a2c871761c413caa6fdd6441c783451e740a48aaeba60ae62a8b53525ef6 AS builder
+FROM python:3.15.0-slim-trixie@sha256:f5b92f2a669a4c347044f29367f31983280b648250ca94dea66f98c53bc87e58 AS builder
 
 # set work directory
 WORKDIR /app
