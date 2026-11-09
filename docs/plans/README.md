@@ -9,8 +9,6 @@ in the [documentation ownership table](../agent-rules/documentation.md#ownership
 
 | Plan | Date | Status |
 |---|---|---|
-| [Basecoat and Django Cotton integration](2026-10-03-basecoat-cotton-integration.md) | 2026-10-03 | Active; all page packages and shared cleanup implemented; 681 fast tests and CSS build passed; dedicated final browser acceptance pending |
-| [Known typing and UI issues](2026-10-02-known-issues-follow-up.md) | 2026-10-02 | Proposed; eight retained observations, implementation separate from dependency refresh |
 | [HTMX 1.9.12 to 2.0.11](2026-10-02-htmx-2-upgrade.md) | 2026-10-02 | Proposed; awaiting owner approval |
 | [PR 35 button context closeout](2026-09-05-pr35-button-context-closeout.md) | 2026-09-05 | Published PR updated; review against current main and merge/closeout pending |
 | [PR 36 chart midnight closeout](2026-09-05-pr36-chart-midnight-closeout.md) | 2026-09-05 | Local candidate exists; integration pending after PR 35 |
