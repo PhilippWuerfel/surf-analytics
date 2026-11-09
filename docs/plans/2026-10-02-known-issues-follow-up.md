@@ -45,8 +45,7 @@ above, so this plan does not depend on retaining the dependency-closeout plan.
 - [PR35 button work](2026-09-05-pr35-button-context-closeout.md),
   [PR36 midnight/DST charts](2026-09-05-pr36-chart-midnight-closeout.md), the
   [HTMX 2 proposal](2026-10-02-htmx-2-upgrade.md) and PR61 tide-data validation
-  remain separate. Coordinate overlapping files; do not duplicate their work
-  or modify their existing worktrees.
+  remain separate. Coordinate overlapping files; do not duplicate their work.
 - Prototype alerts and native-library/security follow-up are not typing/UI
   defects and are not added to this plan.
 
