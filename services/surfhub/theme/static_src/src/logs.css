@@ -1,0 +1,13 @@
+/* Surf log composition; controls retain the shared component contract. */
+.log-page-card.card { display: block; gap: 0; min-width: 0; padding: 1.5rem; }
+.log-page-card.card:has(> .log-page-filters) { padding: 0.75rem; }
+.log-page-card.card:has(> #session-rows),
+.log-page-card.card:has(> #spot-check-rows) { padding: 0; }
+.log-page-filters :is(.input, .select) { height: 2.25rem; font-size: 0.875rem; }
+.log-page-filters .select { width: auto; max-width: 100%; }
+.log-page-card form > .flex:has(> .btn) { flex-wrap: wrap; }
+
+.ui.badge.log-page-wave-badge { background: var(--color-blue-100); color: var(--color-blue-700); border-color: transparent; }
+.ui.badge.log-page-check-badge { background: var(--color-amber-200); color: var(--color-amber-800); border-color: transparent; }
+.ui.btn.log-page-convert { background: var(--color-accent-light); color: var(--color-amber-800); border-color: var(--color-accent-border); }
+.ui.btn.log-page-convert:hover { background: var(--color-amber-100); }

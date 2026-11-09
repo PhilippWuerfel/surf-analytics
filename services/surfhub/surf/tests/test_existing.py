@@ -32,9 +32,7 @@ from surf.services import (
     visible_spots,
 )
 from surf.services.analytics import (
-    _bin_linear,
     _circular_percentile,
-    _mean_angle,
     _percentile,
 )
 from surf.services.garmin import GarminCSVParser
@@ -1983,60 +1981,6 @@ class SpotMapFilterTest(TestCase):
 # --- Chart Data Service Tests ---
 
 
-class TestMeanAngle:
-    """Tests for circular mean angle computation."""
-
-    def test_simple_north(self):
-        result = _mean_angle([350, 10])
-        assert 355 <= result <= 5 or result >= 355 or result <= 5
-
-    def test_simple_east(self):
-        result = _mean_angle([80, 100])
-        assert 85 <= result <= 95
-
-    def test_single_value(self):
-        assert _mean_angle([180]) == pytest.approx(180, abs=0.1)
-
-    def test_uniform_distribution(self):
-        # Mean of all directions should be near 0 (undefined, but atan2 returns ~0)
-        result = _mean_angle([0, 90, 180, 270])
-        # With uniform, result is near 0 but implementation-dependent
-        assert 0 <= result < 360
-
-
-class TestBinLinear:
-    """Tests for linear histogram binning."""
-
-    def test_basic_binning(self):
-        values = [0.5, 1.5, 2.5, 3.5, 4.5]
-        centers, counts, v_min, v_max = _bin_linear(values, num_bins=5)
-        assert len(centers) == 5
-        assert sum(counts) == 5
-        assert v_min == 0.5
-        assert v_max == 4.5
-
-    def test_empty_input(self):
-        centers, counts, v_min, v_max = _bin_linear([])
-        assert centers == []
-        assert counts == []
-
-    def test_single_value(self):
-        centers, counts, v_min, v_max = _bin_linear([3.0])
-        assert len(centers) == 1
-        assert counts == [1]
-
-    def test_aligned_bins(self):
-        # Fav bins should align with all bins
-        all_vals = [1, 2, 3, 4, 5]
-        centers1, counts1, v_min, v_max = _bin_linear(all_vals, num_bins=5)
-        fav_vals = [2, 4]
-        centers2, counts2, _, _ = _bin_linear(
-            fav_vals, num_bins=5, bin_min=v_min, bin_max=v_max
-        )
-        assert len(centers1) == len(centers2)
-        assert sum(counts2) == 2
-
-
 class TestGetSessionConditionChartData(TestCase):
     """Tests for session condition chart data service."""
 
@@ -2548,18 +2492,14 @@ class SurfSpotCheckViewsTest(TestCase):
         response = self.client.get(url)
         assert response.status_code == 302
 
-    @patch("surf.services.weather.get_hourly_weather")
-    def test_check_detail(self, mock_weather):
-        mock_weather.return_value = (None, [])
+    def test_check_detail(self):
         self._login()
         url = reverse("surf:spot_check_detail", args=[self.check.id])
         response = self.client.get(url)
         assert response.status_code == 200
         self.assertContains(response, "View Spot")
 
-    @patch("surf.services.weather.get_hourly_weather")
-    def test_check_detail_other_user_denied(self, mock_weather):
-        mock_weather.return_value = (None, [])
+    def test_check_detail_other_user_denied(self):
         self.client.login(email="other@example.com", password="testpass123")
         url = reverse("surf:spot_check_detail", args=[self.check.id])
         response = self.client.get(url)
@@ -2607,6 +2547,17 @@ class SurfSpotCheckViewsTest(TestCase):
         assert response.status_code == 302
         assert not SurfSpotCheck.objects.filter(id=self.check.id).exists()
 
+    @patch("surf.services.forecast.fetch_forecast_for_spot")
+    def test_check_delete_from_detail_redirects_to_spot(self, mock_fetch):
+        self._login()
+        detail_url = reverse("surf:spot_check_detail", args=[self.check.id])
+        response = self.client.post(
+            reverse("surf:spot_check_delete", args=[self.check.id]),
+            HTTP_REFERER=f"http://testserver{detail_url}",
+        )
+        self.assertRedirects(response, reverse("surf:spot_detail", args=[self.spot.id]))
+        assert not SurfSpotCheck.objects.filter(id=self.check.id).exists()
+
     def test_check_delete_get_not_allowed(self):
         self._login()
         url = reverse("surf:spot_check_delete", args=[self.check.id])
@@ -2649,6 +2600,46 @@ class SurfSpotCheckViewsTest(TestCase):
         assert session.user == self.user
         # Check deleted
         assert not SurfSpotCheck.objects.filter(id=check_id).exists()
+
+    def test_convert_overlap_preserves_check_and_existing_session(self) -> None:
+        self._login()
+        existing = SurfSession.objects.create(
+            user=self.user,
+            surfspot=self.spot,
+            datetime=localize_to_utc(timezone.datetime(2025, 7, 1, 8), self.spot),
+            elapsed_time=timedelta(hours=2),
+            comment="Existing session sentinel",
+        )
+        check_before = SurfSpotCheck.objects.filter(pk=self.check.pk).values().get()
+        session_before = SurfSession.objects.filter(pk=existing.pk).values().get()
+        session_count = SurfSession.objects.count()
+        url = reverse("surf:convert_spot_check_to_session", args=[self.check.id])
+
+        response = self.client.post(
+            url,
+            {
+                "datetime": "2025-07-01T09:00",
+                "wave_size": "waist-chest",
+                "surf_condition_rating": 3,
+                "crowd_rating": 2,
+                "comment": "Overlapping conversion must not save",
+            },
+            follow=True,
+        )
+
+        assert response.redirect_chain == [(url, 302)]
+        self.assertContains(response, "A session already exists in this time range")
+        self.assertContains(
+            response, reverse("surf:session_detail", args=[existing.pk])
+        )
+        assert SurfSession.objects.count() == session_count
+        assert (
+            SurfSpotCheck.objects.filter(pk=self.check.pk).values().get()
+            == check_before
+        )
+        assert (
+            SurfSession.objects.filter(pk=existing.pk).values().get() == session_before
+        )
 
     def test_convert_other_user_denied(self):
         self.client.login(email="other@example.com", password="testpass123")

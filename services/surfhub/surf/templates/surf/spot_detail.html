@@ -4,89 +4,94 @@
 {% block title %}{{ spot.name }} - {{ block.super }}{% endblock %}
 
 {% block extra_head %}
+{{ block.super }}
 {% include "includes/leaflet.html" %}
 {% include "includes/plotly.html" %}
 {% endblock %}
 
 {% block content %}
 {% timezone spot_tz %}
-<div>
-    <div class="flex justify-between items-start mb-6">
-        <div>
-            <div class="flex flex-wrap items-center gap-2">
-                <h1 class="text-3xl font-bold text-gray-900">{{ spot.name }}</h1>
+<div class="spot-page">
+    <header class="spot-page-detail-heading">
+        <div class="spot-page-detail-identity">
+            <div class="spot-page-title-row">
+                <h1>{{ spot.name }}</h1>
                 {% if spot.visibility == "private" %}
-                    <svg width="16" height="16" class="inline-block text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                    <c-ui.badge only variant="outline"><c-ui.icon only name="lock" /> Private</c-ui.badge>
                 {% endif %}
-                {% include "surf/includes/spot_favorite_star.html" with is_favorite=prefs.is_favorite %}
-                {% url 'surf:spot_check_create' spot.id as spot_check_url %}
-                {% include "components/button.html" with variant="accent" tag="a" href=spot_check_url icon="plus" label="Spot Check" size="sm" %}
-                {% url 'surf:session_create' spot.id as session_url %}
-                {% include "components/button.html" with variant="secondary" tag="a" href=session_url icon="plus" label="Session Log" size="sm" %}
+                <div x-data="{ syncFavorite(wrapper) {
+                    const button = wrapper.querySelector('button');
+                    button.type = 'button';
+                    button.setAttribute('aria-label', button.title);
+                    button.setAttribute('aria-pressed', String(button.title === 'Remove from favorites'));
+                } }">
+                    <c-ui.favorite only :spot="spot" :is-favorite="prefs.is_favorite" />
+                </div>
+                <div class="spot-page-detail-actions">
+                    {% url 'surf:spot_check_create' spot.id as spot_check_url %}
+                    <c-ui.link only :href="spot_check_url" variant="primary"><c-ui.icon only name="plus" /> Spot Check</c-ui.link>
+                    {% url 'surf:session_create' spot.id as session_url %}
+                    <c-ui.link only :href="session_url"><c-ui.icon only name="plus" /> Session Log</c-ui.link>
+                </div>
             </div>
-            <p class="text-gray-600 mt-1">
-                {% if spot.country.name %}{{ spot.country.name }}, {% endif %}{% if spot.region %}{{ spot.region }}{% endif %}{% if spot.break_type %} &middot; {{ spot.get_break_type_display }}{% endif %}
+            <p class="spot-page-description">
+                {% if spot.country.name %}{{ spot.country.name }}{% endif %}{% if spot.country and spot.region %}, {% endif %}{% if spot.region %}{{ spot.region }}{% endif %}{% if spot.break_type %}{% if spot.country or spot.region %} &middot; {% endif %}{{ spot.get_break_type_display }}{% endif %}
             </p>
         </div>
-        <div class="flex items-center gap-1">
-            {% if spot.created_by == request.user or request.user.is_staff %}
-            {% url 'surf:spot_edit' spot.id as spot_edit_url %}
-            {% include "components/button.html" with variant="ghost" tag="a" href=spot_edit_url icon="pencil" title="Edit spot" size="sm" %}
-            <div x-data="{ showDelete: false }">
-                {% include "components/button.html" with variant="ghost" icon="trash" title="Delete spot" size="sm" alpine_click="showDelete = true" %}
+        {# Match can_edit_spot: private owner OR public staff; server remains authoritative. #}
+        {% if spot.visibility == "private" and spot.created_by == request.user or spot.visibility == "public" and request.user.is_staff %}
+            <div class="spot-page-management-actions">
+                {% url 'surf:spot_edit' spot.id as spot_edit_url %}
+                <c-ui.link only :href="spot_edit_url" variant="ghost" class="ui-icon-button" title="Edit spot" aria-label="Edit spot"><c-ui.icon only name="pencil" /></c-ui.link>
                 {% url 'surf:spot_delete' spot.id as delete_url %}
-                {% include "components/delete_modal.html" with title="Delete "|add:spot.name|add:"?" description="This will permanently remove all weather data and sessions. This action cannot be undone." delete_url=delete_url %}
+                <c-ui.delete-dialog only dialog-id="delete-spot-dialog" title="Delete {{ spot.name }}?" trigger-label="Delete spot" confirm-label="Delete spot"
+                    description="This will permanently remove this spot and its sessions, spot checks, preferences and weather data. This action cannot be undone."
+                    :delete-url="delete_url" :csrf-token="csrf_token" />
             </div>
-            {% endif %}
-        </div>
-    </div>
+        {% endif %}
+    </header>
 
     <!-- Tab Navigation -->
     <div class="mb-6" x-data="{ activeTab: 'forecast', selectedDay: '{{ today_iso }}' }">
-        <div class="border-b border-gray-200">
-            <nav class="-mb-px flex space-x-8">
-                <button @click="activeTab = 'forecast'"
-                        :class="activeTab === 'forecast' ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
-                        class="py-2 px-1 border-b-2 font-medium text-sm">
+        <div class="spot-page-section-nav">
+            <nav aria-label="Spot sections">
+                <c-ui.button only variant="ghost" @click="activeTab = 'forecast'"
+                        ::aria-pressed="activeTab === 'forecast'" aria-controls="forecast-tab-content">
                     Forecast
-                </button>
-                <button @click="activeTab = 'insights';
+                </c-ui.button>
+                <c-ui.button only variant="ghost" @click="activeTab = 'insights';
                                 let ic = document.getElementById('insights-tab-content');
                                 if (!ic.dataset.loaded) {
                                     htmx.ajax('GET', '{% url 'surf:spot_tab_insights' spot.id %}', {target: '#insights-tab-content', swap: 'innerHTML'}).then(() => {
                                         ic.dataset.loaded = 'true';
                                     });
                                 }"
-                        :class="activeTab === 'insights' ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
-                        class="py-2 px-1 border-b-2 font-medium text-sm">
+                        ::aria-pressed="activeTab === 'insights'" aria-controls="insights-tab-content">
                     Insights
-                </button>
-                <button @click="activeTab = 'log';
+                </c-ui.button>
+                <c-ui.button only variant="ghost" @click="activeTab = 'log';
                                 let lc = document.getElementById('log-tab-content');
                                 if (!lc.dataset.loaded) {
                                     htmx.ajax('GET', '{% url 'surf:spot_tab_log' spot.id %}', {target: '#log-tab-content', swap: 'innerHTML'}).then(() => {
                                         lc.dataset.loaded = 'true';
                                     });
                                 }"
-                        :class="activeTab === 'log' ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
-                        class="py-2 px-1 border-b-2 font-medium text-sm">
+                        ::aria-pressed="activeTab === 'log'" aria-controls="log-tab-content">
                     Log
-                </button>
+                </c-ui.button>
             </nav>
         </div>
 
         <!-- Tab Content -->
         <div class="mt-6">
             <!-- Forecast Tab -->
-            <div x-show="activeTab === 'forecast'">
+            <div x-show="activeTab === 'forecast'" id="forecast-tab-content">
                 <!-- Day selector pills -->
-                <div class="flex gap-2 overflow-x-auto pb-3 mb-4">
+                <div class="spot-page-day-selector" role="group" aria-label="Forecast day">
                     {% for day in forecast_days %}
-                    <button
-                        class="shrink-0 px-3 py-1.5 rounded-full text-sm font-medium transition-colors"
-                        :class="selectedDay === '{{ day.iso }}'
-                            ? 'bg-primary text-white'
-                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
+                    <c-ui.button only variant="outline"
+                        ::aria-pressed="selectedDay === '{{ day.iso }}'"
+                        aria-controls="forecast-day-{{ day.iso }}"
                         @click="selectedDay = '{{ day.iso }}';
                                 let el = document.getElementById('forecast-day-{{ day.iso }}');
                                 if (!el.dataset.loaded) {
@@ -96,7 +101,7 @@
                                 }"
                     >
                         {{ day.label }}
-                    </button>
+                    </c-ui.button>
                     {% endfor %}
                 </div>
 
@@ -107,20 +112,20 @@
                     {% if day.is_today %}
                     {% include "surf/includes/conditions_viz.html" with forecast_json=forecast_json has_data=has_data %}
                     {% else %}
-                    {% include "components/spinner.html" with label="Loading forecast..." %}
+                    <c-ui.spinner only label="Loading forecast..." />
                     {% endif %}
                 </div>
                 {% endfor %}
             </div>
 
             <!-- Insights Tab (lazy-loaded via HTMX) -->
-            <div x-show="activeTab === 'insights'" id="insights-tab-content">
-                {% include "components/spinner.html" with label="Loading insights..." %}
+            <div x-show="activeTab === 'insights'" x-cloak id="insights-tab-content">
+                <c-ui.spinner only label="Loading insights..." />
             </div>
 
             <!-- Log Tab (lazy-loaded via HTMX) -->
-            <div x-show="activeTab === 'log'" id="log-tab-content">
-                {% include "components/spinner.html" with label="Loading log..." %}
+            <div x-show="activeTab === 'log'" x-cloak id="log-tab-content">
+                <c-ui.spinner only label="Loading log..." />
             </div>
         </div>
     </div>

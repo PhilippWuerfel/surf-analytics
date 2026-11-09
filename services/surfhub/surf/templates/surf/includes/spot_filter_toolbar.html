@@ -1,58 +1,47 @@
-<!-- Requires Alpine x-data with: search, region, country, hasFilters -->
-<div class="bg-white rounded-lg shadow-sm border p-3 mb-4">
+{# Requires Alpine x-data with: search, region, country, hasFilters; optional visibility. #}
+<c-ui.card only class="map-page-toolbar mb-4" role="search" aria-label="Filter spots">
     <div class="flex flex-wrap gap-2 items-center">
-        <!-- Search -->
-        <input type="text"
-               x-model="search"
-               placeholder="Search spots..."
-               class="flex-1 min-w-32 border-gray-300 rounded-md shadow-sm text-sm focus:ring-primary focus:border-primary">
+        <label for="map-spot-search" class="sr-only">Search spots</label>
+        <input id="map-spot-search" type="text" x-model="search" placeholder="Search spots..."
+               class="ui input flex-1 min-w-32">
 
-        <!-- Country chip -->
-        <select x-model="country"
-                :class="country ? 'bg-accent-light border-accent text-amber-800' : 'bg-white border-gray-300 text-gray-700'"
-                class="rounded-full text-xs pl-3 pr-7 py-1.5 border shadow-sm focus:ring-primary focus:border-primary">
+        <label for="map-spot-country" class="sr-only">Country</label>
+        <select id="map-spot-country" x-model="country" class="ui select map-page-filter"
+                :data-active="!!country">
             <option value="">Countries</option>
-            {% for country in all_countries %}
-                {% if country %}
-                    <option value="{{ country }}">{{ country }}</option>
-                {% endif %}
-            {% endfor %}
+            {% for country in all_countries %}{% if country %}<option value="{{ country }}">{{ country }}</option>{% endif %}{% endfor %}
         </select>
 
-        <!-- Region chip -->
-        <select x-model="region"
-                :class="region ? 'bg-accent-light border-accent text-amber-800' : 'bg-white border-gray-300 text-gray-700'"
-                class="rounded-full text-xs pl-3 pr-7 py-1.5 border shadow-sm focus:ring-primary focus:border-primary">
+        <label for="map-spot-region" class="sr-only">Region</label>
+        <select id="map-spot-region" x-model="region" class="ui select map-page-filter"
+                :data-active="!!region">
             <option value="">Region</option>
-            {% for region in all_regions %}
-                {% if region %}
-                    <option value="{{ region }}">{{ region }}</option>
-                {% endif %}
-            {% endfor %}
+            {% for region in all_regions %}{% if region %}<option value="{{ region }}">{{ region }}</option>{% endif %}{% endfor %}
         </select>
 
-        <!-- Type chip (visibility) -->
         <template x-if="typeof visibility !== 'undefined'">
-            <select x-model="visibility"
-                    :class="visibility ? 'bg-accent-light border-accent text-amber-800' : 'bg-white border-gray-300 text-gray-700'"
-                    class="rounded-full text-xs pl-3 pr-7 py-1.5 border shadow-sm focus:ring-primary focus:border-primary">
-                <option value="">Type</option>
-                <option value="favorite">Favorites</option>
-                <option value="public">Public</option>
-                <option value="private">Private</option>
-            </select>
+            <c-ui.control only class="map-page-visibility">
+                <label for="map-spot-visibility" class="sr-only">Spot type</label>
+                <select id="map-spot-visibility" x-model="visibility" class="select map-page-filter"
+                        :data-active="!!visibility">
+                    <option value="">Type</option>
+                    <option value="favorite">Favorites</option>
+                    <option value="public">Public</option>
+                    <option value="private">Private</option>
+                </select>
+            </c-ui.control>
         </template>
 
-        <!-- Clear filters -->
         <template x-if="hasFilters">
-            <button @click="search = ''; region = ''; country = ''; if (typeof visibility !== 'undefined') visibility = ''"
-                    class="inline-flex items-center justify-center w-8 h-8 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-full transition-colors shrink-0" title="Clear filters">
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
-            </button>
+            <c-ui.button only variant="ghost" class="ui-icon-button shrink-0" title="Clear filters" aria-label="Clear filters"
+                         @click="search = ''; region = ''; country = ''; if (typeof visibility !== 'undefined') visibility = ''">
+                <c-ui.icon only name="x" />
+            </c-ui.button>
         </template>
 
-        <!-- Add Spot -->
         {% url 'surf:spot_create' as spot_create_url %}
-        {% include "components/button.html" with variant="primary" tag="a" href=spot_create_url icon="plus" title="Add spot" size="sm" class="shrink-0" %}
+        <c-ui.link only :href="spot_create_url" variant="primary" class="ui-icon-button shrink-0" title="Add spot" aria-label="Add spot">
+            <c-ui.icon only name="plus" />
+        </c-ui.link>
     </div>
-</div>
+</c-ui.card>

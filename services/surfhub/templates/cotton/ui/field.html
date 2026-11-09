@@ -1,0 +1,33 @@
+<c-vars field country_search=False class="" />
+{% if field.is_hidden %}
+    {{ field }}
+{% else %}
+<div class="ui ui-field {% if field.widget_type != 'checkbox' %}field{% endif %} {{ class }}" {% if field.errors %}data-invalid="true"{% endif %}
+     {% if country_search %}
+     role="group" aria-labelledby="{{ field.auto_id }}_label"
+     {% if field.errors or field.help_text %}aria-describedby="{% if field.help_text %}{{ field.auto_id }}_helptext {% endif %}{% if field.errors %}{{ field.auto_id }}_error{% endif %}"{% endif %}
+     x-data x-init="
+        const input = $el.querySelector('input[type=text]');
+        input.setAttribute('aria-labelledby', '{{ field.auto_id|escapejs }}_label');
+        {% if field.errors %}input.setAttribute('aria-invalid', 'true');{% endif %}
+        {% if field.errors or field.help_text %}input.setAttribute('aria-describedby', $el.getAttribute('aria-describedby'));{% endif %}
+     "
+     {% endif %} {{ attrs }}>
+    {% if field.widget_type == 'checkbox' %}
+        <div class="field" data-orientation="horizontal">
+            {{ field }}
+            <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %}<span aria-hidden="true"> *</span><span class="sr-only"> (required)</span>{% endif %}</label>
+        </div>
+    {% else %}
+        <label id="{{ field.auto_id }}_label" for="{% if country_search %}search-{{ field.html_name }}{% else %}{{ field.id_for_label }}{% endif %}">{{ field.label }}{% if field.field.required %}<span aria-hidden="true"> *</span><span class="sr-only"> (required)</span>{% endif %}</label>
+        {# Preserve the bound widget, including the existing searchable country implementation. #}
+        {{ field }}
+    {% endif %}
+    {% if field.help_text %}<div id="{{ field.auto_id }}_helptext" class="ui-field-help">{{ field.help_text }}</div>{% endif %}
+    {% if field.errors %}
+        <ul id="{{ field.auto_id }}_error" class="ui-field-errors" role="alert">
+            {% for error in field.errors %}<li>{{ error }}</li>{% endfor %}
+        </ul>
+    {% endif %}
+</div>
+{% endif %}

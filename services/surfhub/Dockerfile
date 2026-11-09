@@ -1,13 +1,11 @@
 # ----- CSS BUILD STAGE -----
 # Node 26 + slim (glibc) for Tailwind v4.2 native bindings
-FROM node:26.10.0-slim@sha256:ec7758ee051e457b468b32bde57b0879010b325bb9862718e9615225ce4aaae1 AS css-builder
+FROM node:26.13.0-slim@sha256:e4db4c914bf8ad241bd24804fc25d272d89bad97e68cdc8a1414862790a02c39 AS css-builder
 
 WORKDIR /app
 
 # Copy package files for CSS build
 COPY theme/static_src/package*.json ./theme/static_src/
-COPY theme/static_src/postcss.config.js ./theme/static_src/
-COPY theme/static_src/tailwind.config.js ./theme/static_src/
 
 # Install CSS build dependencies
 RUN cd theme/static_src && npm ci
@@ -15,10 +13,10 @@ RUN cd theme/static_src && npm ci
 # Copy CSS source files
 COPY theme/static_src/src ./theme/static_src/src
 
-# Copy template files so Tailwind can scan them for classes
+# Copy templates and form widgets so Tailwind can scan them for classes
 COPY templates ./templates
 COPY surf/templates ./surf/templates
-COPY theme/templates ./theme/templates
+COPY surf/forms.py surf/widgets.py ./surf/
 
 # Build production CSS (run from theme/static_src directory)
 RUN cd theme/static_src && npm run build

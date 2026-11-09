@@ -1,6 +1,6 @@
 # Surf Logs
 
-**Last reviewed:** 2026-09-04
+**Last reviewed:** 2026-10-03
 
 ## Scope
 
@@ -14,6 +14,8 @@ handling.
 - A spot check requires a condition rating; other ratings and notes remain
   optional.
 - Users can view, edit, and delete only their own sessions and spot checks.
+- Deleting a spot check returns to its associated spot, not the deleted check's
+  detail page.
 - A spot check can prefill a new session. The check is deleted only after the
   replacement session has been saved successfully.
 - Manual timestamps and Garmin timestamps are interpreted in the selected spot's

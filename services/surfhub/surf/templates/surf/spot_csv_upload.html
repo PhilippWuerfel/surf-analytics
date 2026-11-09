@@ -10,16 +10,14 @@
         <div class="flex justify-between items-center mb-6">
             <h1 class="text-2xl font-bold text-gray-900">Upload Sessions for {{ spot.name }}</h1>
             {% url 'surf:spot_detail' spot.id as back_url %}
-            {% include "components/button.html" with variant="ghost" tag="a" href=back_url icon="arrow-left" label=spot.name size="sm" %}
+            <c-ui.link only :href="back_url" variant="ghost" class="h-8"><c-ui.icon only name="arrow-left" />{{ spot.name }}</c-ui.link>
         </div>
 
         <!-- Important Notice -->
-        <div class="bg-blue-50 border-l-4 border-blue-400 p-4 mb-6">
+        <c-ui.alert only border="left" class="mb-6">
             <div class="flex">
                 <div class="flex-shrink-0">
-                    <svg class="h-5 w-5 text-blue-400" viewBox="0 0 20 20" fill="currentColor">
-                        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
-                    </svg>
+                    <c-ui.icon only name="info" class="text-blue-400" />
                 </div>
                 <div class="ml-3">
                     <p class="text-sm text-blue-700">
@@ -30,14 +28,15 @@
                     </p>
                 </div>
             </div>
-        </div>
+        </c-ui.alert>
 
-        <div class="bg-white rounded-lg shadow-sm border p-6">
+        <c-ui.card only class="spot-page-panel">
             <form method="post" enctype="multipart/form-data" class="space-y-6">
                 {% csrf_token %}
+                {% if form.non_field_errors %}<c-ui.alert only variant="danger" role="alert">{{ form.non_field_errors }}</c-ui.alert>{% endif %}
 
                 <!-- CSV Type Selection -->
-                <div>
+                <c-ui.control only>
                     <label class="block text-sm font-medium text-gray-700 mb-3">
                         CSV File Type
                     </label>
@@ -52,29 +51,18 @@
                         {% endfor %}
                     </div>
                     {% if form.csv_type.help_text %}
-                        <p class="mt-2 text-sm text-gray-500">{{ form.csv_type.help_text }}</p>
+                        <p id="{{ form.csv_type.auto_id }}_helptext" class="mt-2 text-sm text-gray-500">{{ form.csv_type.help_text }}</p>
                     {% endif %}
-                </div>
+                    {% if form.csv_type.errors %}<div class="ui-field-errors" role="alert">{{ form.csv_type.errors }}</div>{% endif %}
+                </c-ui.control>
 
                 <!-- Update Existing Sessions Checkbox -->
-                <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                    <div class="flex items-start">
-                        <div class="flex items-center h-5">
-                            {{ form.update_existing_sessions }}
-                        </div>
-                        <div class="ml-3 text-sm">
-                            <label for="{{ form.update_existing_sessions.id_for_label }}" class="font-medium text-blue-900 cursor-pointer">
-                                {{ form.update_existing_sessions.label }}
-                            </label>
-                            <p class="text-blue-700 mt-1">
-                                {{ form.update_existing_sessions.help_text }}
-                            </p>
-                        </div>
-                    </div>
-                </div>
+                <c-ui.alert only>
+                    <c-ui.field only :field="form.update_existing_sessions" />
+                </c-ui.alert>
 
                 <!-- File Upload -->
-                <div>
+                <c-ui.control only>
                     <label for="{{ form.csv_file.id_for_label }}" class="block text-sm font-medium text-gray-700 mb-2">
                         Select CSV File
                     </label>
@@ -92,7 +80,7 @@
                             }
                         }
                     }"
-                    class="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-gray-400 transition-colors"
+                    class="field border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-gray-400 transition-colors"
                     :class="{ 'border-blue-400 bg-blue-50': isDragging }"
                     @dragover.prevent="isDragging = true"
                     @dragleave.prevent="isDragging = false"
@@ -116,25 +104,25 @@
                     </div>
 
                     {% if form.csv_file.help_text %}
-                        <p class="mt-2 text-sm text-gray-500">{{ form.csv_file.help_text }}</p>
+                        <p id="{{ form.csv_file.auto_id }}_helptext" class="mt-2 text-sm text-gray-500">{{ form.csv_file.help_text }}</p>
                     {% endif %}
 
                     {% if form.csv_file.errors %}
-                        <div class="mt-2 text-sm text-red-600">
+                        <div role="alert" class="mt-2 text-sm text-red-600">
                             {{ form.csv_file.errors }}
                         </div>
                     {% endif %}
-                </div>
+                </c-ui.control>
 
                 <!-- Submit Button -->
                 <div class="flex justify-end">
-                    {% include "components/button.html" with variant="primary" type="submit" icon="upload" label="Upload Sessions" %}
+                    <c-ui.button only type="submit"><c-ui.icon only name="upload" />Upload Sessions</c-ui.button>
                 </div>
             </form>
-        </div>
+        </c-ui.card>
 
         <!-- Help Section -->
-        <div class="mt-8 bg-blue-50 border border-blue-200 rounded-lg p-6">
+        <c-ui.alert only class="spot-page-upload-help mt-8">
             <h2 class="text-lg font-semibold text-blue-900 mb-4">How to Filter and Export from Garmin Connect</h2>
 
             <div class="space-y-4 text-sm text-blue-800">
@@ -148,18 +136,18 @@
                     </ol>
                 </div>
 
-                <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                <c-ui.alert only variant="warning">
                     <h3 class="font-medium text-yellow-900">Important:</h3>
                     <p class="text-yellow-800 mt-1">
                         Only upload sessions that occurred at {{ spot.name }}.
                         The system will automatically assign all uploaded sessions to this spot.
                     </p>
-                </div>
+                </c-ui.alert>
             </div>
-        </div>
+        </c-ui.alert>
 
         <!-- Spot Info -->
-        <div class="mt-6 bg-gray-50 border border-gray-200 rounded-lg p-6">
+        <c-ui.card only class="spot-page-panel spot-page-upload-info mt-6">
             <h2 class="text-lg font-semibold text-gray-900 mb-2">Spot Information</h2>
             <div class="text-sm text-gray-700 space-y-1">
                 <p><strong>Location:</strong> {{ spot.name }}</p>
@@ -171,7 +159,7 @@
                 {% endif %}
                 <p><strong>Original Activity Titles:</strong> Will be preserved exactly as they appear in your Garmin export</p>
             </div>
-        </div>
+        </c-ui.card>
     </div>
 </div>
 {% endblock %}

@@ -111,8 +111,8 @@ that the broader product question was decided.
 The dependency refresh is integrated in
 [PR #76](https://github.com/PhilippWuerfel/surf-analytics/pull/76).
 Python 3.14, PostgreSQL 18 and Redis 8 are the accepted runtime targets, not
-pending migrations. The [runtime rollout record](2026-09-09-runtime-rollout.md)
-retains operator evidence. Dependabot update jobs recovered, including
+pending migrations; see the [production platform decision](../decisions/production-platform.md).
+Dependabot update jobs recovered, including
 [run 36377575841](https://github.com/PhilippWuerfel/surf-analytics/actions/runs/36377575841).
 This does not establish current image security or production exposure.
 

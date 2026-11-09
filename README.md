@@ -18,7 +18,7 @@ Personal surf analytics platform for tracking sessions, analyzing conditions, an
 |-------|-----------|
 | Backend | Django 5.2 + Python 3.14 runtime |
 | Database | PostgreSQL 18 |
-| Frontend | HTMX + Alpine.js + Tailwind CSS v4 |
+| Frontend | HTMX + Alpine.js + Tailwind CSS v4 + Basecoat + Django Cotton |
 | Background Tasks | Celery + Redis 8 |
 | Surf Data | Open-Meteo (forecast) + StormGlass (historical) + pyTMD/FES2022b (tides) |
 | Scheduler | Django Celery Beat (database-backed) |
@@ -28,12 +28,6 @@ Personal surf analytics platform for tracking sessions, analyzing conditions, an
 | Deployment | Docker Compose + GitHub Actions CI/CD |
 
 ## Quick Start
-
-**Existing PostgreSQL 15 volumes:** do not run `make up` against them with the
-new image. Back up first, stop the stack, and restore into an empty PG18 volume;
-keep unrelated volumes intact. See the
-[major-upgrade guidance](docs/production-deployment-guide.md#postgresql-15-to-18-upgrade).
-The commands below assume a fresh or already migrated database.
 
 ```bash
 make setup
@@ -83,9 +77,18 @@ make test
 # Format + lint
 make format-fix lint
 
-# Tailwind CSS watch mode (for new utility classes)
+# Tailwind/Basecoat CSS watch mode
 cd services/surfhub/theme/static_src && npm run dev
 ```
+
+`npm run dev` watches the shared `src/styles.css` entry and its imports:
+`src/components.css` for Basecoat/Cotton controls, plus `src/spots.css`,
+`src/logs.css`, `src/home-map-plan.css` and `src/shell-accounts.css` for page/shell
+composition. `npm run build` compiles the same source for production into
+`theme/static/css/dist/styles.css`, loaded by `templates/base.html` on all pages.
+`make assets` also installs the locked npm dependencies and verifies vendored
+browser libraries. Shared component contracts and visualization boundaries are
+summarized in [Web UI architecture](docs/architecture.md#web-ui).
 
 Coding agents should start with [`AGENTS.md`](AGENTS.md). Claude Code loads the
 same guide through the one-line [`CLAUDE.md`](CLAUDE.md) compatibility import.

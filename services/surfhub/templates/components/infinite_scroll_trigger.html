@@ -17,6 +17,6 @@ Parameters:
 <div hx-get="{{ base_url }}?{% if query_string %}{{ query_string }}&{% endif %}page={{ next_page }}"
      hx-trigger="intersect root:#{{ container_id }}"
      hx-swap="outerHTML">
-    {% include "components/spinner.html" %}
+    <c-ui.spinner only />
 </div>
 {% endif %}

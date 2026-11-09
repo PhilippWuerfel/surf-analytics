@@ -18,7 +18,6 @@ _CHART_FIELDS = [
 
 _MAX_MATCH_HOURS = 2
 _NUM_SECTORS = 36
-_SECTOR_WIDTH = 360.0 / _NUM_SECTORS  # 10 degrees
 
 # Tracking metrics to include in chart data for bubble charts
 _TRACKING_FIELDS = [
@@ -28,42 +27,6 @@ _TRACKING_FIELDS = [
     "surf_distance",
     "session_time",
 ]
-
-
-def _mean_angle(angles):
-    """Compute mean of circular angles (degrees)."""
-    sin_sum = sum(math.sin(math.radians(a)) for a in angles)
-    cos_sum = sum(math.cos(math.radians(a)) for a in angles)
-    return math.degrees(math.atan2(sin_sum, cos_sum)) % 360
-
-
-def _bin_linear(values, num_bins=10, bin_min=None, bin_max=None):
-    """Bin scalar values into equal-width histogram bins.
-
-    If bin_min/bin_max provided, use those as range (for aligning fav bins with all bins).
-    Returns (bin_centers, counts, v_min, v_max) where bin_centers are numeric midpoints.
-    """
-    if not values:
-        return [], [], None, None
-    v_min = bin_min if bin_min is not None else min(values)
-    v_max = bin_max if bin_max is not None else max(values)
-    if v_min == v_max:
-        return [round(v_min, 2)], [len(values)], v_min, v_max
-    bin_width = (v_max - v_min) / num_bins
-    counts = [0] * num_bins
-    centers = []
-    for i in range(num_bins):
-        lo = v_min + i * bin_width
-        hi = v_min + (i + 1) * bin_width
-        centers.append(round((lo + hi) / 2, 2))
-    for v in values:
-        idx = int((v - v_min) / bin_width)
-        if idx >= num_bins:
-            idx = num_bins - 1
-        if idx < 0:
-            idx = 0
-        counts[idx] += 1
-    return centers, counts, v_min, v_max
 
 
 _RATING_GOOD = {4, 5}

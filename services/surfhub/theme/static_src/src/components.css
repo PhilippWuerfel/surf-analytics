@@ -1,0 +1,82 @@
+/* Basecoat's bare selectors match descendants of a scope, not its root.
+   Start at the component's parent so .ui.card/.ui.btn/etc. can match, and
+   exclude non-component siblings. Never import the Basecoat base reset.
+   Stop at visualization interiors, including when nested inside a card. */
+@scope (:has(> .ui)) to (:scope > :not(.ui), [data-ui-visualization], .leaflet-container, .js-plotly-plot) {
+  @import "basecoat-css/components/button";
+  @import "basecoat-css/components/card";
+  @import "basecoat-css/components/badge";
+  @import "basecoat-css/components/input";
+  @import "basecoat-css/components/native-select";
+  @import "basecoat-css/components/field";
+  @import "basecoat-css/components/label";
+  @import "basecoat-css/components/textarea";
+  @import "basecoat-css/components/checkbox";
+  @import "basecoat-css/components/dialog";
+  @import "basecoat-css/components/alert";
+  @import "basecoat-css/styles/vega";
+}
+
+.ui {
+  --radius: 0.75rem;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  /* Vega's secondary hover color uses the unprefixed aliases. */
+  --foreground: var(--color-text);
+  --secondary: var(--color-secondary);
+  --chevron-down-icon-50: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" stroke="%236b7280" stroke-width="1.7" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>');
+}
+
+/* Compact management actions are shared; page placement belongs to page CSS. */
+.ui.btn.ui-icon-button {
+  width: 2rem;
+  height: 2rem;
+  min-height: 2rem;
+  padding: 0;
+  flex-shrink: 0;
+}
+.ui:is(a, button, input, select):focus-visible,
+.ui-favorite button:focus-visible,
+.ui-field :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 3px;
+}
+.ui-icon { flex-shrink: 0; }
+.ui-empty { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; padding: 3.5rem 1.5rem; text-align: center; }
+.ui-empty-icon { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 0.875rem; background: var(--color-primary-light); color: var(--color-primary); margin-bottom: 0.5rem; }
+.ui-empty h2 { font-size: 1rem; font-weight: 600; }
+.ui-empty p { color: var(--color-text-muted); }
+.ui-empty .btn { margin-top: 0.5rem; }
+.ui-delete-dialog > section { overflow-y: auto; }
+.ui-delete-dialog h2 { overflow-wrap: anywhere; line-height: 1.4; font-size: 1.125rem; }
+.ui-delete-dialog footer form { margin: 0; }
+
+/* Bound Django widgets own their attributes, values and browser behavior. */
+.ui-field { min-width: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.ui-field > label, .ui-field > .field > label { color: var(--color-text-secondary); font-weight: 500; font-size: 0.8125rem; }
+.ui-field input:not([type="checkbox"], [type="radio"], [type="hidden"]), .ui-field select { min-height: 2.875rem; font-size: 1rem; }
+.ui-field textarea { min-height: 7rem; font-size: 1rem; }
+.ui-field[data-invalid="true"] :is(input, textarea, select) { border-color: var(--color-danger); }
+.ui-field-errors { color: var(--color-danger); font-size: 0.8125rem; list-style: none; margin: 0; padding: 0; }
+.ui-field-help { color: var(--color-text-muted); font-size: 0.8125rem; }
+
+/* Slot-based custom widgets retain their own labels and browser/Alpine state. */
+.ui-control { min-width: 0; }
+.ui-control :is(input, select, textarea):focus-visible { outline: 2px solid var(--color-ring); outline-offset: 3px; }
+.ui.btn.ui-text-button { height: auto; min-height: 0; padding: 0; background: transparent; font-size: inherit; font-weight: inherit; }
+.ui-spinner { display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding-block: 2rem; color: var(--color-text-placeholder); font-size: 0.875rem; }
+.ui-alert.alert { padding: 1rem; border: 1px solid var(--color-blue-200); border-radius: 0.5rem; background: var(--color-primary-light); color: var(--color-blue-700); font-size: 0.875rem; }
+.ui-alert.alert[data-variant="warning"] { background: var(--color-yellow-50); border-color: var(--color-yellow-200); color: var(--color-yellow-800); }
+.ui-alert.alert[data-variant="success"] { background: var(--color-green-50); border-color: var(--color-green-200); color: var(--color-green-700); }
+.ui-alert.alert[data-variant="danger"] { background: var(--color-danger-light); border-color: var(--color-red-200); color: var(--color-danger); }
+.ui-alert.alert[data-border="left"] { border-width: 0 0 0 4px; border-color: var(--color-blue-400); border-radius: 0; }
+.ui-hint { display: inline-flex; vertical-align: middle; margin-left: 0.25rem; }
+.ui-hint .ui-hint-trigger { width: 1rem; height: 1rem; min-height: 0; padding: 0; border-radius: 9999px; background: var(--color-gray-200); color: var(--color-text-muted); font-size: 0.75rem; line-height: 1rem; cursor: help; }
+.ui-hint .ui-hint-trigger:hover { background: var(--color-gray-300); }
+.ui-hint-content { position: fixed; width: 16rem; max-width: calc(100vw - 2rem); padding: 0.5rem 0.75rem; border-radius: 0.5rem; background: var(--color-gray-800); color: white; font-size: 0.75rem; font-weight: 400; line-height: 1.5; box-shadow: 0 10px 15px #0002; z-index: 1100; pointer-events: none; }
+
+@media (max-width: 639px) {
+  .ui-delete-dialog footer .btn { width: 100%; }
+}

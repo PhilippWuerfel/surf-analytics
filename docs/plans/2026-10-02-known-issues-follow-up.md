@@ -45,8 +45,7 @@ above, so this plan does not depend on retaining the dependency-closeout plan.
 - [PR35 button work](2026-09-05-pr35-button-context-closeout.md),
   [PR36 midnight/DST charts](2026-09-05-pr36-chart-midnight-closeout.md), the
   [HTMX 2 proposal](2026-10-02-htmx-2-upgrade.md) and PR61 tide-data validation
-  remain separate. Coordinate overlapping files; do not duplicate their work
-  or modify their existing worktrees.
+  remain separate. Coordinate overlapping files; do not duplicate their work.
 - Prototype alerts and native-library/security follow-up are not typing/UI
   defects and are not added to this plan.
 
@@ -67,9 +66,11 @@ whole-application browser audit for each issue.
 ### 2. U7 — Show country validation errors
 
 - Inspect `services/surfhub/surf/templates/surf/spot_create.html`, `surf/forms.py`
-  and `templates/components/form_field.html` (the latter paths are service-local).
-  Render the country field's errors using the existing form conventions while
-  preserving the searchable country widget and submitted values.
+  and the field renderer on the selected base (service-local paths). The
+  Basecoat/Cotton integration uses `templates/cotton/ui/field.html` and retires
+  `templates/components/form_field.html`; confirm whether U7 still reproduces
+  before changing either implementation. Render country errors using existing
+  form conventions while preserving the searchable country widget and values.
 - Add a regression case submitting an invalid country: validation must remain
   server-side, no spot may be created, and a visible field error must be returned.
   Keep a valid-country save/ownership case alongside it.

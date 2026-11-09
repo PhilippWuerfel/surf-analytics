@@ -54,12 +54,12 @@
     $watch('country', () => syncMarkers());
     $watch('visibility', () => syncMarkers());
 ">
-    {% include "surf/includes/spot_filter_toolbar.html" %}
+    {% include "surf/includes/spot_filter_toolbar.html" with all_countries=all_countries all_regions=all_regions only %}
 
     <!-- Map Container -->
-    <div class="bg-white rounded-lg shadow-sm border">
-        <div id="map" class="h-[calc(100dvh-11.5rem)] w-full rounded-lg"></div>
-    </div>
+    <c-ui.card only class="map-page-card">
+        <div id="map" data-ui-visualization class="h-[calc(100dvh-11.5rem)] w-full rounded-lg"></div>
+    </c-ui.card>
 </div>
 
 <script>

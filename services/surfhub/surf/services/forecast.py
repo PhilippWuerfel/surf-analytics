@@ -252,21 +252,6 @@ def serialize_forecast_day(
     )
 
 
-def ensure_forecast_fresh(spot, hours=168):
-    """Check forecast staleness and trigger background fetch if needed.
-
-    Returns True if forecast was stale and a refresh was triggered.
-    """
-    data_age_limit = timezone.now() - timedelta(hours=FORECAST_STALE_HOURS)
-    is_stale = (
-        not spot.last_forecast_update or spot.last_forecast_update < data_age_limit
-    )
-    if is_stale:
-        fetch_forecast_for_spot.delay(spot.id, hours=hours)
-        return True
-    return False
-
-
 def get_spot_detail_forecast_context(spot, user):
     """Assemble forecast context for spot detail page.
 

@@ -12,19 +12,18 @@
                 {% if session.title %}{{ session.title }}{% else %}{{ session.surfspot.name }}{% endif %}
             </h1>
         </div>
-        <div class="flex flex-wrap items-center gap-2" x-data="{ showDelete: false }">
+        <div class="flex flex-wrap items-center gap-2">
             {% url 'surf:spot_detail' session.surfspot.id as spot_url %}
             {% url 'surf:session_edit' session.id as edit_url %}
-            {% include "components/button.html" with variant="ghost" tag="a" href=spot_url icon="arrow-left" label=session.surfspot.name size="sm" %}
-            {% include "components/button.html" with variant="ghost" tag="a" href=edit_url icon="pencil" title="Edit session" size="sm" %}
-            {% include "components/button.html" with variant="ghost" icon="trash" title="Delete session" size="sm" alpine_click="showDelete = true" %}
+            <c-ui.link only variant="ghost" :href="spot_url" class="h-8 text-xs"><c-ui.icon only name="arrow-left" />{{ session.surfspot.name }}</c-ui.link>
+            <c-ui.link only variant="ghost" :href="edit_url" title="Edit session" aria-label="Edit session" class="ui-icon-button"><c-ui.icon only name="pencil" /></c-ui.link>
             {% url 'surf:session_delete' session.id as delete_url %}
-            {% include "components/delete_modal.html" with title="Delete this session?" delete_url=delete_url %}
+            <c-ui.delete-dialog only dialog-id="delete-session" title="Delete this session?" description="This action cannot be undone." :delete-url="delete_url" :csrf-token="csrf_token" trigger-label="Delete session" />
         </div>
     </div>
 
     <!-- Session Overview -->
-    <div class="bg-white rounded-lg shadow-sm border p-6 mb-8">
+    <c-ui.card only class="log-page-card p-6 mb-8">
         <h2 class="text-xl font-semibold mb-6">Session Overview</h2>
 
         <div class="space-y-6">
@@ -72,7 +71,7 @@
                         {% if session.wave_size %}
                         <div class="flex justify-between">
                             <span class="text-gray-600">Wave Size:</span>
-                            {% include "components/badge.html" with label=session.get_wave_size_display variant="info" %}
+                            <c-ui.badge only class="log-page-wave-badge">{{ session.get_wave_size_display }}</c-ui.badge>
                         </div>
                         {% endif %}
                         {% if session.favorite %}
@@ -142,7 +141,7 @@
                 </div>
             </div>
         </div>
-    </div>
+    </c-ui.card>
 
 
     {% if has_data %}
@@ -150,16 +149,16 @@
         {% include "surf/includes/conditions_viz.html" %}
     </div>
     {% else %}
-    <div class="bg-white rounded-lg shadow-sm border p-6 mb-8">
+    <c-ui.card only class="log-page-card p-6 mb-8">
         <h2 class="text-xl font-semibold mb-4">Conditions Overview</h2>
         <div class="text-center py-8">
             <h3 class="text-lg font-medium text-gray-900 mb-2">No Weather Data Available</h3>
             <p class="text-gray-600 text-sm mb-4">
                 Weather conditions for this time are not available in our database.
             </p>
-            {% include "components/alert.html" with variant="info" title="About Weather Data" body="Weather data for historical entries with missing datapoints will be fetched in background with limited quota. Thanks for your patience." class="text-left" %}
+            <c-ui.alert only variant="info" class="text-left"><div class="flex gap-3"><c-ui.icon only name="info" /><div><h3 class="font-medium">About Weather Data</h3><p class="mt-1">Weather data for historical entries with missing datapoints will be fetched in background with limited quota. Thanks for your patience.</p></div></div></c-ui.alert>
         </div>
-    </div>
+    </c-ui.card>
     {% endif %}
 
 </div>

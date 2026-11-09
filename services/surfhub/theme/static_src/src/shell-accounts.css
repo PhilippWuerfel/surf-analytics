@@ -1,0 +1,76 @@
+/* Shell placement and compact navigation remain independent of button defaults. */
+.ui.btn:is(.shell-desktop-link, .shell-account-trigger, .shell-menu-link, .shell-menu-info, .shell-mobile-tab, .shell-mobile-account, .shell-footer-link) {
+  height: auto;
+  min-height: 0;
+  gap: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  line-height: 1.5;
+}
+.ui.btn.shell-desktop-link {
+  padding: 0.5rem 1rem;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-gray-700);
+}
+.ui.btn.shell-desktop-link:is([data-active="true"], :hover) {
+  background: white;
+  color: var(--color-primary);
+  box-shadow: 0 1px 2px #0000000d;
+}
+.ui.btn.shell-account-trigger {
+  padding: 0.5rem;
+  border: 1px solid var(--color-gray-200);
+  border-radius: 0.375rem;
+  color: var(--color-gray-700);
+}
+.ui.btn.shell-account-trigger:hover { color: var(--color-primary); background: var(--color-gray-50); }
+.ui.btn.shell-account-trigger svg { width: 1.25rem; height: 1.25rem; }
+.ui.btn:is(.shell-menu-link, .shell-menu-info) {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  padding: 0.5rem 1rem;
+  border-radius: 0;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--color-gray-700);
+  text-align: left;
+}
+.ui.btn.shell-menu-info { padding-block: 0.375rem; font-size: 0.75rem; color: var(--color-gray-400); }
+.ui.btn:is(.shell-menu-link, .shell-menu-info):hover { background: var(--color-gray-50); }
+.ui.btn.shell-logout { color: var(--color-danger); }
+.ui.btn.shell-logout:hover { background: var(--color-danger-light); }
+.ui.btn:is(.shell-mobile-tab, .shell-mobile-account) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 0;
+  color: var(--color-gray-500);
+}
+.ui.btn.shell-mobile-tab { flex: 1; padding-block: 0.25rem; }
+.ui.btn.shell-mobile-tab[data-active="true"] { color: var(--color-primary); }
+.ui.btn.shell-footer-link {
+  padding: 0;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--color-gray-500);
+  text-decoration: underline;
+}
+.ui.btn.shell-footer-link:hover { color: var(--color-gray-700); }
+.ui.card.account-card {
+  display: block;
+  padding: 1.5rem;
+  border: 1px solid var(--color-gray-200);
+  border-radius: 0.5rem;
+  gap: 0;
+  overflow: visible;
+  font-size: 1rem;
+  box-shadow: 0 1px 2px #0000000d;
+}
+.ui.card.account-card-borderless { border: 0; }
+.ui-control .field.account-control, .ui-control.field.account-control { gap: 0; }

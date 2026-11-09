@@ -11,7 +11,7 @@ boundary between document types is defined in the
 |---|---|---|
 | [Authentication](authentication.md) | Email identity with application-managed verification | Accepted |
 | [Backend architecture](backend-architecture.md) | Django monolith with capability-oriented services | Accepted |
-| [Web architecture](web-architecture.md) | Server-rendered Django with HTMX, Alpine.js, and Tailwind | Accepted |
+| [Web architecture](web-architecture.md) | Server-rendered Django with HTMX, Alpine.js, Tailwind, Basecoat and Cotton | Accepted |
 | [Domain data model](domain-data-model.md) | Shared spots with user-scoped preferences and separate log types | Accepted |
 | [Data conventions](data-conventions.md) | Metric storage, centralized conversion, and true UTC | Accepted |
 | [Weather data](weather-data.md) | Database-first asynchronous weather and local tide pipeline | Accepted |

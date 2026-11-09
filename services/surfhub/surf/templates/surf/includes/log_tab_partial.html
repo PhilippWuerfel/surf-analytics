@@ -1,48 +1,48 @@
 <div class="space-y-6">
     <!-- Your Sessions -->
-    <div class="bg-white rounded-lg shadow-sm border p-6">
-        <div class="flex justify-between items-center mb-4">
+    <c-ui.card only class="spot-page-panel">
+        <div class="flex justify-between items-center mb-4 gap-2">
             <h2 class="text-xl font-semibold">Your Sessions at {{ spot.name }}</h2>
             {% url 'surf:session_create' spot.id as session_create_url %}
-            {% include "components/button.html" with variant="secondary" tag="a" href=session_create_url icon="plus" label="Session Log" size="sm" %}
+            <c-ui.link only :href="session_create_url" variant="secondary" class="h-8"><c-ui.icon only name="plus" />Session Log</c-ui.link>
         </div>
 
         <div id="log-sessions" class="space-y-3 max-h-[30vh] overflow-y-auto"
              hx-get="{% url 'surf:spot_log_sessions' spot.id %}"
              hx-trigger="load"
              hx-swap="innerHTML">
-            {% include "components/spinner.html" %}
+            <c-ui.spinner only />
         </div>
-    </div>
+    </c-ui.card>
 
     <!-- Spot Checks -->
-    <div class="bg-white rounded-lg shadow-sm border p-6">
+    <c-ui.card only class="spot-page-panel">
         <div class="flex justify-between items-center mb-4">
             <h2 class="text-xl font-semibold">Spot Checks at {{ spot.name }}</h2>
             {% url 'surf:spot_check_create' spot.id as spot_check_url %}
-            {% include "components/button.html" with variant="accent" tag="a" href=spot_check_url icon="plus" label="Spot Check" size="sm" %}
+            <c-ui.link only :href="spot_check_url" variant="secondary" class="h-8 bg-accent-light text-amber-700 border-accent-border"><c-ui.icon only name="plus" />Spot Check</c-ui.link>
         </div>
 
         <div id="log-spot-checks" class="space-y-3 max-h-[25vh] overflow-y-auto"
              hx-get="{% url 'surf:spot_log_spot_checks' spot.id %}"
              hx-trigger="load"
              hx-swap="innerHTML">
-            {% include "components/spinner.html" %}
+            <c-ui.spinner only />
         </div>
-    </div>
+    </c-ui.card>
 
     <!-- CSV Upload -->
-    <div class="bg-white rounded-lg shadow-sm border p-6">
+    <c-ui.card only class="spot-page-panel">
         <h2 class="text-xl font-semibold mb-4">Upload Sessions</h2>
-        <div class="bg-blue-50 border-l-4 border-blue-400 p-4 mb-4">
+        <c-ui.alert only border="left" class="mb-4">
             <p class="text-sm text-blue-700">
                 <strong>Upload sessions for {{ spot.name }}</strong><br>
                 All uploaded sessions will be automatically assigned to this spot.
             </p>
-        </div>
+        </c-ui.alert>
         <div class="text-center py-6">
             {% url 'surf:spot_csv_upload' spot.id as csv_url %}
-            {% include "components/button.html" with variant="primary" tag="a" href=csv_url icon="upload" label="Upload CSV for "|add:spot.name %}
+            <c-ui.link only :href="csv_url" variant="primary" class="spot-page-upload-link"><c-ui.icon only name="upload" />Upload CSV for {{ spot.name }}</c-ui.link>
         </div>
         <div class="text-center">
             <p class="text-sm text-gray-600">
@@ -50,5 +50,5 @@
                 Make sure to filter for sessions from this location only.
             </p>
         </div>
-    </div>
+    </c-ui.card>
 </div>

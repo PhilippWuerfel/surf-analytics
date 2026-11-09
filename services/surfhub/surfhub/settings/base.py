@@ -92,7 +92,7 @@ DJANGO_APPS = [
 
 THIRD_PARTY_APPS = [
     "django_countries",  # Country selection with autocomplete
-    "tailwind",
+    "django_cotton",  # Template components with explicit context isolation
     "theme",
     "django_celery_beat",  # Periodic task scheduling
 ]
@@ -201,9 +201,6 @@ STATICFILES_DIRS = [
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-
-# Tailwind CSS configuration
-TAILWIND_APP_NAME = "theme"
 
 # Internal IPs for debugging and development tools
 INTERNAL_IPS = [

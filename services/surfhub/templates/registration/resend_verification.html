@@ -7,7 +7,7 @@
 {% block content %}
 <div class="flex items-center justify-center">
     <div class="max-w-md w-full space-y-6">
-        <div class="bg-white shadow-sm rounded-lg p-6">
+        <c-ui.card class="account-card account-card-borderless" only>
             <div class="text-center mb-6">
                 <h1 class="text-2xl font-bold text-gray-900">Resend Verification Email</h1>
                 <p class="mt-2 text-sm text-gray-600">
@@ -17,7 +17,7 @@
 
             <form method="post" class="space-y-4">
                 {% csrf_token %}
-                <div>
+                <c-ui.control class="field account-control" only>
                     <label for="email" class="block text-sm font-medium text-gray-700">Email Address</label>
                     <input type="email"
                            id="email"
@@ -25,22 +25,22 @@
                            required
                            class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-ring focus:border-primary"
                            placeholder="your@email.com">
-                </div>
+                </c-ui.control>
 
-                <button type="submit"
-                        class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-ring">
+                <c-ui.button type="submit" class="w-full justify-center" only>
                     Send Verification Email
-                </button>
+                </c-ui.button>
             </form>
 
             <div class="mt-6 text-center">
-                <a href="{% url 'users:login' %}" class="text-sm text-primary hover:text-primary-hover">
+                {% url 'users:login' as login_url %}
+                <c-ui.link :href="login_url" variant="ghost" class="ui-text-button text-sm text-primary hover:text-primary-hover" only>
                     ← Back to Login
-                </a>
+                </c-ui.link>
             </div>
-        </div>
+        </c-ui.card>
 
-        <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+        <c-ui.alert variant="info" only>
             <div class="flex">
                 <div class="ml-3">
                     <h3 class="text-sm font-medium text-blue-800">
@@ -56,7 +56,7 @@
                     </div>
                 </div>
             </div>
-        </div>
+        </c-ui.alert>
     </div>
 </div>
 {% endblock %}
