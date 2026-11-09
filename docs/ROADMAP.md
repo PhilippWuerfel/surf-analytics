@@ -1,10 +1,11 @@
 # Product Roadmap
 
-Last reviewed: 2026-09-08
+Last reviewed: 2026-11-09
 
 This document records future direction, not release history or an implementation
 approval. See [specifications](specs/README.md) for current behavior and
-[active plans](plans/README.md) for coordinated work. Completed work lives in Git.
+[active plans](plans/README.md) for coordinated work. Defects and smaller
+follow-ups are tracked as GitHub issues. Completed work lives in Git.
 
 ## Vision
 
@@ -27,7 +28,7 @@ A personal surf analytics platform that differentiates from typical surf apps by
 
 ### Remaining
 - [ ] **Users app test expansion** — expand auth-flow, email-verification and settings coverage in coordination with the [hardening plan](plans/2026-06-13-hardening.md)
-- [ ] **Weather service edge case tests** — API errors, rate limits, null handling
+- [ ] **Weather service edge case tests** — API errors, rate limits, null handling; production forecast failures are tracked in #110
 
 ---
 

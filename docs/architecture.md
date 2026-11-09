@@ -144,8 +144,6 @@ includes are removed. `components/infinite_scroll_trigger.html` remains a
 legitimate HTMX partial using the Cotton spinner; `components/spot_info_box.html`
 remains spot-domain presentation. Leaflet maps, direction pickers, chart panels
 and surf/weather chart interiors remain specialized visualization components.
-The [integration plan](plans/2026-10-03-basecoat-cotton-integration.md) retains the
-pending dedicated browser acceptance; automated checks are not UI acceptance.
 
 ## Main Data Flows
 
