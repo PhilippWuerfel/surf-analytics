@@ -3,7 +3,7 @@
 Specifications are an optional source of truth for stable, currently
 implemented product and domain behavior that is useful to understand before a
 change. The complete boundary between document types is defined in the
-[documentation ownership table](../agent-rules/documentation.md#ownership).
+[knowledge ownership section](../../AGENTS.md#knowledge-ownership).
 
 ## Current Specifications
 

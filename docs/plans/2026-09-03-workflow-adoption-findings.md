@@ -65,7 +65,7 @@ development settings, PostgreSQL 18, Redis and real migrations, while
 `ci.yml` uses isolated tests and PostgreSQL 18. PostgreSQL/Redis workflow pins
 now match Compose. `make ci` remains the local fast check alias, not either
 complete remote workflow. Neither workflow runs live-provider smoke tests;
-[testing guidance](../agent-rules/testing.md) defines their explicit invocation.
+[`AGENTS.md`](../../AGENTS.md#invariants-the-code-does-not-show) defines their explicit invocation.
 The README states these boundaries rather than implying equivalence.
 
 **Decision needed:** determine whether the release workflow should reuse the

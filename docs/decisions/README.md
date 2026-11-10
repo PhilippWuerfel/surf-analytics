@@ -3,7 +3,7 @@
 Decision records explain consequential, non-obvious choices whose current
 rationale helps maintainers avoid reopening the same question. The complete
 boundary between document types is defined in the
-[documentation ownership table](../agent-rules/documentation.md#ownership).
+[knowledge ownership section](../../AGENTS.md#knowledge-ownership).
 
 ## Current Decisions
 
@@ -17,7 +17,6 @@ boundary between document types is defined in the
 | [Weather data](weather-data.md) | Database-first asynchronous weather and local tide pipeline | Accepted |
 | [Recommendation scoring](recommendation-scoring.md) | Explainable weighted condition scoring | Accepted |
 | [Production platform](production-platform.md) | Single-host Compose with fail-loud security and optional Sentry | Accepted |
-| [Repository workflow](repository-workflow.md) | Locally operative adoption of the portable upstream baseline | Accepted |
 
 ## Lifecycle
 

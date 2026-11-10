@@ -26,5 +26,5 @@ Publish the page elsewhere only when the owner asks for it.
 ## Issue Labels
 
 The page groups issues by their `severity:*` and `evidence:*` labels, as
-defined in the [issue rules](../../../docs/agent-rules/git-workflow.md#issues).
+defined in the [issue-creation skill](../issue-creation/SKILL.md).
 Issues without these labels appear as unrated.
