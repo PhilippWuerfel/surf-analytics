@@ -8,14 +8,17 @@ changes what an agent does.
 
 ## Ask First
 
-- Remove or relocate a significant UI component.
-- Add an application or service, make a large architecture change, or add or
-  replace a dependency.
+- Take a destructive or irreversible action, or change production.
+- Add or replace a dependency, integration, permission, or credential.
+- Change a public interface, persisted data, protocol, or configuration in a
+  way that may require compatibility or migration work.
 - Change behavior or boundaries in a way that conflicts with a specification,
   `docs/architecture.md`, or an accepted decision.
 - Depart from an approved active plan.
-- Commit, push, publish, deploy, create issues, or take another externally
-  visible action.
+- Commit, push, publish, release, deploy, create issues, or take another
+  externally visible action.
+- Remove or relocate a significant UI component.
+- Add an application or service, or make a large architecture change.
 
 ## Working Preferences
 
@@ -31,6 +34,7 @@ changes what an agent does.
   same change as the behavior.
 - Place task worktrees in `.worktrees/<task>/` under the primary checkout. They
   isolate checkout and branch state, not external services or data.
+- Write shared documentation in English.
 
 ## Commands
 
@@ -71,13 +75,15 @@ See the `Makefile` for the rest.
 - Deployment, backup, or restore: `docs/production-deployment-guide.md` and
   `scripts/BACKUP.md`.
 - Ongoing multi-step work: `docs/plans/README.md`.
-- Browser checks, issues, status overviews, documentation review:
-  `.agents/skills/README.md`.
+- Repeatable procedures: `.agents/skills/README.md`.
 
 ## Knowledge Ownership
 
 Specifications hold behavior that must stay true, decisions hold the rationale
 for non-obvious choices someone might reopen, architecture holds the current
 system shape, plans or issues hold upcoming work, and Git holds history. Keep
-each concept in one place, write shared docs in English, and delete completed
-plans and obsolete decisions.
+each concept in one place, and delete completed plans and obsolete decisions.
+
+Shared files come from the Copier template named in `.copier-answers.yml`.
+Make generally useful improvements there and pull them in with
+`uvx copier update`; local edits are kept across updates.

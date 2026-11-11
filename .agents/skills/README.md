@@ -8,4 +8,4 @@ relevant to the task; do not assume clients discover this directory automaticall
 | [`documentation-review`](documentation-review/SKILL.md) | semantic review of changed documentation and agent guidance |
 | [`issue-creation`](issue-creation/SKILL.md) | reproduced, labeled GitHub issues from findings |
 | [`playwright-cli`](playwright-cli/SKILL.md) | low-level browser automation for this application's UI |
-| [`status-overview`](status-overview/SKILL.md) | read-only HTML overview of open work, from a pinned shared script |
+| [`status-overview`](status-overview/SKILL.md) | HTML overview of open work |
