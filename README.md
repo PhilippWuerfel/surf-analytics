@@ -165,8 +165,3 @@ Production can report unhandled server-side Django and Celery exceptions to
 Sentry by setting `SENTRY_DSN`. It is disabled when the variable is empty.
 Request bodies, local variables, application logs, and default PII collection
 are disabled.
-
-## Tools
-
-- https://github.com/cyberjunky/python-garminconnect
-- https://github.com/tcgoetz/GarminDB
