@@ -10,10 +10,7 @@ in the [knowledge ownership section](../../AGENTS.md#knowledge-ownership).
 | Plan | Date | Status |
 |---|---|---|
 | [HTMX 1.9.12 to 2.0.11](2026-10-02-htmx-2-upgrade.md) | 2026-10-02 | Proposed; awaiting owner approval |
-| [PR 35 button context closeout](2026-09-05-pr35-button-context-closeout.md) | 2026-09-05 | Published PR updated; review against current main and merge/closeout pending |
-| [PR 36 chart midnight closeout](2026-09-05-pr36-chart-midnight-closeout.md) | 2026-09-05 | Local candidate exists; integration pending after PR 35 |
-| [Hardening](2026-06-13-hardening.md) | 2026-06-13 | Active; Phase 3 is next |
-| [Workflow-adoption findings](2026-09-03-workflow-adoption-findings.md) | 2026-09-03 | Proposed remaining decisions; merged findings resolved |
+| [Workflow-adoption product decisions](2026-09-03-workflow-adoption-findings.md) | 2026-09-03 | Deferred; owner revisits after the current cleanup |
 
 ## Lifecycle
 

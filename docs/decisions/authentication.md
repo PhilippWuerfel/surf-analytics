@@ -17,8 +17,11 @@ built-in password flows handle password management.
 ## Consequences
 
 - Account and authorization tests must use the custom user model and email.
-- Token expiry, replay resistance, and account-enumeration hardening remain
-  tracked in the [active hardening plan](../plans/2026-06-13-hardening.md).
+- Verification-link expiry and account enumeration are tracked in issues
+  [#137](https://github.com/PhilippWuerfel/surf-analytics/issues/137) and
+  [#138](https://github.com/PhilippWuerfel/surf-analytics/issues/138). Rate
+  limiting would need a new dependency and is not pursued without evidence of
+  abuse.
 - Social login is not maintained without a demonstrated product need.
 
 ## Alternatives
