@@ -22,5 +22,6 @@ metadata:
    - `evidence:reproduced`: executed, with a measurement, log, or tool output.
    - `evidence:observed`: seen or reported, not reproduced.
    - `evidence:code-read`: derived from source only, never executed.
-   - `area:mobile`, `area:security`, `area:maintenance`.
+   - `area:*`: the repository's existing area labels
+     (`gh label list --search area:`).
 5. Present the list to the owner and create issues only after approval.

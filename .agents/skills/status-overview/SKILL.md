@@ -1,30 +1,27 @@
 ---
 name: status-overview
-description: Generate a visual HTML overview of the project's current state from git and GitHub. Use when the owner asks for an overview, status, or where work stands; do not use for code review or implementation.
-compatibility: Requires git, python3 and an authenticated GitHub CLI.
+description: Generate an HTML overview of this repository's open work - release tag versus default branch, open PRs with CI, issues by severity and evidence labels, active plans, Dependabot backlog, local branches and worktrees. Use when the owner asks for an overview, status, or where work stands.
+compatibility: Requires git, Python 3.14 or newer, and an authenticated GitHub CLI.
 metadata:
   audience: developers
-  workflow: read-only-report
+  workflow: status-overview
 ---
 
 # Status Overview
 
-Generate the page, then summarize it. The page is a view on existing sources,
-not a document: open work lives in GitHub issues and active plans, so never
-edit the generated file or copy findings into it.
+1. From the repository root, run:
 
-## Steps
+   ```sh
+   python3 .agents/skills/status-overview/render.py
+   ```
 
-1. Run `python3 .agents/skills/status-overview/render.py` from the repository
-   root. Pass `--no-fetch` to skip `git fetch` when offline.
-2. Give the owner the printed path, `data/status/overview.html` (gitignored).
-3. Summarize in a few lines what needs attention: a deploy tag missing from
-   `main`, red CI, high-severity issues, stale plans, or local work not on `main`.
-
-Publish the page elsewhere only when the owner asks for it.
-
-## Issue Labels
-
-The page groups issues by their `severity:*` and `evidence:*` labels, as
-defined in the [issue-creation skill](../issue-creation/SKILL.md).
-Issues without these labels appear as unrated.
+   Options:
+   - `--no-fetch`: skip `git fetch`, for example when offline.
+   - `--deploy-workflow FILE`: the deploying GitHub Actions workflow; by
+     default the only `deploy*.yml` in `.github/workflows/`.
+   - `--tag-pattern PATTERN`: release-tag glob; default `v*`.
+   - `--output PATH`: default `status-overview.html` in the Git directory.
+2. If `gh auth status` fails, tell the owner to run `gh auth login`.
+3. Give the owner the printed path and summarize what needs attention: a release
+   tag missing from the default branch, failing CI, high-severity issues, stale
+   plans, or local work not on the default branch.

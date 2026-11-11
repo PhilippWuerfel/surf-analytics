@@ -1,9 +1,13 @@
-"""Render a read-only project status overview as a local HTML page.
+"""Render a project status overview as a local HTML page.
 
-Data comes from git and the GitHub CLI; nothing is written except the output
-file. Usage: python3 .agents/skills/status-overview/render.py [--no-fetch]
+Run from inside any Git repository hosted on GitHub. Data comes from git and the
+GitHub CLI; nothing is written except the output file.
+
+Usage: python3 render.py [--no-fetch] [--deploy-workflow FILE]
+                         [--tag-pattern PATTERN] [--output PATH]
 """
 
+import argparse
 import datetime as dt
 import html
 import json
@@ -12,17 +16,15 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
-OUT = ROOT / "data" / "status" / "overview.html"
 SEVERITIES = ["high", "medium", "low"]
-EVIDENCE = ["reproduced", "observed", "code-read"]
+ROOT = Path.cwd()
 
 
 def run(*cmd):
     """Return stdout, or None when the command fails."""
     try:
         res = subprocess.run(  # noqa: S603 - fixed git/gh commands from this script
-            cmd, cwd=ROOT, capture_output=True, text=True, timeout=60
+            cmd, check=False, cwd=ROOT, capture_output=True, text=True, timeout=60
         )
     except OSError, subprocess.TimeoutExpired:
         return None
@@ -63,39 +65,59 @@ def link(url, text):
 
 def age(iso):
     """Describe how long ago an ISO timestamp was."""
-    days = (
-        dt.datetime.now(dt.UTC) - dt.datetime.fromisoformat(iso.replace("Z", "+00:00"))
-    ).days
-    return "heute" if days == 0 else f"vor {days} T."
+    stamp = dt.datetime.fromisoformat(iso)
+    days = (dt.datetime.now(dt.UTC) - stamp).days
+    return "today" if days == 0 else f"{days} d ago"
 
 
-def deployment():
+def default_branch():
+    """Return the remote default branch, for example origin/main."""
+    ref = run("git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+    if ref:
+        return ref
+    repo = gh_json("repo", "view", "--json", "defaultBranchRef")
+    name = (repo or {}).get("defaultBranchRef", {}).get("name") or "main"
+    return f"origin/{name}"
+
+
+def project_name():
+    """Return the GitHub repository name, or the checkout directory name."""
+    repo = gh_json("repo", "view", "--json", "name")
+    return (repo or {}).get("name") or ROOT.name
+
+
+def find_deploy_workflow():
+    """Return the only .github/workflows/deploy*.yml file name, if exactly one exists."""
+    folder = ROOT / ".github" / "workflows"
+    found = sorted(folder.glob("deploy*.yml")) + sorted(folder.glob("deploy*.yaml"))
+    return found[0].name if len(found) == 1 else None
+
+
+def deployment(base, pattern, workflow):
     """Collect the latest deploy tag, commits since it and the last deploy run."""
-    tags = run("git", "tag", "--list", "v*", "--sort=-creatordate")
+    tags = run("git", "tag", "--list", pattern, "--sort=-creatordate")
     latest = tags.splitlines()[0] if tags else None
-    info = {"tag": latest, "ahead": [], "on_main": None}
+    info = {"tag": latest, "ahead": [], "on_base": None, "run": None}
     if latest:
-        info["on_main"] = (
-            run("git", "merge-base", "--is-ancestor", latest, "origin/main") is not None
+        info["on_base"] = (
+            run("git", "merge-base", "--is-ancestor", latest, base) is not None
         )
-        log = run(
-            "git", "log", "--format=%h\t%s", f"{latest}..origin/main", "--no-merges"
-        )
+        log = run("git", "log", "--format=%h\t%s", f"{latest}..{base}", "--no-merges")
         info["ahead"] = (
             [line.split("\t", 1) for line in log.splitlines()] if log else []
         )
-        info["date"] = run("git", "log", "-1", "--format=%cs", latest)
-    runs = gh_json(
-        "run",
-        "list",
-        "--workflow",
-        "deploy-production.yml",
-        "--limit",
-        "1",
-        "--json",
-        "headBranch,conclusion,status,createdAt,url",
-    )
-    info["run"] = runs[0] if runs else None
+    if workflow:
+        runs = gh_json(
+            "run",
+            "list",
+            "--workflow",
+            workflow,
+            "--limit",
+            "1",
+            "--json",
+            "headBranch,conclusion,status,createdAt,url",
+        )
+        info["run"] = runs[0] if runs else None
     return info
 
 
@@ -106,12 +128,12 @@ def ci_state(rollup):
         for c in rollup or []
     ]
     if not states:
-        return tag("keine Checks", "info")
+        return tag("no checks", "info")
     if any(s in ("FAILURE", "ERROR", "CANCELLED", "TIMED_OUT") for s in states):
-        return tag("rot", "bad")
+        return tag("failing", "bad")
     if all(s in ("SUCCESS", "NEUTRAL", "SKIPPED") for s in states):
-        return tag("grün", "ok")
-    return tag("läuft", "warn")
+        return tag("passing", "ok")
+    return tag("running", "warn")
 
 
 def label_value(labels, prefix):
@@ -128,38 +150,64 @@ def plans():
     if not readme.exists():
         return []
     rows = re.findall(
-        r"^\| \[(.+?)\]\((.+?)\) \| (.+?) \| (.+?) \|$", readme.read_text(), re.M
+        r"^\| \[(.+?)\]\((.+?)\) \| (.+?) \| (.+?) \|$",
+        readme.read_text(),
+        re.MULTILINE,
     )
     return [(e(title), e(date), e(status)) for title, _, date, status in rows]
 
 
-def local_state():
-    """List local branches and worktrees that are not plain main."""
+def local_state(base):
+    """List local branches ahead of the default branch, and all extra worktrees."""
     rows = []
     refs = run("git", "for-each-ref", "--format=%(refname:short)", "refs/heads") or ""
     for branch in refs.splitlines():
-        count = run("git", "rev-list", "--count", f"origin/main..{branch}")
+        count = run("git", "rev-list", "--count", f"{base}..{branch}")
         if count and count != "0":
-            rows.append(("Branch", e(branch), f"{count} Commits nicht auf main"))
+            rows.append(("Branch", e(branch), f"{count} commits not on {e(base)}"))
     porcelain = run("git", "worktree", "list", "--porcelain") or ""
-    for path in re.findall(r"^worktree (.+)$", porcelain, re.M)[1:]:
+    main_path = Path(re.findall(r"^worktree (.+)$", porcelain, re.MULTILINE)[0])
+    for path in re.findall(r"^worktree (.+)$", porcelain, re.MULTILINE)[1:]:
         dirty = run("git", "-C", path, "status", "--porcelain")
         n = len(dirty.splitlines()) if dirty else 0
-        rows.append(
-            (
-                "Worktree",
-                e(Path(path).relative_to(ROOT) if path.startswith(str(ROOT)) else path),
-                f"{n} uncommittete Dateien" if n else "sauber",
-            )
-        )
+        shown = Path(path)
+        if shown.is_relative_to(main_path):
+            shown = shown.relative_to(main_path)
+        rows.append(("Worktree", e(shown), f"{n} uncommitted files" if n else "clean"))
     return rows
+
+
+def default_output():
+    """Place the page in the repository's Git directory, which is never committed."""
+    common = run("git", "rev-parse", "--git-common-dir") or ".git"
+    return (ROOT / common).resolve() / "status-overview.html"
 
 
 def main():
     """Collect all sources and write the overview page."""
-    if "--no-fetch" not in sys.argv:
+    global ROOT
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--no-fetch", action="store_true", help="skip git fetch")
+    parser.add_argument(
+        "--deploy-workflow",
+        help="GitHub Actions workflow file that deploys (default: the only deploy*.yml)",
+    )
+    parser.add_argument(
+        "--tag-pattern", default="v*", help="glob for release tags (default: v*)"
+    )
+    parser.add_argument("--output", type=Path, help="output file path")
+    args = parser.parse_args()
+
+    top = run("git", "rev-parse", "--show-toplevel")
+    if not top:
+        sys.exit("Run this from inside a Git repository.")
+    ROOT = Path(top)
+
+    if not args.no_fetch:
         run("git", "fetch", "--quiet", "--tags", "origin")
-    dep = deployment()
+    base = default_branch()
+    workflow = args.deploy_workflow or find_deploy_workflow()
+    dep = deployment(base, args.tag_pattern, workflow)
     prs = (
         gh_json(
             "pr",
@@ -189,24 +237,24 @@ def main():
     own = [p for p in prs if not p["headRefName"].startswith("dependabot")]
     bots = [p for p in prs if p["headRefName"].startswith("dependabot")]
     plan_rows = plans()
-    local_rows = local_state()
+    local_rows = local_state(base)
     ok_gh = run("gh", "auth", "status") is not None
 
     # Stats
-    tiles = [
-        (
-            dep["tag"] or "–",
-            "letzter Deploy-Tag",
-            "ok" if dep.get("on_main") else "bad",
-        ),
-        (
-            str(len(dep["ahead"])),
-            "Commits auf main seit dem Tag",
-            "ok" if not dep["ahead"] else "warn",
-        ),
-        (str(len(own)), "offene PRs", ""),
-        (str(len(issues)), "offene Issues", ""),
-        (str(len(bots)), "Dependabot-PRs", "warn" if len(bots) > 5 else ""),
+    tiles = []
+    if dep["tag"]:
+        tiles += [
+            (dep["tag"], "latest release tag", "ok" if dep["on_base"] else "bad"),
+            (
+                str(len(dep["ahead"])),
+                f"commits on {base} since the tag",
+                "ok" if not dep["ahead"] else "warn",
+            ),
+        ]
+    tiles += [
+        (str(len(own)), "open PRs", ""),
+        (str(len(issues)), "open issues", ""),
+        (str(len(bots)), "Dependabot PRs", "warn" if len(bots) > 5 else ""),
     ]
     stats = "".join(
         f'<div class="stat {k}"><b>{e(v)}</b><span>{e(t)}</span></div>'
@@ -215,11 +263,11 @@ def main():
 
     # Deployment
     notes = []
-    if dep["tag"] and dep.get("on_main") is False:
+    if dep["tag"] and dep["on_base"] is False:
         notes.append(
-            f'<p class="call">Der Tag {e(dep["tag"])} ist nicht in <code>main</code> enthalten.</p>'
+            f'<p class="call">Tag {e(dep["tag"])} is not contained in <code>{e(base)}</code>.</p>'
         )
-    if dep.get("run"):
+    if dep["run"]:
         r = dep["run"]
         result = r.get("conclusion") or r.get("status")
         kind = (
@@ -230,19 +278,25 @@ def main():
             else "warn"
         )
         notes.append(
-            f"<p>Letzter Deploy-Lauf: {link(r['url'], r['headBranch'])} am {e(r['createdAt'][:10])} {tag(result, kind)}</p>"
+            f"<p>Last run of <code>{e(workflow)}</code>: {link(r['url'], r['headBranch'])} on {e(r['createdAt'][:10])} {tag(result, kind)}</p>"
         )
-    ahead = table(
-        ["Commit", "Nachricht"],
-        [(f"<code>{e(h)}</code>", e(s)) for h, s in dep["ahead"]],
-        "main entspricht dem letzten Deploy-Tag.",
-    )
+    if dep["tag"]:
+        deploy = "".join(notes) + table(
+            ["Commit", "Message"],
+            [(f"<code>{e(h)}</code>", e(s)) for h, s in dep["ahead"]],
+            f"{base} matches the latest release tag.",
+        )
+    else:
+        deploy = "".join(notes) or (
+            f'<p class="muted">No tags matching <code>{e(args.tag_pattern)}</code>'
+            " and no deploy workflow found.</p>"
+        )
 
     # PRs
     pr_rows = [
         (
             link(p["url"], f"#{p['number']}"),
-            e(p["title"]) + (" " + tag("Entwurf", "info") if p["isDraft"] else ""),
+            e(p["title"]) + (" " + tag("draft", "info") if p["isDraft"] else ""),
             ci_state(p.get("statusCheckRollup")),
             age(p["updatedAt"]),
         )
@@ -250,9 +304,9 @@ def main():
     ]
 
     # Issues grouped by severity
-    groups = {s: [] for s in SEVERITIES + ["unbewertet"]}
+    groups = {s: [] for s in SEVERITIES + ["unrated"]}
     for i in issues:
-        sev = label_value(i["labels"], "severity:") or "unbewertet"
+        sev = label_value(i["labels"], "severity:") or "unrated"
         evid = label_value(i["labels"], "evidence:")
         groups.setdefault(sev, []).append(
             (
@@ -267,19 +321,19 @@ def main():
                     else "info",
                 )
                 if evid
-                else tag("ohne Stufe", "info"),
+                else tag("no evidence label", "info"),
                 age(i["createdAt"]),
             )
         )
-    sev_kind = {"high": "bad", "medium": "warn", "low": "info", "unbewertet": "info"}
+    sev_kind = {"high": "bad", "medium": "warn", "low": "info", "unrated": "info"}
     issue_html = (
         "".join(
             f"<h3>{tag(name, sev_kind.get(name, 'info'))} {len(rows)}</h3>"
-            + table(["Issue", "Titel", "Beweis", "Erstellt"], rows, "")
+            + table(["Issue", "Title", "Evidence", "Created"], rows, "")
             for name, rows in groups.items()
             if rows
         )
-        or '<p class="muted">Keine offenen Issues.</p>'
+        or '<p class="muted">No open issues.</p>'
     )
 
     bot_rows = [
@@ -287,33 +341,36 @@ def main():
         for p in bots
     ]
 
+    name = project_name()
     page = TEMPLATE.format(
-        generated=e(dt.datetime.now().strftime("%d.%m.%Y %H:%M")),
+        title=e(f"{name} status"),
+        generated=e(dt.datetime.now().strftime("%Y-%m-%d %H:%M")),
         warning=""
         if ok_gh
-        else '<p class="call">GitHub CLI nicht angemeldet: PRs und Issues fehlen.</p>',
+        else '<p class="call">GitHub CLI is not authenticated: PRs and issues are missing.</p>',
         stats=stats,
-        deploy="".join(notes) + ahead,
-        prs=table(["PR", "Titel", "CI", "Aktualisiert"], pr_rows, "Keine offenen PRs."),
+        deploy=deploy,
+        prs=table(["PR", "Title", "CI", "Updated"], pr_rows, "No open PRs."),
         issues=issue_html,
-        plans=table(["Plan", "Datum", "Status"], plan_rows, "Keine aktiven Pläne."),
-        bots=f"<details><summary>{len(bots)} offene Dependabot-PRs</summary>"
-        + table(["PR", "Titel", "Aktualisiert"], bot_rows, "Keine.")
+        plans=table(["Plan", "Date", "Status"], plan_rows, "No active plans."),
+        bots=f"<details><summary>{len(bots)} open Dependabot PRs</summary>"
+        + table(["PR", "Title", "Updated"], bot_rows, "None.")
         + "</details>",
         local=table(
-            ["Art", "Name", "Zustand"],
+            ["Kind", "Name", "State"],
             local_rows,
-            "Keine lokalen Branches oder Worktrees außerhalb von main.",
+            f"No local branches ahead of {base} and no extra worktrees.",
         ),
     )
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(page)
-    print(OUT)  # noqa: T201 - the output path is the script's result
+    out = args.output or default_output()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(page)
+    print(out)  # noqa: T201 - the output path is the script's result
 
 
 TEMPLATE = """<!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Surf Analytics Status</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
 <style>
 :root{{--bg:#f6f7f9;--surface:#fff;--subtle:#eef1f5;--line:#dde2e9;--text:#17202c;--muted:#5b6778;--accent:#1f5fd6;
 --ok:#14794f;--ok-soft:#e0f3ea;--warn:#935f00;--warn-soft:#fbf0d9;--bad:#b3261e;--bad-soft:#fbe6e4;--info-soft:#e9ecf2}}
@@ -334,15 +391,15 @@ th{{font-size:.8rem;color:var(--muted);background:var(--subtle)}}tr:last-child t
 .stat.ok,.stat.warn,.stat.bad{{background:var(--surface)}}summary{{cursor:pointer;color:var(--muted)}}
 footer{{margin-top:48px;color:var(--muted);font-size:.85rem;border-top:1px solid var(--line);padding-top:14px}}
 </style></head><body><div class="wrap">
-<h1>Surf Analytics Status</h1><p class="muted">Erzeugt am {generated} aus git und GitHub. Nicht von Hand bearbeiten, neu erzeugen.</p>
+<h1>{title}</h1><p class="muted">Generated {generated} from git and GitHub. Do not edit by hand; regenerate it.</p>
 {warning}<div class="stats">{stats}</div>
 <h2>Deployment</h2>{deploy}
-<h2>Offene Pull Requests</h2>{prs}
-<h2>Offene Issues</h2>{issues}
-<h2>Aktive Pläne</h2>{plans}
+<h2>Open pull requests</h2>{prs}
+<h2>Open issues</h2>{issues}
+<h2>Active plans</h2>{plans}
 <h2>Dependabot</h2>{bots}
-<h2>Lokal</h2>{local}
-<footer>Erzeugt von <code>.agents/skills/status-overview/render.py</code>.</footer>
+<h2>Local</h2>{local}
+<footer>Generated by the <code>status-overview</code> skill.</footer>
 </div></body></html>
 """
 

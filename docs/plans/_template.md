@@ -33,3 +33,7 @@
 - [ ] {{BEHAVIORAL_CRITERION}}
 - [ ] Relevant current documentation and decision records are updated.
 - [ ] Required verification passes.
+
+## Completion Outcome
+
+<!-- Complete this only when retaining the plan as useful execution history. -->
