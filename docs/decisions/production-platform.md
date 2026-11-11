@@ -1,6 +1,6 @@
 # Production Platform
 
-**Last reviewed:** 2026-10-03
+**Last reviewed:** 2026-11-11
 **Status:** Accepted
 
 ## Context
@@ -37,6 +37,8 @@ changing existing logging, returns, batch continuation, or retry behavior.
 Handlers that raise or retry receive no manual capture. Existing specific
 missing-record handlers and no-data returns remain quiet.
 
+Production deploys run only from a release tag or a manual workflow dispatch.
+The owner keeps this trigger without an additional GitHub environment approval.
 Protected deployment scripts are installed manually from the reviewed release.
 Required post-deploy setup failures stop the workflow; recovery remains a manual
 operator action. The current script stops the stack before building its

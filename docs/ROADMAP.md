@@ -27,7 +27,7 @@ A personal surf analytics platform that differentiates from typical surf apps by
 **Status**: Mostly complete
 
 ### Remaining
-- [ ] **Users app test expansion** — expand auth-flow, email-verification and settings coverage in coordination with the [hardening plan](plans/2026-06-13-hardening.md)
+- [ ] **Users app test expansion** — expand auth-flow, email-verification and settings coverage; verification-link expiry and account enumeration are tracked in #137 and #138
 - [ ] **Weather service edge case tests** — API errors, rate limits, null handling; production forecast failures are tracked in #110
 
 ---
