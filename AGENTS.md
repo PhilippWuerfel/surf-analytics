@@ -29,6 +29,8 @@ changes what an agent does.
   an unrun required check is missing evidence, not a pass.
 - Update the governing specification, architecture section, or decision in the
   same change as the behavior.
+- Place task worktrees in `.worktrees/<task>/` under the primary checkout. They
+  isolate checkout and branch state, not external services or data.
 
 ## Commands
 
