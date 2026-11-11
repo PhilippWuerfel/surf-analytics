@@ -109,8 +109,9 @@ smoke tests. Run these deliberately for provider-adapter or relevant dependency
 changes, not as a routine edit/test loop. Selected live tests fail on provider
 errors; an unavailable provider is not a skipped success. Application parsing,
 normalization, errors and persistence use synthetic responses in the normal
-suite. See [testing guidance](docs/agent-rules/testing.md) for markers and direct
-pytest invocation. “All” means all tests in the configured Django environment,
+suite. See [`AGENTS.md`](AGENTS.md#invariants-the-code-does-not-show) for the
+markers; from `services/surfhub`, `uv run pytest --run-live-providers -m live_provider`
+runs only the live smoke tests. “All” means all tests in the configured Django environment,
 not provisioning services or running every CI job.
 
 For PostgreSQL coverage, point `POSTGRES_HOST`, `POSTGRES_DB`, `POSTGRES_USER`,
@@ -164,8 +165,3 @@ Production can report unhandled server-side Django and Celery exceptions to
 Sentry by setting `SENTRY_DSN`. It is disabled when the variable is empty.
 Request bodies, local variables, application logs, and default PII collection
 are disabled.
-
-## Tools
-
-- https://github.com/cyberjunky/python-garminconnect
-- https://github.com/tcgoetz/GarminDB

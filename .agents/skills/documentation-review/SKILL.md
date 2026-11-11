@@ -10,8 +10,7 @@ metadata:
 # Documentation Review
 
 Review only the documentation affected by the current change and its canonical
-sources. Read `AGENTS.md`, the always-on rules, and
-`docs/agent-rules/documentation.md` first.
+sources. Read the knowledge-ownership section of `AGENTS.md` first.
 
 ## Review
 

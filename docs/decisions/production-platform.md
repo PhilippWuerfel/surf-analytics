@@ -75,7 +75,7 @@ exhaustive audit or a scanner suppression policy.
 Take suitable published fixes through ordinary dependency maintenance and check
 the affected paths. Reassess when inputs/network paths change or a relevant
 advisory establishes a reachable defect, following the
-[security assessment rules](../agent-rules/security.md#assessing-security-findings).
+[security assessment preference](../../AGENTS.md#working-preferences).
 The owner remains responsible for release decisions; this disposition is not a
 blanket risk waiver or proof of production exposure.
 

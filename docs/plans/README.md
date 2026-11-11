@@ -3,7 +3,7 @@
 Repository plans coordinate concrete work that is long-running, interruptible,
 or needs coordination beyond the current task. Use the current session or an
 issue for focused work. The complete boundary between document types is defined
-in the [documentation ownership table](../agent-rules/documentation.md#ownership).
+in the [knowledge ownership section](../../AGENTS.md#knowledge-ownership).
 
 ## Active Plans
 

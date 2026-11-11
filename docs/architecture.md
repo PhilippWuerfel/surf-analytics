@@ -50,7 +50,7 @@ same Django image for Gunicorn, Celery workers, Beat, and Flower on one host.
 | `services/surfhub/theme/static_src/` | Tailwind source, first-party JavaScript, and downloaded browser dependencies |
 | `prototypes/` | Disposable analysis and provider experiments; not production code |
 | `scripts/` | Backup and production deployment operations |
-| `docs/` | Current product, architecture, rationale, plans, and engineering rules |
+| `docs/` | Current product, architecture, rationale, and plans |
 
 ## Boundaries
 
