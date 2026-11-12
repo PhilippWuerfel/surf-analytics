@@ -287,15 +287,15 @@ _TRACKING_CONVERT_FIELDS = [
 ]
 
 
-def _warn_if_overlap(
-    request: HttpRequest,
+def _reject_overlap(
+    form,
     user,
     spot,
     start_dt,
     duration=None,
     exclude_id: int | None = None,
 ) -> bool:
-    """Check for overlapping session. If found, add warning message."""
+    """Add a form error linking an overlapping session, if one exists."""
     overlap = find_overlapping_session(
         user=user,
         spot=spot,
@@ -305,8 +305,8 @@ def _warn_if_overlap(
     )
     if overlap:
         url = reverse("surf:session_detail", args=[overlap.id])
-        messages.warning(
-            request,
+        form.add_error(
+            None,
             mark_safe(  # noqa: S308 — url from reverse(), safe
                 f"A session already exists in this time range"
                 f' — <a href="{url}" class="underline font-medium">view existing session</a>.'
@@ -425,18 +425,16 @@ def session_create(request: HttpRequest, spot_id: int) -> HttpResponse:
             session.user = request.user
             session.datetime = localize_to_utc(session.datetime, spot)
 
-            if _warn_if_overlap(
-                request,
+            if not _reject_overlap(
+                form,
                 request.user,
                 spot,
                 session.datetime,
                 duration=session.elapsed_time or session.session_time,
             ):
+                session.save()
+                messages.success(request, f"Session added to {spot.name} successfully.")
                 return redirect("surf:spot_detail", spot_id=spot.id)
-
-            session.save()
-            messages.success(request, f"Session added to {spot.name} successfully.")
-            return redirect("surf:spot_detail", spot_id=spot.id)
     else:
         form = SurfSessionForm()
 
@@ -464,19 +462,17 @@ def session_edit(request: HttpRequest, session_id: int) -> HttpResponse:
             obj = form.save(commit=False)
             obj.datetime = localize_to_utc(obj.datetime, session.surfspot)
 
-            if _warn_if_overlap(
-                request,
+            if not _reject_overlap(
+                form,
                 request.user,
                 session.surfspot,
                 obj.datetime,
                 duration=obj.elapsed_time or obj.session_time,
                 exclude_id=session.pk,
             ):
+                obj.save()
+                messages.success(request, "Session updated successfully.")
                 return redirect("surf:session_detail", session_id=session.id)
-
-            obj.save()
-            messages.success(request, "Session updated successfully.")
-            return redirect("surf:session_detail", session_id=session.id)
     else:
         form = SurfSessionForm(instance=session)
         form.initial["datetime"] = format_local_datetime(session.datetime, spot_tz)
@@ -882,23 +878,19 @@ def convert_spot_check_to_session(
             session.user = request.user
             session.datetime = localize_to_utc(session.datetime, spot)
 
-            if _warn_if_overlap(
-                request,
+            if not _reject_overlap(
+                form,
                 request.user,
                 spot,
                 session.datetime,
                 duration=session.elapsed_time or session.session_time,
             ):
-                return redirect(
-                    "surf:convert_spot_check_to_session", spot_check_id=spot_check.id
+                session.save()
+                spot_check.delete()
+                messages.success(
+                    request, f"Spot check converted to session at {spot.name}."
                 )
-
-            session.save()
-            spot_check.delete()
-            messages.success(
-                request, f"Spot check converted to session at {spot.name}."
-            )
-            return redirect("surf:session_detail", session_id=session.id)
+                return redirect("surf:session_detail", session_id=session.id)
     else:
         form = SurfSessionForm(
             initial={
