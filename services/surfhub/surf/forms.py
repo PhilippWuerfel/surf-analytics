@@ -213,7 +213,36 @@ class SurfSpotCheckForm(forms.ModelForm):
         }
 
 
-class SurfSpotEditForm(forms.ModelForm):
+class _OwnerScopedSpotUniquenessMixin:
+    """Report a duplicate of the owner's own spot as a normal form error.
+
+    The database constraint includes ``created_by``, which is not a form field,
+    so Django's model validation skips it.
+    """
+
+    def __init__(self, *args, owner=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.owner = owner
+
+    def clean(self):
+        cleaned_data = super().clean()
+        owner = self.owner or self.instance.created_by
+        name = cleaned_data.get("name")
+        latitude = cleaned_data.get("latitude", self.instance.latitude)
+        longitude = cleaned_data.get("longitude", self.instance.longitude)
+        if owner is None or not name or latitude is None or longitude is None:
+            return cleaned_data
+        duplicates = SurfSpot.objects.filter(
+            created_by=owner, name=name, latitude=latitude, longitude=longitude
+        ).exclude(pk=self.instance.pk)
+        if duplicates.exists():
+            self.add_error(
+                "name", "You already have a spot with this name at these coordinates."
+            )
+        return cleaned_data
+
+
+class SurfSpotEditForm(_OwnerScopedSpotUniquenessMixin, forms.ModelForm):
     """Form for editing existing surf spots (excludes latitude and longitude)."""
 
     class Meta:
@@ -261,7 +290,7 @@ class SurfSpotEditForm(forms.ModelForm):
         }
 
 
-class SurfSpotCreateForm(forms.ModelForm):
+class SurfSpotCreateForm(_OwnerScopedSpotUniquenessMixin, forms.ModelForm):
     """Form for creating new surf spots."""
 
     class Meta:

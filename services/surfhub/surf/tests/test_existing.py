@@ -545,24 +545,24 @@ def base_spot_data():
 # UniqueConstraint tests using pytest parametrize
 @pytest.mark.django_db
 class TestSurfSpotUniqueConstraint:
-    """Test UniqueConstraint: name+latitude+longitude must be globally unique."""
+    """Test UniqueConstraint: owner+name+latitude+longitude must be unique."""
 
     def test_cannot_create_duplicate_name_and_coordinates(self, user1, base_spot_data):
-        """Same name and coordinates cannot be created twice (globally)."""
+        """The same owner cannot create the same name and coordinates twice."""
         spot1 = SurfSpot.objects.create(**base_spot_data, created_by=user1)
         assert spot1.name == "Test Beach"
 
         with pytest.raises(IntegrityError):
             SurfSpot.objects.create(**base_spot_data, created_by=user1)
 
-    def test_different_users_cannot_create_same_name_at_same_location(
+    def test_different_users_can_create_same_name_at_same_location(
         self, user1, user2, base_spot_data
     ):
-        """Different users cannot create spots with same name at same coordinates."""
+        """Uniqueness is scoped to the owner, so another user's spot does not block."""
         SurfSpot.objects.create(**base_spot_data, created_by=user1)
 
-        with pytest.raises(IntegrityError):
-            SurfSpot.objects.create(**base_spot_data, created_by=user2)
+        spot2 = SurfSpot.objects.create(**base_spot_data, created_by=user2)
+        assert spot2.created_by == user2
 
     def test_same_name_different_coordinates_is_allowed(self, user1, base_spot_data):
         """Same name is allowed if coordinates differ."""
@@ -609,8 +609,8 @@ class TestSurfSpotUniqueConstraint:
         [
             # Same name, different users, different coords - OK
             ("Ericeira", "Ericeira", 40.0, -8.0, False),
-            # Same name, different users, same coords - FAIL
-            ("Sagres", "Sagres", 39.4158, -9.4161, True),
+            # Same name, different users, same coords - OK (owner-scoped)
+            ("Sagres", "Sagres", 39.4158, -9.4161, False),
         ],
     )
     def test_multiple_spot_names_different_users(
@@ -679,13 +679,11 @@ class TestSurfSpotUniqueConstraint:
             assert spot1.id != spot2.id
 
     def test_spot_without_created_by_field(self, base_spot_data):
-        """Test creating spots without created_by (still subject to name+coords constraint)."""
+        """Ownerless spots are not deduplicated: NULL owners are distinct."""
         spot1 = SurfSpot.objects.create(**base_spot_data)
+        spot2 = SurfSpot.objects.create(**base_spot_data)
         assert spot1.created_by is None
-
-        # Same name + same coords must fail even without created_by
-        with pytest.raises(IntegrityError):
-            SurfSpot.objects.create(**base_spot_data)
+        assert spot2.created_by is None
 
     def test_spot_without_created_by_different_coords(self, base_spot_data):
         """Spots without created_by can share name if coords differ."""

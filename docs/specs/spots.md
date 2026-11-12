@@ -1,6 +1,6 @@
 # Spots
 
-**Last reviewed:** 2026-09-04
+**Last reviewed:** 2026-11-11
 
 ## Scope
 
@@ -8,7 +8,10 @@ Surf-location identity, visibility, ownership, and user-specific spot data.
 
 ## Behavior
 
-- The combination of spot name, latitude, and longitude is globally unique.
+- The combination of owner, spot name, latitude, and longitude is unique. Another
+  user's spot at the same name and coordinates, private or public, neither
+  blocks creating or renaming a spot nor is revealed by it; an owner's own
+  duplicate is rejected with a form error.
 - Spots created through the application are private by default and owned by the
   creating user.
 - Coordinates are selected when a spot is created and are not editable through

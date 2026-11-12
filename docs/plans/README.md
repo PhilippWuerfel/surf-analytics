@@ -10,7 +10,7 @@ in the [knowledge ownership section](../../AGENTS.md#knowledge-ownership).
 | Plan | Date | Status |
 |---|---|---|
 | [HTMX 1.9.12 to 2.0.11](2026-10-02-htmx-2-upgrade.md) | 2026-10-02 | Proposed; awaiting owner approval |
-| [Workflow-adoption product decisions](2026-09-03-workflow-adoption-findings.md) | 2026-09-03 | Deferred; owner revisits after the current cleanup |
+| [Workflow-adoption product decision](2026-09-03-workflow-adoption-findings.md) | 2026-09-03 | Deferred; manual-session merge intent after spot uniqueness lands |
 
 ## Lifecycle
 
