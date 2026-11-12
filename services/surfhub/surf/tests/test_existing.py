@@ -2622,11 +2622,11 @@ class SurfSpotCheckViewsTest(TestCase):
                 "crowd_rating": 2,
                 "comment": "Overlapping conversion must not save",
             },
-            follow=True,
         )
 
-        assert response.redirect_chain == [(url, 302)]
+        assert response.status_code == 200
         self.assertContains(response, "A session already exists in this time range")
+        self.assertContains(response, "Overlapping conversion must not save")
         self.assertContains(
             response, reverse("surf:session_detail", args=[existing.pk])
         )

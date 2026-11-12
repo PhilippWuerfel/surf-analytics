@@ -44,7 +44,8 @@ def find_overlapping_session(
     """Find an existing session whose time range overlaps with the given time.
 
     Overlap is detected when:
-    - The given start_dt falls within a candidate's [datetime, datetime + elapsed_time]
+    - The given start_dt equals a candidate's datetime
+    - OR the given start_dt falls within a candidate's [datetime, datetime + elapsed_time]
     - OR a candidate's datetime falls within [start_dt, start_dt + duration]
 
     Returns the overlapping session or None.
@@ -73,6 +74,10 @@ def _sessions_overlap(
     """Check if a time range overlaps with a candidate session."""
     c_start = candidate.datetime
     c_duration = candidate.elapsed_time or candidate.session_time
+
+    # Identical start times always collide, even without any duration
+    if c_start == start_dt:
+        return True
 
     # Check if start_dt falls within candidate's range
     if c_duration is not None:

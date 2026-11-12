@@ -1,6 +1,6 @@
 # Surf Logs
 
-**Last reviewed:** 2026-10-03
+**Last reviewed:** 2026-11-12
 
 ## Scope
 
@@ -25,8 +25,12 @@ handling.
 - An imported activity within five minutes of, or overlapping, an untracked
   manual session adds tracking data to that session. A near-duplicate that
   already has tracking data is updated only when update mode is selected.
-- Overlapping manual sessions are not merged automatically. The user is warned
-  instead.
+- Only the Garmin import enriches existing sessions. Manual session create,
+  edit, and spot-check conversion never merge: a session that overlaps an
+  existing one, or starts at the same time, is rejected with a form error that
+  keeps the entered values and links the existing session. A session without a
+  duration overlaps only by identical start time or by falling inside another
+  session's duration.
 
 ## Related Documentation
 
