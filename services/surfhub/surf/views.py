@@ -530,7 +530,7 @@ def session_bulk_delete(request: HttpRequest) -> HttpResponse:
 def spot_create(request: HttpRequest) -> HttpResponse:
     """Create a new surf spot."""
     if request.method == "POST":
-        form = SurfSpotCreateForm(request.POST)
+        form = SurfSpotCreateForm(request.POST, owner=request.user)
         if form.is_valid():
             spot = form.save(commit=False)
             spot.created_by = request.user

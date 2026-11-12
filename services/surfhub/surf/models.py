@@ -84,8 +84,8 @@ class SurfSpot(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=["name", "latitude", "longitude"],
-                name="unique_spot_name_location",
+                fields=["created_by", "name", "latitude", "longitude"],
+                name="unique_spot_owner_name_location",
             ),
         ]
 
