@@ -32,8 +32,11 @@ changes what an agent does.
   an unrun required check is missing evidence, not a pass.
 - Update the governing specification, architecture section, or decision in the
   same change as the behavior.
-- Place task worktrees in `.worktrees/<task>/` under the primary checkout. They
-  isolate checkout and branch state, not external services or data.
+- Work in the primary checkout on a new branch from freshly fetched
+  `origin/main`. For larger tasks, propose isolated subtasks in
+  `.worktrees/<task>/` branched from the task branch; bring finished subtasks
+  in uncommitted with `git merge --squash`, then remove the worktree. Worktrees
+  run `make check` only; app and UI checks run in the primary checkout.
 - Write shared documentation in English.
 
 ## Commands
