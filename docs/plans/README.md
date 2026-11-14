@@ -9,7 +9,7 @@ in the [knowledge ownership section](../../AGENTS.md#knowledge-ownership).
 
 | Plan | Date | Status |
 |---|---|---|
-| [Tide phase interpolation fix](2026-11-11-tide-phase-interpolation.md) | 2026-11-11 | Proposed; implementation 2026-11-12 |
+| [Tide phase interpolation fix](2026-11-11-tide-phase-interpolation.md) | 2026-11-11 | Implemented; production correction pending |
 | [HTMX 1.9.12 to 2.0.11](2026-10-02-htmx-2-upgrade.md) | 2026-10-02 | Proposed; awaiting owner approval |
 | [Workflow-adoption product decision](2026-09-03-workflow-adoption-findings.md) | 2026-09-03 | Deferred; manual-session merge intent after spot uniqueness lands |
 
