@@ -42,11 +42,16 @@ def extract_constituents(lat, lon, model_dir):
         # Interpolate the complex constant, not amplitude and phase separately:
         # phase wraps at 359°/0°, where a linear phase average lands near 180°.
         amplitude = subset["amplitude"].values.astype(np.float64)
-        phase_rad = np.radians(subset["phase"].values.astype(np.float64))
+        phase = subset["phase"].values.astype(np.float64)
+        # FES marks some cells without data as amplitude = phase = 0 instead of
+        # NaN; like pyTMD, treat them as invalid (#151).
+        valid = np.isfinite(amplitude) & np.isfinite(phase)
+        valid &= (amplitude != 0) | (phase != 0)
+        phase_rad = np.radians(phase)
         grid = (subset.lat.values, subset.lon.values)
         point = np.array([[lat, lon_360]])
-        real = _interpolate(grid, amplitude * np.cos(phase_rad), point)
-        imag = _interpolate(grid, -amplitude * np.sin(phase_rad), point)
+        real = _interpolate(grid, amplitude * np.cos(phase_rad), valid, point)
+        imag = _interpolate(grid, -amplitude * np.sin(phase_rad), valid, point)
 
         if np.isnan(real) or np.isnan(imag):
             continue
@@ -57,12 +62,21 @@ def extract_constituents(lat, lon, model_dir):
     return constants
 
 
-def _interpolate(grid, values, point):
-    """Bilinear value at ``point``; NaN outside the grid or next to a NaN cell."""
-    interp = RegularGridInterpolator(
-        grid, values, bounds_error=False, fill_value=np.nan
-    )
-    return float(interp(point)[0])
+def _interpolate(grid, values, valid, point):
+    """Bilinear value at ``point`` over the valid neighbouring cells.
+
+    Invalid cells are left out and the weights of the valid ones renormalised.
+    NaN outside the grid or when no neighbouring cell is valid.
+    """
+
+    def bilinear(v):
+        interp = RegularGridInterpolator(grid, v, bounds_error=False, fill_value=0.0)
+        return float(interp(point)[0])
+
+    weight = bilinear(valid.astype(np.float64))
+    if weight <= 0:
+        return np.nan
+    return bilinear(np.where(valid, values, 0.0)) / weight
 
 
 def predict_tide_heights(constituents_dict, start_utc, days=8, resolution_min=10):
