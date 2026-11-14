@@ -1,4 +1,3 @@
-import cmath
 import glob
 import logging
 import os
@@ -40,30 +39,30 @@ def extract_constituents(lat, lon, model_dir):
         ).load()
         ds.close()
 
-        amp_interp = RegularGridInterpolator(
-            (subset.lat.values, subset.lon.values),
-            subset["amplitude"].values,
-            bounds_error=False,
-            fill_value=np.nan,
-        )
-        phase_interp = RegularGridInterpolator(
-            (subset.lat.values, subset.lon.values),
-            subset["phase"].values,
-            bounds_error=False,
-            fill_value=np.nan,
-        )
+        # Interpolate the complex constant, not amplitude and phase separately:
+        # phase wraps at 359°/0°, where a linear phase average lands near 180°.
+        amplitude = subset["amplitude"].values.astype(np.float64)
+        phase_rad = np.radians(subset["phase"].values.astype(np.float64))
+        grid = (subset.lat.values, subset.lon.values)
+        point = np.array([[lat, lon_360]])
+        real = _interpolate(grid, amplitude * np.cos(phase_rad), point)
+        imag = _interpolate(grid, -amplitude * np.sin(phase_rad), point)
 
-        a = float(amp_interp(np.array([[lat, lon_360]]))[0])
-        p = float(phase_interp(np.array([[lat, lon_360]]))[0])
-
-        if np.isnan(a) or np.isnan(p):
+        if np.isnan(real) or np.isnan(imag):
             continue
 
-        c = a * cmath.exp(-1j * p * cmath.pi / 180)
-        constants[cons_name] = [c.real, c.imag]
+        constants[cons_name] = [real, imag]
 
     logger.info("Extracted %d constituents for (%.4f, %.4f)", len(constants), lat, lon)
     return constants
+
+
+def _interpolate(grid, values, point):
+    """Bilinear value at ``point``; NaN outside the grid or next to a NaN cell."""
+    interp = RegularGridInterpolator(
+        grid, values, bounds_error=False, fill_value=np.nan
+    )
+    return float(interp(point)[0])
 
 
 def predict_tide_heights(constituents_dict, start_utc, days=8, resolution_min=10):

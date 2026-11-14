@@ -1,7 +1,7 @@
 # Tide Phase Interpolation Fix
 
 **Date:** 2026-11-11
-**Status:** Proposed; implementation scheduled for 2026-11-12
+**Status:** Implemented in the PR for #146; production correction pending owner approval
 
 ## Outcome
 
@@ -80,10 +80,17 @@ that partial datasets and spots without coverage need no handling now.
 4. Update `docs/decisions/weather-data.md` and `docs/architecture.md`, then
    delete this plan in the same PR, unless operator steps are still open.
    Verification: documentation review.
-5. After the owner merges and deploys, the operator runs
-   `manage.py extract_tide_constituents --all` (production; needs approval).
-   The next 02:15 UTC backfill restores past dates. A spot check of Laredo's
-   predictions confirms the corrected range.
+5. After the owner merges and deploys, the operator runs the reusable
+   procedure "Correcting stored tide data" in
+   `docs/production-deployment-guide.md` (production; needs approval):
+   note the start time, `extract_tide_constituents --all` (locally about two
+   hours for 137 spots), run `backfill_tide_predictions` once
+   `verify_tide_predictions` lists no spot as extracted before the start time,
+   then `verify_tide_predictions --extracted-since <start time>` must report
+   `OK`. Spot check: the stored real parts of `mn4` and `ms4` for Playa de
+   Laredo and Laredo turn negative (locally from about +1.6 to -1.0 to -1.3
+   cm); Praia de Ribeira d'Ilhas keeps its values to 0.01 cm.
+   Then delete this plan and close #146.
 
 ## Risks And Open Questions
 
@@ -98,9 +105,9 @@ that partial datasets and spots without coverage need no handling now.
 
 ## Completion Criteria
 
-- [ ] Constituents at a 359°/0° wrap are interpolated correctly (regression
+- [x] Constituents at a 359°/0° wrap are interpolated correctly (regression
   test).
-- [ ] Re-extraction leaves no predictions from old constants.
-- [ ] `docs/decisions/weather-data.md` and `docs/architecture.md` are updated.
-- [ ] `make check` and `make test-postgres` pass.
+- [x] Re-extraction leaves no predictions from old constants.
+- [x] `docs/decisions/weather-data.md` and `docs/architecture.md` are updated.
+- [x] `make check` and `make test-postgres` pass.
 - [ ] Production re-extraction is done after approval, and #146 is closed.
