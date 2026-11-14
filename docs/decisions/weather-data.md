@@ -30,6 +30,13 @@ Tide constituent extraction:
   and phase separately is wrong where neighbouring phases straddle 359°/0°:
   the averaged phase lands near 180° and flips the constituent (#146; up to
   15 cm in predicted height at Hvide Sande and 8 cm at Playa de Laredo).
+- Cells without data are left out of the interpolation and the weights of the
+  valid neighbours renormalised. FES marks some such cells with amplitude and
+  phase 0 instead of NaN; pyTMD masks them too. Counted as real zeros, an
+  isolated fill cell roughly halved the tide range at Hvide Sande (#151). A
+  constituent is skipped only when none of the four neighbouring cells is valid.
+  Renormalised weights stay closer to the surrounding grid than pyTMD's
+  optional nearest-neighbour extrapolation and need no cutoff.
 - Prediction uses `corrections="OTIS"` without minor-constituent inference.
   Switching to `corrections="FES"` or `infer_minor` changes heights by up to
   about 8 cm at Ericeira and needs its own evaluation.
