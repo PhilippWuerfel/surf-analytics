@@ -231,7 +231,7 @@ def _as_amp_phase(constant):
 
 
 class TestExtractConstituents:
-    """extract_constituents interpolates the complex constant (#146)."""
+    """extract_constituents interpolates the complex constant over valid cells."""
 
     def test_phase_wrap_interpolates_through_zero(self, tmp_path):
         from weather.tide import extract_constituents
@@ -304,15 +304,67 @@ class TestExtractConstituents:
         assert constants["o1"][0] == pytest.approx(expected.real, abs=1e-4)
         assert constants["o1"][1] == pytest.approx(expected.imag, abs=1e-4)
 
-    def test_constituent_with_nan_neighbor_is_skipped(self, tmp_path):
+    def test_fill_cell_is_left_out(self, tmp_path):
+        from weather.tide import extract_constituents
+
+        # FES marks some cells without data as 0/0 (#151). Counting the cell as
+        # a real zero would pull the amplitude down to 7.5.
+        _write_fes_file(tmp_path, "m2", [[10, 10], [10, 0]], [[30, 30], [30, 0]])
+
+        amp, phase = _as_amp_phase(
+            extract_constituents(10.05, 20.05, str(tmp_path))["m2"]
+        )
+
+        assert amp == pytest.approx(10.0, abs=1e-4)
+        assert phase == pytest.approx(30.0, abs=1e-4)
+
+    @pytest.mark.parametrize("fill", [(0, 0), (np.nan, np.nan)], ids=["zero", "nan"])
+    def test_invalid_cell_renormalises_weights(self, tmp_path, fill):
+        from weather.tide import extract_constituents
+
+        amps = [[3, 5], [7, fill[0]]]
+        phases = [[10, 80], [200, fill[1]]]
+        _write_fes_file(tmp_path, "o1", amps, phases)
+
+        constants = extract_constituents(10.025, 20.075, str(tmp_path))
+
+        wy, wx = 0.25, 0.75
+        weights = [(1 - wy) * (1 - wx), (1 - wy) * wx, wy * (1 - wx)]
+        corners = [3 * np.exp(-1j * np.radians(10)), 5 * np.exp(-1j * np.radians(80))]
+        corners.append(7 * np.exp(-1j * np.radians(200)))
+        expected = sum(w * c for w, c in zip(weights, corners, strict=True))
+        expected /= sum(weights)
+        assert constants["o1"][0] == pytest.approx(expected.real, abs=1e-4)
+        assert constants["o1"][1] == pytest.approx(expected.imag, abs=1e-4)
+
+    def test_zero_amplitude_with_phase_is_data(self, tmp_path):
+        from weather.tide import extract_constituents
+
+        # Only amplitude and phase both zero mark a fill cell.
+        _write_fes_file(tmp_path, "m2", [[10, 10], [10, 0]], [[30, 30], [30, 30]])
+
+        amp, _ = _as_amp_phase(extract_constituents(10.05, 20.05, str(tmp_path))["m2"])
+
+        assert amp == pytest.approx(7.5, abs=1e-4)
+
+    def test_constituent_without_valid_neighbor_is_skipped(self, tmp_path):
         from weather.tide import extract_constituents
 
         _write_fes_file(tmp_path, "m2", [[10, 10], [10, 10]], [[0, 0], [0, 0]])
-        _write_fes_file(tmp_path, "n2", [[10, np.nan], [10, 10]], [[0, np.nan], [0, 0]])
+        _write_fes_file(
+            tmp_path, "n2", [[0, np.nan], [0, np.nan]], [[0, np.nan], [0, np.nan]]
+        )
 
         constants = extract_constituents(10.05, 20.05, str(tmp_path))
 
         assert set(constants) == {"m2"}
+
+    def test_point_on_fill_cell_is_skipped(self, tmp_path):
+        from weather.tide import extract_constituents
+
+        _write_fes_file(tmp_path, "m2", [[10, 10], [10, 0]], [[30, 30], [30, 0]])
+
+        assert extract_constituents(10.1, 20.1, str(tmp_path)) == {}
 
     def test_point_outside_grid_is_skipped(self, tmp_path):
         from weather.tide import extract_constituents
