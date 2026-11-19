@@ -4,12 +4,15 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
+# Only superseded pull request pushes cancel each other. Other runs, including
+# calls from the deploy workflow, get a per-run group and are never cancelled.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 env:
@@ -20,7 +23,7 @@ env:
 jobs:
   fast:
     name: Lint and fast tests
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -48,7 +51,7 @@ jobs:
 
   postgres:
     name: PostgreSQL migrations and tests
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
@@ -98,7 +101,7 @@ jobs:
 
   image:
     name: Production image build
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

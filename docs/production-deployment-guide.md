@@ -55,11 +55,11 @@ github-actions ALL=(root) NOPASSWD: /opt/deployment-scripts/deploy-production.sh
 
 **GitHub Actions Workflow ([`deploy-production.yml`](../.github/workflows/deploy-production.yml)):**
 
-Version-tag pushes and manual dispatch run the test job before deployment.
-Use an existing release tag for manual dispatch; refs must match
-`vMAJOR.MINOR.PATCH` with an optional alphanumeric suffix such as `-rc1`.
-Ordinary PR verification is separate in [`ci.yml`](../.github/workflows/ci.yml)
-and cannot deploy.
+Version-tag pushes and manual dispatch first run the same validation as pull
+requests by calling [`ci.yml`](../.github/workflows/ci.yml) as a reusable
+workflow, and deploy only if it passes. Use an existing release tag for manual
+dispatch; refs must match `vMAJOR.MINOR.PATCH` with an optional alphanumeric
+suffix such as `-rc1`. `ci.yml` on its own cannot deploy.
 
 1. **Pre-Deploy Stage** - Runs as `github-actions` user
    ```bash
