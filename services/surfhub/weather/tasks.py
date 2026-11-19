@@ -378,11 +378,18 @@ TIDE_EXTRACTION_DELAY_SECONDS = 30  # Stagger between per-spot extraction tasks 
 
 @shared_task(bind=True, max_retries=2, default_retry_delay=60)
 def extract_tide_for_spot(self, spot_id):
-    """Extract FES2022b harmonic constants for a spot and store in TideConstituent."""
+    """Extract FES2022b harmonic constants for a spot and store in TideConstituent.
+
+    Storing new constants deletes the spot's existing predictions, which came
+    from the previous constants. The next 8 days are recomputed right away;
+    past session and spot-check dates are refilled by the daily backfill.
+    """
     try:
+        from django.db import transaction
+
         from surf.models import SurfSpot
 
-        from .models import TideConstituent
+        from .models import TideConstituent, TidePrediction
         from .tide import extract_constituents
 
         spot = SurfSpot.objects.get(id=spot_id)
@@ -393,12 +400,19 @@ def extract_tide_for_spot(self, spot_id):
             float(spot.latitude), float(spot.longitude), model_dir
         )
 
-        TideConstituent.objects.update_or_create(
-            surfspot=spot,
-            defaults={"data": constants},
-        )
+        with transaction.atomic():
+            TideConstituent.objects.update_or_create(
+                surfspot=spot,
+                defaults={"data": constants},
+            )
+            deleted, _ = TidePrediction.objects.filter(surfspot=spot).delete()
 
-        logger.info("Stored %d tide constituents for %s", len(constants), spot.name)
+        logger.info(
+            "Stored %d tide constituents for %s, deleted %d stale predictions",
+            len(constants),
+            spot.name,
+            deleted,
+        )
         compute_tide_for_spot.delay(spot_id)
         return {
             "status": "success",
@@ -503,18 +517,44 @@ def compute_tide_for_spot(self, spot_id, days=8):
         raise self.retry(exc=e) from e
 
 
+TIDE_GRID_POINTS_PER_DAY = 24 * 6  # 10-minute grid, 00:00 to 23:50
+
+
+def has_full_tide_day(spot_id, day):
+    """Whether a spot has predictions for every 10-minute grid point of a UTC day.
+
+    A one-day prediction also stores the next day's 00:00 point, so a day with
+    only that row is not covered yet.
+    """
+    from datetime import UTC, datetime, timedelta
+
+    from .models import TidePrediction
+
+    start = datetime(day.year, day.month, day.day, tzinfo=UTC)
+    return (
+        TidePrediction.objects.filter(
+            surfspot_id=spot_id,
+            datetime__gte=start,
+            datetime__lt=start + timedelta(days=1),
+            datetime__minute__in=range(0, 60, 10),
+            datetime__second=0,
+        ).count()
+        >= TIDE_GRID_POINTS_PER_DAY
+    )
+
+
 @shared_task
 def compute_tide_for_date(spot_id, date_str):
     """Predict tide heights for a spot on a specific date.
 
     Pure math from stored harmonic constants — no external API calls.
-    Idempotent: skips if predictions already exist for the (spot, date).
+    Idempotent: skips if the (spot, date) already has a full day of predictions.
     """
     from datetime import UTC, date, datetime
 
     from surf.models import SurfSpot
 
-    from .models import TideConstituent, TidePrediction
+    from .models import TideConstituent
 
     target_date = date.fromisoformat(date_str)
 
@@ -529,9 +569,7 @@ def compute_tide_for_date(spot_id, date_str):
     except TideConstituent.DoesNotExist:
         return {"status": "skipped", "reason": "no_constituents"}
 
-    if TidePrediction.objects.filter(
-        surfspot_id=spot_id, datetime__date=target_date
-    ).exists():
+    if has_full_tide_day(spot_id, target_date):
         return {"status": "skipped", "reason": "already_exists"}
 
     start_utc = datetime(
@@ -561,15 +599,16 @@ def _get_log_spot_dates():
 def backfill_tide_predictions():
     """Compute historical tide predictions for all session and spot check dates.
 
-    Finds (spot, date) pairs that lack tide data, computes predictions inline
-    (pure math, ~10ms per day). Runs daily after forward predictions.
+    Finds (spot, date) pairs without a full day of tide data, computes
+    predictions inline (pure math, ~10ms per day). Runs daily after forward
+    predictions.
     """
     from collections import defaultdict
     from datetime import UTC, datetime
 
     from surf.models import SurfSpot
 
-    from .models import TideConstituent, TidePrediction
+    from .models import TideConstituent
 
     # Group dates by spot, filtered to spots with constituents
     spots_with_tides = set(
@@ -587,9 +626,7 @@ def backfill_tide_predictions():
         constituents = spot.tide_constants.data
 
         for d in dates:
-            if TidePrediction.objects.filter(
-                surfspot_id=spot_id, datetime__date=d
-            ).exists():
+            if has_full_tide_day(spot_id, d):
                 skipped += 1
                 continue
             start_utc = datetime(d.year, d.month, d.day, tzinfo=UTC)

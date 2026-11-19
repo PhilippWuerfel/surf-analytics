@@ -428,7 +428,41 @@ print(f'{TideConstituent.objects.count()} spots have tide constants')
 "
 ```
 
-**Ongoing**: `update_tide_predictions` runs daily at 2:00 UTC via Celery Beat. `cleanup_old_tide_predictions` runs at 2:30 UTC. No manual intervention needed after initial setup.
+**Ongoing**: `update_tide_predictions` runs daily at 2:00 UTC via Celery Beat, `backfill_tide_predictions` at 2:15 UTC and `cleanup_old_tide_predictions` at 2:30 UTC. No manual intervention needed after initial setup.
+
+#### Correcting stored tide data
+
+Run this after a deployed change to constituent extraction or the FES files.
+Stored constituents and every prediction derived from them are replaced; no
+other stored value is computed from tides (scores, tide phase and charts are
+calculated per request).
+
+```bash
+# 1. Note the start time (UTC), then queue re-extraction for all spots.
+#    Each spot's predictions are deleted with its new constituents and the
+#    next 8 days are recomputed. Tasks are queued 30 s apart; locally 137
+#    spots took about two hours.
+date -u +%Y-%m-%dT%H:%M:%S+00:00
+sudo docker compose -f docker-compose.prod.yml exec surfhub \
+  uv run --no-sync python manage.py extract_tide_constituents --all
+
+# 2. Once step 3 no longer lists any spot as extracted before the start time,
+#    refill past session and spot-check dates now instead of at the next
+#    2:15 UTC run.
+sudo docker compose -f docker-compose.prod.yml exec surfhub \
+  uv run --no-sync python manage.py shell -c "
+from weather.tasks import backfill_tide_predictions
+print(backfill_tide_predictions())
+"
+
+# 3. Verify: every spot extracted after the start time, every stored
+#    prediction reproduced by the current constituents, and a full day of
+#    predictions for every session and spot-check date. Exits non-zero and
+#    lists the spots otherwise; rerun step 2 if only dates are missing.
+sudo docker compose -f docker-compose.prod.yml exec surfhub \
+  uv run --no-sync python manage.py verify_tide_predictions \
+  --extracted-since <start time from step 1>
+```
 
 ### Swap
 

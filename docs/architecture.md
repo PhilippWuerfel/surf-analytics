@@ -166,6 +166,8 @@ and surf/weather chart interiors remain specialized visualization components.
 1. A worker extracts per-spot harmonic constituents from read-only FES2022b
    files when those files are available.
 2. Daily tasks calculate ten-minute tide predictions from stored constituents.
+   Re-extracting a spot replaces all of its stored predictions; the daily
+   backfill restores past session and spot-check dates.
 3. Forecast and log views combine predictions with spot-local presentation.
 
 ### Static assets
