@@ -10,47 +10,33 @@ permissions:
 
 jobs:
   test:
-    name: Run Tests & Code Quality
+    name: Run Tests & Image Build
     runs-on: ubuntu-latest
 
     services:
       postgres:
         image: postgres:18.6-alpine@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873
         env:
-          POSTGRES_PASSWORD: surfhub
           POSTGRES_USER: surfhub
-          POSTGRES_DB: surfhub_db
+          POSTGRES_PASSWORD: surfhub
+          POSTGRES_DB: surfhub_ci
         options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
+          --health-cmd "pg_isready -U surfhub -d surfhub_ci"
+          --health-interval 5s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 10
         ports:
           - 5432:5432
 
-      redis:
-        image: redis:8.10.2-alpine@sha256:3811787313eba226a2ef38658c6ccb91cd5e110edc89c37767de373120a0e5a0
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 6379:6379
-
+    # Same checks as the postgres job in ci.yml, for the exact tagged commit.
     env:
       UV_LOCKED: '1'
-      # Test database configuration (matching .envs/.app.dev)
-      DEBUG: 1
-      SECRET_KEY: foobarfoo
-      DJANGO_ALLOWED_HOSTS: localhost 127.0.0.1 [::1] 0.0.0.0
-      POSTGRES_DB: surfhub_db
+      DJANGO_SETTINGS_MODULE: surfhub.settings.testing_postgres
       POSTGRES_USER: surfhub
       POSTGRES_PASSWORD: surfhub
+      POSTGRES_DB: surfhub_ci
       POSTGRES_HOST: localhost
-      POSTGRES_PORT: 5432
-      CELERY_BROKER_URL: redis://localhost:6379/0
-      CELERY_RESULT_BACKEND: redis://localhost:6379/0
+      POSTGRES_PORT: '5432'
 
     steps:
     - name: Checkout code
@@ -69,31 +55,19 @@ jobs:
         version: '0.12.10'
         enable-cache: false
 
-    - name: Install root dependencies (ruff, dev tools)
-      run: |
-        uv sync --locked --extra dev
+    - name: Install locked service dependencies
+      run: uv sync --project services/surfhub --locked --extra test
 
-    - name: Install service dependencies
-      run: |
-        cd services/surfhub
-        uv sync --locked --extra test
+    - name: Apply real migrations to an empty database
+      working-directory: services/surfhub
+      run: uv run --no-sync python manage.py migrate --noinput
 
-    - name: Run database migrations
-      run: |
-        cd services/surfhub
-        DJANGO_SETTINGS_MODULE=surfhub.settings.development uv run --no-sync python manage.py migrate
+    - name: Check migration drift
+      working-directory: services/surfhub
+      run: uv run --no-sync python manage.py makemigrations --check --dry-run
 
-    - name: Run tests
-      run: |
-        cd services/surfhub
-        DJANGO_SETTINGS_MODULE=surfhub.settings.development uv run --no-sync pytest -m "not integration and not live_provider" --cov=. --cov-report=xml --cov-report=term
-
-    - name: Run code quality checks
-      run: |
-        echo "Checking code formatting..."
-        uv run --no-sync ruff format --check .
-        echo "Running linting checks..."
-        uv run --no-sync ruff check .
+    - name: Tests against PostgreSQL with migrations enabled
+      run: make test-postgres
 
     - name: Test Docker build
       run: |

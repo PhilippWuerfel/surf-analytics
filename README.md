@@ -125,9 +125,10 @@ The `Validate application` GitHub workflow runs on non-draft PRs and manual
 dispatch. Draft PRs are skipped until they are marked ready for review. It
 checks the fast suite, PostgreSQL 18 migrations/tests and production image
 build in separate jobs, with read-only repository permission and no deploy
-steps or production secrets. The existing tag/manual production workflow is
-separate and still uses development settings, PostgreSQL 18 and Redis 8 for its
-test job rather than the isolated PostgreSQL 18 suite. Neither workflow runs
+steps or production secrets. The tag/manual production workflow is separate; its
+test job repeats the PostgreSQL 18 migrations, migration drift check,
+`make test-postgres` and production image build for the tagged commit before
+deploying. Neither workflow runs
 live-provider smoke tests, and tag releases do not depend on provider availability.
 `make ci` is only an alias for `make check`, not a reproduction of either complete
 GitHub workflow.

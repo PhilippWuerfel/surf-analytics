@@ -55,7 +55,10 @@ github-actions ALL=(root) NOPASSWD: /opt/deployment-scripts/deploy-production.sh
 
 **GitHub Actions Workflow ([`deploy-production.yml`](../.github/workflows/deploy-production.yml)):**
 
-Version-tag pushes and manual dispatch run the test job before deployment.
+Version-tag pushes and manual dispatch run the test job before deployment. It
+checks the tagged commit like the PostgreSQL job in `ci.yml` (real migrations,
+migration drift, `make test-postgres`) and builds the production image; it does
+not lint. Tags may point at commits that are not on `main`.
 Use an existing release tag for manual dispatch; refs must match
 `vMAJOR.MINOR.PATCH` with an optional alphanumeric suffix such as `-rc1`.
 Ordinary PR verification is separate in [`ci.yml`](../.github/workflows/ci.yml)
