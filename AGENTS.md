@@ -15,8 +15,6 @@ changes what an agent does.
 - Change behavior or boundaries in a way that conflicts with a specification,
   `docs/architecture.md`, or an accepted decision.
 - Depart from an approved active plan.
-- Commit, push, publish, release, deploy, create issues, or take another
-  externally visible action.
 - Remove or relocate a significant UI component.
 - Add an application or service, or make a large architecture change.
 
