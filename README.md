@@ -38,7 +38,8 @@ make migrate
 `make setup` creates `.envs/.secrets.dev` from its safe example when needed,
 installs the locked Python dependencies, downloads vendored frontend assets,
 and builds CSS. The app runs at `http://localhost:8000`; Flower runs at
-`http://localhost:5555`.
+`http://localhost:5555`. Set `WEB_PORT`, `FLOWER_PORT`, or `POSTGRES_HOST_PORT`
+in an ignored root `.env` to publish on other host ports.
 
 Docker must be running and the current user must have Docker socket access.
 The setup command also requires `uv`, Node.js, and npm.
@@ -59,7 +60,29 @@ make migrate
 Development API and SMTP values belong in the ignored
 `.envs/.secrets.dev`. FES2022b tide files are optional for normal startup; copy
 them to `data/ocean/fes2022b/ocean_tide_extrapolated/` when tide-constituent
-extraction is needed.
+extraction is needed, or point `FES2022B_DIR` in `.env` at another copy.
+
+### Worktrees
+
+Each Git worktree under `.worktrees/` runs its own Compose project, named after
+its directory, with its own database, Redis, and built images:
+
+```bash
+git worktree add .worktrees/my-task -b my-task
+cd .worktrees/my-task
+scripts/worktree-setup.sh                 # or: --restore db_YYYY-MM-DD_HHMMSS.sql.gz
+make check typecheck smoke test-postgres  # all checks run in the worktree
+scripts/worktree-teardown.sh
+cd ../.. && git worktree remove .worktrees/my-task
+```
+
+The setup copies `.envs/.secrets.dev` from the primary checkout, writes the
+worktree's `.env` with free host ports and `FES2022B_DIR` pointing at the
+primary checkout's FES2022b files (shared read-only, never copied), installs
+the host dependencies, builds the assets, starts the stack, and migrates.
+`--restore` loads a dump from the primary checkout's `data/db` into the
+worktree's new database. The teardown removes the worktree's containers,
+volumes, and images, and refuses to run in the primary checkout.
 
 ## Development Setup
 
