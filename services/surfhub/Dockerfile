@@ -68,7 +68,9 @@ COPY --from=css-builder /app/theme/static/css/dist /app/theme/static/css/dist
 FROM builder AS dev
 # setup env vars
 ENV LOG=1
-ENV UV_PROJECT_ENVIRONMENT=/app/.venv-docker
+# Outside /app: Compose bind-mounts the source there, which would hide this
+# platform-specific environment and make uv rebuild it into the host checkout.
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv
 # install test dependencies
 RUN uv sync --locked --extra test
 

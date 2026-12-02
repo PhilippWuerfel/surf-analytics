@@ -15,13 +15,12 @@ changes what an agent does.
 - Change behavior or boundaries in a way that conflicts with a specification,
   `docs/architecture.md`, or an accepted decision.
 - Depart from an approved active plan.
-- Commit, push, publish, release, deploy, create issues, or take another
-  externally visible action.
 - Remove or relocate a significant UI component.
 - Add an application or service, or make a large architecture change.
 
 ## Working Preferences
 
+- Do not add `Co-authored-by` trailers to commits.
 - Agreed steps and owner-provided conditions are constraints. A concern is not
   permission to redesign the agreed approach; raise it first.
 - Do not invent scale, users, availability needs, or future requirements: no
@@ -35,8 +34,13 @@ changes what an agent does.
 - Work in the primary checkout on a new branch from freshly fetched
   `origin/main`. For larger tasks, propose isolated subtasks in
   `.worktrees/<task>/` branched from the task branch; bring finished subtasks
-  in uncommitted with `git merge --squash`, then remove the worktree. Worktrees
-  run `make check` only; app and UI checks run in the primary checkout.
+  in uncommitted with `git merge --squash`, then remove the worktree. Each
+  worktree has its own services and data: start them with the project's
+  worktree setup, run all checks in the worktree, and remove them with the
+  project's worktree teardown before removing the worktree. Large untracked
+  data that the project only reads, such as downloaded model files, is not
+  copied into a worktree: its setup points the worktree at the primary
+  checkout's copy, and its teardown leaves that copy alone.
 - Write shared documentation in English.
 
 ## Commands
@@ -44,6 +48,8 @@ changes what an agent does.
 `make check` (lint, format, fast tests) · `make typecheck` · `make test-postgres`
 · `make assets` · `make up` / `make smoke`. Single test:
 `cd services/surfhub && uv run pytest path/to/test.py::TestClass::test_name`.
+Worktree setup: `scripts/worktree-setup.sh [--restore DUMP]` (DUMP from the
+primary checkout's `data/db`); teardown: `scripts/worktree-teardown.sh`.
 See the `Makefile` for the rest.
 
 ## Invariants The Code Does Not Show

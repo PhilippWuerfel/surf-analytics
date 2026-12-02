@@ -6,12 +6,12 @@ DJANGO_ALLOWED_HOSTS=localhost 127.0.0.1 [::1] 0.0.0.0 surfhub
 POSTGRES_DB=surfhub_db
 POSTGRES_USER=surfhub
 POSTGRES_PASSWORD=surfhub
-POSTGRES_HOST=surfhub_sqldb
+POSTGRES_HOST=db-postgres
 POSTGRES_PORT=5432
 
 # Redis/Celery Configuration
-CELERY_BROKER_URL=redis://surfhub_redis:6379/0
-CELERY_RESULT_BACKEND=redis://surfhub_redis:6379/0
+CELERY_BROKER_URL=redis://redis:6379/0
+CELERY_RESULT_BACKEND=redis://redis:6379/0
 
 # FLOWER_BASIC_AUTH=flower_admin:flower_admin
 

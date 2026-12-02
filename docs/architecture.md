@@ -32,10 +32,20 @@ There is no separate SPA or public API application.
 | Celery Beat | Database-backed periodic scheduling | `django-celery-beat`, configured in Django settings |
 | Redis 8 | Celery broker and result backend | `docker-compose*.yml` |
 | nginx | Production TLS termination and reverse proxy | `nginx/prod/` |
-| Flower | Celery task inspection | Compose service on port 5555 in development |
+| Flower | Celery task inspection | Compose service in development (host port 5555 by default) |
 
 Development and production use separate Compose files. Production runs the
 same Django image for Gunicorn, Celery workers, Beat, and Flower on one host.
+
+In development, every checkout is its own Compose project named after its
+directory; services reach each other by service name, and host ports come from
+`WEB_PORT`, `POSTGRES_HOST_PORT`, and `FLOWER_PORT` (Redis is not published).
+A Git worktree gets its own database, Redis, and images from
+`scripts/worktree-setup.sh` and loses them with `scripts/worktree-teardown.sh`.
+The read-only FES2022b files stay in the primary checkout and reach a
+worktree's worker through `FES2022B_DIR`. Development containers bind-mount
+`services/surfhub` at `/app` and use the image's virtual environment at
+`/opt/venv`, outside that mount, so they write no files into the checkout.
 
 ## Code Map
 
@@ -49,7 +59,7 @@ same Django image for Gunicorn, Celery workers, Beat, and Flower on one host.
 | `services/surfhub/templates/` | Shared templates, include components, and Django Cotton components under `cotton/ui/` |
 | `services/surfhub/theme/static_src/` | Tailwind source, first-party JavaScript, and downloaded browser dependencies |
 | `prototypes/` | Disposable analysis and provider experiments; not production code |
-| `scripts/` | Backup and production deployment operations |
+| `scripts/` | Backup, production deployment, and worktree setup/teardown operations |
 | `docs/` | Current product, architecture, rationale, and plans |
 
 ## Boundaries
