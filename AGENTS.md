@@ -35,14 +35,10 @@ changes what an agent does.
   tests for specific scenarios and known regressions.
 - Update the governing specification, architecture section, or decision in the
   same pull request as the behavior.
-- Give each pull request its own branch from freshly fetched `origin/main`, or
-  from the branch of the pull request it depends on while that one is in
-  review. Once that one merges, run
-  `git rebase --onto origin/main <its branch>` and change the base of the
-  pull request to `main`. Use the primary checkout when no other work is in
-  progress; when work runs in parallel, each branch gets its own
-  `.worktrees/<branch>/`, with any `/` in the branch name replaced by `-`.
-  Never switch the branch of a checkout another agent uses.
+- Give each pull request its own branch from the latest `origin/main`, or from
+  the branch it builds on, holding only its own commits.
+- Parallel work gets its own worktree under `.worktrees/`; never change
+  another agent's checkout.
 - In a worktree, start its own services and data with the project's worktree
   setup, run all checks there, and run the worktree teardown before removing
   it.
