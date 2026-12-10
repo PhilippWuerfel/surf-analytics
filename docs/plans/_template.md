@@ -1,39 +1,40 @@
 # {{PLAN_TITLE}}
 
 **Date:** {{YYYY-MM-DD}}
-**Status:** Proposed
 
 ## Outcome
 
-{{OBSERVABLE_RESULT}}
+{{OBSERVABLE_RESULT_OF_THE_WHOLE_PLAN}}
 
 ## Context
 
 {{CURRENT_STATE_AND_MOTIVATION}}
 
-## Scope
-
-- {{IN_SCOPE}}
-
 ## Non-Goals
 
 - {{EXPLICIT_NON_GOAL}}
 
-## Work
+## Risks
 
-1. {{STEP_AND_EXPECTED_RESULT}}
-   Verification: `{{COMMAND_OR_OBSERVATION}}`
+- {{RISK}}
 
-## Risks And Open Questions
+## Changes
 
-- {{RISK_OR_UNRESOLVED_QUESTION}}
+<!-- One section per change, in order. The pull request of a change removes
+its section. -->
 
-## Completion Criteria
+### {{PLAN_TOPIC}}-{{N}}: {{CHANGE_TITLE}}
 
-- [ ] {{BEHAVIORAL_CRITERION}}
-- [ ] Relevant current documentation and decision records are updated.
-- [ ] Required verification passes.
+**Depends on:** {{IDS_OR_NONE}}
 
-## Completion Outcome
+| Acceptance criterion | Check |
+|---|---|
+| {{OBSERVABLE_BEHAVIOR}} | `{{TEST_OR_COMMAND}}` |
 
-<!-- Complete this only when retaining the plan as useful execution history. -->
+<!-- For UI, the check can be a screenshot compared with a linked mockup. -->
+
+**Docs impact:** none
+
+**Open questions:**
+
+- {{QUESTION_THAT_BLOCKS_IMPLEMENTATION}}

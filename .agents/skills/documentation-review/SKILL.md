@@ -2,9 +2,6 @@
 name: documentation-review
 description: Review changed project documentation, plans, decisions, rules, and skills for accuracy, ownership, and stale content. Use after documentation or agent-guidance changes; do not use for ordinary application-only changes.
 compatibility: Requires git and repository read access.
-metadata:
-  audience: developers
-  workflow: documentation-review
 ---
 
 # Documentation Review
@@ -20,7 +17,7 @@ sources. Read the knowledge-ownership section of `AGENTS.md` first.
    specifications.
 3. Verify architecture claims against `docs/architecture.md` and relevant
    accepted decisions.
-4. Keep plans limited to current proposed or approved work; delete completed or
+4. Keep plans limited to changes that have not merged yet; delete completed or
    abandoned plans after durable knowledge moves to its canonical source.
 5. Check changed local links and referenced paths directly.
 6. Check that rules and skills do not duplicate canonical content or create
