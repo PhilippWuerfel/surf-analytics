@@ -8,11 +8,8 @@
 
 ## Behavior
 
-- [A currently implemented rule that must remain true.]
-
-## Evidence
-
-- [Relevant implementation boundary or test that verifies the behavior.]
+- [A currently implemented rule that must remain true.] Test:
+  `[test that fails if the rule breaks]`
 
 ## Related Documentation
 

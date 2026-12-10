@@ -22,6 +22,10 @@ change. The complete boundary between document types is defined in the
 - Verify every claim against the current code and tests before adding or
   changing it.
 - Update a specification in place when its implemented behavior changes.
+- Name the test that guards each behavior. Behavior without a guarding test
+  does not belong in a specification.
+- Agree with the owner before adding a new specification or a new sentence to
+  an existing one. For a planned change, its docs impact is that agreement.
 - Do not change a specification for an accepted but unimplemented decision;
   update it only when the behavior is current.
 - Keep rationale in decisions, system structure in architecture, and future work

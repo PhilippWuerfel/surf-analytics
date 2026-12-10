@@ -93,8 +93,11 @@ def find_deploy_workflow():
     return found[0].name if len(found) == 1 else None
 
 
-def deployment(base, pattern, workflow):
-    """Collect the latest deploy tag, commits since it and the last deploy run."""
+def release(base, pattern, workflow):
+    """Collect the latest release tag, commits since it and the last deploy workflow run.
+
+    Neither proves which revision is deployed; the page labels them as what they are.
+    """
     tags = run("git", "tag", "--list", pattern, "--sort=-creatordate")
     latest = tags.splitlines()[0] if tags else None
     info = {"tag": latest, "ahead": [], "on_base": None, "run": None}
@@ -118,6 +121,7 @@ def deployment(base, pattern, workflow):
             "headBranch,conclusion,status,createdAt,url",
         )
         info["run"] = runs[0] if runs else None
+        info["run_unavailable"] = runs is None
     return info
 
 
@@ -144,17 +148,68 @@ def label_value(labels, prefix):
     return None
 
 
-def plans():
-    """Read the active plan table from docs/plans/README.md."""
-    readme = ROOT / "docs" / "plans" / "README.md"
-    if not readme.exists():
-        return []
-    rows = re.findall(
-        r"^\| \[(.+?)\]\((.+?)\) \| (.+?) \| (.+?) \|$",
-        readme.read_text(),
-        re.MULTILINE,
-    )
-    return [(e(title), e(date), e(status)) for title, _, date, status in rows]
+def plan_changes(prs, base):
+    """List each remaining change of each plan with the open PR titled by its ID.
+
+    Plans are read from the default branch, not the checkout: a change's PR
+    removes its section, so its own branch would hide it. A plan keeps only
+    changes that have not merged, so an open PR means in review and no PR means
+    not started. Without PR data the state is unknown. Returns None when the
+    default branch cannot be read.
+
+    A PR belongs to a change when its title starts with "<id>: ", so a title
+    that also mentions another change does not count for it.
+    """
+    title_ids = {}
+    for p in prs or []:
+        prefix = re.match(r"(\S+): ", p["title"])
+        if prefix:
+            title_ids.setdefault(prefix.group(1), []).append(p)
+    if run("git", "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}") is None:
+        return None
+    listing = run("git", "ls-tree", "-z", "--name-only", base, "docs/plans/") or ""
+    rows = []
+    for path in sorted(filter(None, listing.split("\0"))):
+        name = Path(path).name
+        if not name.endswith(".md") or name in ("README.md", "_template.md"):
+            continue
+        text = run("git", "show", f"{base}:{path}") or ""
+        title = re.search(r"^# (.+)$", text, re.MULTILINE)
+        plan = e(title.group(1) if title else Path(path).stem)
+        # Only the ## Changes section lists changes; other sections may use ###
+        # headings with a colon too.
+        section = re.search(r"^## Changes[ \t]*$(.*?)(?=^## |\Z)", text, re.M | re.S)
+        changes = re.findall(
+            r"^### (\S+?): (.+)$", section.group(1) if section else "", re.MULTILINE
+        )
+        if not changes:
+            # A plan without remaining changes is deleted, so none found means
+            # the file is in another format, for example from an older template.
+            rows.append(
+                (
+                    plan,
+                    "No changes in the <code>### id: Title</code> format"
+                    " under <code>## Changes</code>",
+                    tag("unrecognized", "warn"),
+                )
+            )
+        for change_id, change in changes:
+            if prs is None:
+                state = tag("unknown", "info")
+            else:
+                found = title_ids.get(change_id, [])
+                state = (
+                    " ".join(
+                        link(p["url"], f"#{p['number']}")
+                        + " "
+                        + ci_state(p.get("statusCheckRollup"))
+                        for p in found
+                    )
+                    if found
+                    else tag("not started", "info")
+                )
+            rows.append((plan, f"<code>{e(change_id)}</code> {e(change)}", state))
+    return rows
 
 
 def local_state(base):
@@ -175,6 +230,20 @@ def local_state(base):
             shown = shown.relative_to(main_path)
         rows.append(("Worktree", e(shown), f"{n} uncommitted files" if n else "clean"))
     return rows
+
+
+UNAVAILABLE = '<p class="call">Unavailable: the GitHub query failed.</p>'
+
+
+def count_tile(items, label, warn_above):
+    """Return a summary tile, marked unavailable when the query failed."""
+    if items is None:
+        return ("?", f"{label} (unavailable)", "bad")
+    return (
+        str(len(items)),
+        label,
+        "warn" if warn_above and len(items) > warn_above else "",
+    )
 
 
 def default_output():
@@ -207,36 +276,38 @@ def main():
         run("git", "fetch", "--quiet", "--tags", "origin")
     base = default_branch()
     workflow = args.deploy_workflow or find_deploy_workflow()
-    dep = deployment(base, args.tag_pattern, workflow)
-    prs = (
-        gh_json(
-            "pr",
-            "list",
-            "--state",
-            "open",
-            "--limit",
-            "100",
-            "--json",
-            "number,title,headRefName,isDraft,updatedAt,url,statusCheckRollup",
-        )
-        or []
+    dep = release(base, args.tag_pattern, workflow)
+    prs = gh_json(
+        "pr",
+        "list",
+        "--state",
+        "open",
+        "--limit",
+        "100",
+        "--json",
+        "number,title,headRefName,isDraft,updatedAt,url,statusCheckRollup",
     )
-    issues = (
-        gh_json(
-            "issue",
-            "list",
-            "--state",
-            "open",
-            "--limit",
-            "200",
-            "--json",
-            "number,title,labels,createdAt,url",
-        )
-        or []
+    issues = gh_json(
+        "issue",
+        "list",
+        "--state",
+        "open",
+        "--limit",
+        "200",
+        "--json",
+        "number,title,labels,createdAt,url",
     )
-    own = [p for p in prs if not p["headRefName"].startswith("dependabot")]
-    bots = [p for p in prs if p["headRefName"].startswith("dependabot")]
-    plan_rows = plans()
+    own = (
+        None
+        if prs is None
+        else [p for p in prs if not p["headRefName"].startswith("dependabot")]
+    )
+    bots = (
+        None
+        if prs is None
+        else [p for p in prs if p["headRefName"].startswith("dependabot")]
+    )
+    plan_rows = plan_changes(own, base)
     local_rows = local_state(base)
     ok_gh = run("gh", "auth", "status") is not None
 
@@ -252,16 +323,16 @@ def main():
             ),
         ]
     tiles += [
-        (str(len(own)), "open PRs", ""),
-        (str(len(issues)), "open issues", ""),
-        (str(len(bots)), "Dependabot PRs", "warn" if len(bots) > 5 else ""),
+        count_tile(own, "open PRs", 0),
+        count_tile(issues, "open issues", 0),
+        count_tile(bots, "Dependabot PRs", 5),
     ]
     stats = "".join(
         f'<div class="stat {k}"><b>{e(v)}</b><span>{e(t)}</span></div>'
         for v, t, k in tiles
     )
 
-    # Deployment
+    # Release tag and deploy workflow
     notes = []
     if dep["tag"] and dep["on_base"] is False:
         notes.append(
@@ -280,6 +351,10 @@ def main():
         notes.append(
             f"<p>Last run of <code>{e(workflow)}</code>: {link(r['url'], r['headBranch'])} on {e(r['createdAt'][:10])} {tag(result, kind)}</p>"
         )
+    elif dep.get("run_unavailable"):
+        notes.append(
+            f'<p class="call">Runs of <code>{e(workflow)}</code> are unavailable.</p>'
+        )
     if dep["tag"]:
         deploy = "".join(notes) + table(
             ["Commit", "Message"],
@@ -293,19 +368,23 @@ def main():
         )
 
     # PRs
-    pr_rows = [
-        (
-            link(p["url"], f"#{p['number']}"),
-            e(p["title"]) + (" " + tag("draft", "info") if p["isDraft"] else ""),
-            ci_state(p.get("statusCheckRollup")),
-            age(p["updatedAt"]),
-        )
-        for p in own
-    ]
+    pr_rows = (
+        None
+        if own is None
+        else [
+            (
+                link(p["url"], f"#{p['number']}"),
+                e(p["title"]) + (" " + tag("draft", "info") if p["isDraft"] else ""),
+                ci_state(p.get("statusCheckRollup")),
+                age(p["updatedAt"]),
+            )
+            for p in own
+        ]
+    )
 
     # Issues grouped by severity
     groups = {s: [] for s in SEVERITIES + ["unrated"]}
-    for i in issues:
+    for i in issues or []:
         sev = label_value(i["labels"], "severity:") or "unrated"
         evid = label_value(i["labels"], "evidence:")
         groups.setdefault(sev, []).append(
@@ -335,10 +414,12 @@ def main():
         )
         or '<p class="muted">No open issues.</p>'
     )
+    if issues is None:
+        issue_html = UNAVAILABLE
 
     bot_rows = [
         (link(p["url"], f"#{p['number']}"), e(p["title"]), age(p["updatedAt"]))
-        for p in bots
+        for p in bots or []
     ]
 
     name = project_name()
@@ -350,10 +431,16 @@ def main():
         else '<p class="call">GitHub CLI is not authenticated: PRs and issues are missing.</p>',
         stats=stats,
         deploy=deploy,
-        prs=table(["PR", "Title", "CI", "Updated"], pr_rows, "No open PRs."),
+        prs=UNAVAILABLE
+        if pr_rows is None
+        else table(["PR", "Title", "CI", "Updated"], pr_rows, "No open PRs."),
         issues=issue_html,
-        plans=table(["Plan", "Date", "Status"], plan_rows, "No active plans."),
-        bots=f"<details><summary>{len(bots)} open Dependabot PRs</summary>"
+        plans=f'<p class="call">Unavailable: {e(base)} could not be read.</p>'
+        if plan_rows is None
+        else table(["Plan", "Change", "State"], plan_rows, f"No plans on {base}."),
+        bots=UNAVAILABLE
+        if bots is None
+        else f"<details><summary>{len(bots)} open Dependabot PRs</summary>"
         + table(["PR", "Title", "Updated"], bot_rows, "None.")
         + "</details>",
         local=table(
@@ -393,10 +480,10 @@ footer{{margin-top:48px;color:var(--muted);font-size:.85rem;border-top:1px solid
 </style></head><body><div class="wrap">
 <h1>{title}</h1><p class="muted">Generated {generated} from git and GitHub. Do not edit by hand; regenerate it.</p>
 {warning}<div class="stats">{stats}</div>
-<h2>Deployment</h2>{deploy}
+<h2>Release tag and deploy workflow</h2>{deploy}
 <h2>Open pull requests</h2>{prs}
 <h2>Open issues</h2>{issues}
-<h2>Active plans</h2>{plans}
+<h2>Plans</h2>{plans}
 <h2>Dependabot</h2>{bots}
 <h2>Local</h2>{local}
 <footer>Generated by the <code>status-overview</code> skill.</footer>
