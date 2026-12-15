@@ -58,25 +58,6 @@ Agreed with the owner on 2026-12-10:
 <!-- One section per change, in order. The pull request of a change removes
 its section. -->
 
-### spec-tests-1: Guarding tests for accounts
-
-**Depends on:** none
-
-| Acceptance criterion | Check |
-|---|---|
-| Every rule in `accounts.md` ends with a `Test:` reference to an existing test, or is removed as obvious from code | review of the diff; `uv run pytest <each referenced test>` passes |
-| Each newly added test fails when its rule is broken | local temporary break of the behavior, failure output in the pull request |
-| Contradictions found are filed as issues and listed in the pull request | issue links under Not Verified |
-| No regression | `make check` |
-
-**Docs impact:** `docs/specs/accounts.md`: `Test:` references added to the
-existing rules, obvious rules removed, `Last reviewed` updated. No new
-sentences. Checked against `docs/decisions/authentication.md`.
-
-**Open questions:**
-
-- none
-
 ### spec-tests-2: Guarding tests for spots
 
 **Depends on:** none

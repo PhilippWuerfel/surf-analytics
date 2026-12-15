@@ -5,6 +5,8 @@ from unittest.mock import patch
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.core.exceptions import FieldDoesNotExist
+from django.db import IntegrityError
 from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -94,6 +96,15 @@ class CustomUserModelTest(TestCase):
         assert user.is_staff
         assert user.is_superuser
         assert user.is_active
+
+    def test_email_is_unique(self):
+        User.objects.create_user(email="surf@example.com", password="pass123")
+        with pytest.raises(IntegrityError):
+            User.objects.create_user(email="surf@example.com", password="other123")
+
+    def test_has_no_username_field(self):
+        with pytest.raises(FieldDoesNotExist):
+            User._meta.get_field("username")
 
     def test_email_is_username_field(self):
         assert User.USERNAME_FIELD == "email"
@@ -246,3 +257,30 @@ class UserSettingsViewTest(TestCase):
         assert response.status_code == 302
         self.user.refresh_from_db()
         assert self.user.preferred_units == "imperial"
+
+    def test_wind_speed_unit_choice_reaches_display_units(self):
+        self.client.post(
+            reverse("users:settings"),
+            {"preferred_units": "metric", "preferred_wind_speed_unit": "knots"},
+        )
+
+        units = self.client.get(reverse("users:settings")).context["weather_data_units"]
+        assert units["wind_speed"] == "knots"
+        assert units["gust"] == "knots"
+        assert units["air_temperature"] == "°C"
+
+    def test_unit_change_converts_display_not_stored_values(self):
+        spot = SurfSpot.objects.create(
+            name="Unit Spot", country="PT", latitude=39.4158, longitude=-9.4161
+        )
+        session = SurfSession.objects.create(
+            surfspot=spot, user=self.user, datetime=timezone.now(), max_speed=36.0
+        )
+        url = reverse("surf:session_detail", args=[session.id])
+        assert "36.0 km/h" in self.client.get(url).content.decode()
+
+        self.client.post(reverse("users:settings"), {"preferred_units": "imperial"})
+
+        assert "22.37 mph" in self.client.get(url).content.decode()
+        session.refresh_from_db()
+        assert session.max_speed == 36.0
