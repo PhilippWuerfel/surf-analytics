@@ -21,6 +21,6 @@ compatibility: Requires git, Python 3.14 or newer, and an authenticated GitHub C
 2. If `gh auth status` fails, tell the owner to run `gh auth login`.
 3. Give the owner the printed path and summarize what needs attention: anything
    marked unavailable, a release tag missing from the default branch, failing
-   CI, high-severity issues, plans marked unrecognized, planned changes
-   without a pull request, or local
-   work not on the default branch.
+   CI, high-severity issues, plans marked unrecognized or needing planning,
+   planned changes without a pull request, or local work not on the default
+   branch.

@@ -154,8 +154,9 @@ def plan_changes(prs, base):
     Plans are read from the default branch, not the checkout: a change's PR
     removes its section, so its own branch would hide it. A plan keeps only
     changes that have not merged, so an open PR means in review and no PR means
-    not started. Without PR data the state is unknown. Returns None when the
-    default branch cannot be read.
+    not started. An empty Changes section can await further planning.
+    Without PR data the state is unknown. Returns None when the default
+    branch cannot be read.
 
     A PR belongs to a change when its title starts with "<id>: ", so a title
     that also mentions another change does not count for it.
@@ -183,8 +184,16 @@ def plan_changes(prs, base):
             r"^### (\S+?): (.+)$", section.group(1) if section else "", re.MULTILINE
         )
         if not changes:
-            # A plan without remaining changes is deleted, so none found means
-            # the file is in another format, for example from an older template.
+            # An unfinished outcome may have no next change yet; older plans
+            # without a Changes section are still flagged as unrecognized.
+            if (
+                section
+                and not re.sub(r"<!--.*?-->", "", section.group(1), flags=re.S).strip()
+            ):
+                rows.append(
+                    (plan, "No next change defined", tag("needs planning", "info"))
+                )
+                continue
             rows.append(
                 (
                     plan,
