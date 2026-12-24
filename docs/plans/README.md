@@ -24,6 +24,8 @@ document types is in the
   reverse, such as a framework, data model, or external service. Discuss
   options and a recommendation with the owner, and record the choice under
   `docs/decisions/` when its lifecycle calls for it.
+- Design each next change with the owner before confirming its criteria, as
+  the `design-change` skill describes.
 - For each next change, define observable acceptance criteria and the checks
   that prove them. Record dependencies, risks, open questions and docs
   impact only where relevant. Docs impact is `none` unless a sentence is
