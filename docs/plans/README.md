@@ -11,12 +11,20 @@ document types is in the
   [`_template.md`](_template.md) to `YYYY-MM-DD-topic.md` in this folder.
   Keep one plan per outcome and detail only the next useful changes.
   Add further changes as implementation and review reveal what is needed.
+- List later changes in their intended order, with one to three sentences each:
+  the benefit, decisions already made, and open questions. Leave out
+  implementation details. Give them the same `### <id>: <title>` heading under
+  `## Changes` as the next one, so the status overview shows them.
 - A change is the work of one pull request: self-contained, with its tests,
   useful to a user or a later change, and `main` keeps working after it merges.
   A refactoring that a change needs is its own change before it. About 100
-  changed lines is a good size; around 1000, or a diff spread across many
-  files, is too large to review. Generated files do not count.
-- For each change, define observable acceptance criteria and the checks
+  to 300 changed lines is a good size; around 1000, or a diff spread across
+  many files, is too large to review. Generated files do not count.
+- Before detailing a change, name the technical choices that are hard to
+  reverse, such as a framework, data model, or external service. Discuss
+  options and a recommendation with the owner, and record the choice under
+  `docs/decisions/` when its lifecycle calls for it.
+- For each next change, define observable acceptance criteria and the checks
   that prove them. Record dependencies, risks, open questions and docs
   impact only where relevant. Docs impact is `none` unless a sentence is
   durable, not obvious from code and tests, and costly to rediscover; then
@@ -35,6 +43,8 @@ document types is in the
   Refine the remaining work within the agreed scope without a separate
   approval; ask first before departing from agreed outcomes, constraints,
   confirmed criteria or docs impact.
+- After a change merges, revisit the plan with the owner: what was learned,
+  whether the order still holds, and which change to detail next.
 - Give each change a unique ID, such as `onboarding-2`, in the branch name
   and at the start of the PR title. Link the plan and retain acceptance
   criteria and evidence in the PR. Git and GitHub track status. Remove the

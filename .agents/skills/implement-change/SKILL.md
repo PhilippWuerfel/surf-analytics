@@ -31,5 +31,6 @@ approval boundaries are under Ask First in `AGENTS.md`.
    you leave unfixed, with the reason, for the pull request.
 7. Open the pull request against the branch you created it from, titled
    `<change ID>: <title>`, and fill in `.github/pull_request_template.md`.
-   Then check the CI result: fix failures the change caused, and list checks
-   that failed or have not finished under Not Verified.
+   Then check the CI result: fix failures the change caused, record failed
+   checks under Unexpected Failures, and list checks that have not finished
+   under Not Verified.

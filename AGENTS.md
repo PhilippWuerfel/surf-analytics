@@ -36,6 +36,9 @@ changes what an agent does.
   results from intended behavior, not from the implementation under test.
 - Match test scope to risk. Never weaken or skip checks, or rerun them until
   they pass; an unrun required check is missing evidence, not a pass.
+- Record a check that failed unexpectedly, or a test that missed a bug, under
+  Unexpected Failures in the pull request it belongs to. If it belongs to none
+  and is still open, propose an issue to the owner.
 - Consider property-based tests when a rule must hold across many inputs or
   operation sequences and violations can be checked reliably. Use example-based
   tests for specific scenarios and known regressions.

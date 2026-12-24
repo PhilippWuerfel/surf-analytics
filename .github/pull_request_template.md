@@ -18,6 +18,12 @@ it. A documentation diff is evidence only for documentation. -->
 
 **Docs impact:** none <!-- or the docs update the owner confirmed -->
 
+## Unexpected Failures
+
+<!-- Checks that failed unexpectedly, and tests that missed a bug, also when
+fixed since: which one, the error message, how to reproduce it, the cause or
+"unknown", and whether it is still open. Write "none" if there were none. -->
+
 ## Not Verified
 
 <!-- Checks that did not run, and review findings left unfixed, each with the
