@@ -13,16 +13,19 @@ sources. Read the knowledge-ownership section of `AGENTS.md` first.
 
 1. Inspect the requested diff and separate committed, staged, unstaged, and
    relevant untracked files.
-2. Verify behavioral claims against the implementation, tests, and relevant
+2. For a documentation-only change, check that the diff meets the supplied
+   acceptance criteria. Outside a plan, also check the criteria against the
+   owner's request, which the caller supplies verbatim.
+3. Verify behavioral claims against the implementation, tests, and relevant
    specifications.
-3. Verify architecture claims against `docs/architecture.md` and relevant
+4. Verify architecture claims against `docs/architecture.md` and relevant
    accepted decisions.
-4. Keep plans limited to changes that have not merged yet; delete completed or
+5. Keep plans limited to upcoming work and its outcome; delete completed or
    abandoned plans after durable knowledge moves to its canonical source.
-5. Check changed local links and referenced paths directly.
-6. Check that rules and skills do not duplicate canonical content or create
+6. Check changed local links and referenced paths directly.
+7. Check that rules and skills do not duplicate canonical content or create
    provider-specific copies.
-7. Run `git diff --check`.
+8. Run `git diff --check`.
 
 ## Result
 

@@ -37,17 +37,9 @@ POSTGRES_HOST=localhost
 POSTGRES_PORT=5432
 ```
 
-**Production Database**:
-To analyze real production data, copy credentials from `.envs/.app.prod`:
-```bash
-POSTGRES_DB=postgres
-POSTGRES_USER=postgres.pcqjvfymppoiajyjhhhm
-POSTGRES_PASSWORD=<from .envs/.app.prod>
-POSTGRES_HOST=aws-0-eu-central-1.pooler.supabase.com
-POSTGRES_PORT=6543
-```
-
-⚠️ **Warning**: When connected to production, use read-only queries to avoid unintended modifications.
+**Production data**: The production database is not reachable from outside its
+server. To analyze production data, restore a backup into the local database as
+described in the [main README](../../README.md#restoring-local-data).
 
 ### Django Model Access
 
@@ -62,8 +54,8 @@ utils_path = Path.cwd().parent / 'utils'
 sys.path.insert(0, str(utils_path))
 from django_helper import setup_django
 
-# Connect to database
-setup_django(db='local')  # or 'production'
+# Connect to the database configured in .env.analysis
+setup_django()
 
 # Import and use models
 from surf.models import SurfSpot, SurfSession
@@ -97,13 +89,12 @@ Create your own notebooks `3X_X.ipynb` to:
 - Evaluate prediction accuracy
 
 ## Production Integration
-Once validated:
-- Move algorithms to Django `surf/recommendation.py`
-- Create Celery tasks for scoring
-- Build UI for viewing recommendations
-- Add A/B testing framework
 
-## Available Notebooks
+Scoring runs in `services/surfhub/surf/services/scoring.py`. Move validated
+algorithms there; the [roadmap](../../docs/ROADMAP.md) tracks the remaining
+integration work.
+
+## Starter Notebooks
 
 ### 10_basic_db_analysis.ipynb
 Analyze general db data:
@@ -128,23 +119,23 @@ Analyze general surf spot forecast patterns:
 All dependencies are managed via `pyproject.toml`:
 
 **Core**:
-- `jupyter`, `jupyterlab`, `ipykernel` - Notebook environment
+- `ipykernel` - Notebook kernel
 - `django`, `psycopg2-binary` - Django model access
 - `python-dotenv` - Environment management
 
 **Data Science**:
 - `pandas`, `numpy` - Data manipulation
 - `matplotlib`, `seaborn`, `plotly` - Visualization
+- `scikit-learn`, `xgboost`, `shap` - ML models and feature importance
 
 **Optional** (add to pyproject.toml as needed):
-- `scikit-learn` - ML models
 - `lightgbm` - Gradient boosting
 - `statsmodels` - Statistical analysis
 
 ## Tips & Best Practices
 
 ### Read-Only by Default
-When analyzing production data, avoid write operations:
+When analyzing restored production data, avoid write operations:
 ```python
 # ✅ Safe - Read operations
 sessions = SurfSession.objects.filter(surf_condition_rating__gte=4)
@@ -185,13 +176,13 @@ cp .env.analysis.example .env.analysis
 ### "Failed to import models"
 Make sure Django setup runs before imports:
 ```python
-setup_django(db='local')  # Must run BEFORE importing models
+setup_django()  # Must run BEFORE importing models
 from surf.models import SurfSpot
 ```
 
 ### "Cannot connect to database"
-- **Local**: Ensure Docker Compose is running (`docker compose up`)
-- **Production**: Verify credentials in `.env.analysis` match `.envs/.app.prod`
+- Ensure Docker Compose is running (`docker compose up`)
+- Check that `POSTGRES_PORT` in `.env.analysis` matches the published host port
 - Test connection: `psql -h <host> -U <user> -d <database>`
 
 ### Jupyter kernel issues

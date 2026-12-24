@@ -15,7 +15,7 @@ changes what an agent does.
   way that may require compatibility or migration work.
 - Change behavior or boundaries in a way that conflicts with a specification,
   `docs/architecture.md`, or an accepted decision.
-- Depart from a merged plan.
+- Depart from an owner-agreed outcome, constraint, or acceptance criterion.
 - Remove or relocate a significant UI component.
 - Add an application or service, or make a large architecture change.
 
@@ -28,19 +28,32 @@ changes what an agent does.
   speculative workarounds, rollback automation, or configurability.
 - Assess security findings against code and configuration; scanner severity
   alone does not justify work. Avoid broad audits without a concrete reason.
+- Before implementation, state observable acceptance criteria and planned
+  checks in the session, issue or plan. Outside a plan, a request that already
+  settles the behavior confirms them; if it leaves behavior open, propose
+  criteria and wait for the owner. Pass the criteria unchanged to the review
+  and the pull request, and the owner's request to the review. Derive expected
+  results from intended behavior, not from the implementation under test.
 - Match test scope to risk. Never weaken or skip checks, or rerun them until
   they pass; an unrun required check is missing evidence, not a pass.
+- Record a check that failed unexpectedly, or a test that missed a bug, under
+  Unexpected Failures in the pull request it belongs to. If it belongs to none
+  and is still open, propose an issue to the owner.
 - Consider property-based tests when a rule must hold across many inputs or
   operation sequences and violations can be checked reliably. Use example-based
   tests for specific scenarios and known regressions.
 - Update the governing specification, architecture section, or decision in the
   same pull request as the behavior.
+- Before reporting a change as done or opening its pull request, also outside
+  a plan, have the diff reviewed in a subagent: with `review-change`, and also
+  with `documentation-review` if it changes documentation. A documentation-only
+  change needs only `documentation-review`. Report the findings.
 - Give each pull request its own branch from the latest `origin/main`, or from
-  the branch it builds on, holding only its own commits.
+  the branch it builds on.
 - Parallel work gets its own worktree under `.worktrees/`; never change
   another agent's checkout.
 - In a worktree, start its own services and data with the project's worktree
-  setup, run all checks there, and run the worktree teardown before removing
+  setup, run checks there, and run the worktree teardown before removing
   it.
 - Write shared documentation in English.
 
@@ -58,11 +71,11 @@ See the `Makefile` for the rest.
 - Store metric units and true-UTC timestamps; convert only through
   `surfhub/units.py`. Convert local ingestion times with `get_spot_timezone(spot)`
   before saving, and never call `timezone.make_aware()` without an explicit zone.
-- Render spot and session detail times in the spot timezone; render list-view
-  times in UTC with an explicit label.
+- Render spot and session detail times in the spot timezone; render
+  cross-spot list times in UTC with an explicit label.
 - Never edit collected `services/surfhub/static/`; sources live in
   `theme/static_src/`. `theme/static_src/vendor/` changes only through
-  `scripts/fetch-vendor-js.sh` and its checksum manifest.
+  `services/surfhub/scripts/fetch-vendor-js.sh` and its checksum manifest.
 - New UI primitives are Cotton components in `templates/cotton/ui/`. The
   remaining `templates/components/` includes are deliberate HTMX and
   spot-domain partials, not a second primitive library; do not add primitives

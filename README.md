@@ -44,6 +44,15 @@ in an ignored root `.env` to publish on other host ports.
 Docker must be running and the current user must have Docker socket access.
 The setup command also requires `uv`, Node.js, and npm.
 
+A new database has no periodic jobs. To schedule forecast and history updates
+locally, run the following; the second command restarts Celery Beat, which
+exits if it started before the first migration:
+
+```bash
+docker compose exec surfhub uv run python manage.py setup_periodic_tasks
+docker compose up -d celery-beat
+```
+
 ### Restoring Local Data
 
 To restore an existing database dump before running migrations:
@@ -71,7 +80,7 @@ its directory, with its own database, Redis, and built images:
 git worktree add .worktrees/my-task -b my-task
 cd .worktrees/my-task
 scripts/worktree-setup.sh                 # or: --restore db_YYYY-MM-DD_HHMMSS.sql.gz
-make check typecheck smoke test-postgres  # all checks run in the worktree
+make check smoke test-postgres            # checks run in the worktree
 scripts/worktree-teardown.sh
 cd ../.. && git worktree remove .worktrees/my-task
 ```
@@ -137,9 +146,10 @@ markers; from `services/surfhub`, `uv run pytest --run-live-providers -m live_pr
 runs only the live smoke tests. “All” means all tests in the configured Django environment,
 not provisioning services or running every CI job.
 
-For PostgreSQL coverage, point `POSTGRES_HOST`, `POSTGRES_DB`, `POSTGRES_USER`,
-`POSTGRES_PASSWORD` and `POSTGRES_PORT` at a disposable local database and run
-`make test-postgres`. It enables real migrations while retaining isolated email,
+For PostgreSQL coverage, run `make test-postgres`. It uses this checkout's
+running Compose database unless `POSTGRES_HOST` and `POSTGRES_PORT` point at
+another disposable one (also set `POSTGRES_DB`, `POSTGRES_USER` and
+`POSTGRES_PASSWORD` if they differ from the development defaults). It enables real migrations while retaining isolated email,
 cache and eager task settings. pytest creates a separate test database; the
 database role needs permission to create it. This does not validate Redis delivery
 or live workers.
@@ -166,7 +176,8 @@ Three Django apps inside `services/surfhub/`:
 - **users/** — Email-based authentication, user preferences, email verification
 
 Background: Celery workers refresh forecasts every three hours (staggered
-per-spot), process historical data on demand, and calculate session statistics.
+per-spot), fill gaps in historical data twice daily, and calculate session
+statistics.
 The forecast service also queues a refresh when cached forecasts are stale.
 
 See the [architecture map](docs/architecture.md) for code ownership, runtime

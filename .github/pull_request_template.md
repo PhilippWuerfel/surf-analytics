@@ -6,16 +6,23 @@ tour`. -->
 
 ## Evidence
 
-<!-- One row per acceptance criterion, or per changed behavior outside a plan.
-Result: a test that failed before the change and passes after it, a command
-with its output, or a screenshot. A documentation diff is evidence only for
-documentation. -->
+<!-- One row per acceptance criterion, as stated before implementation. Use the
+checks defined then. Result: a relevant test result,
+a command with its output, or a concrete observation such as a screenshot. For
+a bug, where practical, a test that failed before the change and passes after
+it. A documentation diff is evidence only for documentation. -->
 
 | Acceptance criterion | Check | Result |
 |---|---|---|
 | | | |
 
-**Docs impact:** none <!-- or the docs update agreed in the plan -->
+**Docs impact:** none <!-- or the docs update the owner confirmed -->
+
+## Unexpected Failures
+
+<!-- Checks that failed unexpectedly, and tests that missed a bug, also when
+fixed since: which one, the error message, how to reproduce it, the cause or
+"unknown", and whether it is still open. Write "none" if there were none. -->
 
 ## Not Verified
 

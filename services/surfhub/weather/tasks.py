@@ -67,7 +67,7 @@ FORECAST_DELAY_SECONDS = (
 def update_spot_forecasts():
     """Dispatch forecast fetch tasks for all surf spots with staggered delays.
 
-    Orchestrator task run periodically (e.g., every hour). Dispatches individual
+    Orchestrator task run periodically (every three hours). Dispatches individual
     fetch_forecast_for_spot tasks with incremental countdown to avoid bursting
     the Open-Meteo API.
 

@@ -28,7 +28,7 @@ A personal surf analytics platform that differentiates from typical surf apps by
 
 ### Remaining
 - [ ] **Users app test expansion** — expand auth-flow, email-verification and settings coverage; verification-link expiry and account enumeration are tracked in #137 and #138
-- [ ] **Weather service edge case tests** — API errors, rate limits, null handling; production forecast failures are tracked in #110
+- [ ] **Weather service edge case tests** — StormGlass request, rate-limit, and quota errors; production forecast failures are tracked in #110
 
 ---
 
@@ -36,7 +36,7 @@ A personal surf analytics platform that differentiates from typical surf apps by
 
 **Goal**: Replace the stub recommendation service with a session-data-driven scoring engine. Core differentiator — users see today's best spots, best windows, and can plan trips.
 
-**Status**: Scoring engine built, integration pending
+**Status**: Scoring engine built and shown in the spot forecast; cross-spot recommendations pending
 
 ### Remaining — App Integration
 

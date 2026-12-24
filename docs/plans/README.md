@@ -7,29 +7,49 @@ document types is in the
 
 ## Lifecycle
 
-- Copy [`_template.md`](_template.md) to `YYYY-MM-DD-topic.md` in this folder
-  and open it as its own pull request. Merging it is the owner's
-  agreement; later edits to the plan go the same way.
-- Split the work into changes. A change is the work of one pull request:
-  self-contained, with its tests, used by a user or a later change, and
-  `main` keeps working after it merges. A refactoring that a change needs is
-  its own change before it. As a guide, about 100 changed lines is a good
-  size; around 1000, or a diff spread across many files, is too large to
-  review. Generated files do not count. When in doubt, split smaller.
-- The agent drafts each change with the owner: acceptance criteria as
-  observable behavior, the check that proves each one, and a docs-impact
-  recommendation. Docs impact is `none` unless a sentence is durable, not
-  obvious from code and tests, and costly to rediscover; the recommendation
-  then names the file, the sentence, the test that guards it, and the
-  documents it was checked against for conflicts.
-- Implement a change once it is in the merged plan and has no open questions.
-- Stop and propose a plan edit if a change outgrows one reviewable pull
-  request, needs behavior it does not ask for, or no longer fits its agreed
-  docs impact.
-- Give each change an ID that is unique across plans, such as `onboarding-2`,
-  and name it in the branch; start the pull request title with it, as in
-  `onboarding-2: Add a tour`. Git and GitHub hold its status, and the
-  status-overview skill shows it. The pull request of a change
-  removes its section from the plan. Before merging, update the branch from the
-  latest `main` and resolve the plan against it, since parallel changes edit
-  the same file; delete the plan if no changes remain.
+- Agree on the observable outcome and constraints with the owner. Copy
+  [`_template.md`](_template.md) to `YYYY-MM-DD-topic.md` in this folder.
+  Keep one plan per outcome and detail only the next useful changes.
+  Add further changes as implementation and review reveal what is needed.
+- List later changes in their intended order, with one to three sentences each:
+  the benefit, decisions already made, and open questions. Leave out
+  implementation details. Give them the same `### <id>: <title>` heading under
+  `## Changes` as the next one, so the status overview shows them.
+- A change is the work of one pull request: self-contained, with its tests,
+  useful to a user or a later change, and `main` keeps working after it merges.
+  A refactoring that a change needs is its own change before it. About 100
+  to 300 changed lines is a good size; around 1000, or a diff spread across
+  many files, is too large to review. Generated files do not count.
+- Before detailing a change, name the technical choices that are hard to
+  reverse, such as a framework, data model, or external service. Discuss
+  options and a recommendation with the owner, and record the choice under
+  `docs/decisions/` when its lifecycle calls for it.
+- Design each next change with the owner before confirming its criteria, as
+  the `design-change` skill describes.
+- For each next change, define observable acceptance criteria and the checks
+  that prove them. Record dependencies, risks, open questions and docs
+  impact only where relevant. Docs impact is `none` unless a sentence is
+  durable, not obvious from code and tests, and costly to rediscover; then
+  name the file, the sentence, its guarding test and the documents checked
+  for conflicts.
+- Before implementation starts, the owner confirms the change's acceptance
+  criteria and docs impact, in the session or an issue. Copy both into the
+  PR, and ask again before changing them.
+- Implement within the authorized outcome and constraints once a change has
+  confirmed criteria and docs impact and no blocking questions or outstanding
+  approvals. Include new plans and necessary plan edits in the implementation
+  PR; a separate plan PR is optional when the owner wants it. Ask First in
+  `AGENTS.md` always applies.
+- Stop and ask if a change needs behavior its confirmed criteria do not cover.
+- Replan when a change is too large or new evidence changes the approach.
+  Refine the remaining work within the agreed scope without a separate
+  approval; ask first before departing from agreed outcomes, constraints,
+  confirmed criteria or docs impact.
+- After a change merges, revisit the plan with the owner: what was learned,
+  whether the order still holds, and which change to detail next.
+- Give each change a unique ID, such as `onboarding-2`, in the branch name
+  and at the start of the PR title. Link the plan and retain acceptance
+  criteria and evidence in the PR. Git and GitHub track status. Remove the
+  change's section in its PR and reconcile concurrent edits with the latest
+  `main`. Keep the outcome if no next change is known yet; delete the plan
+  when the outcome is achieved or the work is abandoned.
