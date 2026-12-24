@@ -45,10 +45,12 @@ Docker must be running and the current user must have Docker socket access.
 The setup command also requires `uv`, Node.js, and npm.
 
 A new database has no periodic jobs. To schedule forecast and history updates
-locally, run:
+locally, run the following; the second command restarts Celery Beat, which
+exits if it started before the first migration:
 
 ```bash
 docker compose exec surfhub uv run python manage.py setup_periodic_tasks
+docker compose up -d celery-beat
 ```
 
 ### Restoring Local Data
