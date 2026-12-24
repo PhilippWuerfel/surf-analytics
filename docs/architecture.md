@@ -28,7 +28,7 @@ There is no separate SPA or public API application.
 |---|---|---|
 | Django / Gunicorn | HTTP, authentication, server rendering, domain orchestration | `services/surfhub/` |
 | PostgreSQL 18 | Users, surf records, preferences, schedules, and cached environmental data | `docker-compose*.yml` |
-| Celery worker | Forecast, history, tide, analytics, and notification jobs | `surf/tasks.py`, `weather/tasks.py`, `users/tasks.py` |
+| Celery worker | Forecast, history, tide, and analytics jobs | `surf/tasks.py`, `weather/tasks.py`, `users/tasks.py` |
 | Celery Beat | Database-backed periodic scheduling | `django-celery-beat`, configured in Django settings |
 | Redis 8 | Celery broker and result backend | `docker-compose*.yml` |
 | nginx | Production TLS termination and reverse proxy | `nginx/prod/` |
@@ -197,7 +197,7 @@ and surf/weather chart interiors remain specialized visualization components.
 - Store measurements in metric units and convert for display through
   `surfhub/units.py`.
 - Store timestamps in true UTC. Render spot-related detail in the spot timezone
-  and label UTC list views explicitly.
+  and label cross-spot lists in UTC explicitly.
 - Enforce visibility, ownership, and user scope on the server.
 - Production must fail on missing required secrets and preserve its HTTPS/HSTS
   boundary.

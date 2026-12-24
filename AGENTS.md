@@ -71,11 +71,11 @@ See the `Makefile` for the rest.
 - Store metric units and true-UTC timestamps; convert only through
   `surfhub/units.py`. Convert local ingestion times with `get_spot_timezone(spot)`
   before saving, and never call `timezone.make_aware()` without an explicit zone.
-- Render spot and session detail times in the spot timezone; render list-view
-  times in UTC with an explicit label.
+- Render spot and session detail times in the spot timezone; render
+  cross-spot list times in UTC with an explicit label.
 - Never edit collected `services/surfhub/static/`; sources live in
   `theme/static_src/`. `theme/static_src/vendor/` changes only through
-  `scripts/fetch-vendor-js.sh` and its checksum manifest.
+  `services/surfhub/scripts/fetch-vendor-js.sh` and its checksum manifest.
 - New UI primitives are Cotton components in `templates/cotton/ui/`. The
   remaining `templates/components/` includes are deliberate HTMX and
   spot-domain partials, not a second primitive library; do not add primitives

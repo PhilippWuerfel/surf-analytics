@@ -17,7 +17,7 @@ Official CLI reference: <https://github.com/microsoft/playwright-cli>
 ## Preconditions
 
 1. Check whether `playwright-cli` is available.
-2. Confirm the expected base URL; default to `http://localhost:8000` only when the local stack is already running.
+2. Confirm the expected base URL; default to `http://localhost:8000` only when the local stack is already running. In a worktree, use the port from `docker compose port surfhub 8000`.
 3. Ask before installing tools, starting containers, migrating, seeding, or creating domain data unless the user requested those actions.
 4. Keep browser artifacts under `.playwright-cli/`, which is gitignored.
 

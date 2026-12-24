@@ -13,12 +13,11 @@ they are removed.
 
 The agent-workflow update in #171 added the rule "Name the test that guards
 each behavior. Behavior without a guarding test does not belong in a
-specification" and a `Test:` line to `docs/specs/_template.md`. None of the
-four specifications names a test yet:
+specification" and a `Test:` line to `docs/specs/_template.md`. These
+specifications do not name their tests yet:
 
 | Specification | Rules | Last reviewed |
 |---|---|---|
-| `accounts.md` | 5 | 2026-09-04 |
 | `spots.md` | 8 | 2026-11-11 |
 | `surf-logs.md` | 9 | 2026-11-12 |
 | `conditions-and-recommendations.md` | 10 | 2026-09-04 |

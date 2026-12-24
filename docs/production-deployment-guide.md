@@ -178,9 +178,9 @@ verification before updating the secret. Keep release approval separate.
 The workflow requires this secret and rejects unknown or changed host keys.
 It passes refs and SSH data through environment variables, validates the existing
 release-name format before SSH, limits its GitHub token to `contents: read`,
-and disables credential persistence in both checkouts. Its four action references
-pin the existing v5 actions to full commit SHAs. Python and uv versions are
-explicitly pinned in the workflow.
+and disables credential persistence in both checkouts. All action references
+are pinned to full commit SHAs. Python and uv versions are explicitly pinned in
+the workflow.
 These token settings do not change the VPS's Git credentials.
 
 ### Security Features
